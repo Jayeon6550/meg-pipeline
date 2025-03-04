@@ -651,7 +651,7 @@
         <Param val="" valType="extendedCode" updates="constant" name="Begin Experiment"/>
         <Param val="" valType="extendedCode" updates="constant" name="Begin JS Experiment"/>
         <Param val="" valType="extendedCode" updates="constant" name="Begin JS Routine"/>
-        <Param val="# Code should be red from the CSV file&amp;#10;&amp;#10;dp.DPxSetDoutValue(trigger_channels_dictionary[code], 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()&amp;#10;dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()" valType="extendedCode" updates="constant" name="Begin Routine"/>
+        <Param val="# Code should be red from the CSV file&amp;#10;&amp;#10;dp.DPxSetDoutValue(trigger_channels_dictionary[triggerCode], 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()&amp;#10;dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()" valType="extendedCode" updates="constant" name="Begin Routine"/>
         <Param val="Py" valType="str" updates="None" name="Code Type"/>
         <Param val="" valType="extendedCode" updates="constant" name="Each Frame"/>
         <Param val="" valType="extendedCode" updates="constant" name="Each JS Frame"/>
@@ -751,8 +751,8 @@
     <Routine name="StartPractice"/>
     <LoopInitiator loopType="TrialHandler" name="practice">
       <Param name="Selected rows" updates="None" val="" valType="str"/>
-      <Param name="conditions" updates="None" val="[OrderedDict([('PRIME', 'cat'), ('TARGET', 'CAT'), ('CONDITION', 'PRACTICE'), ('LEXICALITY', 'WORD'), ('COR_ANS', 'f')]), OrderedDict([('PRIME', 'road'), ('TARGET', 'ROAD'), ('CONDITION', 'PRACTICE'), ('LEXICALITY', 'WORD'), ('COR_ANS', 'f')]), OrderedDict([('PRIME', 'apple'), ('TARGET', 'APPLE'), ('CONDITION', 'PRACTICE'), ('LEXICALITY', 'WORD'), ('COR_ANS', 'f')]), OrderedDict([('PRIME', 'ginger'), ('TARGET', 'BLOOM'), ('CONDITION', 'PRACTICE'), ('LEXICALITY', 'WORD'), ('COR_ANS', 'f')]), OrderedDict([('PRIME', 'limp'), ('TARGET', 'ROBE'), ('CONDITION', 'PRACTICE'), ('LEXICALITY', 'WORD'), ('COR_ANS', 'f')]), OrderedDict([('PRIME', 'finger'), ('TARGET', 'CANCEL'), ('CONDITION', 'PRACTICE'), ('LEXICALITY', 'WORD'), ('COR_ANS', 'f')]), OrderedDict([('PRIME', 'blicket'), ('TARGET', 'BLICKET'), ('CONDITION', 'PRACTICE'), ('LEXICALITY', 'PSEUDOWORD'), ('COR_ANS', 'j')]), OrderedDict([('PRIME', 'porf'), ('TARGET', 'PORF'), ('CONDITION', 'PRACTICE'), ('LEXICALITY', 'PSEUDOWORD'), ('COR_ANS', 'j')]), OrderedDict([('PRIME', 'lirod'), ('TARGET', 'LIROD'), ('CONDITION', 'PRACTICE'), ('LEXICALITY', 'PSEUDOWORD'), ('COR_ANS', 'j')]), OrderedDict([('PRIME', 'blamp'), ('TARGET', 'SERPLE'), ('CONDITION', 'PRACTICE'), ('LEXICALITY', 'PSEUDOWORD'), ('COR_ANS', 'j')]), OrderedDict([('PRIME', 'clorb'), ('TARGET', 'FLARP'), ('CONDITION', 'PRACTICE'), ('LEXICALITY', 'PSEUDOWORD'), ('COR_ANS', 'j')]), OrderedDict([('PRIME', 'rommet'), ('TARGET', 'TEANAT'), ('CONDITION', 'PRACTICE'), ('LEXICALITY', 'PSEUDOWORD'), ('COR_ANS', 'j')])]" valType="str"/>
-      <Param name="conditionsFile" updates="None" val="Practice.csv" valType="file"/>
+      <Param name="conditions" updates="None" val="[OrderedDict([('PRIME', 'cat'), ('TARGET', 'CAT'), ('CONDITION', 'PRACTICE'), ('LEXICALITY', 'WORD'), ('COR_ANS', 'f')])]" valType="str"/>
+      <Param name="conditionsFile" updates="None" val="Practice_DEBUG.csv" valType="file"/>
       <Param name="endPoints" updates="None" val="[0, 1]" valType="num"/>
       <Param name="isTrials" updates="None" val="True" valType="bool"/>
       <Param name="loopType" updates="None" val="random" valType="str"/>
