@@ -141,54 +141,60 @@ try:
 except NameError:
     trialClock = None  # Create the variable if it doesn't exist
 
+
 def getbutton_timed(buttons=None, waittime=1):
+
+
+    # For use in PsychoPy experiment
     # buttons is an array or None
     # if buttons is an array it contains the code number of the button we want
+    # waittime is timed according to PsychoPy's clock
     # Updated table 13-01-2025 tested
 
     # RIGHT BOX
 
-        # Red button:
-            # return response = 9   (this is the value returned by the getbutton or listenbutton function)
-            # buttons array set to = 1     (add this number to the buttons array in order to listen to it)
+    # Red button:
+    # return response = 9   (this is the value returned by the getbutton or listenbutton function)
+    # buttons array set to = 1     (add this number to the buttons array in order to listen to it)
 
-        # Green button:
-            # return response = 7
-            # listen to = 3
+    # Green button:
+    # return response = 7
+    # listen to = 3
 
-        # Blue button:
-            # return response = 6
-            # listen to = 4
+    # Blue button:
+    # return response = 6
+    # listen to = 4
 
-        # Yellow button:
-            # return response = 8
-            # listen to = 2
-
+    # Yellow button:
+    # return response = 8
+    # listen to = 2
 
     # Left Box
 
-        # Red button:
-            # return response = 4
-            # listen to = 6
+    # Red button:
+    # return response = 4
+    # listen to = 6
 
-        # Green button:
-            # return response = 2
-            # listen to = 8
+    # Green button:
+    # return response = 2
+    # listen to = 8
 
-        # Blue button:
-            # return response = 1
-            # listen to = 9
+    # Blue button:
+    # return response = 1
+    # listen to = 9
 
-        # Yellow button:
-            # return response = 3
-            # listen to = 7
-    currentT = trialClock.getTime()
+    # Yellow button:
+    # return response = 3
+    # listen to = 7
+    initTime = trialClock.getTime()
+    button_pressed = False
+
     if buttons == None:
 
         while True:
             DPxUpdateRegCache()
             value = DPxGetDinValue()
-            #print(decimal_to_binary(value))
+            # print(decimal_to_binary(value))
             value = decimal_to_binary(value)
             # The final 8 values should correspond to the button presses
 
@@ -205,23 +211,28 @@ def getbutton_timed(buttons=None, waittime=1):
                 # Find which button was pressed
                 resp = [i + 1 for i, state in enumerate(button_box) if state == 1]
 
-
-
                 # If only one button is pressed, return the result
                 if len(resp) == 1:
-                    return resp[0]
+                    button_pressed = True
+                    response = resp[0]
+        return response
     else:
 
         neg_buttons = [-x for x in buttons]
         print(neg_buttons)
+
         while True:
 
+            currentTime = trialClock.getTime()
+
+            if currentTime - initTime > waittime:
+                break
             DPxUpdateRegCache()
             value = DPxGetDinValue()
             # print(decimal_to_binary(value))
             value = decimal_to_binary(value)
             # The final 8 values should correspond to the button presses
-            #print(value)
+            # print(value)
             if any(value[x] == '1' for x in neg_buttons):
 
                 # Extract button box states
@@ -234,7 +245,18 @@ def getbutton_timed(buttons=None, waittime=1):
 
                 # If only one button is pressed, return the result
                 if len(resp) == 1:
-                    return resp[0]
+                    button_pressed = True
+                    response = resp[0]
+                    break
+
+        currentTime = trialClock.getTime()
+
+        if currentTime - initTime > waittime:
+
+            if button_pressed == True:
+                return None
+            else:
+                return response
 
 
 def listenbutton(keycode):
