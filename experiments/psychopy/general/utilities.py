@@ -136,10 +136,10 @@ def getbutton(buttons=None):
 
 
 try:
-    trialClock
+    core
 
 except NameError:
-    trialClock = None  # Create the variable if it doesn't exist
+    core = None  # Create the variable if it doesn't exist
 
 
 def getbutton_timed(buttons=None, waittime=1):
@@ -186,7 +186,9 @@ def getbutton_timed(buttons=None, waittime=1):
     # Yellow button:
     # return response = 3
     # listen to = 7
-    initTime = trialClock.getTime()
+
+    timer = core.Clock()
+    initTime = core.getTime()
     button_pressed = False
 
     if buttons == None:
@@ -223,7 +225,7 @@ def getbutton_timed(buttons=None, waittime=1):
 
         while True:
 
-            currentTime = trialClock.getTime()
+            currentTime = timer.getTime()
 
             if currentTime - initTime > waittime:
                 break
@@ -249,7 +251,7 @@ def getbutton_timed(buttons=None, waittime=1):
                     response = resp[0]
                     break
 
-        currentTime = trialClock.getTime()
+        currentTime = timer.getTime()
 
         if currentTime - initTime > waittime:
 
