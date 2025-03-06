@@ -189,6 +189,7 @@ def getbutton_timed(buttons=None, waittime=1):
 
     timer = core.Clock()
     initTime = core.getTime()
+    print('Init time', initTime)
     button_pressed = False
 
     if buttons == None:
@@ -226,9 +227,11 @@ def getbutton_timed(buttons=None, waittime=1):
         while True:
 
             currentTime = timer.getTime()
+            print('Difference Time', currentTime-initTime)
 
             if currentTime - initTime > waittime:
                 break
+
             DPxUpdateRegCache()
             value = DPxGetDinValue()
             # print(decimal_to_binary(value))
@@ -256,9 +259,9 @@ def getbutton_timed(buttons=None, waittime=1):
         if currentTime - initTime > waittime:
 
             if button_pressed == True:
-                return None
-            else:
                 return response
+            else:
+                return None
 
 
 def listenbutton(keycode):
