@@ -137,7 +137,10 @@ def getbutton(buttons=None):
 
 
 
-def getbutton_timed(buttons=None, waittime=1):
+
+
+
+def getbutton_timed(buttons=None, waittime=1, break_at_response = True):
 
 
     # For use in PsychoPy experiment
@@ -254,7 +257,9 @@ def getbutton_timed(buttons=None, waittime=1):
 
         currentTime = timer.getTime()
 
-        if currentTime - initTime > waittime:
+
+
+        if currentTime - initTime > waittime or break_at_response:
 
             if button_pressed == True:
                 return response

@@ -81,6 +81,23 @@
   </Settings>
   <Routines>
     <Routine name="three_field_masked_priming">
+      <CodeComponent name="trigger_target_ch231" plugin="None">
+        <Param val="" valType="extendedCode" updates="constant" name="Before Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Before JS Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Begin Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Begin JS Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Begin JS Routine"/>
+        <Param val="# Code prior to target is set to 231&amp;#10;&amp;#10;dp.DPxSetDoutValue(trigger_channels_dictionary[231], 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()&amp;#10;dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()" valType="extendedCode" updates="constant" name="Begin Routine"/>
+        <Param val="Py" valType="str" updates="None" name="Code Type"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Each Frame"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Each JS Frame"/>
+        <Param val="" valType="extendedCode" updates="constant" name="End Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="End JS Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="End JS Routine"/>
+        <Param val="" valType="extendedCode" updates="constant" name="End Routine"/>
+        <Param val="False" valType="bool" updates="None" name="disabled"/>
+        <Param val="trigger_target_ch231" valType="code" updates="None" name="name"/>
+      </CodeComponent>
       <RoutineSettingsComponent name="three_field_masked_priming" plugin="None">
         <Param val="none" valType="str" updates="None" name="backgroundFit"/>
         <Param val="" valType="str" updates="None" name="backgroundImg"/>
@@ -157,7 +174,7 @@
         <Param val="" valType="extendedCode" updates="constant" name="End Experiment"/>
         <Param val="" valType="extendedCode" updates="constant" name="End JS Experiment"/>
         <Param val="" valType="extendedCode" updates="constant" name="End JS Routine"/>
-        <Param val="&amp;#10;&amp;#10;if USE_VPIXX:&amp;#10;    &amp;#10;    response = getbutton_timed([1,3], 3) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX&amp;#10;    thisExp.addData('response', response)&amp;#10;    # get the proper clock to get the relative time&amp;#10;    #&amp;#10;    #thisExp.addData('reponse_time_relative_target', relative_trial_time)" valType="extendedCode" updates="constant" name="End Routine"/>
+        <Param val="&amp;#10;&amp;#10;if USE_VPIXX:&amp;#10;    &amp;#10;    response = getbutton_timed([1,3], 3) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX&amp;#10;    thisExp.addData('response', response)&amp;#10;    # get the proper clock to get the relative time&amp;#10;    #&amp;#10;    responseTime = trialClock.getTime()&amp;#10;    thisExp.addData('reponse_time_relative_target', responseTime)" valType="extendedCode" updates="constant" name="End Routine"/>
         <Param val="False" valType="bool" updates="None" name="disabled"/>
         <Param val="response_pixx_2" valType="code" updates="None" name="name"/>
       </CodeComponent>
