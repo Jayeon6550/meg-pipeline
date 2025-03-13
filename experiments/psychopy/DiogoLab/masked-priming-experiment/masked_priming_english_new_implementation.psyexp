@@ -70,7 +70,7 @@
     <Param val="1000" valType="num" updates="None" name="plPupilRemoteTimeoutMs"/>
     <Param val="False" valType="bool" updates="None" name="plPupillometryOnly"/>
     <Param val="psychopy_iohub_surface" valType="str" updates="None" name="plSurfaceName"/>
-    <Param val="0" valType="code" updates="None" name="runMode"/>
+    <Param val="1" valType="code" updates="None" name="runMode"/>
     <Param val="False" valType="bool" updates="None" name="rush"/>
     <Param val="time" valType="str" updates="None" name="sortColumns"/>
     <Param val="" valType="str" updates="None" name="tbLicenseFile"/>
@@ -157,7 +157,7 @@
         <Param val="" valType="extendedCode" updates="constant" name="End Experiment"/>
         <Param val="" valType="extendedCode" updates="constant" name="End JS Experiment"/>
         <Param val="" valType="extendedCode" updates="constant" name="End JS Routine"/>
-        <Param val="&amp;#10;&amp;#10;if USE_VPIXX:&amp;#10;    &amp;#10;    response = getbutton_timed([1,3], 3) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX&amp;#10;    thisExp.addData('response', response)" valType="extendedCode" updates="constant" name="End Routine"/>
+        <Param val="&amp;#10;&amp;#10;if USE_VPIXX:&amp;#10;    &amp;#10;    response = getbutton_timed([1,3], 3) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX&amp;#10;    thisExp.addData('response', response)&amp;#10;    # get the proper clock to get the relative time&amp;#10;    #&amp;#10;    #thisExp.addData('reponse_time_relative_target', relative_trial_time)" valType="extendedCode" updates="constant" name="End Routine"/>
         <Param val="False" valType="bool" updates="None" name="disabled"/>
         <Param val="response_pixx_2" valType="code" updates="None" name="name"/>
       </CodeComponent>

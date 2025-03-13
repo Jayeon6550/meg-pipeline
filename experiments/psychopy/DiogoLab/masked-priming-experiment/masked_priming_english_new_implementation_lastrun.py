@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 This experiment was created using PsychoPy3 Experiment Builder (v2024.2.4),
-    on March 06, 2025, at 10:41
+    on March 12, 2025, at 11:44
 If you publish work using this script the most relevant publication is:
 
     Peirce J, Gray JR, Simpson S, MacAskill M, Höchenberger R, Sogo H, Kastman E, Lindeløv JK. (2019) 
@@ -257,8 +257,8 @@ or run the experiment with `--pilot` as an argument. To change what pilot
 # work out from system args whether we are running in pilot mode
 PILOTING = core.setPilotModeFromArgs()
 # start off with values from experiment settings
-_fullScr = True
-_winSize = [1920, 1080]
+_fullScr = False
+_winSize = [1919, 1079]
 # if in pilot mode, apply overrides according to preferences
 if PILOTING:
     # force windowed mode
@@ -391,7 +391,7 @@ def setupWindow(expInfo=None, win=None):
     if win is None:
         # if not given a window to setup, make one
         win = visual.Window(
-            size=_winSize, fullscr=_fullScr, screen=0,
+            size=_winSize, fullscr=_fullScr, screen=1,
             winType='pyglet', allowGUI=True, allowStencil=False,
             monitor='laptopDiogo', color=[0,0,0], colorSpace='rgb',
             backgroundImage='', backgroundFit='none',
@@ -1228,6 +1228,9 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             
             response = getbutton_timed([1,3], 3) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX
             thisExp.addData('response', response)
+            # get the proper clock to get the relative time
+            #
+            #thisExp.addData('reponse_time_relative_target', relative_trial_time)
         # using non-slip timing so subtract the expected duration of this Routine (unless ended on request)
         if three_field_masked_priming.maxDurationReached:
             routineTimer.addTime(-three_field_masked_priming.maxDuration)
@@ -2069,6 +2072,9 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             
             response = getbutton_timed([1,3], 3) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX
             thisExp.addData('response', response)
+            # get the proper clock to get the relative time
+            #
+            #thisExp.addData('reponse_time_relative_target', relative_trial_time)
         # using non-slip timing so subtract the expected duration of this Routine (unless ended on request)
         if three_field_masked_priming.maxDurationReached:
             routineTimer.addTime(-three_field_masked_priming.maxDuration)
