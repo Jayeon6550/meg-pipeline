@@ -8,3 +8,8 @@ They are shuffled randomly first.
 
 A mask "#######" appears for some duration then the prime word appear, then the target word appears, then we listen for a button from the user.
 
+When running an actual experiment ensure that:
+
+- in Initialise_vpixx code component, the RESPONSE_BOX_WAIT_TIME (in seconds) is set to 3 seconds
+- make sure all routines are "Enabled"
+- Make sure that the default list is not the debug one

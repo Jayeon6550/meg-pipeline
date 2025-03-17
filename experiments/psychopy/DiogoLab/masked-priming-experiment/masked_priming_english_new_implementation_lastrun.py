@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 This experiment was created using PsychoPy3 Experiment Builder (v2024.2.4),
-    on March 12, 2025, at 11:44
+    on March 17, 2025, at 10:30
 If you publish work using this script the most relevant publication is:
 
     Peirce J, Gray JR, Simpson S, MacAskill M, Höchenberger R, Sogo H, Kastman E, Lindeløv JK. (2019) 
@@ -47,8 +47,8 @@ if USE_VPIXX:
     from pypixxlib import _libdpx as dp
 
     black = [0, 0, 0]
-
-
+    RESPONSE_BOX_WAIT_TIME = 0.5
+    
     def RGB2Trigger(color):
         # helper function determines expected trigger from a given RGB 255 colour value
         # operates by converting individual colours into binary strings and stitching them together
@@ -242,7 +242,7 @@ expName = 'masked_priming_english_new_implementation'  # from the Builder filena
 # information about this experiment
 expInfo = {
     'participant': f"{randint(0, 999999):06.0f}",
-    'list': '01a',
+    'list': '01a_Debug',
     'date|hid': data.getDateStr(),
     'expName|hid': expName,
     'psychopyVersion|hid': psychopyVersion,
@@ -385,15 +385,12 @@ def setupWindow(expInfo=None, win=None):
     psychopy.visual.Window
         Window in which to run this experiment.
     """
-    if PILOTING:
-        logging.debug('Fullscreen settings ignored as running in pilot mode.')
-    
     if win is None:
         # if not given a window to setup, make one
         win = visual.Window(
             size=_winSize, fullscr=_fullScr, screen=1,
             winType='pyglet', allowGUI=True, allowStencil=False,
-            monitor='laptopDiogo', color=[0,0,0], colorSpace='rgb',
+            monitor='stimulusComputer', color=[0,0,0], colorSpace='rgb',
             backgroundImage='', backgroundFit='none',
             blendMode='avg', useFBO=True,
             units='height',
@@ -610,7 +607,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         pos=(0, 0), draggable=False, height=0.05, wrapWidth=None, ori=0.0, 
         color='white', colorSpace='rgb', opacity=None, 
         languageStyle='LTR',
-        depth=0.0);
+        depth=-1.0);
     
     # --- Initialize components for Routine "StartExp" ---
     start_experiment = visual.TextStim(win=win, name='start_experiment',
@@ -666,7 +663,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         pos=(0, 0), draggable=False, height=0.05, wrapWidth=None, ori=0.0, 
         color='white', colorSpace='rgb', opacity=None, 
         languageStyle='LTR',
-        depth=0.0);
+        depth=-1.0);
     
     # --- Initialize components for Routine "EndExp" ---
     end_exp = visual.TextStim(win=win, name='end_exp',
@@ -1115,6 +1112,14 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         three_field_masked_priming.status = NOT_STARTED
         continueRoutine = True
         # update component parameters for each repeat
+        # Run 'Begin Routine' code from trigger_target_ch231
+        # Code prior to target is set to 231
+        
+        dp.DPxSetDoutValue(trigger_channels_dictionary[231], 0xFFFFFF)
+        dp.DPxUpdateRegCache()
+        dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)
+        dp.DPxUpdateRegCache()
+        print('Time at beginning of target routine', t)
         target.setText(TARGET)
         # store start times for three_field_masked_priming
         three_field_masked_priming.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
@@ -1226,11 +1231,13 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         
         if USE_VPIXX:
             
-            response = getbutton_timed([1,3], 3) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX
+            response = getbutton_timed([1,3], RESPONSE_BOX_WAIT_TIME) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX
             thisExp.addData('response', response)
             # get the proper clock to get the relative time
             #
-            #thisExp.addData('reponse_time_relative_target', relative_trial_time)
+            #responseTime = trialClock.getTime()
+            #thisExp.addData('reponse_time_relative_target', responseTime)
+            print('Time at end of target routine', t)
         # using non-slip timing so subtract the expected duration of this Routine (unless ended on request)
         if three_field_masked_priming.maxDurationReached:
             routineTimer.addTime(-three_field_masked_priming.maxDuration)
@@ -1959,6 +1966,14 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         three_field_masked_priming.status = NOT_STARTED
         continueRoutine = True
         # update component parameters for each repeat
+        # Run 'Begin Routine' code from trigger_target_ch231
+        # Code prior to target is set to 231
+        
+        dp.DPxSetDoutValue(trigger_channels_dictionary[231], 0xFFFFFF)
+        dp.DPxUpdateRegCache()
+        dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)
+        dp.DPxUpdateRegCache()
+        print('Time at beginning of target routine', t)
         target.setText(TARGET)
         # store start times for three_field_masked_priming
         three_field_masked_priming.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
@@ -2070,11 +2085,13 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         
         if USE_VPIXX:
             
-            response = getbutton_timed([1,3], 3) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX
+            response = getbutton_timed([1,3], RESPONSE_BOX_WAIT_TIME) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX
             thisExp.addData('response', response)
             # get the proper clock to get the relative time
             #
-            #thisExp.addData('reponse_time_relative_target', relative_trial_time)
+            #responseTime = trialClock.getTime()
+            #thisExp.addData('reponse_time_relative_target', responseTime)
+            print('Time at end of target routine', t)
         # using non-slip timing so subtract the expected duration of this Routine (unless ended on request)
         if three_field_masked_priming.maxDurationReached:
             routineTimer.addTime(-three_field_masked_priming.maxDuration)
