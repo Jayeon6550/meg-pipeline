@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 This experiment was created using PsychoPy3 Experiment Builder (v2024.2.4),
-    on March 17, 2025, at 11:34
+    on March 17, 2025, at 13:59
 If you publish work using this script the most relevant publication is:
 
     Peirce J, Gray JR, Simpson S, MacAskill M, Höchenberger R, Sogo H, Kastman E, Lindeløv JK. (2019) 
@@ -37,197 +37,29 @@ import sys  # to get file system encoding
 from psychopy.hardware import keyboard
 
 # Run 'Before Experiment' code from Initialise_Vpixx
-from pypixxlib._libdpx import DPxOpen, DPxClose, DPxWriteRegCache, DPxUpdateRegCache, DPxGetTime, DPxStopDinLog, DPxGetDinValue
-from utilities import getbutton_timed
-
 USE_VPIXX = True
+TRIGGER_TEST_NO_RESPONSE_BOX = True
+SIMULATED_RESPONSE_TIME = 0.5
 
 if USE_VPIXX:
+
+    from pypixxlib._libdpx import DPxOpen, DPxClose, DPxWriteRegCache, DPxUpdateRegCache, DPxGetTime, DPxStopDinLog, DPxGetDinValue
+    from utilities import *
+
+
     print('Establishing connection with Vpixx')
     from pypixxlib import _libdpx as dp
 
-    black = [0, 0, 0]
-    RESPONSE_BOX_WAIT_TIME = 0.5
+
+    RESPONSE_BOX_WAIT_TIME = 4
     
-    def RGB2Trigger(color):
-        # helper function determines expected trigger from a given RGB 255 colour value
-        # operates by converting individual colours into binary strings and stitching them together
-        # and interpreting the result as an integer
-
-        # return triggerVal
-        return int((color[2] << 16) + (color[1] << 8) + color[0])  # dhk
-
-
     dp.DPxOpen()
     dp.DPxDisableDoutPixelMode()
     dp.DPxWriteRegCache()
     dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)
     dp.DPxUpdateRegCache()
 
-    trigger_channels_dictionary = {
-        224: 4,
-        225: 16,
-        226: 64,
-        227: 256,
-        228: 1024,
-        229: 4096,
-        230: 16384,
-        231: 65536
-    }
 
-
-    def decimal_to_binary(decimal_number):
-        """
-        Converts a decimal number to its binary representation.
-
-        Parameters:
-            decimal_number (int): The decimal number to convert.
-
-        Returns:
-            str: A string representing the binary equivalent of the decimal number.
-        """
-        if decimal_number < 0:
-            raise ValueError("The number should be non-negative.")
-        return bin(decimal_number)[2:]
-
-
-
-
-
-
-    def getbutton(buttons=[1, 3]):
-        # buttons is an array or None
-        # if buttons is an array it contains the code number of the button we want
-        # Updated table 13-01-2025 tested
-
-        # RIGHT BOX
-
-        # Red button:
-        # return response = 9   (this is the value returned by the getbutton or listenbutton function)
-        # buttons array set to = 1     (add this number to the buttons array in order to listen to it)
-
-        # Green button:
-        # return response = 7
-        # listen to = 3
-
-        # Blue button:
-        # return response = 6
-        # listen to = 4
-
-        # Yellow button:
-        # return response = 8
-        # listen to = 2
-
-        # Left Box
-
-        # Red button:
-        # return response = 4
-        # listen to = 6
-
-        # Green button:
-        # return response = 2
-        # listen to = 8
-
-        # Blue button:
-        # return response = 1
-        # listen to = 9
-
-        # Yellow button:
-        # return response = 3
-        # listen to = 7
-
-        if buttons == None:
-
-            while True:
-                DPxUpdateRegCache()
-                value = DPxGetDinValue()
-                # print(decimal_to_binary(value))
-                value = decimal_to_binary(value)
-                # The final 8 values should correspond to the button presses
-
-                # Check if any relevant button is pressed
-                if (value[-1] == '1' or value[-2] == '1' or value[-3] == '1' or
-                        value[-4] == '1' or value[-6] == '1' or value[-7] == '1' or
-                        value[-8] == '1' or value[-9] == '1'):
-
-                    # Extract button box states
-                    button_box = [
-                        int(value[-9 + i_but]) for i_but in range(9)
-                    ]
-
-                    # Find which button was pressed
-                    resp = [i + 1 for i, state in enumerate(button_box) if state == 1]
-
-                    # If only one button is pressed, return the result
-                    if len(resp) == 1:
-                        return resp[0]
-        else:
-
-            neg_buttons = [-x for x in buttons]
-            print(neg_buttons)
-            while True:
-
-                DPxUpdateRegCache()
-                value = DPxGetDinValue()
-                # print(decimal_to_binary(value))
-                value = decimal_to_binary(value)
-                # The final 8 values should correspond to the button presses
-                # print(value)
-                if any(value[x] == '1' for x in neg_buttons):
-
-                    # Extract button box states
-                    button_box = [
-                        int(value[-9 + i_but]) for i_but in range(9)
-                    ]
-
-                    # Find which button was pressed
-                    resp = [i + 1 for i, state in enumerate(button_box) if state == 1]
-
-                    # If only one button is pressed, return the result
-                    if len(resp) == 1:
-                        return resp[0]
-
-
-    def listenbutton(keycode):
-
-        # Updated table 21-11-2024 tested
-        # RIGHT BOX
-        # 9  RED
-        # 7  GREEN
-        # 6 BLUE
-        # 8 Yellow
-
-        # Left Box
-        # 4 RED
-        # 2 Green
-        # 1 Blue
-        # 3 Yellow
-
-        # Keycode is one of the above numbers that correspond to the button we want to listen to
-
-        while True:
-            DPxUpdateRegCache()
-            value = DPxGetDinValue()
-            # print(decimal_to_binary(value))
-            value = decimal_to_binary(value)
-            # The final 8 values should correspond to the button presses
-
-            # Check if any relevant button is pressed
-            if (value[-1] == '1' or value[-2] == '1' or value[-3] == '1' or
-                    value[-4] == '1' or value[-6] == '1' or value[-7] == '1' or
-                    value[-8] == '1' or value[-9] == '1'):
-
-                # Extract button box states
-                button_box = [
-                    int(value[-9 + i_but]) for i_but in range(9)
-                ]
-
-                # Find which button was pressed
-                resp = [i + 1 for i, state in enumerate(button_box) if state == 1]
-
-                # If only one button is pressed, return the result
-                if len(resp) == 1 and resp[0] == keycode:
-                    return resp[0]
 else:
     print('Vpixx is set to OFF')
 
@@ -447,17 +279,17 @@ def setupDevices(expInfo, thisExp, win):
         deviceManager.addDevice(
             deviceClass='keyboard', deviceName='defaultKeyboard', backend='ptb'
         )
+    if deviceManager.getDevice('key_resp') is None:
+        # initialise key_resp
+        key_resp = deviceManager.addDevice(
+            deviceClass='keyboard',
+            deviceName='key_resp',
+        )
     if deviceManager.getDevice('start_exp') is None:
         # initialise start_exp
         start_exp = deviceManager.addDevice(
             deviceClass='keyboard',
             deviceName='start_exp',
-        )
-    if deviceManager.getDevice('get_practice') is None:
-        # initialise get_practice
-        get_practice = deviceManager.addDevice(
-            deviceClass='keyboard',
-            deviceName='get_practice',
         )
     if deviceManager.getDevice('get_exp') is None:
         # initialise get_exp
@@ -580,9 +412,19 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     
     # --- Initialize components for Routine "Initialise_Vpixx" ---
     
+    # --- Initialize components for Routine "MEG_Recording_Preparation" ---
+    preparation_text = visual.TextStim(win=win, name='preparation_text',
+        text='Please hold while the MEG recording is being setup',
+        font='Arial',
+        pos=(0, 0), draggable=False, height=0.05, wrapWidth=None, ori=0.0, 
+        color='white', colorSpace='rgb', opacity=None, 
+        languageStyle='LTR',
+        depth=0.0);
+    key_resp = keyboard.Keyboard(deviceName='key_resp')
+    
     # --- Initialize components for Routine "Instructions" ---
     instructions = visual.TextStim(win=win, name='instructions',
-        text='In this experiment, you will be reading strings of letters on the screen.\n\nSometimes they will spell a word in English, like FOREST. \n\nSometimes they will not, like BLICKET.\n\nYour task is to judge, for each string, whether it spells a word in English.\n\nIf you think the string spells a word, press F.\n\nIf you think it does not spell a word, press J.\n',
+        text='In this experiment, you will be reading strings of letters on the screen.\n\nSometimes they will spell a word in English, like FOREST. \n\nSometimes they will not, like BLICKET.\n\nYour task is to judge, for each string, whether it spells a word in English.\n\nIf you think the string spells a word, press the Red button.\n\nIf you think it does not spell a word, press the Green button.\n',
         font='Arial',
         pos=(0, 0), draggable=False, height=0.05, wrapWidth=None, ori=0.0, 
         color='white', colorSpace='rgb', opacity=None, 
@@ -592,13 +434,12 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     
     # --- Initialize components for Routine "StartPractice" ---
     start_practice = visual.TextStim(win=win, name='start_practice',
-        text='You are now ready to start the practice.\n\nRemember, your task is to judge whether each string you read spells a word of English.\n\nPress F, if you think it is a word.\n\nPress J, if you think it is not a word.\n\nLet the experimenter know when you are ready to start the practice.',
+        text='You are now ready to start the practice.\n\nRemember, your task is to judge whether each string you read spells a word of English.\n\nPress the Red button, if you think it is a word.\n\nPress the Green button, if you think it is not a word.\n\nPress any key to start the practice.',
         font='Arial',
         pos=(0, 0), draggable=False, height=0.05, wrapWidth=None, ori=0.0, 
         color='white', colorSpace='rgb', opacity=None, 
         languageStyle='LTR',
         depth=0.0);
-    get_practice = keyboard.Keyboard(deviceName='get_practice')
     
     # --- Initialize components for Routine "target_2" ---
     target = visual.TextStim(win=win, name='target',
@@ -618,6 +459,15 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         languageStyle='LTR',
         depth=0.0);
     get_exp = keyboard.Keyboard(deviceName='get_exp')
+    
+    # --- Initialize components for Routine "ParticipantStartExp" ---
+    text = visual.TextStim(win=win, name='text',
+        text='Press any key to start the experiment.',
+        font='Arial',
+        pos=(0, 0), draggable=False, height=0.05, wrapWidth=None, ori=0.0, 
+        color='white', colorSpace='rgb', opacity=None, 
+        languageStyle='LTR',
+        depth=0.0);
     
     # --- Initialize components for Routine "is_break" ---
     take_break = visual.TextStim(win=win, name='take_break',
@@ -785,6 +635,147 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     # the Routine "Initialise_Vpixx" was not non-slip safe, so reset the non-slip timer
     routineTimer.reset()
     
+    # --- Prepare to start Routine "MEG_Recording_Preparation" ---
+    # create an object to store info about Routine MEG_Recording_Preparation
+    MEG_Recording_Preparation = data.Routine(
+        name='MEG_Recording_Preparation',
+        components=[preparation_text, key_resp],
+    )
+    MEG_Recording_Preparation.status = NOT_STARTED
+    continueRoutine = True
+    # update component parameters for each repeat
+    # create starting attributes for key_resp
+    key_resp.keys = []
+    key_resp.rt = []
+    _key_resp_allKeys = []
+    # store start times for MEG_Recording_Preparation
+    MEG_Recording_Preparation.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
+    MEG_Recording_Preparation.tStart = globalClock.getTime(format='float')
+    MEG_Recording_Preparation.status = STARTED
+    thisExp.addData('MEG_Recording_Preparation.started', MEG_Recording_Preparation.tStart)
+    MEG_Recording_Preparation.maxDuration = None
+    # keep track of which components have finished
+    MEG_Recording_PreparationComponents = MEG_Recording_Preparation.components
+    for thisComponent in MEG_Recording_Preparation.components:
+        thisComponent.tStart = None
+        thisComponent.tStop = None
+        thisComponent.tStartRefresh = None
+        thisComponent.tStopRefresh = None
+        if hasattr(thisComponent, 'status'):
+            thisComponent.status = NOT_STARTED
+    # reset timers
+    t = 0
+    _timeToFirstFrame = win.getFutureFlipTime(clock="now")
+    frameN = -1
+    
+    # --- Run Routine "MEG_Recording_Preparation" ---
+    MEG_Recording_Preparation.forceEnded = routineForceEnded = not continueRoutine
+    while continueRoutine:
+        # get current time
+        t = routineTimer.getTime()
+        tThisFlip = win.getFutureFlipTime(clock=routineTimer)
+        tThisFlipGlobal = win.getFutureFlipTime(clock=None)
+        frameN = frameN + 1  # number of completed frames (so 0 is the first frame)
+        # update/draw components on each frame
+        
+        # *preparation_text* updates
+        
+        # if preparation_text is starting this frame...
+        if preparation_text.status == NOT_STARTED and tThisFlip >= 0.0-frameTolerance:
+            # keep track of start time/frame for later
+            preparation_text.frameNStart = frameN  # exact frame index
+            preparation_text.tStart = t  # local t and not account for scr refresh
+            preparation_text.tStartRefresh = tThisFlipGlobal  # on global time
+            win.timeOnFlip(preparation_text, 'tStartRefresh')  # time at next scr refresh
+            # add timestamp to datafile
+            thisExp.timestampOnFlip(win, 'preparation_text.started')
+            # update status
+            preparation_text.status = STARTED
+            preparation_text.setAutoDraw(True)
+        
+        # if preparation_text is active this frame...
+        if preparation_text.status == STARTED:
+            # update params
+            pass
+        
+        # *key_resp* updates
+        waitOnFlip = False
+        
+        # if key_resp is starting this frame...
+        if key_resp.status == NOT_STARTED and tThisFlip >= 0.0-frameTolerance:
+            # keep track of start time/frame for later
+            key_resp.frameNStart = frameN  # exact frame index
+            key_resp.tStart = t  # local t and not account for scr refresh
+            key_resp.tStartRefresh = tThisFlipGlobal  # on global time
+            win.timeOnFlip(key_resp, 'tStartRefresh')  # time at next scr refresh
+            # add timestamp to datafile
+            thisExp.timestampOnFlip(win, 'key_resp.started')
+            # update status
+            key_resp.status = STARTED
+            # keyboard checking is just starting
+            waitOnFlip = True
+            win.callOnFlip(key_resp.clock.reset)  # t=0 on next screen flip
+            win.callOnFlip(key_resp.clearEvents, eventType='keyboard')  # clear events on next screen flip
+        if key_resp.status == STARTED and not waitOnFlip:
+            theseKeys = key_resp.getKeys(keyList=['space'], ignoreKeys=["escape"], waitRelease=False)
+            _key_resp_allKeys.extend(theseKeys)
+            if len(_key_resp_allKeys):
+                key_resp.keys = _key_resp_allKeys[-1].name  # just the last key pressed
+                key_resp.rt = _key_resp_allKeys[-1].rt
+                key_resp.duration = _key_resp_allKeys[-1].duration
+                # a response ends the routine
+                continueRoutine = False
+        
+        # check for quit (typically the Esc key)
+        if defaultKeyboard.getKeys(keyList=["escape"]):
+            thisExp.status = FINISHED
+        if thisExp.status == FINISHED or endExpNow:
+            endExperiment(thisExp, win=win)
+            return
+        # pause experiment here if requested
+        if thisExp.status == PAUSED:
+            pauseExperiment(
+                thisExp=thisExp, 
+                win=win, 
+                timers=[routineTimer], 
+                playbackComponents=[]
+            )
+            # skip the frame we paused on
+            continue
+        
+        # check if all components have finished
+        if not continueRoutine:  # a component has requested a forced-end of Routine
+            MEG_Recording_Preparation.forceEnded = routineForceEnded = True
+            break
+        continueRoutine = False  # will revert to True if at least one component still running
+        for thisComponent in MEG_Recording_Preparation.components:
+            if hasattr(thisComponent, "status") and thisComponent.status != FINISHED:
+                continueRoutine = True
+                break  # at least one component has not yet finished
+        
+        # refresh the screen
+        if continueRoutine:  # don't flip if this routine is over or we'll get a blank screen
+            win.flip()
+    
+    # --- Ending Routine "MEG_Recording_Preparation" ---
+    for thisComponent in MEG_Recording_Preparation.components:
+        if hasattr(thisComponent, "setAutoDraw"):
+            thisComponent.setAutoDraw(False)
+    # store stop times for MEG_Recording_Preparation
+    MEG_Recording_Preparation.tStop = globalClock.getTime(format='float')
+    MEG_Recording_Preparation.tStopRefresh = tThisFlipGlobal
+    thisExp.addData('MEG_Recording_Preparation.stopped', MEG_Recording_Preparation.tStop)
+    # check responses
+    if key_resp.keys in ['', [], None]:  # No response was made
+        key_resp.keys = None
+    thisExp.addData('key_resp.keys',key_resp.keys)
+    if key_resp.keys != None:  # we had a response
+        thisExp.addData('key_resp.rt', key_resp.rt)
+        thisExp.addData('key_resp.duration', key_resp.duration)
+    thisExp.nextEntry()
+    # the Routine "MEG_Recording_Preparation" was not non-slip safe, so reset the non-slip timer
+    routineTimer.reset()
+    
     # --- Prepare to start Routine "Instructions" ---
     # create an object to store info about Routine Instructions
     Instructions = data.Routine(
@@ -935,15 +926,11 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     # create an object to store info about Routine StartPractice
     StartPractice = data.Routine(
         name='StartPractice',
-        components=[start_practice, get_practice],
+        components=[start_practice],
     )
     StartPractice.status = NOT_STARTED
     continueRoutine = True
     # update component parameters for each repeat
-    # create starting attributes for get_practice
-    get_practice.keys = []
-    get_practice.rt = []
-    _get_practice_allKeys = []
     # store start times for StartPractice
     StartPractice.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
     StartPractice.tStart = globalClock.getTime(format='float')
@@ -993,33 +980,18 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         if start_practice.status == STARTED:
             # update params
             pass
-        
-        # *get_practice* updates
-        waitOnFlip = False
-        
-        # if get_practice is starting this frame...
-        if get_practice.status == NOT_STARTED and tThisFlip >= 0.0-frameTolerance:
-            # keep track of start time/frame for later
-            get_practice.frameNStart = frameN  # exact frame index
-            get_practice.tStart = t  # local t and not account for scr refresh
-            get_practice.tStartRefresh = tThisFlipGlobal  # on global time
-            win.timeOnFlip(get_practice, 'tStartRefresh')  # time at next scr refresh
-            # add timestamp to datafile
-            thisExp.timestampOnFlip(win, 'get_practice.started')
-            # update status
-            get_practice.status = STARTED
-            # keyboard checking is just starting
-            waitOnFlip = True
-            win.callOnFlip(get_practice.clock.reset)  # t=0 on next screen flip
-            win.callOnFlip(get_practice.clearEvents, eventType='keyboard')  # clear events on next screen flip
-        if get_practice.status == STARTED and not waitOnFlip:
-            theseKeys = get_practice.getKeys(keyList=['space'], ignoreKeys=["escape"], waitRelease=False)
-            _get_practice_allKeys.extend(theseKeys)
-            if len(_get_practice_allKeys):
-                get_practice.keys = _get_practice_allKeys[-1].name  # just the last key pressed
-                get_practice.rt = _get_practice_allKeys[-1].rt
-                get_practice.duration = _get_practice_allKeys[-1].duration
-                # a response ends the routine
+        # Run 'Each Frame' code from reponsepixx_start_practice
+        if USE_VPIXX:
+            
+            if TRIGGER_TEST_NO_RESPONSE_BOX:
+                core.wait(SIMULATED_RESPONSE_TIME)
+                response = 7
+            else:
+                response = getbutton_frame()
+                print('Instruction response', response)
+            
+            if response != None:
+                core.wait(1.0)
                 continueRoutine = False
         
         # check for quit (typically the Esc key)
@@ -1061,13 +1033,6 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     StartPractice.tStop = globalClock.getTime(format='float')
     StartPractice.tStopRefresh = tThisFlipGlobal
     thisExp.addData('StartPractice.stopped', StartPractice.tStop)
-    # check responses
-    if get_practice.keys in ['', [], None]:  # No response was made
-        get_practice.keys = None
-    thisExp.addData('get_practice.keys',get_practice.keys)
-    if get_practice.keys != None:  # we had a response
-        thisExp.addData('get_practice.rt', get_practice.rt)
-        thisExp.addData('get_practice.duration', get_practice.duration)
     thisExp.nextEntry()
     # the Routine "StartPractice" was not non-slip safe, so reset the non-slip timer
     routineTimer.reset()
@@ -1235,14 +1200,19 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         
         if USE_VPIXX:
             
-            response = getbutton_timed([1,3], RESPONSE_BOX_WAIT_TIME) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX
+            if TRIGGER_TEST_NO_RESPONSE_BOX:
+                core.wait(SIMULATED_RESPONSE_TIME)
+                response = 7
+            else:
+                response = getbutton_timed([1,3], RESPONSE_BOX_WAIT_TIME) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX
+            
             thisExp.addData('response', response)
             # get the proper clock to get the relative time
             #
             #responseTime = trialClock.getTime()
             #thisExp.addData('reponse_time_relative_target', responseTime)
-            currentTime = response_clock.getTime()
-            print('Response Time at end of target routine', currentTime)
+            #currentTime = response_clock.getTime()
+            #print('Response Time at end of target routine', currentTime)
         # using non-slip timing so subtract the expected duration of this Routine (unless ended on request)
         if target_2.maxDurationReached:
             routineTimer.addTime(-target_2.maxDuration)
@@ -1409,6 +1379,121 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         thisExp.addData('get_exp.duration', get_exp.duration)
     thisExp.nextEntry()
     # the Routine "StartExp" was not non-slip safe, so reset the non-slip timer
+    routineTimer.reset()
+    
+    # --- Prepare to start Routine "ParticipantStartExp" ---
+    # create an object to store info about Routine ParticipantStartExp
+    ParticipantStartExp = data.Routine(
+        name='ParticipantStartExp',
+        components=[text],
+    )
+    ParticipantStartExp.status = NOT_STARTED
+    continueRoutine = True
+    # update component parameters for each repeat
+    # store start times for ParticipantStartExp
+    ParticipantStartExp.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
+    ParticipantStartExp.tStart = globalClock.getTime(format='float')
+    ParticipantStartExp.status = STARTED
+    thisExp.addData('ParticipantStartExp.started', ParticipantStartExp.tStart)
+    ParticipantStartExp.maxDuration = None
+    # keep track of which components have finished
+    ParticipantStartExpComponents = ParticipantStartExp.components
+    for thisComponent in ParticipantStartExp.components:
+        thisComponent.tStart = None
+        thisComponent.tStop = None
+        thisComponent.tStartRefresh = None
+        thisComponent.tStopRefresh = None
+        if hasattr(thisComponent, 'status'):
+            thisComponent.status = NOT_STARTED
+    # reset timers
+    t = 0
+    _timeToFirstFrame = win.getFutureFlipTime(clock="now")
+    frameN = -1
+    
+    # --- Run Routine "ParticipantStartExp" ---
+    ParticipantStartExp.forceEnded = routineForceEnded = not continueRoutine
+    while continueRoutine:
+        # get current time
+        t = routineTimer.getTime()
+        tThisFlip = win.getFutureFlipTime(clock=routineTimer)
+        tThisFlipGlobal = win.getFutureFlipTime(clock=None)
+        frameN = frameN + 1  # number of completed frames (so 0 is the first frame)
+        # update/draw components on each frame
+        
+        # *text* updates
+        
+        # if text is starting this frame...
+        if text.status == NOT_STARTED and tThisFlip >= 0.0-frameTolerance:
+            # keep track of start time/frame for later
+            text.frameNStart = frameN  # exact frame index
+            text.tStart = t  # local t and not account for scr refresh
+            text.tStartRefresh = tThisFlipGlobal  # on global time
+            win.timeOnFlip(text, 'tStartRefresh')  # time at next scr refresh
+            # add timestamp to datafile
+            thisExp.timestampOnFlip(win, 'text.started')
+            # update status
+            text.status = STARTED
+            text.setAutoDraw(True)
+        
+        # if text is active this frame...
+        if text.status == STARTED:
+            # update params
+            pass
+        # Run 'Each Frame' code from responsepixx_participant_start
+        if USE_VPIXX:
+        
+            if TRIGGER_TEST_NO_RESPONSE_BOX:
+                core.wait(SIMULATED_RESPONSE_TIME)
+                response = 7
+            else:
+                response = getbutton_frame()
+                print('Start response', response)
+            
+            if response != None:
+                core.wait(1.0)
+                continueRoutine = False
+        
+        # check for quit (typically the Esc key)
+        if defaultKeyboard.getKeys(keyList=["escape"]):
+            thisExp.status = FINISHED
+        if thisExp.status == FINISHED or endExpNow:
+            endExperiment(thisExp, win=win)
+            return
+        # pause experiment here if requested
+        if thisExp.status == PAUSED:
+            pauseExperiment(
+                thisExp=thisExp, 
+                win=win, 
+                timers=[routineTimer], 
+                playbackComponents=[]
+            )
+            # skip the frame we paused on
+            continue
+        
+        # check if all components have finished
+        if not continueRoutine:  # a component has requested a forced-end of Routine
+            ParticipantStartExp.forceEnded = routineForceEnded = True
+            break
+        continueRoutine = False  # will revert to True if at least one component still running
+        for thisComponent in ParticipantStartExp.components:
+            if hasattr(thisComponent, "status") and thisComponent.status != FINISHED:
+                continueRoutine = True
+                break  # at least one component has not yet finished
+        
+        # refresh the screen
+        if continueRoutine:  # don't flip if this routine is over or we'll get a blank screen
+            win.flip()
+    
+    # --- Ending Routine "ParticipantStartExp" ---
+    for thisComponent in ParticipantStartExp.components:
+        if hasattr(thisComponent, "setAutoDraw"):
+            thisComponent.setAutoDraw(False)
+    # store stop times for ParticipantStartExp
+    ParticipantStartExp.tStop = globalClock.getTime(format='float')
+    ParticipantStartExp.tStopRefresh = tThisFlipGlobal
+    thisExp.addData('ParticipantStartExp.stopped', ParticipantStartExp.tStop)
+    thisExp.nextEntry()
+    # the Routine "ParticipantStartExp" was not non-slip safe, so reset the non-slip timer
     routineTimer.reset()
     
     # set up handler to look after randomisation of conditions etc
@@ -2100,14 +2185,19 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         
         if USE_VPIXX:
             
-            response = getbutton_timed([1,3], RESPONSE_BOX_WAIT_TIME) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX
+            if TRIGGER_TEST_NO_RESPONSE_BOX:
+                core.wait(SIMULATED_RESPONSE_TIME)
+                response = 7
+            else:
+                response = getbutton_timed([1,3], RESPONSE_BOX_WAIT_TIME) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX
+            
             thisExp.addData('response', response)
             # get the proper clock to get the relative time
             #
             #responseTime = trialClock.getTime()
             #thisExp.addData('reponse_time_relative_target', responseTime)
-            currentTime = response_clock.getTime()
-            print('Response Time at end of target routine', currentTime)
+            #currentTime = response_clock.getTime()
+            #print('Response Time at end of target routine', currentTime)
         # using non-slip timing so subtract the expected duration of this Routine (unless ended on request)
         if target_2.maxDurationReached:
             routineTimer.addTime(-target_2.maxDuration)

@@ -12,6 +12,55 @@ trigger_channels_dictionary = {
     231: 65536
 }
 
+
+button_info = {
+    'Left Box': {
+        'Red': {
+            'Button States': '111111111111111000000001',
+            'Response Number': 4,
+            'Offset button': 5
+        },
+        'Yellow': {
+            'Button States': '111111111111111000000010',
+            'Response Number': 3,
+            'Offset button': 6
+        },
+        'Green': {
+            'Button States': '111111111111111000000100',
+            'Response Number': 2,
+            'Offset button': 7
+        },
+        'Blue': {
+            'Button States': '111111111111111000001000',
+            'Response Number': 1,
+            'Offset button': 8
+        }
+    },
+    'Right Box': {
+        'Red': {
+            'Button States': '111111111111111000010000',
+            'Response Number': 9,
+            'Offset button': 0
+        },
+        'Yellow': {
+            'Button States': '111111111111111000100000',
+            'Response Number': 8,
+            'Offset button': 1
+        },
+        'Green': {
+            'Button States': '111111111111111001000000',
+            'Response Number': 7,
+            'Offset button': 2
+        },
+        'Blue': {
+            'Button States': '111111111111111010000000',
+            'Response Number': 6,
+            'Offset button': 3
+        }
+    }
+}
+
+
 black = [0, 0, 0]
 
 def RGB2Trigger(color):
