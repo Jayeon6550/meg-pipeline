@@ -70,7 +70,7 @@
     <Param val="1000" valType="num" updates="None" name="plPupilRemoteTimeoutMs"/>
     <Param val="False" valType="bool" updates="None" name="plPupillometryOnly"/>
     <Param val="psychopy_iohub_surface" valType="str" updates="None" name="plSurfaceName"/>
-    <Param val="0" valType="code" updates="None" name="runMode"/>
+    <Param val="1" valType="code" updates="None" name="runMode"/>
     <Param val="False" valType="bool" updates="None" name="rush"/>
     <Param val="time" valType="str" updates="None" name="sortColumns"/>
     <Param val="" valType="str" updates="None" name="tbLicenseFile"/>
@@ -80,105 +80,6 @@
     <Param val="pyglet" valType="str" updates="None" name="winBackend"/>
   </Settings>
   <Routines>
-    <Routine name="three_field_masked_priming">
-      <RoutineSettingsComponent name="three_field_masked_priming" plugin="None">
-        <Param val="none" valType="str" updates="None" name="backgroundFit"/>
-        <Param val="" valType="str" updates="None" name="backgroundImg"/>
-        <Param val="$[0,0,0]" valType="color" updates="None" name="color"/>
-        <Param val="rgb" valType="str" updates="None" name="colorSpace"/>
-        <Param val="" valType="str" updates="constant" name="desc"/>
-        <Param val="False" valType="bool" updates="None" name="disabled"/>
-        <Param val="" valType="code" updates="None" name="durationEstim"/>
-        <Param val="False" valType="code" updates="None" name="forceNonSlip"/>
-        <Param val="three_field_masked_priming" valType="code" updates="None" name="name"/>
-        <Param val="True" valType="bool" updates="None" name="saveStartStop"/>
-        <Param val="" valType="code" updates="constant" name="skipIf"/>
-        <Param val="duration (s)" valType="str" updates="None" name="stopType"/>
-        <Param val="" valType="code" updates="constant" name="stopVal"/>
-        <Param val="False" valType="bool" updates="None" name="useWindowParams"/>
-      </RoutineSettingsComponent>
-      <CodeComponent name="trigger_target_ch231" plugin="None">
-        <Param val="" valType="extendedCode" updates="constant" name="Before Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Before JS Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Begin Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Begin JS Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Begin JS Routine"/>
-        <Param val="# Code prior to target is set to 231&amp;#10;&amp;#10;dp.DPxSetDoutValue(trigger_channels_dictionary[231], 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()&amp;#10;dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()&amp;#10;print('Time at beginning of target routine', t)" valType="extendedCode" updates="constant" name="Begin Routine"/>
-        <Param val="Py" valType="str" updates="None" name="Code Type"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Each Frame"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Each JS Frame"/>
-        <Param val="" valType="extendedCode" updates="constant" name="End Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="End JS Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="End JS Routine"/>
-        <Param val="" valType="extendedCode" updates="constant" name="End Routine"/>
-        <Param val="False" valType="bool" updates="None" name="disabled"/>
-        <Param val="trigger_target_ch231" valType="code" updates="None" name="name"/>
-      </CodeComponent>
-      <TextComponent name="target" plugin="None">
-        <Param val="white" valType="color" updates="constant" name="color"/>
-        <Param val="rgb" valType="str" updates="constant" name="colorSpace"/>
-        <Param val="1" valType="num" updates="constant" name="contrast"/>
-        <Param val="False" valType="bool" updates="None" name="disabled"/>
-        <Param val="False" valType="code" updates="constant" name="draggable"/>
-        <Param val="0.3" valType="code" updates="None" name="durationEstim"/>
-        <Param val="None" valType="str" updates="constant" name="flip"/>
-        <Param val="Courier" valType="str" updates="constant" name="font"/>
-        <Param val="LTR" valType="str" updates="None" name="languageStyle"/>
-        <Param val="0.05" valType="num" updates="constant" name="letterHeight"/>
-        <Param val="target" valType="code" updates="None" name="name"/>
-        <Param val="" valType="num" updates="constant" name="opacity"/>
-        <Param val="0" valType="num" updates="constant" name="ori"/>
-        <Param val="(0, 0)" valType="list" updates="constant" name="pos"/>
-        <Param val="True" valType="bool" updates="None" name="saveStartStop"/>
-        <Param val="0" valType="code" updates="None" name="startEstim"/>
-        <Param val="frame N" valType="str" updates="None" name="startType"/>
-        <Param val="0" valType="code" updates="None" name="startVal"/>
-        <Param val="duration (frames)" valType="str" updates="None" name="stopType"/>
-        <Param val="18" valType="code" updates="constant" name="stopVal"/>
-        <Param val="True" valType="bool" updates="None" name="syncScreenRefresh"/>
-        <Param val="$TARGET" valType="str" updates="set every repeat" name="text"/>
-        <Param val="from exp settings" valType="str" updates="None" name="units"/>
-        <Param val="" valType="code" updates="None" name="validator"/>
-        <Param val="" valType="num" updates="constant" name="wrapWidth"/>
-      </TextComponent>
-      <KeyboardComponent name="lex_dec" plugin="None">
-        <Param val="'f','j'" valType="list" updates="constant" name="allowedKeys"/>
-        <Param val="$COR_ANS" valType="str" updates="constant" name="correctAns"/>
-        <Param val="" valType="str" updates="None" name="deviceLabel"/>
-        <Param val="True" valType="bool" updates="None" name="disabled"/>
-        <Param val="True" valType="bool" updates="constant" name="discard previous"/>
-        <Param val="3" valType="code" updates="None" name="durationEstim"/>
-        <Param val="True" valType="bool" updates="constant" name="forceEndRoutine"/>
-        <Param val="lex_dec" valType="code" updates="None" name="name"/>
-        <Param val="press" valType="str" updates="constant" name="registerOn"/>
-        <Param val="True" valType="bool" updates="None" name="saveStartStop"/>
-        <Param val="0" valType="code" updates="None" name="startEstim"/>
-        <Param val="frame N" valType="str" updates="None" name="startType"/>
-        <Param val="0" valType="code" updates="None" name="startVal"/>
-        <Param val="duration (s)" valType="str" updates="None" name="stopType"/>
-        <Param val="3" valType="code" updates="constant" name="stopVal"/>
-        <Param val="last key" valType="str" updates="constant" name="store"/>
-        <Param val="True" valType="bool" updates="constant" name="storeCorrect"/>
-        <Param val="True" valType="bool" updates="constant" name="syncScreenRefresh"/>
-      </KeyboardComponent>
-      <CodeComponent name="response_pixx_2" plugin="None">
-        <Param val="" valType="extendedCode" updates="constant" name="Before Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Before JS Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Begin Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Begin JS Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Begin JS Routine"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Begin Routine"/>
-        <Param val="Py" valType="str" updates="None" name="Code Type"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Each Frame"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Each JS Frame"/>
-        <Param val="" valType="extendedCode" updates="constant" name="End Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="End JS Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="End JS Routine"/>
-        <Param val="&amp;#10;&amp;#10;if USE_VPIXX:&amp;#10;    &amp;#10;    response = getbutton_timed([1,3], RESPONSE_BOX_WAIT_TIME) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX&amp;#10;    thisExp.addData('response', response)&amp;#10;    # get the proper clock to get the relative time&amp;#10;    #&amp;#10;    #responseTime = trialClock.getTime()&amp;#10;    #thisExp.addData('reponse_time_relative_target', responseTime)&amp;#10;    print('Time at end of target routine', t)" valType="extendedCode" updates="constant" name="End Routine"/>
-        <Param val="False" valType="bool" updates="None" name="disabled"/>
-        <Param val="response_pixx_2" valType="code" updates="None" name="name"/>
-      </CodeComponent>
-    </Routine>
     <Routine name="ITI">
       <RoutineSettingsComponent name="ITI" plugin="None">
         <Param val="none" valType="str" updates="None" name="backgroundFit"/>
@@ -662,68 +563,6 @@
         <Param val="" valType="num" updates="constant" name="wrapWidth"/>
       </TextComponent>
     </Routine>
-    <Routine name="prime_2">
-      <RoutineSettingsComponent name="prime_2" plugin="None">
-        <Param val="none" valType="str" updates="None" name="backgroundFit"/>
-        <Param val="" valType="str" updates="None" name="backgroundImg"/>
-        <Param val="$[0,0,0]" valType="color" updates="None" name="color"/>
-        <Param val="rgb" valType="str" updates="None" name="colorSpace"/>
-        <Param val="" valType="str" updates="constant" name="desc"/>
-        <Param val="False" valType="bool" updates="None" name="disabled"/>
-        <Param val="" valType="code" updates="None" name="durationEstim"/>
-        <Param val="False" valType="code" updates="None" name="forceNonSlip"/>
-        <Param val="prime_2" valType="code" updates="None" name="name"/>
-        <Param val="True" valType="bool" updates="None" name="saveStartStop"/>
-        <Param val="" valType="code" updates="constant" name="skipIf"/>
-        <Param val="duration (s)" valType="str" updates="None" name="stopType"/>
-        <Param val="" valType="code" updates="constant" name="stopVal"/>
-        <Param val="False" valType="bool" updates="None" name="useWindowParams"/>
-      </RoutineSettingsComponent>
-      <CodeComponent name="trigger_prime_ch_triggerCode" plugin="None">
-        <Param val="" valType="extendedCode" updates="constant" name="Before Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Before JS Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Begin Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Begin JS Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Begin JS Routine"/>
-        <Param val="# Code should be red from the CSV file&amp;#10;&amp;#10;dp.DPxSetDoutValue(trigger_channels_dictionary[triggerCode], 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()&amp;#10;dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()" valType="extendedCode" updates="constant" name="Begin Routine"/>
-        <Param val="Py" valType="str" updates="None" name="Code Type"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Each Frame"/>
-        <Param val="" valType="extendedCode" updates="constant" name="Each JS Frame"/>
-        <Param val="" valType="extendedCode" updates="constant" name="End Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="End JS Experiment"/>
-        <Param val="" valType="extendedCode" updates="constant" name="End JS Routine"/>
-        <Param val="" valType="extendedCode" updates="constant" name="End Routine"/>
-        <Param val="False" valType="bool" updates="None" name="disabled"/>
-        <Param val="trigger_prime_ch_triggerCode" valType="code" updates="None" name="name"/>
-      </CodeComponent>
-      <TextComponent name="prime_3" plugin="None">
-        <Param val="white" valType="color" updates="constant" name="color"/>
-        <Param val="rgb" valType="str" updates="constant" name="colorSpace"/>
-        <Param val="1" valType="num" updates="constant" name="contrast"/>
-        <Param val="False" valType="bool" updates="None" name="disabled"/>
-        <Param val="False" valType="code" updates="constant" name="draggable"/>
-        <Param val="0.05" valType="code" updates="None" name="durationEstim"/>
-        <Param val="None" valType="str" updates="constant" name="flip"/>
-        <Param val="Courier" valType="str" updates="constant" name="font"/>
-        <Param val="LTR" valType="str" updates="None" name="languageStyle"/>
-        <Param val="0.05" valType="num" updates="constant" name="letterHeight"/>
-        <Param val="prime_3" valType="code" updates="None" name="name"/>
-        <Param val="" valType="num" updates="constant" name="opacity"/>
-        <Param val="0" valType="num" updates="constant" name="ori"/>
-        <Param val="(0, 0)" valType="list" updates="constant" name="pos"/>
-        <Param val="True" valType="bool" updates="None" name="saveStartStop"/>
-        <Param val="0" valType="code" updates="None" name="startEstim"/>
-        <Param val="frame N" valType="str" updates="None" name="startType"/>
-        <Param val="0" valType="code" updates="None" name="startVal"/>
-        <Param val="frame N" valType="str" updates="None" name="stopType"/>
-        <Param val="3" valType="code" updates="constant" name="stopVal"/>
-        <Param val="True" valType="bool" updates="None" name="syncScreenRefresh"/>
-        <Param val="$PRIME" valType="str" updates="set every repeat" name="text"/>
-        <Param val="from exp settings" valType="str" updates="None" name="units"/>
-        <Param val="" valType="code" updates="None" name="validator"/>
-        <Param val="" valType="num" updates="constant" name="wrapWidth"/>
-      </TextComponent>
-    </Routine>
     <Routine name="lex_dec_2">
       <RoutineSettingsComponent name="lex_dec_2" plugin="None">
         <Param val="none" valType="str" updates="None" name="backgroundFit"/>
@@ -859,6 +698,167 @@
         <Param val="Initialise_Vpixx" valType="code" updates="None" name="name"/>
       </CodeComponent>
     </Routine>
+    <Routine name="prime">
+      <RoutineSettingsComponent name="prime" plugin="None">
+        <Param val="none" valType="str" updates="None" name="backgroundFit"/>
+        <Param val="" valType="str" updates="None" name="backgroundImg"/>
+        <Param val="$[0,0,0]" valType="color" updates="None" name="color"/>
+        <Param val="rgb" valType="str" updates="None" name="colorSpace"/>
+        <Param val="" valType="str" updates="constant" name="desc"/>
+        <Param val="False" valType="bool" updates="None" name="disabled"/>
+        <Param val="" valType="code" updates="None" name="durationEstim"/>
+        <Param val="False" valType="code" updates="None" name="forceNonSlip"/>
+        <Param val="prime" valType="code" updates="None" name="name"/>
+        <Param val="True" valType="bool" updates="None" name="saveStartStop"/>
+        <Param val="" valType="code" updates="constant" name="skipIf"/>
+        <Param val="duration (s)" valType="str" updates="None" name="stopType"/>
+        <Param val="" valType="code" updates="constant" name="stopVal"/>
+        <Param val="False" valType="bool" updates="None" name="useWindowParams"/>
+      </RoutineSettingsComponent>
+      <CodeComponent name="trigger_prime_ch_triggerCode" plugin="None">
+        <Param val="" valType="extendedCode" updates="constant" name="Before Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Before JS Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Begin Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Begin JS Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Begin JS Routine"/>
+        <Param val="# Code should be red from the CSV file&amp;#10;&amp;#10;dp.DPxSetDoutValue(trigger_channels_dictionary[triggerCode], 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()&amp;#10;dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()" valType="extendedCode" updates="constant" name="Begin Routine"/>
+        <Param val="Py" valType="str" updates="None" name="Code Type"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Each Frame"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Each JS Frame"/>
+        <Param val="" valType="extendedCode" updates="constant" name="End Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="End JS Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="End JS Routine"/>
+        <Param val="" valType="extendedCode" updates="constant" name="End Routine"/>
+        <Param val="False" valType="bool" updates="None" name="disabled"/>
+        <Param val="trigger_prime_ch_triggerCode" valType="code" updates="None" name="name"/>
+      </CodeComponent>
+      <TextComponent name="prime_text" plugin="None">
+        <Param val="white" valType="color" updates="constant" name="color"/>
+        <Param val="rgb" valType="str" updates="constant" name="colorSpace"/>
+        <Param val="1" valType="num" updates="constant" name="contrast"/>
+        <Param val="False" valType="bool" updates="None" name="disabled"/>
+        <Param val="False" valType="code" updates="constant" name="draggable"/>
+        <Param val="0.05" valType="code" updates="None" name="durationEstim"/>
+        <Param val="None" valType="str" updates="constant" name="flip"/>
+        <Param val="Courier" valType="str" updates="constant" name="font"/>
+        <Param val="LTR" valType="str" updates="None" name="languageStyle"/>
+        <Param val="0.05" valType="num" updates="constant" name="letterHeight"/>
+        <Param val="prime_text" valType="code" updates="None" name="name"/>
+        <Param val="" valType="num" updates="constant" name="opacity"/>
+        <Param val="0" valType="num" updates="constant" name="ori"/>
+        <Param val="(0, 0)" valType="list" updates="constant" name="pos"/>
+        <Param val="True" valType="bool" updates="None" name="saveStartStop"/>
+        <Param val="0" valType="code" updates="None" name="startEstim"/>
+        <Param val="frame N" valType="str" updates="None" name="startType"/>
+        <Param val="0" valType="code" updates="None" name="startVal"/>
+        <Param val="frame N" valType="str" updates="None" name="stopType"/>
+        <Param val="3" valType="code" updates="constant" name="stopVal"/>
+        <Param val="True" valType="bool" updates="None" name="syncScreenRefresh"/>
+        <Param val="$PRIME" valType="str" updates="set every repeat" name="text"/>
+        <Param val="from exp settings" valType="str" updates="None" name="units"/>
+        <Param val="" valType="code" updates="None" name="validator"/>
+        <Param val="" valType="num" updates="constant" name="wrapWidth"/>
+      </TextComponent>
+    </Routine>
+    <Routine name="target_2">
+      <RoutineSettingsComponent name="target_2" plugin="None">
+        <Param val="none" valType="str" updates="None" name="backgroundFit"/>
+        <Param val="" valType="str" updates="None" name="backgroundImg"/>
+        <Param val="$[0,0,0]" valType="color" updates="None" name="color"/>
+        <Param val="rgb" valType="str" updates="None" name="colorSpace"/>
+        <Param val="" valType="str" updates="constant" name="desc"/>
+        <Param val="False" valType="bool" updates="None" name="disabled"/>
+        <Param val="" valType="code" updates="None" name="durationEstim"/>
+        <Param val="False" valType="code" updates="None" name="forceNonSlip"/>
+        <Param val="target_2" valType="code" updates="None" name="name"/>
+        <Param val="True" valType="bool" updates="None" name="saveStartStop"/>
+        <Param val="" valType="code" updates="constant" name="skipIf"/>
+        <Param val="duration (s)" valType="str" updates="None" name="stopType"/>
+        <Param val="" valType="code" updates="constant" name="stopVal"/>
+        <Param val="False" valType="bool" updates="None" name="useWindowParams"/>
+      </RoutineSettingsComponent>
+      <CodeComponent name="trigger_target_ch231" plugin="None">
+        <Param val="" valType="extendedCode" updates="constant" name="Before Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Before JS Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Begin Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Begin JS Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Begin JS Routine"/>
+        <Param val="# Code prior to target is set to 231&amp;#10;&amp;#10;response_clock = core.Clock()  # start a fresh clock&amp;#10;currentTime = response_clock.getTime()&amp;#10;print('Begin response clock', currentTime)&amp;#10;dp.DPxSetDoutValue(trigger_channels_dictionary[231], 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()&amp;#10;dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()&amp;#10;&amp;#10;" valType="extendedCode" updates="constant" name="Begin Routine"/>
+        <Param val="Py" valType="str" updates="None" name="Code Type"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Each Frame"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Each JS Frame"/>
+        <Param val="" valType="extendedCode" updates="constant" name="End Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="End JS Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="End JS Routine"/>
+        <Param val="" valType="extendedCode" updates="constant" name="End Routine"/>
+        <Param val="False" valType="bool" updates="None" name="disabled"/>
+        <Param val="trigger_target_ch231" valType="code" updates="None" name="name"/>
+      </CodeComponent>
+      <TextComponent name="target" plugin="None">
+        <Param val="white" valType="color" updates="constant" name="color"/>
+        <Param val="rgb" valType="str" updates="constant" name="colorSpace"/>
+        <Param val="1" valType="num" updates="constant" name="contrast"/>
+        <Param val="False" valType="bool" updates="None" name="disabled"/>
+        <Param val="False" valType="code" updates="constant" name="draggable"/>
+        <Param val="0.3" valType="code" updates="None" name="durationEstim"/>
+        <Param val="None" valType="str" updates="constant" name="flip"/>
+        <Param val="Courier" valType="str" updates="constant" name="font"/>
+        <Param val="LTR" valType="str" updates="None" name="languageStyle"/>
+        <Param val="0.05" valType="num" updates="constant" name="letterHeight"/>
+        <Param val="target" valType="code" updates="None" name="name"/>
+        <Param val="" valType="num" updates="constant" name="opacity"/>
+        <Param val="0" valType="num" updates="constant" name="ori"/>
+        <Param val="(0, 0)" valType="list" updates="constant" name="pos"/>
+        <Param val="True" valType="bool" updates="None" name="saveStartStop"/>
+        <Param val="0" valType="code" updates="None" name="startEstim"/>
+        <Param val="frame N" valType="str" updates="None" name="startType"/>
+        <Param val="0" valType="code" updates="None" name="startVal"/>
+        <Param val="duration (frames)" valType="str" updates="None" name="stopType"/>
+        <Param val="18" valType="code" updates="constant" name="stopVal"/>
+        <Param val="True" valType="bool" updates="None" name="syncScreenRefresh"/>
+        <Param val="$TARGET" valType="str" updates="set every repeat" name="text"/>
+        <Param val="from exp settings" valType="str" updates="None" name="units"/>
+        <Param val="" valType="code" updates="None" name="validator"/>
+        <Param val="" valType="num" updates="constant" name="wrapWidth"/>
+      </TextComponent>
+      <KeyboardComponent name="lex_dec" plugin="None">
+        <Param val="'f','j'" valType="list" updates="constant" name="allowedKeys"/>
+        <Param val="$COR_ANS" valType="str" updates="constant" name="correctAns"/>
+        <Param val="" valType="str" updates="None" name="deviceLabel"/>
+        <Param val="True" valType="bool" updates="None" name="disabled"/>
+        <Param val="True" valType="bool" updates="constant" name="discard previous"/>
+        <Param val="3" valType="code" updates="None" name="durationEstim"/>
+        <Param val="True" valType="bool" updates="constant" name="forceEndRoutine"/>
+        <Param val="lex_dec" valType="code" updates="None" name="name"/>
+        <Param val="press" valType="str" updates="constant" name="registerOn"/>
+        <Param val="True" valType="bool" updates="None" name="saveStartStop"/>
+        <Param val="0" valType="code" updates="None" name="startEstim"/>
+        <Param val="frame N" valType="str" updates="None" name="startType"/>
+        <Param val="0" valType="code" updates="None" name="startVal"/>
+        <Param val="duration (s)" valType="str" updates="None" name="stopType"/>
+        <Param val="3" valType="code" updates="constant" name="stopVal"/>
+        <Param val="last key" valType="str" updates="constant" name="store"/>
+        <Param val="True" valType="bool" updates="constant" name="storeCorrect"/>
+        <Param val="True" valType="bool" updates="constant" name="syncScreenRefresh"/>
+      </KeyboardComponent>
+      <CodeComponent name="response_pixx_2" plugin="None">
+        <Param val="" valType="extendedCode" updates="constant" name="Before Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Before JS Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Begin Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Begin JS Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Begin JS Routine"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Begin Routine"/>
+        <Param val="Py" valType="str" updates="None" name="Code Type"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Each Frame"/>
+        <Param val="" valType="extendedCode" updates="constant" name="Each JS Frame"/>
+        <Param val="" valType="extendedCode" updates="constant" name="End Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="End JS Experiment"/>
+        <Param val="" valType="extendedCode" updates="constant" name="End JS Routine"/>
+        <Param val="&amp;#10;&amp;#10;if USE_VPIXX:&amp;#10;    &amp;#10;    response = getbutton_timed([1,3], RESPONSE_BOX_WAIT_TIME) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX&amp;#10;    thisExp.addData('response', response)&amp;#10;    # get the proper clock to get the relative time&amp;#10;    #&amp;#10;    #responseTime = trialClock.getTime()&amp;#10;    #thisExp.addData('reponse_time_relative_target', responseTime)&amp;#10;    currentTime = response_clock.getTime()&amp;#10;    print('Response Time at end of target routine', currentTime)" valType="extendedCode" updates="constant" name="End Routine"/>
+        <Param val="False" valType="bool" updates="None" name="disabled"/>
+        <Param val="response_pixx_2" valType="code" updates="None" name="name"/>
+      </CodeComponent>
+    </Routine>
   </Routines>
   <Flow>
     <Routine name="Initialise_Vpixx"/>
@@ -876,7 +876,7 @@
       <Param name="random seed" updates="None" val="" valType="code"/>
     </LoopInitiator>
     <Routine name="ITI"/>
-    <Routine name="three_field_masked_priming"/>
+    <Routine name="target_2"/>
     <LoopTerminator name="practice"/>
     <Routine name="StartExp"/>
     <LoopInitiator loopType="TrialHandler" name="experiment">
@@ -884,7 +884,7 @@
       <Param name="conditions" updates="None" val="[OrderedDict([('PRIME', 'appendix'), ('TARGET', 'BISTRO'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'bistro')]), OrderedDict([('PRIME', 'beetum'), ('TARGET', 'BEET'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'beet')]), OrderedDict([('PRIME', 'scuffed'), ('TARGET', 'SCUFF'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'scuff')]), OrderedDict([('PRIME', 'mully'), ('TARGET', 'MULL'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'mull')]), OrderedDict([('PRIME', 'musket'), ('TARGET', 'MUSK'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'musk')]), OrderedDict([('PRIME', 'inferno'), ('TARGET', 'ALOOF'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'aloof')]), OrderedDict([('PRIME', 'baskel'), ('TARGET', 'BASK'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'bask')]), OrderedDict([('PRIME', 'toiled'), ('TARGET', 'TOIL'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'toil')]), OrderedDict([('PRIME', 'briskic'), ('TARGET', 'BRISK'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'brisk')]), OrderedDict([('PRIME', 'twitch'), ('TARGET', 'TWIT'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'twit')]), OrderedDict([('PRIME', 'electron'), ('TARGET', 'FRISK'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'frisk')]), OrderedDict([('PRIME', 'rumpok'), ('TARGET', 'RUMP'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'rump')]), OrderedDict([('PRIME', 'pulped'), ('TARGET', 'PULP'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'pulp')]), OrderedDict([('PRIME', 'brower'), ('TARGET', 'BROW'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'brow')]), OrderedDict([('PRIME', 'surgeon'), ('TARGET', 'SURGE'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'surge')]), OrderedDict([('PRIME', 'snuffle'), ('TARGET', 'CIDER'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'cider')]), OrderedDict([('PRIME', 'tackol'), ('TARGET', 'TACK'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'tack')]), OrderedDict([('PRIME', 'tangy'), ('TARGET', 'TANG'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'tang')]), OrderedDict([('PRIME', 'trumpen'), ('TARGET', 'TRUMP'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'trump')]), OrderedDict([('PRIME', 'sledge'), ('TARGET', 'SLED'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'sled')]), OrderedDict([('PRIME', 'scalpel'), ('TARGET', 'BERRY'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'berry')]), OrderedDict([('PRIME', 'muttum'), ('TARGET', 'MUTT'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'mutt')]), OrderedDict([('PRIME', 'fleeing'), ('TARGET', 'FLEE'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'flee')]), OrderedDict([('PRIME', 'shackly'), ('TARGET', 'SHACK'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'shack')]), OrderedDict([('PRIME', 'ribbon'), ('TARGET', 'RIB'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'rib')]), OrderedDict([('PRIME', 'chapel'), ('TARGET', 'SURF'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'surf')]), OrderedDict([('PRIME', 'sternat'), ('TARGET', 'STERN'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'stern')]), OrderedDict([('PRIME', 'piers'), ('TARGET', 'PIER'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'pier')]), OrderedDict([('PRIME', 'ticken'), ('TARGET', 'TICK'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'tick')]), OrderedDict([('PRIME', 'tonsil'), ('TARGET', 'TON'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'ton')]), OrderedDict([('PRIME', 'racket'), ('TARGET', 'HOSE'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'hose')]), OrderedDict([('PRIME', 'skillin'), ('TARGET', 'SKILL'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'skill')]), OrderedDict([('PRIME', 'jarred'), ('TARGET', 'JAR'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'jar')]), OrderedDict([('PRIME', 'pimpize'), ('TARGET', 'PIMP'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'pimp')]), OrderedDict([('PRIME', 'socket'), ('TARGET', 'SOCK'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'sock')]), OrderedDict([('PRIME', 'carton'), ('TARGET', 'DEED'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'deed')]), OrderedDict([('PRIME', 'blankin'), ('TARGET', 'BLANK'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'blank')]), OrderedDict([('PRIME', 'docking'), ('TARGET', 'DOCK'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'dock')]), OrderedDict([('PRIME', 'summal'), ('TARGET', 'SUM'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'sum')]), OrderedDict([('PRIME', 'twinge'), ('TARGET', 'TWIN'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'twin')]), OrderedDict([('PRIME', 'pillow'), ('TARGET', 'RAGE'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'rage')]), OrderedDict([('PRIME', 'tendet'), ('TARGET', 'TEND'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'tend')]), OrderedDict([('PRIME', 'panned'), ('TARGET', 'PAN'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'pan')]), OrderedDict([('PRIME', 'hatchly'), ('TARGET', 'HATCH'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'hatch')]), OrderedDict([('PRIME', 'bushel'), ('TARGET', 'BUSH'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'bush')]), OrderedDict([('PRIME', 'prompt'), ('TARGET', 'CLUE'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'clue')]), OrderedDict([('PRIME', 'patrium'), ('TARGET', 'PAT'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'pat')]), OrderedDict([('PRIME', 'yelling'), ('TARGET', 'YELL'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'yell')]), OrderedDict([('PRIME', 'petish'), ('TARGET', 'PET'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'pet')]), OrderedDict([('PRIME', 'sandwich'), ('TARGET', 'SAND'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'sand')]), OrderedDict([('PRIME', 'chipmunk'), ('TARGET', 'BURY'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'bury')]), OrderedDict([('PRIME', 'batin'), ('TARGET', 'BAT'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'bat')]), OrderedDict([('PRIME', 'horned'), ('TARGET', 'HORN'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'horn')]), OrderedDict([('PRIME', 'chucker'), ('TARGET', 'CHUCK'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'chuck')]), OrderedDict([('PRIME', 'plaintiff'), ('TARGET', 'PLAIN'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'plain')]), OrderedDict([('PRIME', 'dragon'), ('TARGET', 'WOKE'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'woke')]), OrderedDict([('PRIME', 'bullon'), ('TARGET', 'BULL'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'bull')]), OrderedDict([('PRIME', 'rats'), ('TARGET', 'RAT'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'rat')]), OrderedDict([('PRIME', 'buckic'), ('TARGET', 'BUCK'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'buck')]), OrderedDict([('PRIME', 'bellow'), ('TARGET', 'BELL'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'bell')]), OrderedDict([('PRIME', 'trickle'), ('TARGET', 'HEAVY'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'heavy')]), OrderedDict([('PRIME', 'bandat'), ('TARGET', 'BAND'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'band')]), OrderedDict([('PRIME', 'windy'), ('TARGET', 'WIND'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'wind')]), OrderedDict([('PRIME', 'nicken'), ('TARGET', 'NICK'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'nick')]), OrderedDict([('PRIME', 'wallet'), ('TARGET', 'WALL'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'wall')]), OrderedDict([('PRIME', 'cashew'), ('TARGET', 'JOKE'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'joke')]), OrderedDict([('PRIME', 'starsh'), ('TARGET', 'STAR'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'star')]), OrderedDict([('PRIME', 'marker'), ('TARGET', 'MARK'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'mark')]), OrderedDict([('PRIME', 'tripize'), ('TARGET', 'TRIP'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'trip')]), OrderedDict([('PRIME', 'rocket'), ('TARGET', 'ROCK'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'rock')]), OrderedDict([('PRIME', 'single'), ('TARGET', 'BLOW'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'blow')]), OrderedDict([('PRIME', 'planch'), ('TARGET', 'PLAN'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'plan')]), OrderedDict([('PRIME', 'sickly'), ('TARGET', 'SICK'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'sick')]), OrderedDict([('PRIME', 'freeful'), ('TARGET', 'FREE'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'free')]), OrderedDict([('PRIME', 'pickle'), ('TARGET', 'PICK'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'pick')]), OrderedDict([('PRIME', 'funnel'), ('TARGET', 'BIT'), ('RELATIONSHIP', 'UNREL'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'bit')]), OrderedDict([('PRIME', 'turnim'), ('TARGET', 'TURN'), ('RELATIONSHIP', 'ND_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'turn')]), OrderedDict([('PRIME', 'carless'), ('TARGET', 'CAR'), ('RELATIONSHIP', 'ND_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'car')]), OrderedDict([('PRIME', 'boyed'), ('TARGET', 'BOY'), ('RELATIONSHIP', 'D_W'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'boy')]), OrderedDict([('PRIME', 'mantel'), ('TARGET', 'MAN'), ('RELATIONSHIP', 'D_PW'), ('LEXICALITY', 'W'), ('COR_ANS', 'f'), ('target_lowercase', 'man')]), OrderedDict([('PRIME', 'cry'), ('TARGET', 'ANP'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'anp')]), OrderedDict([('PRIME', 'dip'), ('TARGET', 'CUW'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'cuw')]), OrderedDict([('PRIME', 'ego'), ('TARGET', 'GEP'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'gep')]), OrderedDict([('PRIME', 'fin'), ('TARGET', 'NEP'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'nep')]), OrderedDict([('PRIME', 'gym'), ('TARGET', 'ROJ'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'roj')]), OrderedDict([('PRIME', 'hop'), ('TARGET', 'TRE'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'tre')]), OrderedDict([('PRIME', 'jab'), ('TARGET', 'AIB'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'aib')]), OrderedDict([('PRIME', 'mat'), ('TARGET', 'FAL'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'fal')]), OrderedDict([('PRIME', 'arch'), ('TARGET', 'JIR'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'jir')]), OrderedDict([('PRIME', 'band'), ('TARGET', 'FUT'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'fut')]), OrderedDict([('PRIME', 'bear'), ('TARGET', 'LUP'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'lup')]), OrderedDict([('PRIME', 'bias'), ('TARGET', 'HIB'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'hib')]), OrderedDict([('PRIME', 'bled'), ('TARGET', 'DRAN'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'dran')]), OrderedDict([('PRIME', 'blur'), ('TARGET', 'REAG'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'reag')]), OrderedDict([('PRIME', 'bond'), ('TARGET', 'TARU'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'taru')]), OrderedDict([('PRIME', 'bray'), ('TARGET', 'TIEP'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'tiep')]), OrderedDict([('PRIME', 'clip'), ('TARGET', 'PHIP'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'phip')]), OrderedDict([('PRIME', 'demo'), ('TARGET', 'DROS'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'dros')]), OrderedDict([('PRIME', 'disc'), ('TARGET', 'THET'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'thet')]), OrderedDict([('PRIME', 'drip'), ('TARGET', 'YEVY'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'yevy')]), OrderedDict([('PRIME', 'fern'), ('TARGET', 'FOEM'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'foem')]), OrderedDict([('PRIME', 'frog'), ('TARGET', 'ARPY'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'arpy')]), OrderedDict([('PRIME', 'gold'), ('TARGET', 'BAWP'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'bawp')]), OrderedDict([('PRIME', 'heap'), ('TARGET', 'COWP'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'cowp')]), OrderedDict([('PRIME', 'hill'), ('TARGET', 'ELGS'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'elgs')]), OrderedDict([('PRIME', 'jeep'), ('TARGET', 'FELN'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'feln')]), OrderedDict([('PRIME', 'join'), ('TARGET', 'PLUE'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'plue')]), OrderedDict([('PRIME', 'loop'), ('TARGET', 'GRAK'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'grak')]), OrderedDict([('PRIME', 'lurk'), ('TARGET', 'ICEA'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'icea')]), OrderedDict([('PRIME', 'mile'), ('TARGET', 'LAIP'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'laip')]), OrderedDict([('PRIME', 'obey'), ('TARGET', 'JOPE'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'jope')]), OrderedDict([('PRIME', 'pine'), ('TARGET', 'ZATE'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'zate')]), OrderedDict([('PRIME', 'prod'), ('TARGET', 'POAT'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'poat')]), OrderedDict([('PRIME', 'rust'), ('TARGET', 'OICY'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'oicy')]), OrderedDict([('PRIME', 'scar'), ('TARGET', 'PAIF'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'paif')]), OrderedDict([('PRIME', 'swat'), ('TARGET', 'SIFE'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'sife')]), OrderedDict([('PRIME', 'swim'), ('TARGET', 'SKOW'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'skow')]), OrderedDict([('PRIME', 'tail'), ('TARGET', 'TAMN'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'tamn')]), OrderedDict([('PRIME', 'crack'), ('TARGET', 'VUSH'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'vush')]), OrderedDict([('PRIME', 'digit'), ('TARGET', 'WEDE'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'wede')]), OrderedDict([('PRIME', 'faith'), ('TARGET', 'ZENE'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'zene')]), OrderedDict([('PRIME', 'flour'), ('TARGET', 'ANSO'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'anso')]), OrderedDict([('PRIME', 'glory'), ('TARGET', 'BOLY'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'boly')]), OrderedDict([('PRIME', 'minor'), ('TARGET', 'TALM'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'talm')]), OrderedDict([('PRIME', 'pitch'), ('TARGET', 'DIKO'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'diko')]), OrderedDict([('PRIME', 'razor'), ('TARGET', 'DUFE'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'dufe')]), OrderedDict([('PRIME', 'superb'), ('TARGET', 'EALT'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'ealt')]), OrderedDict([('PRIME', 'hail'), ('TARGET', 'PEEM'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'peem')]), OrderedDict([('PRIME', 'halt'), ('TARGET', 'BUCT'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'buct')]), OrderedDict([('PRIME', 'hawk'), ('TARGET', 'EACK'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'eack')]), OrderedDict([('PRIME', 'lamb'), ('TARGET', 'JARK'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'jark')]), OrderedDict([('PRIME', 'lawn'), ('TARGET', 'OASY'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'oasy')]), OrderedDict([('PRIME', 'neat'), ('TARGET', 'LEBS'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'lebs')]), OrderedDict([('PRIME', 'nest'), ('TARGET', 'REEN'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'reen')]), OrderedDict([('PRIME', 'pile'), ('TARGET', 'SELY'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'sely')]), OrderedDict([('PRIME', 'plot'), ('TARGET', 'HILE'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'hile')]), OrderedDict([('PRIME', 'plug'), ('TARGET', 'HARS'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'hars')]), OrderedDict([('PRIME', 'robe'), ('TARGET', 'BOKY'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'boky')]), OrderedDict([('PRIME', 'root'), ('TARGET', 'CLAR'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'clar')]), OrderedDict([('PRIME', 'rode'), ('TARGET', 'HUBE'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'hube')]), OrderedDict([('PRIME', 'ruby'), ('TARGET', 'KECK'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'keck')]), OrderedDict([('PRIME', 'shed'), ('TARGET', 'BEAGS'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'beags')]), OrderedDict([('PRIME', 'silk'), ('TARGET', 'LONUS'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'lonus')]), OrderedDict([('PRIME', 'slap'), ('TARGET', 'FUOYS'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'fuoys')]), OrderedDict([('PRIME', 'bare'), ('TARGET', 'CAVEB'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'caveb')]), OrderedDict([('PRIME', 'barn'), ('TARGET', 'CHOCT'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'choct')]), OrderedDict([('PRIME', 'bass'), ('TARGET', 'POLDS'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'polds')]), OrderedDict([('PRIME', 'beam'), ('TARGET', 'RYNIC'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'rynic')]), OrderedDict([('PRIME', 'order'), ('TARGET', 'DOMUD'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'domud')]), OrderedDict([('PRIME', 'shoot'), ('TARGET', 'EDGUS'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'edgus')]), OrderedDict([('PRIME', 'touch'), ('TARGET', 'EWACT'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'ewact')]), OrderedDict([('PRIME', 'crack'), ('TARGET', 'ENPEL'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'enpel')]), OrderedDict([('PRIME', 'faith'), ('TARGET', 'FILNY'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'filny')]), OrderedDict([('PRIME', 'flour'), ('TARGET', 'GODRY'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'godry')]), OrderedDict([('PRIME', 'glory'), ('TARGET', 'HOVVY'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'hovvy')]), OrderedDict([('PRIME', 'minor'), ('TARGET', 'IBEAS'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'ibeas')]), OrderedDict([('PRIME', 'pitch'), ('TARGET', 'KNEOS'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'kneos')]), OrderedDict([('PRIME', 'razor'), ('TARGET', 'RONER'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'roner')]), OrderedDict([('PRIME', 'superb'), ('TARGET', 'FEACT'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'feact')]), OrderedDict([('PRIME', 'digit'), ('TARGET', 'FETACH'), ('RELATIONSHIP', 'PSEUDOW'), ('LEXICALITY', 'PW'), ('COR_ANS', 'j'), ('target_lowercase', 'fetach')])]" valType="str"/>
       <Param name="conditionsFile" updates="None" val="$&quot;LIST&quot; + expInfo['list'] + &quot;.csv&quot;" valType="file"/>
       <Param name="endPoints" updates="None" val="[0, 1]" valType="num"/>
-      <Param name="isTrials" updates="None" val="False" valType="bool"/>
+      <Param name="isTrials" updates="None" val="True" valType="bool"/>
       <Param name="loopType" updates="None" val="random" valType="str"/>
       <Param name="nReps" updates="None" val="1" valType="num"/>
       <Param name="name" updates="None" val="experiment" valType="code"/>
@@ -894,9 +894,8 @@
     <Routine name="ITI"/>
     <Routine name="testing_delay"/>
     <Routine name="mask"/>
-    <Routine name="prime_2"/>
-    <Routine name="three_field_masked_priming"/>
-    <Routine name="lex_dec_2"/>
+    <Routine name="prime"/>
+    <Routine name="target_2"/>
     <LoopTerminator name="experiment"/>
     <Routine name="EndExp"/>
   </Flow>

@@ -13,3 +13,4 @@ When running an actual experiment ensure that:
 - in Initialise_vpixx code component, the RESPONSE_BOX_WAIT_TIME (in seconds) is set to 3 seconds
 - make sure all routines are "Enabled"
 - Make sure that the default list is not the debug one
+- Make sure all Loop types are set to "random" (maybe we had used Sequential for debugging before)

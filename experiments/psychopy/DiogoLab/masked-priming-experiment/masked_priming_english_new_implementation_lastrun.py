@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 This experiment was created using PsychoPy3 Experiment Builder (v2024.2.4),
-    on March 17, 2025, at 10:30
+    on March 17, 2025, at 11:34
 If you publish work using this script the most relevant publication is:
 
     Peirce J, Gray JR, Simpson S, MacAskill M, Höchenberger R, Sogo H, Kastman E, Lindeløv JK. (2019) 
@@ -600,7 +600,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         depth=0.0);
     get_practice = keyboard.Keyboard(deviceName='get_practice')
     
-    # --- Initialize components for Routine "three_field_masked_priming" ---
+    # --- Initialize components for Routine "target_2" ---
     target = visual.TextStim(win=win, name='target',
         text='',
         font='Courier',
@@ -647,8 +647,8 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         languageStyle='LTR',
         depth=-1.0);
     
-    # --- Initialize components for Routine "prime_2" ---
-    prime_3 = visual.TextStim(win=win, name='prime_3',
+    # --- Initialize components for Routine "prime" ---
+    prime_text = visual.TextStim(win=win, name='prime_text',
         text='',
         font='Courier',
         pos=(0, 0), draggable=False, height=0.05, wrapWidth=None, ori=0.0, 
@@ -656,7 +656,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         languageStyle='LTR',
         depth=-1.0);
     
-    # --- Initialize components for Routine "three_field_masked_priming" ---
+    # --- Initialize components for Routine "target_2" ---
     target = visual.TextStim(win=win, name='target',
         text='',
         font='Courier',
@@ -1103,33 +1103,37 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             for paramName in thisPractice:
                 globals()[paramName] = thisPractice[paramName]
         
-        # --- Prepare to start Routine "three_field_masked_priming" ---
-        # create an object to store info about Routine three_field_masked_priming
-        three_field_masked_priming = data.Routine(
-            name='three_field_masked_priming',
+        # --- Prepare to start Routine "target_2" ---
+        # create an object to store info about Routine target_2
+        target_2 = data.Routine(
+            name='target_2',
             components=[target],
         )
-        three_field_masked_priming.status = NOT_STARTED
+        target_2.status = NOT_STARTED
         continueRoutine = True
         # update component parameters for each repeat
         # Run 'Begin Routine' code from trigger_target_ch231
         # Code prior to target is set to 231
         
+        response_clock = core.Clock()  # start a fresh clock
+        currentTime = response_clock.getTime()
+        print('Begin response clock', currentTime)
         dp.DPxSetDoutValue(trigger_channels_dictionary[231], 0xFFFFFF)
         dp.DPxUpdateRegCache()
         dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)
         dp.DPxUpdateRegCache()
-        print('Time at beginning of target routine', t)
+        
+        
         target.setText(TARGET)
-        # store start times for three_field_masked_priming
-        three_field_masked_priming.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
-        three_field_masked_priming.tStart = globalClock.getTime(format='float')
-        three_field_masked_priming.status = STARTED
-        thisExp.addData('three_field_masked_priming.started', three_field_masked_priming.tStart)
-        three_field_masked_priming.maxDuration = None
+        # store start times for target_2
+        target_2.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
+        target_2.tStart = globalClock.getTime(format='float')
+        target_2.status = STARTED
+        thisExp.addData('target_2.started', target_2.tStart)
+        target_2.maxDuration = None
         # keep track of which components have finished
-        three_field_masked_primingComponents = three_field_masked_priming.components
-        for thisComponent in three_field_masked_priming.components:
+        target_2Components = target_2.components
+        for thisComponent in target_2.components:
             thisComponent.tStart = None
             thisComponent.tStop = None
             thisComponent.tStartRefresh = None
@@ -1141,11 +1145,11 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         _timeToFirstFrame = win.getFutureFlipTime(clock="now")
         frameN = -1
         
-        # --- Run Routine "three_field_masked_priming" ---
+        # --- Run Routine "target_2" ---
         # if trial has changed, end Routine now
         if isinstance(practice, data.TrialHandler2) and thisPractice.thisN != practice.thisTrial.thisN:
             continueRoutine = False
-        three_field_masked_priming.forceEnded = routineForceEnded = not continueRoutine
+        target_2.forceEnded = routineForceEnded = not continueRoutine
         while continueRoutine and routineTimer.getTime() < 0.3:
             # get current time
             t = routineTimer.getTime()
@@ -1206,10 +1210,10 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             
             # check if all components have finished
             if not continueRoutine:  # a component has requested a forced-end of Routine
-                three_field_masked_priming.forceEnded = routineForceEnded = True
+                target_2.forceEnded = routineForceEnded = True
                 break
             continueRoutine = False  # will revert to True if at least one component still running
-            for thisComponent in three_field_masked_priming.components:
+            for thisComponent in target_2.components:
                 if hasattr(thisComponent, "status") and thisComponent.status != FINISHED:
                     continueRoutine = True
                     break  # at least one component has not yet finished
@@ -1218,14 +1222,14 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             if continueRoutine:  # don't flip if this routine is over or we'll get a blank screen
                 win.flip()
         
-        # --- Ending Routine "three_field_masked_priming" ---
-        for thisComponent in three_field_masked_priming.components:
+        # --- Ending Routine "target_2" ---
+        for thisComponent in target_2.components:
             if hasattr(thisComponent, "setAutoDraw"):
                 thisComponent.setAutoDraw(False)
-        # store stop times for three_field_masked_priming
-        three_field_masked_priming.tStop = globalClock.getTime(format='float')
-        three_field_masked_priming.tStopRefresh = tThisFlipGlobal
-        thisExp.addData('three_field_masked_priming.stopped', three_field_masked_priming.tStop)
+        # store stop times for target_2
+        target_2.tStop = globalClock.getTime(format='float')
+        target_2.tStopRefresh = tThisFlipGlobal
+        thisExp.addData('target_2.stopped', target_2.tStop)
         # Run 'End Routine' code from response_pixx_2
         
         
@@ -1237,11 +1241,12 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             #
             #responseTime = trialClock.getTime()
             #thisExp.addData('reponse_time_relative_target', responseTime)
-            print('Time at end of target routine', t)
+            currentTime = response_clock.getTime()
+            print('Response Time at end of target routine', currentTime)
         # using non-slip timing so subtract the expected duration of this Routine (unless ended on request)
-        if three_field_masked_priming.maxDurationReached:
-            routineTimer.addTime(-three_field_masked_priming.maxDuration)
-        elif three_field_masked_priming.forceEnded:
+        if target_2.maxDurationReached:
+            routineTimer.addTime(-target_2.maxDuration)
+        elif target_2.forceEnded:
             routineTimer.reset()
         else:
             routineTimer.addTime(-0.300000)
@@ -1422,10 +1427,16 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     if thisExperiment != None:
         for paramName in thisExperiment:
             globals()[paramName] = thisExperiment[paramName]
+    if thisSession is not None:
+        # if running in a Session with a Liaison client, send data up to now
+        thisSession.sendExperimentData()
     
     for thisExperiment in experiment:
         currentLoop = experiment
         thisExp.timestampOnFlip(win, 'thisRow.t', format=globalClock.format)
+        if thisSession is not None:
+            # if running in a Session with a Liaison client, send data up to now
+            thisSession.sendExperimentData()
         # abbreviate parameter names if possible (e.g. rgb = thisExperiment.rgb)
         if thisExperiment != None:
             for paramName in thisExperiment:
@@ -1827,13 +1838,13 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         else:
             routineTimer.addTime(-0.500000)
         
-        # --- Prepare to start Routine "prime_2" ---
-        # create an object to store info about Routine prime_2
-        prime_2 = data.Routine(
-            name='prime_2',
-            components=[prime_3],
+        # --- Prepare to start Routine "prime" ---
+        # create an object to store info about Routine prime
+        prime = data.Routine(
+            name='prime',
+            components=[prime_text],
         )
-        prime_2.status = NOT_STARTED
+        prime.status = NOT_STARTED
         continueRoutine = True
         # update component parameters for each repeat
         # Run 'Begin Routine' code from trigger_prime_ch_triggerCode
@@ -1843,16 +1854,16 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         dp.DPxUpdateRegCache()
         dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)
         dp.DPxUpdateRegCache()
-        prime_3.setText(PRIME)
-        # store start times for prime_2
-        prime_2.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
-        prime_2.tStart = globalClock.getTime(format='float')
-        prime_2.status = STARTED
-        thisExp.addData('prime_2.started', prime_2.tStart)
-        prime_2.maxDuration = None
+        prime_text.setText(PRIME)
+        # store start times for prime
+        prime.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
+        prime.tStart = globalClock.getTime(format='float')
+        prime.status = STARTED
+        thisExp.addData('prime.started', prime.tStart)
+        prime.maxDuration = None
         # keep track of which components have finished
-        prime_2Components = prime_2.components
-        for thisComponent in prime_2.components:
+        primeComponents = prime.components
+        for thisComponent in prime.components:
             thisComponent.tStart = None
             thisComponent.tStop = None
             thisComponent.tStartRefresh = None
@@ -1864,11 +1875,11 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         _timeToFirstFrame = win.getFutureFlipTime(clock="now")
         frameN = -1
         
-        # --- Run Routine "prime_2" ---
+        # --- Run Routine "prime" ---
         # if trial has changed, end Routine now
         if isinstance(experiment, data.TrialHandler2) and thisExperiment.thisN != experiment.thisTrial.thisN:
             continueRoutine = False
-        prime_2.forceEnded = routineForceEnded = not continueRoutine
+        prime.forceEnded = routineForceEnded = not continueRoutine
         while continueRoutine and routineTimer.getTime() < 0.05:
             # get current time
             t = routineTimer.getTime()
@@ -1877,38 +1888,38 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             frameN = frameN + 1  # number of completed frames (so 0 is the first frame)
             # update/draw components on each frame
             
-            # *prime_3* updates
+            # *prime_text* updates
             
-            # if prime_3 is starting this frame...
-            if prime_3.status == NOT_STARTED and frameN >= 0:
+            # if prime_text is starting this frame...
+            if prime_text.status == NOT_STARTED and frameN >= 0:
                 # keep track of start time/frame for later
-                prime_3.frameNStart = frameN  # exact frame index
-                prime_3.tStart = t  # local t and not account for scr refresh
-                prime_3.tStartRefresh = tThisFlipGlobal  # on global time
-                win.timeOnFlip(prime_3, 'tStartRefresh')  # time at next scr refresh
+                prime_text.frameNStart = frameN  # exact frame index
+                prime_text.tStart = t  # local t and not account for scr refresh
+                prime_text.tStartRefresh = tThisFlipGlobal  # on global time
+                win.timeOnFlip(prime_text, 'tStartRefresh')  # time at next scr refresh
                 # add timestamp to datafile
-                thisExp.timestampOnFlip(win, 'prime_3.started')
+                thisExp.timestampOnFlip(win, 'prime_text.started')
                 # update status
-                prime_3.status = STARTED
-                prime_3.setAutoDraw(True)
+                prime_text.status = STARTED
+                prime_text.setAutoDraw(True)
             
-            # if prime_3 is active this frame...
-            if prime_3.status == STARTED:
+            # if prime_text is active this frame...
+            if prime_text.status == STARTED:
                 # update params
                 pass
             
-            # if prime_3 is stopping this frame...
-            if prime_3.status == STARTED:
+            # if prime_text is stopping this frame...
+            if prime_text.status == STARTED:
                 if frameN >= 3:
                     # keep track of stop time/frame for later
-                    prime_3.tStop = t  # not accounting for scr refresh
-                    prime_3.tStopRefresh = tThisFlipGlobal  # on global time
-                    prime_3.frameNStop = frameN  # exact frame index
+                    prime_text.tStop = t  # not accounting for scr refresh
+                    prime_text.tStopRefresh = tThisFlipGlobal  # on global time
+                    prime_text.frameNStop = frameN  # exact frame index
                     # add timestamp to datafile
-                    thisExp.timestampOnFlip(win, 'prime_3.stopped')
+                    thisExp.timestampOnFlip(win, 'prime_text.stopped')
                     # update status
-                    prime_3.status = FINISHED
-                    prime_3.setAutoDraw(False)
+                    prime_text.status = FINISHED
+                    prime_text.setAutoDraw(False)
             
             # check for quit (typically the Esc key)
             if defaultKeyboard.getKeys(keyList=["escape"]):
@@ -1929,10 +1940,10 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             
             # check if all components have finished
             if not continueRoutine:  # a component has requested a forced-end of Routine
-                prime_2.forceEnded = routineForceEnded = True
+                prime.forceEnded = routineForceEnded = True
                 break
             continueRoutine = False  # will revert to True if at least one component still running
-            for thisComponent in prime_2.components:
+            for thisComponent in prime.components:
                 if hasattr(thisComponent, "status") and thisComponent.status != FINISHED:
                     continueRoutine = True
                     break  # at least one component has not yet finished
@@ -1941,49 +1952,53 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             if continueRoutine:  # don't flip if this routine is over or we'll get a blank screen
                 win.flip()
         
-        # --- Ending Routine "prime_2" ---
-        for thisComponent in prime_2.components:
+        # --- Ending Routine "prime" ---
+        for thisComponent in prime.components:
             if hasattr(thisComponent, "setAutoDraw"):
                 thisComponent.setAutoDraw(False)
-        # store stop times for prime_2
-        prime_2.tStop = globalClock.getTime(format='float')
-        prime_2.tStopRefresh = tThisFlipGlobal
-        thisExp.addData('prime_2.stopped', prime_2.tStop)
+        # store stop times for prime
+        prime.tStop = globalClock.getTime(format='float')
+        prime.tStopRefresh = tThisFlipGlobal
+        thisExp.addData('prime.stopped', prime.tStop)
         # using non-slip timing so subtract the expected duration of this Routine (unless ended on request)
-        if prime_2.maxDurationReached:
-            routineTimer.addTime(-prime_2.maxDuration)
-        elif prime_2.forceEnded:
+        if prime.maxDurationReached:
+            routineTimer.addTime(-prime.maxDuration)
+        elif prime.forceEnded:
             routineTimer.reset()
         else:
             routineTimer.addTime(-0.050000)
         
-        # --- Prepare to start Routine "three_field_masked_priming" ---
-        # create an object to store info about Routine three_field_masked_priming
-        three_field_masked_priming = data.Routine(
-            name='three_field_masked_priming',
+        # --- Prepare to start Routine "target_2" ---
+        # create an object to store info about Routine target_2
+        target_2 = data.Routine(
+            name='target_2',
             components=[target],
         )
-        three_field_masked_priming.status = NOT_STARTED
+        target_2.status = NOT_STARTED
         continueRoutine = True
         # update component parameters for each repeat
         # Run 'Begin Routine' code from trigger_target_ch231
         # Code prior to target is set to 231
         
+        response_clock = core.Clock()  # start a fresh clock
+        currentTime = response_clock.getTime()
+        print('Begin response clock', currentTime)
         dp.DPxSetDoutValue(trigger_channels_dictionary[231], 0xFFFFFF)
         dp.DPxUpdateRegCache()
         dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)
         dp.DPxUpdateRegCache()
-        print('Time at beginning of target routine', t)
+        
+        
         target.setText(TARGET)
-        # store start times for three_field_masked_priming
-        three_field_masked_priming.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
-        three_field_masked_priming.tStart = globalClock.getTime(format='float')
-        three_field_masked_priming.status = STARTED
-        thisExp.addData('three_field_masked_priming.started', three_field_masked_priming.tStart)
-        three_field_masked_priming.maxDuration = None
+        # store start times for target_2
+        target_2.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
+        target_2.tStart = globalClock.getTime(format='float')
+        target_2.status = STARTED
+        thisExp.addData('target_2.started', target_2.tStart)
+        target_2.maxDuration = None
         # keep track of which components have finished
-        three_field_masked_primingComponents = three_field_masked_priming.components
-        for thisComponent in three_field_masked_priming.components:
+        target_2Components = target_2.components
+        for thisComponent in target_2.components:
             thisComponent.tStart = None
             thisComponent.tStop = None
             thisComponent.tStartRefresh = None
@@ -1995,11 +2010,11 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         _timeToFirstFrame = win.getFutureFlipTime(clock="now")
         frameN = -1
         
-        # --- Run Routine "three_field_masked_priming" ---
+        # --- Run Routine "target_2" ---
         # if trial has changed, end Routine now
         if isinstance(experiment, data.TrialHandler2) and thisExperiment.thisN != experiment.thisTrial.thisN:
             continueRoutine = False
-        three_field_masked_priming.forceEnded = routineForceEnded = not continueRoutine
+        target_2.forceEnded = routineForceEnded = not continueRoutine
         while continueRoutine and routineTimer.getTime() < 0.3:
             # get current time
             t = routineTimer.getTime()
@@ -2060,10 +2075,10 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             
             # check if all components have finished
             if not continueRoutine:  # a component has requested a forced-end of Routine
-                three_field_masked_priming.forceEnded = routineForceEnded = True
+                target_2.forceEnded = routineForceEnded = True
                 break
             continueRoutine = False  # will revert to True if at least one component still running
-            for thisComponent in three_field_masked_priming.components:
+            for thisComponent in target_2.components:
                 if hasattr(thisComponent, "status") and thisComponent.status != FINISHED:
                     continueRoutine = True
                     break  # at least one component has not yet finished
@@ -2072,14 +2087,14 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             if continueRoutine:  # don't flip if this routine is over or we'll get a blank screen
                 win.flip()
         
-        # --- Ending Routine "three_field_masked_priming" ---
-        for thisComponent in three_field_masked_priming.components:
+        # --- Ending Routine "target_2" ---
+        for thisComponent in target_2.components:
             if hasattr(thisComponent, "setAutoDraw"):
                 thisComponent.setAutoDraw(False)
-        # store stop times for three_field_masked_priming
-        three_field_masked_priming.tStop = globalClock.getTime(format='float')
-        three_field_masked_priming.tStopRefresh = tThisFlipGlobal
-        thisExp.addData('three_field_masked_priming.stopped', three_field_masked_priming.tStop)
+        # store stop times for target_2
+        target_2.tStop = globalClock.getTime(format='float')
+        target_2.tStopRefresh = tThisFlipGlobal
+        thisExp.addData('target_2.stopped', target_2.tStop)
         # Run 'End Routine' code from response_pixx_2
         
         
@@ -2091,16 +2106,34 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             #
             #responseTime = trialClock.getTime()
             #thisExp.addData('reponse_time_relative_target', responseTime)
-            print('Time at end of target routine', t)
+            currentTime = response_clock.getTime()
+            print('Response Time at end of target routine', currentTime)
         # using non-slip timing so subtract the expected duration of this Routine (unless ended on request)
-        if three_field_masked_priming.maxDurationReached:
-            routineTimer.addTime(-three_field_masked_priming.maxDuration)
-        elif three_field_masked_priming.forceEnded:
+        if target_2.maxDurationReached:
+            routineTimer.addTime(-target_2.maxDuration)
+        elif target_2.forceEnded:
             routineTimer.reset()
         else:
             routineTimer.addTime(-0.300000)
+        thisExp.nextEntry()
+        
     # completed 1.0 repeats of 'experiment'
     
+    if thisSession is not None:
+        # if running in a Session with a Liaison client, send data up to now
+        thisSession.sendExperimentData()
+    # get names of stimulus parameters
+    if experiment.trialList in ([], [None], None):
+        params = []
+    else:
+        params = experiment.trialList[0].keys()
+    # save data for this loop
+    experiment.saveAsExcel(filename + '.xlsx', sheetName='experiment',
+        stimOut=params,
+        dataOut=['n','all_mean','all_std', 'all_raw'])
+    experiment.saveAsText(filename + 'experiment.csv', delim=',',
+        stimOut=params,
+        dataOut=['n','all_mean','all_std', 'all_raw'])
     
     # --- Prepare to start Routine "EndExp" ---
     # create an object to store info about Routine EndExp
