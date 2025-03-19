@@ -19,75 +19,14 @@ matplotlib.use('TkAgg')
 
 
 def compute_matrix_words(csv_filename):
-    """
-    Loads a CSV file which:
-      - Has columns 'trigger224'..'trigger231' (the first-word triggers),
-        columns 'trigger224w'..'trigger231w' (subsequent-word triggers),
-        and a 'wordcount' column telling how many words in this row.
-      - Returns expectedMatrix = [uniqueTriggerCode, expectedCount].
 
-    For each row, we add 1 occurrence of the first-word code and
-    (wordcount - 1) occurrences of the subsequent-word code (if wordcount > 1).
-    """
-    # 1) Read the CSV into a DataFrame
-    df = pd.read_csv(csv_filename)
+    count_matrix = []
 
-    # Define required columns
-    first_word_cols = ["trigger224", "trigger225", "trigger226", "trigger227",
-                       "trigger228", "trigger229", "trigger230", "trigger231"]
-    word_cols = ["trigger224w", "trigger225w", "trigger226w", "trigger227w",
-                 "trigger228w", "trigger229w", "trigger230w", "trigger231w"]
+    # Need to count for the practice part the count
 
-    # Check for required columns
-    missing_first = [col for col in first_word_cols if col not in df.columns]
-    missing_word = [col for col in word_cols if col not in df.columns]
-    if missing_first:
-        raise ValueError("CSV must contain columns: " + ", ".join(first_word_cols))
-    if missing_word:
-        raise ValueError("CSV must contain columns: " + ", ".join(word_cols))
+    
 
-    # Ensure the CSV has a 'wordcount' column
-    if "wordcount" not in df.columns:
-        raise ValueError('CSV must contain a "wordcount" column (integer number of words).')
-
-    # 2) Ensure the 'wordcount' column is numeric
-    df["wordcount"] = pd.to_numeric(df["wordcount"], errors="coerce")
-    if df["wordcount"].isnull().any():
-        raise ValueError('The "wordcount" column contains invalid or non-numeric entries.')
-
-    # 3) Extract the bit columns into matrices (as NumPy arrays)
-    bitDataFirst = df[first_word_cols].values  # shape (N, 8)
-    bitDataOther = df[word_cols].values  # shape (N, 8)
-
-    # 4) Decode these bits into integer trigger codes
-    # Bit weights: flip(2.^(0:7))' gives [128, 64, 32, 16, 8, 4, 2, 1]
-    bit_weights = np.array([128, 64, 32, 16, 8, 4, 2, 1]).reshape(8, 1)
-    codeFirst = (bitDataFirst.dot(bit_weights)).flatten()  # shape (N,)
-    codeOther = (bitDataOther.dot(bit_weights)).flatten()  # shape (N,)
-
-    # 5) Accumulate counts in a dictionary (map: code -> occurrences)
-    codeCounts = {}
-    for idx in range(len(df)):
-        nWords = df.iloc[idx]["wordcount"]
-        # If at least 1 word, add first-word trigger
-        if nWords >= 1:
-            c = codeFirst[idx]
-            codeCounts[c] = codeCounts.get(c, 0) + 1
-        # If more than 1 word, add subsequent-word triggers
-        if nWords > 1:
-            c = codeOther[idx]
-            codeCounts[c] = codeCounts.get(c, 0) + (nWords - 1)
-
-    # 6) Convert the dictionary to a matrix [triggerCode, expectedCount]
-    uniqueCodes = np.array(sorted(codeCounts.keys()))
-    expectedCounts = np.array([codeCounts[code] for code in uniqueCodes])
-    expectedMatrix = np.column_stack((uniqueCodes, expectedCounts))
-
-    # Display results
-    print("\n--- Computed expectedMatrix from CSV (TriggerCode, Count) ---")
-    print(pd.DataFrame(expectedMatrix, columns=["TriggerCode", "ExpectedCount"]))
-
-    return expectedMatrix
+    return count_matrix
 
 
 # -----------------------------

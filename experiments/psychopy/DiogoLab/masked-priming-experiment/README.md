@@ -18,5 +18,10 @@ When running an actual experiment ensure that:
 - Make sure that in "Initialise Vpixx" routine, the TRIGGER_TEST_NO_RESPONSE_BOX is set to False
 
 
-Trigger matrix:
-- channel 224 (MISC 001): has one 
+Trigger count: (Practice trials do not have any triggers)
+- channel 231 (name of channel in MNE-python: MISC 008): has one trigger at the beginning of the experiment for instruction display
+- channel 224 (MISC 001): has one trigger per number of trials for the MASK (deduced from the csv)
+- channel 225-230 (MISC 002-MISC 007): has one trigger per number of trials for the PRIME (from csv)
+- channel 231 (MISC 008): has one trigger per number of trials from the TARGET (from csv)
+
+The total trigger count should be : 1 +  number of trials*(1+1+1)
