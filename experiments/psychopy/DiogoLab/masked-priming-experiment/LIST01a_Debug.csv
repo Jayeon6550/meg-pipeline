@@ -1,8 +1,8 @@
 PRIME,TARGET,RELATIONSHIP,LEXICALITY,COR_ANS,target_lowercase,triggerCode
 appendix,BISTRO,UNREL,W,f,bistro,227
-beetum,BEET,ND_PW,W,f,beet,227
+beetum,BEET,ND_PW,W,f,beet,226
 scuffed,SCUFF,D_W,W,f,scuff,227
-mully,MULL,D_PW,W,f,mull,227
+mully,MULL,D_PW,W,f,mull,226
 musket,MUSK,ND_W,W,f,musk,227
-inferno,ALOOF,UNREL,W,f,aloof,227
+inferno,ALOOF,UNREL,W,f,aloof,226
 baskel,BASK,ND_PW,W,f,bask,227
