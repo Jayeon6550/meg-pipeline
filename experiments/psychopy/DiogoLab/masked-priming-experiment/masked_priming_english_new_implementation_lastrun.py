@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 This experiment was created using PsychoPy3 Experiment Builder (v2024.2.4),
-    on March 17, 2025, at 13:59
+    on March 19, 2025, at 10:31
 If you publish work using this script the most relevant publication is:
 
     Peirce J, Gray JR, Simpson S, MacAskill M, Höchenberger R, Sogo H, Kastman E, Lindeløv JK. (2019) 
@@ -38,7 +38,7 @@ from psychopy.hardware import keyboard
 
 # Run 'Before Experiment' code from Initialise_Vpixx
 USE_VPIXX = True
-TRIGGER_TEST_NO_RESPONSE_BOX = True
+TRIGGER_TEST_NO_RESPONSE_BOX = False
 SIMULATED_RESPONSE_TIME = 0.5
 
 if USE_VPIXX:
