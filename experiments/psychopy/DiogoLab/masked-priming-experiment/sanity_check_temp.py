@@ -91,7 +91,7 @@ print(f"TOTAL EXPECTED ACROSS ALL CHANNELS = {expected_total}\n")
 # ----------------------------------------------------------------------------
 raw = mne.io.read_raw_kit(con_file, preload=True)
 sfreq = raw.info["sfreq"]
-
+print("MNE thinks the sampling frequency is:", raw.info["sfreq"])
 # ----------------------------------------------------------------------------
 # 5) TRIGGER DETECTION FUNCTION
 # ----------------------------------------------------------------------------
