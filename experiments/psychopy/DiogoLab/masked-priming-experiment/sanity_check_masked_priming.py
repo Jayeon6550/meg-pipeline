@@ -33,7 +33,7 @@ EXPECTED_PRIME_TO_TARGET = 0.05
 # If you want to check target duration, see below
 
 # Tolerances around the expected intervals (e.g. ±50 ms, ±10 ms, etc.)
-TOL_MASK_TO_PRIME = 0.02   # ±20 ms tolerance
+TOL_MASK_TO_PRIME = 0.01   # ±10 ms tolerance
 TOL_PRIME_TO_TARGET = 0.01 # ±10 ms tolerance
 
 # ----------------------------------------------------------------------------
