@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 This experiment was created using PsychoPy3 Experiment Builder (v2024.2.4),
-    on March 19, 2025, at 10:31
+    on March 24, 2025, at 10:18
 If you publish work using this script the most relevant publication is:
 
     Peirce J, Gray JR, Simpson S, MacAskill M, Höchenberger R, Sogo H, Kastman E, Lindeløv JK. (2019) 
@@ -244,7 +244,7 @@ def setupWindow(expInfo=None, win=None):
     # show a visual indicator if we're in piloting mode
     if PILOTING and prefs.piloting['showPilotingIndicator']:
         win.showPilotingIndicator()
-    
+    print('Frame rate', win._monitorFrameRate,'second ', expInfo['frameRate'])
     return win
 
 
@@ -441,14 +441,32 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         languageStyle='LTR',
         depth=0.0);
     
-    # --- Initialize components for Routine "target_2" ---
-    target = visual.TextStim(win=win, name='target',
+    # --- Initialize components for Routine "mask_practice" ---
+    mask_practic = visual.TextStim(win=win, name='mask_practic',
+        text='######',
+        font='Courier',
+        pos=(0, 0), draggable=False, height=0.05, wrapWidth=None, ori=0.0, 
+        color='white', colorSpace='rgb', opacity=None, 
+        languageStyle='LTR',
+        depth=0.0);
+    
+    # --- Initialize components for Routine "prime_practice" ---
+    prime_practie = visual.TextStim(win=win, name='prime_practie',
         text='',
         font='Courier',
         pos=(0, 0), draggable=False, height=0.05, wrapWidth=None, ori=0.0, 
         color='white', colorSpace='rgb', opacity=None, 
         languageStyle='LTR',
-        depth=-1.0);
+        depth=0.0);
+    
+    # --- Initialize components for Routine "target_practice" ---
+    target_practice_2 = visual.TextStim(win=win, name='target_practice_2',
+        text='',
+        font='Courier',
+        pos=(0, 0), draggable=False, height=0.05, wrapWidth=None, ori=0.0, 
+        color='white', colorSpace='rgb', opacity=None, 
+        languageStyle='LTR',
+        depth=0.0);
     
     # --- Initialize components for Routine "StartExp" ---
     start_experiment = visual.TextStim(win=win, name='start_experiment',
@@ -566,7 +584,6 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     Initialise_Vpixx.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
     Initialise_Vpixx.tStart = globalClock.getTime(format='float')
     Initialise_Vpixx.status = STARTED
-    thisExp.addData('Initialise_Vpixx.started', Initialise_Vpixx.tStart)
     Initialise_Vpixx.maxDuration = None
     # keep track of which components have finished
     Initialise_VpixxComponents = Initialise_Vpixx.components
@@ -630,7 +647,6 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     # store stop times for Initialise_Vpixx
     Initialise_Vpixx.tStop = globalClock.getTime(format='float')
     Initialise_Vpixx.tStopRefresh = tThisFlipGlobal
-    thisExp.addData('Initialise_Vpixx.stopped', Initialise_Vpixx.tStop)
     thisExp.nextEntry()
     # the Routine "Initialise_Vpixx" was not non-slip safe, so reset the non-slip timer
     routineTimer.reset()
@@ -652,7 +668,6 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     MEG_Recording_Preparation.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
     MEG_Recording_Preparation.tStart = globalClock.getTime(format='float')
     MEG_Recording_Preparation.status = STARTED
-    thisExp.addData('MEG_Recording_Preparation.started', MEG_Recording_Preparation.tStart)
     MEG_Recording_Preparation.maxDuration = None
     # keep track of which components have finished
     MEG_Recording_PreparationComponents = MEG_Recording_Preparation.components
@@ -764,7 +779,6 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     # store stop times for MEG_Recording_Preparation
     MEG_Recording_Preparation.tStop = globalClock.getTime(format='float')
     MEG_Recording_Preparation.tStopRefresh = tThisFlipGlobal
-    thisExp.addData('MEG_Recording_Preparation.stopped', MEG_Recording_Preparation.tStop)
     # check responses
     if key_resp.keys in ['', [], None]:  # No response was made
         key_resp.keys = None
@@ -1068,37 +1082,24 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             for paramName in thisPractice:
                 globals()[paramName] = thisPractice[paramName]
         
-        # --- Prepare to start Routine "target_2" ---
-        # create an object to store info about Routine target_2
-        target_2 = data.Routine(
-            name='target_2',
-            components=[target],
+        # --- Prepare to start Routine "mask_practice" ---
+        # create an object to store info about Routine mask_practice
+        mask_practice = data.Routine(
+            name='mask_practice',
+            components=[mask_practic],
         )
-        target_2.status = NOT_STARTED
+        mask_practice.status = NOT_STARTED
         continueRoutine = True
         # update component parameters for each repeat
-        # Run 'Begin Routine' code from trigger_target_ch231
-        # Code prior to target is set to 231
-        
-        response_clock = core.Clock()  # start a fresh clock
-        currentTime = response_clock.getTime()
-        print('Begin response clock', currentTime)
-        dp.DPxSetDoutValue(trigger_channels_dictionary[231], 0xFFFFFF)
-        dp.DPxUpdateRegCache()
-        dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)
-        dp.DPxUpdateRegCache()
-        
-        
-        target.setText(TARGET)
-        # store start times for target_2
-        target_2.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
-        target_2.tStart = globalClock.getTime(format='float')
-        target_2.status = STARTED
-        thisExp.addData('target_2.started', target_2.tStart)
-        target_2.maxDuration = None
+        # store start times for mask_practice
+        mask_practice.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
+        mask_practice.tStart = globalClock.getTime(format='float')
+        mask_practice.status = STARTED
+        thisExp.addData('mask_practice.started', mask_practice.tStart)
+        mask_practice.maxDuration = None
         # keep track of which components have finished
-        target_2Components = target_2.components
-        for thisComponent in target_2.components:
+        mask_practiceComponents = mask_practice.components
+        for thisComponent in mask_practice.components:
             thisComponent.tStart = None
             thisComponent.tStop = None
             thisComponent.tStartRefresh = None
@@ -1110,12 +1111,12 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         _timeToFirstFrame = win.getFutureFlipTime(clock="now")
         frameN = -1
         
-        # --- Run Routine "target_2" ---
+        # --- Run Routine "mask_practice" ---
         # if trial has changed, end Routine now
         if isinstance(practice, data.TrialHandler2) and thisPractice.thisN != practice.thisTrial.thisN:
             continueRoutine = False
-        target_2.forceEnded = routineForceEnded = not continueRoutine
-        while continueRoutine and routineTimer.getTime() < 0.3:
+        mask_practice.forceEnded = routineForceEnded = not continueRoutine
+        while continueRoutine and routineTimer.getTime() < 0.5:
             # get current time
             t = routineTimer.getTime()
             tThisFlip = win.getFutureFlipTime(clock=routineTimer)
@@ -1123,38 +1124,38 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             frameN = frameN + 1  # number of completed frames (so 0 is the first frame)
             # update/draw components on each frame
             
-            # *target* updates
+            # *mask_practic* updates
             
-            # if target is starting this frame...
-            if target.status == NOT_STARTED and frameN >= 0:
+            # if mask_practic is starting this frame...
+            if mask_practic.status == NOT_STARTED and frameN >= 0.0:
                 # keep track of start time/frame for later
-                target.frameNStart = frameN  # exact frame index
-                target.tStart = t  # local t and not account for scr refresh
-                target.tStartRefresh = tThisFlipGlobal  # on global time
-                win.timeOnFlip(target, 'tStartRefresh')  # time at next scr refresh
+                mask_practic.frameNStart = frameN  # exact frame index
+                mask_practic.tStart = t  # local t and not account for scr refresh
+                mask_practic.tStartRefresh = tThisFlipGlobal  # on global time
+                win.timeOnFlip(mask_practic, 'tStartRefresh')  # time at next scr refresh
                 # add timestamp to datafile
-                thisExp.timestampOnFlip(win, 'target.started')
+                thisExp.timestampOnFlip(win, 'mask_practic.started')
                 # update status
-                target.status = STARTED
-                target.setAutoDraw(True)
+                mask_practic.status = STARTED
+                mask_practic.setAutoDraw(True)
             
-            # if target is active this frame...
-            if target.status == STARTED:
+            # if mask_practic is active this frame...
+            if mask_practic.status == STARTED:
                 # update params
                 pass
             
-            # if target is stopping this frame...
-            if target.status == STARTED:
-                if frameN >= (target.frameNStart + 18):
+            # if mask_practic is stopping this frame...
+            if mask_practic.status == STARTED:
+                if frameN >= 30:
                     # keep track of stop time/frame for later
-                    target.tStop = t  # not accounting for scr refresh
-                    target.tStopRefresh = tThisFlipGlobal  # on global time
-                    target.frameNStop = frameN  # exact frame index
+                    mask_practic.tStop = t  # not accounting for scr refresh
+                    mask_practic.tStopRefresh = tThisFlipGlobal  # on global time
+                    mask_practic.frameNStop = frameN  # exact frame index
                     # add timestamp to datafile
-                    thisExp.timestampOnFlip(win, 'target.stopped')
+                    thisExp.timestampOnFlip(win, 'mask_practic.stopped')
                     # update status
-                    target.status = FINISHED
-                    target.setAutoDraw(False)
+                    mask_practic.status = FINISHED
+                    mask_practic.setAutoDraw(False)
             
             # check for quit (typically the Esc key)
             if defaultKeyboard.getKeys(keyList=["escape"]):
@@ -1175,10 +1176,10 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             
             # check if all components have finished
             if not continueRoutine:  # a component has requested a forced-end of Routine
-                target_2.forceEnded = routineForceEnded = True
+                mask_practice.forceEnded = routineForceEnded = True
                 break
             continueRoutine = False  # will revert to True if at least one component still running
-            for thisComponent in target_2.components:
+            for thisComponent in mask_practice.components:
                 if hasattr(thisComponent, "status") and thisComponent.status != FINISHED:
                     continueRoutine = True
                     break  # at least one component has not yet finished
@@ -1187,15 +1188,261 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             if continueRoutine:  # don't flip if this routine is over or we'll get a blank screen
                 win.flip()
         
-        # --- Ending Routine "target_2" ---
-        for thisComponent in target_2.components:
+        # --- Ending Routine "mask_practice" ---
+        for thisComponent in mask_practice.components:
             if hasattr(thisComponent, "setAutoDraw"):
                 thisComponent.setAutoDraw(False)
-        # store stop times for target_2
-        target_2.tStop = globalClock.getTime(format='float')
-        target_2.tStopRefresh = tThisFlipGlobal
-        thisExp.addData('target_2.stopped', target_2.tStop)
-        # Run 'End Routine' code from response_pixx_2
+        # store stop times for mask_practice
+        mask_practice.tStop = globalClock.getTime(format='float')
+        mask_practice.tStopRefresh = tThisFlipGlobal
+        thisExp.addData('mask_practice.stopped', mask_practice.tStop)
+        # using non-slip timing so subtract the expected duration of this Routine (unless ended on request)
+        if mask_practice.maxDurationReached:
+            routineTimer.addTime(-mask_practice.maxDuration)
+        elif mask_practice.forceEnded:
+            routineTimer.reset()
+        else:
+            routineTimer.addTime(-0.500000)
+        
+        # --- Prepare to start Routine "prime_practice" ---
+        # create an object to store info about Routine prime_practice
+        prime_practice = data.Routine(
+            name='prime_practice',
+            components=[prime_practie],
+        )
+        prime_practice.status = NOT_STARTED
+        continueRoutine = True
+        # update component parameters for each repeat
+        prime_practie.setText(PRIME)
+        # store start times for prime_practice
+        prime_practice.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
+        prime_practice.tStart = globalClock.getTime(format='float')
+        prime_practice.status = STARTED
+        thisExp.addData('prime_practice.started', prime_practice.tStart)
+        prime_practice.maxDuration = None
+        # keep track of which components have finished
+        prime_practiceComponents = prime_practice.components
+        for thisComponent in prime_practice.components:
+            thisComponent.tStart = None
+            thisComponent.tStop = None
+            thisComponent.tStartRefresh = None
+            thisComponent.tStopRefresh = None
+            if hasattr(thisComponent, 'status'):
+                thisComponent.status = NOT_STARTED
+        # reset timers
+        t = 0
+        _timeToFirstFrame = win.getFutureFlipTime(clock="now")
+        frameN = -1
+        
+        # --- Run Routine "prime_practice" ---
+        # if trial has changed, end Routine now
+        if isinstance(practice, data.TrialHandler2) and thisPractice.thisN != practice.thisTrial.thisN:
+            continueRoutine = False
+        prime_practice.forceEnded = routineForceEnded = not continueRoutine
+        while continueRoutine and routineTimer.getTime() < 0.05:
+            # get current time
+            t = routineTimer.getTime()
+            tThisFlip = win.getFutureFlipTime(clock=routineTimer)
+            tThisFlipGlobal = win.getFutureFlipTime(clock=None)
+            frameN = frameN + 1  # number of completed frames (so 0 is the first frame)
+            # update/draw components on each frame
+            
+            # *prime_practie* updates
+            
+            # if prime_practie is starting this frame...
+            if prime_practie.status == NOT_STARTED and frameN >= 0:
+                # keep track of start time/frame for later
+                prime_practie.frameNStart = frameN  # exact frame index
+                prime_practie.tStart = t  # local t and not account for scr refresh
+                prime_practie.tStartRefresh = tThisFlipGlobal  # on global time
+                win.timeOnFlip(prime_practie, 'tStartRefresh')  # time at next scr refresh
+                # add timestamp to datafile
+                thisExp.timestampOnFlip(win, 'prime_practie.started')
+                # update status
+                prime_practie.status = STARTED
+                prime_practie.setAutoDraw(True)
+            
+            # if prime_practie is active this frame...
+            if prime_practie.status == STARTED:
+                # update params
+                pass
+            
+            # if prime_practie is stopping this frame...
+            if prime_practie.status == STARTED:
+                if frameN >= 3:
+                    # keep track of stop time/frame for later
+                    prime_practie.tStop = t  # not accounting for scr refresh
+                    prime_practie.tStopRefresh = tThisFlipGlobal  # on global time
+                    prime_practie.frameNStop = frameN  # exact frame index
+                    # add timestamp to datafile
+                    thisExp.timestampOnFlip(win, 'prime_practie.stopped')
+                    # update status
+                    prime_practie.status = FINISHED
+                    prime_practie.setAutoDraw(False)
+            
+            # check for quit (typically the Esc key)
+            if defaultKeyboard.getKeys(keyList=["escape"]):
+                thisExp.status = FINISHED
+            if thisExp.status == FINISHED or endExpNow:
+                endExperiment(thisExp, win=win)
+                return
+            # pause experiment here if requested
+            if thisExp.status == PAUSED:
+                pauseExperiment(
+                    thisExp=thisExp, 
+                    win=win, 
+                    timers=[routineTimer], 
+                    playbackComponents=[]
+                )
+                # skip the frame we paused on
+                continue
+            
+            # check if all components have finished
+            if not continueRoutine:  # a component has requested a forced-end of Routine
+                prime_practice.forceEnded = routineForceEnded = True
+                break
+            continueRoutine = False  # will revert to True if at least one component still running
+            for thisComponent in prime_practice.components:
+                if hasattr(thisComponent, "status") and thisComponent.status != FINISHED:
+                    continueRoutine = True
+                    break  # at least one component has not yet finished
+            
+            # refresh the screen
+            if continueRoutine:  # don't flip if this routine is over or we'll get a blank screen
+                win.flip()
+        
+        # --- Ending Routine "prime_practice" ---
+        for thisComponent in prime_practice.components:
+            if hasattr(thisComponent, "setAutoDraw"):
+                thisComponent.setAutoDraw(False)
+        # store stop times for prime_practice
+        prime_practice.tStop = globalClock.getTime(format='float')
+        prime_practice.tStopRefresh = tThisFlipGlobal
+        thisExp.addData('prime_practice.stopped', prime_practice.tStop)
+        # using non-slip timing so subtract the expected duration of this Routine (unless ended on request)
+        if prime_practice.maxDurationReached:
+            routineTimer.addTime(-prime_practice.maxDuration)
+        elif prime_practice.forceEnded:
+            routineTimer.reset()
+        else:
+            routineTimer.addTime(-0.050000)
+        
+        # --- Prepare to start Routine "target_practice" ---
+        # create an object to store info about Routine target_practice
+        target_practice = data.Routine(
+            name='target_practice',
+            components=[target_practice_2],
+        )
+        target_practice.status = NOT_STARTED
+        continueRoutine = True
+        # update component parameters for each repeat
+        target_practice_2.setText(TARGET)
+        # store start times for target_practice
+        target_practice.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
+        target_practice.tStart = globalClock.getTime(format='float')
+        target_practice.status = STARTED
+        thisExp.addData('target_practice.started', target_practice.tStart)
+        target_practice.maxDuration = None
+        # keep track of which components have finished
+        target_practiceComponents = target_practice.components
+        for thisComponent in target_practice.components:
+            thisComponent.tStart = None
+            thisComponent.tStop = None
+            thisComponent.tStartRefresh = None
+            thisComponent.tStopRefresh = None
+            if hasattr(thisComponent, 'status'):
+                thisComponent.status = NOT_STARTED
+        # reset timers
+        t = 0
+        _timeToFirstFrame = win.getFutureFlipTime(clock="now")
+        frameN = -1
+        
+        # --- Run Routine "target_practice" ---
+        # if trial has changed, end Routine now
+        if isinstance(practice, data.TrialHandler2) and thisPractice.thisN != practice.thisTrial.thisN:
+            continueRoutine = False
+        target_practice.forceEnded = routineForceEnded = not continueRoutine
+        while continueRoutine and routineTimer.getTime() < 0.3:
+            # get current time
+            t = routineTimer.getTime()
+            tThisFlip = win.getFutureFlipTime(clock=routineTimer)
+            tThisFlipGlobal = win.getFutureFlipTime(clock=None)
+            frameN = frameN + 1  # number of completed frames (so 0 is the first frame)
+            # update/draw components on each frame
+            
+            # *target_practice_2* updates
+            
+            # if target_practice_2 is starting this frame...
+            if target_practice_2.status == NOT_STARTED and frameN >= 0:
+                # keep track of start time/frame for later
+                target_practice_2.frameNStart = frameN  # exact frame index
+                target_practice_2.tStart = t  # local t and not account for scr refresh
+                target_practice_2.tStartRefresh = tThisFlipGlobal  # on global time
+                win.timeOnFlip(target_practice_2, 'tStartRefresh')  # time at next scr refresh
+                # add timestamp to datafile
+                thisExp.timestampOnFlip(win, 'target_practice_2.started')
+                # update status
+                target_practice_2.status = STARTED
+                target_practice_2.setAutoDraw(True)
+            
+            # if target_practice_2 is active this frame...
+            if target_practice_2.status == STARTED:
+                # update params
+                pass
+            
+            # if target_practice_2 is stopping this frame...
+            if target_practice_2.status == STARTED:
+                if frameN >= (target_practice_2.frameNStart + 18):
+                    # keep track of stop time/frame for later
+                    target_practice_2.tStop = t  # not accounting for scr refresh
+                    target_practice_2.tStopRefresh = tThisFlipGlobal  # on global time
+                    target_practice_2.frameNStop = frameN  # exact frame index
+                    # add timestamp to datafile
+                    thisExp.timestampOnFlip(win, 'target_practice_2.stopped')
+                    # update status
+                    target_practice_2.status = FINISHED
+                    target_practice_2.setAutoDraw(False)
+            
+            # check for quit (typically the Esc key)
+            if defaultKeyboard.getKeys(keyList=["escape"]):
+                thisExp.status = FINISHED
+            if thisExp.status == FINISHED or endExpNow:
+                endExperiment(thisExp, win=win)
+                return
+            # pause experiment here if requested
+            if thisExp.status == PAUSED:
+                pauseExperiment(
+                    thisExp=thisExp, 
+                    win=win, 
+                    timers=[routineTimer], 
+                    playbackComponents=[]
+                )
+                # skip the frame we paused on
+                continue
+            
+            # check if all components have finished
+            if not continueRoutine:  # a component has requested a forced-end of Routine
+                target_practice.forceEnded = routineForceEnded = True
+                break
+            continueRoutine = False  # will revert to True if at least one component still running
+            for thisComponent in target_practice.components:
+                if hasattr(thisComponent, "status") and thisComponent.status != FINISHED:
+                    continueRoutine = True
+                    break  # at least one component has not yet finished
+            
+            # refresh the screen
+            if continueRoutine:  # don't flip if this routine is over or we'll get a blank screen
+                win.flip()
+        
+        # --- Ending Routine "target_practice" ---
+        for thisComponent in target_practice.components:
+            if hasattr(thisComponent, "setAutoDraw"):
+                thisComponent.setAutoDraw(False)
+        # store stop times for target_practice
+        target_practice.tStop = globalClock.getTime(format='float')
+        target_practice.tStopRefresh = tThisFlipGlobal
+        thisExp.addData('target_practice.stopped', target_practice.tStop)
+        # Run 'End Routine' code from response_pixx_3
         
         
         if USE_VPIXX:
@@ -1214,9 +1461,9 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             #currentTime = response_clock.getTime()
             #print('Response Time at end of target routine', currentTime)
         # using non-slip timing so subtract the expected duration of this Routine (unless ended on request)
-        if target_2.maxDurationReached:
-            routineTimer.addTime(-target_2.maxDuration)
-        elif target_2.forceEnded:
+        if target_practice.maxDurationReached:
+            routineTimer.addTime(-target_practice.maxDuration)
+        elif target_practice.forceEnded:
             routineTimer.reset()
         else:
             routineTimer.addTime(-0.300000)
