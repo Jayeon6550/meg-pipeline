@@ -5,11 +5,14 @@ import numpy as np
 # ----------------------------------------------------------------------------
 # 1) CONFIGURATION
 # ----------------------------------------------------------------------------
-con_file = r"C:\Users\hz3752\Box\MEG\Data\masked-priming-english\sub-pilot_testing\ses-001_squid\meg-kit\pilot_testing_001.con"  # Path to your .con file
-csv_file = r"C:\Users\hz3752\Box\MEG\Data\masked-priming-english\sub-pilot_testing\ses-001_squid\sourcedata\pilot_testing_001_masked_priming_english_new_implementation_2025-03-17_13h54.43.917.csv"  # Path to the CSV data shown above
+
+
+con_file = r"C:\Users\hz3752\Box\MEG\Data\masked-priming-english\sub-pilot_testing\ses-003_squid\meg-kit\pilot_testing_003.con"  # Path to your .con file
+csv_file = r"C:\Users\hz3752\Box\MEG\Data\masked-priming-english\sub-pilot_testing\ses-003_squid\sourcedata\566963_masked_priming_english_new_implementation_2025-03-24_09h24.32.899.csv"  # Path to the CSV data shown above
 
 # Map from numeric channel code (as in CSV 'triggerCode') to MNE channel name
 # Example: 224 = MISC 001, 225 = MISC 002, etc.
+
 channel_map = {
     224: "MISC 001",  # mask channel
     225: "MISC 002",  # prime channel #1
@@ -27,7 +30,7 @@ target_channel_code = 231
 prime_codes = [225, 226, 227, 228, 229, 230]
 
 # Threshold for detecting an analog pulse in the MISC channels
-TRIGGER_THRESHOLD = 0.5
+TRIGGER_THRESHOLD = 0.2
 
 # ----------------------------------------------------------------------------
 # 2) LOAD AND FILTER THE CSV
