@@ -295,7 +295,7 @@
         <Param val="" valType="extendedCode" updates="constant" name="Begin Experiment"/>
         <Param val="" valType="extendedCode" updates="constant" name="Begin JS Experiment"/>
         <Param val="new dp.DPxSetDoutValue(trigger_channels_dictionary[224], 16777215);&amp;#10;new dp.DPxUpdateRegCache();&amp;#10;new dp.DPxSetDoutValue(new RGB2Trigger(black), 16777215);&amp;#10;new dp.DPxUpdateRegCache();&amp;#10;" valType="extendedCode" updates="constant" name="Begin JS Routine"/>
-        <Param val="dp.DPxSetDoutValue(trigger_channels_dictionary[231], 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()&amp;#10;dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()" valType="extendedCode" updates="constant" name="Begin Routine"/>
+        <Param val="dp.DPxSetDoutValue(trigger_channels_dictionary[231], 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()&amp;#10;core.wait(0.03)&amp;#10;dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()" valType="extendedCode" updates="constant" name="Begin Routine"/>
         <Param val="Py" valType="str" updates="None" name="Code Type"/>
         <Param val="" valType="extendedCode" updates="constant" name="Each Frame"/>
         <Param val="" valType="extendedCode" updates="constant" name="Each JS Frame"/>
@@ -541,7 +541,7 @@
         <Param val="" valType="extendedCode" updates="constant" name="Begin Experiment"/>
         <Param val="" valType="extendedCode" updates="constant" name="Begin JS Experiment"/>
         <Param val="" valType="extendedCode" updates="constant" name="Begin JS Routine"/>
-        <Param val="dp.DPxSetDoutValue(trigger_channels_dictionary[224], 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()&amp;#10;dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()" valType="extendedCode" updates="constant" name="Begin Routine"/>
+        <Param val="# Set trigger ON at screen flip&amp;#10;win.callOnFlip(dp.DPxSetDoutValue, trigger_channels_dictionary[224], 0xFFFFFF)&amp;#10;win.callOnFlip(dp.DPxUpdateRegCache)&amp;#10;&amp;#10;# Set trigger OFF after short delay on next frame&amp;#10;win.callOnFlip(core.wait, 0.003)  # or use a separate code component right after with wait&amp;#10;win.callOnFlip(dp.DPxSetDoutValue, RGB2Trigger(black), 0xFFFFFF)&amp;#10;win.callOnFlip(dp.DPxUpdateRegCache)" valType="extendedCode" updates="constant" name="Begin Routine"/>
         <Param val="Py" valType="str" updates="None" name="Code Type"/>
         <Param val="" valType="extendedCode" updates="constant" name="Each Frame"/>
         <Param val="" valType="extendedCode" updates="constant" name="Each JS Frame"/>
@@ -738,7 +738,7 @@
         <Param val="" valType="extendedCode" updates="constant" name="Begin Experiment"/>
         <Param val="" valType="extendedCode" updates="constant" name="Begin JS Experiment"/>
         <Param val="" valType="extendedCode" updates="constant" name="Begin JS Routine"/>
-        <Param val="# Code should be red from the CSV file&amp;#10;&amp;#10;dp.DPxSetDoutValue(trigger_channels_dictionary[triggerCode], 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()&amp;#10;dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()" valType="extendedCode" updates="constant" name="Begin Routine"/>
+        <Param val="# Code should be red from the CSV file&amp;#10;&amp;#10;win.callOnFlip(dp.DPxSetDoutValue, trigger_channels_dictionary[triggerCode], 0xFFFFFF)&amp;#10;win.callOnFlip(dp.DPxUpdateRegCache)&amp;#10;&amp;#10;win.callOnFlip(core.wait, 0.003)  # or use a separate code component right after with wait&amp;#10;&amp;#10;win.callOnFlip(dp.DPxSetDoutValue, RGB2Trigger(black), 0xFFFFFF)&amp;#10;win.callOnFlip(dp.DPxUpdateRegCache)&amp;#10;" valType="extendedCode" updates="constant" name="Begin Routine"/>
         <Param val="Py" valType="str" updates="None" name="Code Type"/>
         <Param val="" valType="extendedCode" updates="constant" name="Each Frame"/>
         <Param val="" valType="extendedCode" updates="constant" name="Each JS Frame"/>
@@ -800,7 +800,7 @@
         <Param val="" valType="extendedCode" updates="constant" name="Begin Experiment"/>
         <Param val="" valType="extendedCode" updates="constant" name="Begin JS Experiment"/>
         <Param val="" valType="extendedCode" updates="constant" name="Begin JS Routine"/>
-        <Param val="# Code prior to target is set to 231&amp;#10;&amp;#10;response_clock = core.Clock()  # start a fresh clock&amp;#10;currentTime = response_clock.getTime()&amp;#10;print('Begin response clock', currentTime)&amp;#10;dp.DPxSetDoutValue(trigger_channels_dictionary[231], 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()&amp;#10;dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)&amp;#10;dp.DPxUpdateRegCache()&amp;#10;&amp;#10;" valType="extendedCode" updates="constant" name="Begin Routine"/>
+        <Param val="# Code prior to target is set to 231&amp;#10;&amp;#10;response_clock = core.Clock()  # start a fresh clock&amp;#10;currentTime = response_clock.getTime()&amp;#10;print('Begin response clock', currentTime)&amp;#10;win.callOnFlip(dp.DPxSetDoutValue, trigger_channels_dictionary[231], 0xFFFFFF)&amp;#10;win.callOnFlip(dp.DPxUpdateRegCache)&amp;#10;win.callOnFlip(core.wait, 0.003)&amp;#10;win.callOnFlip(dp.DPxSetDoutValue, RGB2Trigger(black), 0xFFFFFF)&amp;#10;win.callOnFlip(dp.DPxUpdateRegCache)" valType="extendedCode" updates="constant" name="Begin Routine"/>
         <Param val="Py" valType="str" updates="None" name="Code Type"/>
         <Param val="" valType="extendedCode" updates="constant" name="Each Frame"/>
         <Param val="" valType="extendedCode" updates="constant" name="Each JS Frame"/>
