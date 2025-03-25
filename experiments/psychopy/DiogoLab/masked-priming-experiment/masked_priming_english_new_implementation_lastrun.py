@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 This experiment was created using PsychoPy3 Experiment Builder (v2024.2.4),
-    on March 24, 2025, at 10:18
+    on March 25, 2025, at 09:31
 If you publish work using this script the most relevant publication is:
 
     Peirce J, Gray JR, Simpson S, MacAskill M, Höchenberger R, Sogo H, Kastman E, Lindeløv JK. (2019) 
@@ -40,6 +40,7 @@ from psychopy.hardware import keyboard
 USE_VPIXX = True
 TRIGGER_TEST_NO_RESPONSE_BOX = False
 SIMULATED_RESPONSE_TIME = 0.5
+
 
 if USE_VPIXX:
 
@@ -244,7 +245,7 @@ def setupWindow(expInfo=None, win=None):
     # show a visual indicator if we're in piloting mode
     if PILOTING and prefs.piloting['showPilotingIndicator']:
         win.showPilotingIndicator()
-    print('Frame rate', win._monitorFrameRate,'second ', expInfo['frameRate'])
+    
     return win
 
 
@@ -802,6 +803,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     # Run 'Begin Routine' code from trigger_insructions_ch231
     dp.DPxSetDoutValue(trigger_channels_dictionary[231], 0xFFFFFF)
     dp.DPxUpdateRegCache()
+    core.wait(0.03)
     dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)
     dp.DPxUpdateRegCache()
     # create starting attributes for start_exp
@@ -1146,7 +1148,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             
             # if mask_practic is stopping this frame...
             if mask_practic.status == STARTED:
-                if frameN >= 30:
+                if frameN >= 60:
                     # keep track of stop time/frame for later
                     mask_practic.tStop = t  # not accounting for scr refresh
                     mask_practic.tStopRefresh = tThisFlipGlobal  # on global time
@@ -1269,7 +1271,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             
             # if prime_practie is stopping this frame...
             if prime_practie.status == STARTED:
-                if frameN >= 3:
+                if frameN >= 6:
                     # keep track of stop time/frame for later
                     prime_practie.tStop = t  # not accounting for scr refresh
                     prime_practie.tStopRefresh = tThisFlipGlobal  # on global time
@@ -1392,7 +1394,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             
             # if target_practice_2 is stopping this frame...
             if target_practice_2.status == STARTED:
-                if frameN >= (target_practice_2.frameNStart + 18):
+                if frameN >= (target_practice_2.frameNStart + 36):
                     # keep track of stop time/frame for later
                     target_practice_2.tStop = t  # not accounting for scr refresh
                     target_practice_2.tStopRefresh = tThisFlipGlobal  # on global time
@@ -2053,10 +2055,14 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         continueRoutine = True
         # update component parameters for each repeat
         # Run 'Begin Routine' code from trigger_mask_ch224
-        dp.DPxSetDoutValue(trigger_channels_dictionary[224], 0xFFFFFF)
-        dp.DPxUpdateRegCache()
-        dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)
-        dp.DPxUpdateRegCache()
+        # Set trigger ON at screen flip
+        win.callOnFlip(dp.DPxSetDoutValue, trigger_channels_dictionary[224], 0xFFFFFF)
+        win.callOnFlip(dp.DPxUpdateRegCache)
+        
+        # Set trigger OFF after short delay on next frame
+        win.callOnFlip(core.wait, 0.003)  # or use a separate code component right after with wait
+        win.callOnFlip(dp.DPxSetDoutValue, RGB2Trigger(black), 0xFFFFFF)
+        win.callOnFlip(dp.DPxUpdateRegCache)
         # store start times for mask
         mask.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
         mask.tStart = globalClock.getTime(format='float')
@@ -2112,7 +2118,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             
             # if mask_2 is stopping this frame...
             if mask_2.status == STARTED:
-                if frameN >= 30:
+                if frameN >= 60:
                     # keep track of stop time/frame for later
                     mask_2.tStop = t  # not accounting for scr refresh
                     mask_2.tStopRefresh = tThisFlipGlobal  # on global time
@@ -2182,10 +2188,14 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         # Run 'Begin Routine' code from trigger_prime_ch_triggerCode
         # Code should be red from the CSV file
         
-        dp.DPxSetDoutValue(trigger_channels_dictionary[triggerCode], 0xFFFFFF)
-        dp.DPxUpdateRegCache()
-        dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)
-        dp.DPxUpdateRegCache()
+        win.callOnFlip(dp.DPxSetDoutValue, trigger_channels_dictionary[triggerCode], 0xFFFFFF)
+        win.callOnFlip(dp.DPxUpdateRegCache)
+        
+        win.callOnFlip(core.wait, 0.003)  # or use a separate code component right after with wait
+        
+        win.callOnFlip(dp.DPxSetDoutValue, RGB2Trigger(black), 0xFFFFFF)
+        win.callOnFlip(dp.DPxUpdateRegCache)
+        
         prime_text.setText(PRIME)
         # store start times for prime
         prime.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
@@ -2242,7 +2252,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             
             # if prime_text is stopping this frame...
             if prime_text.status == STARTED:
-                if frameN >= 3:
+                if frameN >= 6:
                     # keep track of stop time/frame for later
                     prime_text.tStop = t  # not accounting for scr refresh
                     prime_text.tStopRefresh = tThisFlipGlobal  # on global time
@@ -2315,12 +2325,11 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         response_clock = core.Clock()  # start a fresh clock
         currentTime = response_clock.getTime()
         print('Begin response clock', currentTime)
-        dp.DPxSetDoutValue(trigger_channels_dictionary[231], 0xFFFFFF)
-        dp.DPxUpdateRegCache()
-        dp.DPxSetDoutValue(RGB2Trigger(black), 0xFFFFFF)
-        dp.DPxUpdateRegCache()
-        
-        
+        win.callOnFlip(dp.DPxSetDoutValue, trigger_channels_dictionary[231], 0xFFFFFF)
+        win.callOnFlip(dp.DPxUpdateRegCache)
+        win.callOnFlip(core.wait, 0.003)
+        win.callOnFlip(dp.DPxSetDoutValue, RGB2Trigger(black), 0xFFFFFF)
+        win.callOnFlip(dp.DPxUpdateRegCache)
         target.setText(TARGET)
         # store start times for target_2
         target_2.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
@@ -2377,7 +2386,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             
             # if target is stopping this frame...
             if target.status == STARTED:
-                if frameN >= (target.frameNStart + 18):
+                if frameN >= (target.frameNStart + 36):
                     # keep track of stop time/frame for later
                     target.tStop = t  # not accounting for scr refresh
                     target.tStopRefresh = tThisFlipGlobal  # on global time
