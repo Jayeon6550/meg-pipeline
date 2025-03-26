@@ -12,6 +12,7 @@ Example Experiments MEG
    experiments/7-attention-experiment
    experiments/8-photodiode
    experiments/9-auditory-vs-visual
+   experiments/10-masked-english-priming
 
 
 
