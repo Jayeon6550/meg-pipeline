@@ -23,8 +23,8 @@ Trigger count: (Practice trials do not have any triggers)
 - channel 224 (MISC 001): has one trigger per number of trials for the MASK (deduced from the csv)
 - channel 225-230 (MISC 002-MISC 007): has one trigger per number of trials for the PRIME (from csv)
 - channel 231 (MISC 008):
-    - has one trigger per number of trials from the TARGET (from csv)
-    - has one trigger per response (if no response it means it is 'None', no key has been pressed)
+- has one trigger per number of trials from the TARGET (from csv)
+- has one trigger per response (if no response it means it is 'None', no key has been pressed)
 
 The total trigger count should be : 1 +  number of trials*(1+1+1)
 
