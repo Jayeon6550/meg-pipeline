@@ -12,9 +12,12 @@ Acquired datasets are stored safely in NYU Box under `masked-priming-english` fi
 `MEG Data Directory <https://nyu.box.com/v/meg-datafiles>`_
 
 
+The code is available under `experiments/masked-priming-experiment/`
 
-Download code from: `experiments/
-.. dropdown:: Audio vs Visual vs Motor experiment
+Additional details from the README below
 
-    .. literalinclude:: ../../../../experiments/psychtoolbox/auditory-vs-visual/auditory_vs_visual.m
-      :language: matlab
+.. include:: ../../../../experiments/psychopy/masked-priming-experiment/README.rst
+   :encoding: utf-8
+
+
+
