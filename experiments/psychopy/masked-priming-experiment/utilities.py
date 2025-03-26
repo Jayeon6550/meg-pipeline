@@ -239,6 +239,10 @@ def getbutton_frame(buttons=None):
 
 def getbutton_timed(buttons=None, waittime=1, break_at_response = True):
 
+    # This function listens to the Vpixx Responsepixx button box
+    # It takes a waittime that we can allow a user to respond in, after this time, the function finishes running
+    # break_at_response : If set to True then if a response has been captured, the function finishes
+    #                       If set to False then if a response has been captured, the function will continue waiting until waittime
 
     # For use in PsychoPy experiment
     # buttons is an array or None
