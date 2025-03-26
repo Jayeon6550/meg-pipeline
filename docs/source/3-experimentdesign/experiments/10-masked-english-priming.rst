@@ -17,7 +17,6 @@ The code is available under `experiments/masked-priming-experiment/`
 Additional details from the README below
 
 .. include:: ../../../../experiments/psychopy/masked-priming-experiment/README.rst
-   :encoding: utf-8
 
 
 
