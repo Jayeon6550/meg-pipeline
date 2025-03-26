@@ -9,6 +9,23 @@ import numpy as np
 # 1) CONFIGURATION
 # ----------------------------------------------------------------------------
 
+import sys
+
+class Tee(object):
+    def __init__(self, *files):
+        self.files = files
+
+    def write(self, obj):
+        for f in self.files:
+            f.write(obj)
+            f.flush()  # optional: ensure real-time writing
+
+    def flush(self):
+        for f in self.files:
+            f.flush()
+
+
+
 
 BASE_DIR = r"C:\Users\hz3752\Box\MEG\Data\masked-priming-english"
 
@@ -162,7 +179,12 @@ def main():
     con_file = selected_session['con_file']
     csv_file = selected_session['csv_file']
 
+    # Open a log file in append or write mode
+    logfile = open(con_file+'_output_log.txt', 'w', encoding='utf-8')
 
+    # Redirect stdout (and optionally stderr)
+    sys.stdout = Tee(sys.stdout, logfile)
+    sys.stderr = Tee(sys.stderr, logfile)  # Optional: to also mirror errors
 
 
 
@@ -417,4 +439,5 @@ def main():
                 print("  - All inter-trigger durations are valid")
 
 if __name__ == "__main__":
+
     main()

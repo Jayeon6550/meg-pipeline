@@ -34,3 +34,4 @@ It is strongly recommended to run the `sanity_check_masked_priming.py` script af
 - the sanity check perform two checks:
   - a count of the trigger events and validates it
   - a duration check making sure the duration between the trigger signal is correct (Mask to Prime, Prime to Target)
+  - a logfile will automatically be saved in the meg-kit directory of the session to keep track of the validation
