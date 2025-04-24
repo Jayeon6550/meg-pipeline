@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 This experiment was created using PsychoPy3 Experiment Builder (v2024.2.4),
-    on March 25, 2025, at 09:31
+    on April 24, 2025, at 11:49
 If you publish work using this script the most relevant publication is:
 
     Peirce J, Gray JR, Simpson S, MacAskill M, Höchenberger R, Sogo H, Kastman E, Lindeløv JK. (2019) 
@@ -157,7 +157,7 @@ def setupData(expInfo, dataDir=None):
     thisExp = data.ExperimentHandler(
         name=expName, version='',
         extraInfo=expInfo, runtimeInfo=None,
-        originPath='C:\\Users\\vpixx\\PycharmProjects\\meg-pipeline\\experiments\\psychopy\\DiogoLab\\masked-priming-experiment\\masked_priming_english_new_implementation_lastrun.py',
+        originPath='C:\\Users\\vpixx\\PycharmProjects\\meg-pipeline\\experiments\\psychopy\\masked-priming-experiment\\masked_priming_english_new_implementation_lastrun.py',
         savePickle=True, saveWideText=True,
         dataFileName=dataDir + os.sep + filename, sortColumns='time'
     )
@@ -425,7 +425,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     
     # --- Initialize components for Routine "Instructions" ---
     instructions = visual.TextStim(win=win, name='instructions',
-        text='In this experiment, you will be reading strings of letters on the screen.\n\nSometimes they will spell a word in English, like FOREST. \n\nSometimes they will not, like BLICKET.\n\nYour task is to judge, for each string, whether it spells a word in English.\n\nIf you think the string spells a word, press the Red button.\n\nIf you think it does not spell a word, press the Green button.\n',
+        text='In this experiment, you will be reading strings of letters on the screen.\n\nSometimes they will spell a word in English, like FOREST. \n\nSometimes they will not, like BLICKET.\n\nYour task is to judge, for each string, whether it spells a word in English.\n\nIf you think the string spells a word, press the GREEN button.\n\nIf you think it does not spell a word, press the RED button.\n',
         font='Arial',
         pos=(0, 0), draggable=False, height=0.05, wrapWidth=None, ori=0.0, 
         color='white', colorSpace='rgb', opacity=None, 
@@ -490,7 +490,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     
     # --- Initialize components for Routine "is_break" ---
     take_break = visual.TextStim(win=win, name='take_break',
-        text='Please take a quick break now.\n\nRemember, your task is to judge, for each string you read, whether it spells a word of English.\n\nPress F if it does, and J if it does not.\n\nYou can continue by pressing the space bar.',
+        text='Please take a quick break now.\n\nRemember, your task is to judge, for each string you read, whether it spells a word of English.\n\nPress GREEN if it is an English word, and RED if it is not an English word.\n\nYou can continue by pressing any button.',
         font='Arial',
         pos=(0, 0), draggable=False, height=0.05, wrapWidth=None, ori=0.0, 
         color='white', colorSpace='rgb', opacity=None, 
@@ -1004,7 +1004,6 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
                 response = 7
             else:
                 response = getbutton_frame()
-                print('Instruction response', response)
             
             if response != None:
                 core.wait(1.0)
@@ -2446,6 +2445,15 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
                 response = 7
             else:
                 response = getbutton_timed([1,3], RESPONSE_BOX_WAIT_TIME) #Check the description of getButton, 1 and 3 are the red and green buttons of the RIGHT BOX
+            
+            
+            if response!=None:
+                
+                win.callOnFlip(dp.DPxSetDoutValue, trigger_channels_dictionary[231], 0xFFFFFF)
+                win.callOnFlip(dp.DPxUpdateRegCache)
+                win.callOnFlip(core.wait, 0.003)
+                win.callOnFlip(dp.DPxSetDoutValue, RGB2Trigger(black), 0xFFFFFF)
+                win.callOnFlip(dp.DPxUpdateRegCache)
             
             thisExp.addData('response', response)
             # get the proper clock to get the relative time
