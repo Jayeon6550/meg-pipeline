@@ -1,5 +1,5 @@
 Masked Priming Experiment
--------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The experiment is composed of a practice round followed by the actual experiment.
 
@@ -22,6 +22,18 @@ Trigger count: (Practice trials do not have any triggers)
 - channel 231 (name of channel in MNE-python: MISC 008): has one trigger at the beginning of the experiment for instruction display
 - channel 224 (MISC 001): has one trigger per number of trials for the MASK (deduced from the csv)
 - channel 225-230 (MISC 002-MISC 007): has one trigger per number of trials for the PRIME (from csv)
-- channel 231 (MISC 008): has one trigger per number of trials from the TARGET (from csv)
+- channel 231 (MISC 008):
+- has one trigger per number of trials from the TARGET (from csv)
+- has one trigger per response (if no response it means it is 'None', no key has been pressed)
 
 The total trigger count should be : 1 +  number of trials*(1+1+1)
+
+
+It is strongly recommended to run the `sanity_check_masked_priming.py` script after every data acquisition
+
+- the sanity check takes two input: the .con file from the MEG recording and the .csv from the output of PsychoPy
+- you only need to set BASE_DIR to your BOX project folder, it will detect sessions and ask you to pick one for the sanity check
+- the sanity check perform two checks:
+- a count of the trigger events and validates it
+- a duration check making sure the duration between the trigger signal is correct (Mask to Prime, Prime to Target)
+- a logfile will automatically be saved in the meg-kit directory of the session to keep track of the validation
