@@ -163,7 +163,8 @@ cython_debug/
 *.mat
 
 
-
+*.fif
+*.tsv
 
 # Moodle runtime files → keep out of normal Git history
 training/moodledata/
