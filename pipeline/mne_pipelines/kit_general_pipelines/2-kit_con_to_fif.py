@@ -243,6 +243,23 @@ def main():
     splits_sel   = _none_if_empty(sel.get("splits"))
     procs_sel    = _none_if_empty(sel.get("processings"))
 
+    # KIT to FIF conversion parameters (stim channel settings)
+    # Only pass parameters that are explicitly set in config; otherwise let MNE use its defaults
+    kit2fiff_cfg = CFG.get("kit2fiff", {}) or {}
+    kit2fiff_kwargs = {}
+    if "stim" in kit2fiff_cfg:
+        kit2fiff_kwargs["stim"] = kit2fiff_cfg["stim"]
+    if "slope" in kit2fiff_cfg:
+        kit2fiff_kwargs["slope"] = kit2fiff_cfg["slope"]
+    if "stimthresh" in kit2fiff_cfg:
+        kit2fiff_kwargs["stimthresh"] = kit2fiff_cfg["stimthresh"]
+    if "stim_code" in kit2fiff_cfg:
+        kit2fiff_kwargs["stim_code"] = kit2fiff_cfg["stim_code"]
+    if kit2fiff_kwargs:
+        print(f"Stim parameters from config: {kit2fiff_kwargs}")
+    else:
+        print("No stim parameters specified in config; using MNE defaults")
+
     # Fixed derivatives location (BIDS)
     # Output folder name matches script name
     script_name = Path(__file__).stem
@@ -359,6 +376,7 @@ def main():
                         hsp=str(hsp_path),
                         preload=False,
                         verbose=False,
+                        **kit2fiff_kwargs,  # Pass only explicitly configured stim params
                     )
 
                     out_name = build_fif_output_name_from_entities(entities, DESC_TAG)

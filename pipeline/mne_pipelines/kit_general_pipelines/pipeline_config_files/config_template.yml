@@ -21,6 +21,18 @@ bids_selection:
   splits: [] # e.g., ["01","02"] to constrain splits
   processings: []
 
+# KIT to FIF conversion parameters (used by 2-kit_con_to_fif.py)
+kit2fiff:
+  # Trigger channel selection: '>' = little-endian (default), '<' = big-endian
+  # Or specify explicit channel indices: [161, 162, 163, 164, 165, 166, 167, 168]
+  stim: ">"
+  # Event onset detection: '-' = Trough (5 to 0v), '+' = Peak (0 to 5v)
+  slope: "-"
+  # Voltage threshold for trigger detection
+  stimthresh: 1.0
+  # Value coding: 'binary' = decode as binary code, 'channel' = encode channel number
+  stim_code: "binary"
+
 filters: # Used when executing kit_apply_filters.py
   notch:
     enabled: true # default: true

@@ -26,14 +26,14 @@ data_path = Path(MEG_DATA_PATH)
 print(f"Resolved path: {data_path.resolve()}")
 
 # Project folder (adjust or move into your YAML config if you prefer)
-PROJECT_NAME = "script-testing-dataset"
+PROJECT_NAME = "kidlang"
 DATASET_PATH = str(data_path / PROJECT_NAME)
 
 # Show the BIDS tree
 print_dir_tree(DATASET_PATH)
 
 # Subject to plot
-sub_id = "test1"
+sub_id = "Y0312"
 
 # Find the KIT raw file(s) for this subject using constants
 meg_matches = find_matching_paths(
