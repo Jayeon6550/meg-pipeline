@@ -51,7 +51,9 @@ In the pipeline, we constructed the same parameters using the `pipeline\mne_pipe
 The next step is to make sure the produced .fif has a correctly constructed STI 014 channel, in which we have the ID's above.
 
 
+
 Only channels from MISC 001 to MISC 008 are used to code the triggers
+
 
 
 21 subjects total data acquisitions
