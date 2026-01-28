@@ -27,6 +27,12 @@ bids_selection:
 # KIT to FIF conversion parameters
 kit2fiff:
   stim: ">" # '>' = little-endian, '<' = big-endian
-  slope: "-" # '-' = Trough (5 to 0v), '+' = Peak (0 to 5v)
+  slope: "+" # '-' = Trough (5 to 0v), '+' = Peak (0 to 5v)
   stimthresh: 1.0 # Voltage threshold
   stim_code: "binary" # 'binary' or 'channel'
+
+events:
+  find_events:
+    stim_channel: "STI 014"
+    shortest_event: 1 # 1 sample minimum to count as event
+    min_duration: 0.002 # 2 ms minimum duration

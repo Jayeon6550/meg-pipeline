@@ -44,8 +44,11 @@ In the Presentation code, the trigger ID's are:
 
 Need to map the pulses to the event ID from the mne GUI,
 From the mne kit2fiff GUI, to detect correctly the upper labels, we need to set the following settings:
-Peak (0 to 5V) and value coding: Little-endian
+Peak (0 to 5V) and value coding: Little-endian.
 When you press Find events on the GUI, it computes the STI 014 channel according to the parameters you set in the GUI (trough, peak, little endian etc...)
+In the pipeline, we constructed the same parameters using the `pipeline\mne_pipelines\kit_general_pipelines\pipeline_config_files\kidlang_config_file.yml`
+
+The next step is to make sure the produced .fif has a correctly constructed STI 014 channel, in which we have the ID's above.
 
 
 Only channels from MISC 001 to MISC 008 are used to code the triggers

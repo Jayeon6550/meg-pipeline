@@ -47,6 +47,20 @@
             }
         },
         {
+            "name": "Find events (Kidlang)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-a-kit_compute_events_STI014.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_file.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
             "name": "PLOT coreg sensor-laserhead",
             "type": "debugpy",
             "request": "launch",
