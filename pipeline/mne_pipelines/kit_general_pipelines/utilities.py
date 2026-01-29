@@ -74,7 +74,7 @@ def build_fif_output_name_from_entities(entities: dict, desc: str) -> str:
         parts.append(f"{tag}-{val}")
     # Always add desc last
     parts.append(f"desc-{desc}")
-    return "_".join(parts) + "_meg_raw.fif"
+    return "_".join(parts) + "_raw.fif"
 
 
 # Ordered, canonical-ish BIDS entity keys we want to preserve in the filename stem

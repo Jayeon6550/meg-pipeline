@@ -5,6 +5,7 @@ from pathlib import Path
 import yaml
 import mne
 import matplotlib.pyplot as plt
+import pyvista
 
 # Ensure we can import from the pipeline package if needed, 
 # but we'll try to keep this standalone or use relative imports if the package is installed.
@@ -19,6 +20,10 @@ def main():
         type=str,
         default="pipeline_config_files/config_template.yml",
         help="Path to YAML config (default: pipeline_config_files/config_template.yml)"
+    )
+    parser.add_argument(
+        "--show", action="store_true",
+        help="Show interactive 3D plots. Default is to save only (silent)."
     )
     args = parser.parse_args()
 
@@ -88,13 +93,26 @@ def main():
 
     print(f"Found {len(fif_files)} .fif files.")
 
-    # Setup 3D backend if possible (pyvista)
+    # Setup 3D backend if possible (pyvistaqt)
+    # Setup 3D backend if possible (pyvistaqt)
+    if not args.show:
+        pyvista.OFF_SCREEN = True
+
     try:
-        mne.viz.set_3d_backend("pyvista")
+        mne.viz.set_3d_backend("pyvistaqt")
     except Exception:
         print("Could not set pyvista backend, falling back to default.")
 
+    import re
+    # Regex for split files: ends with hyphen then digit(s)
+    split_pattern = re.compile(r'-\d+$')
+
     for fif_path in fif_files:
+        # Skip split files (only process the base .fif)
+        if split_pattern.search(fif_path.stem):
+            print(f"Skipping split file: {fif_path.name}")
+            continue
+
         print(f"Processing {fif_path.name}...")
         
         # Construct output path to mirror structure
@@ -122,7 +140,7 @@ def main():
                 subject=None,
                 surfaces=[],
                 coord_frame='meg', # usually good for raw info without trans
-                interaction='terrain'
+                interaction='terrain',
             )
             
             # Save plot

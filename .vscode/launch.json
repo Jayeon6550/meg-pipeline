@@ -5,6 +5,20 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "(Kidlang) Plot headshape sensor alignment",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-kit_fif_plot_headshape_sensor_alignment.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_file.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
             "name": "KIT Sanity Check Single Channel",
             "type": "debugpy",
             "request": "launch",
@@ -33,7 +47,7 @@
             }
         },
         {
-            "name": "CON to FIF (Kidlang)",
+            "name": "(Kidlang) CON to FIF",
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py",
@@ -47,7 +61,7 @@
             }
         },
         {
-            "name": "Find events (Kidlang)",
+            "name": "(Kidlang) Find events",
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-a-kit_compute_events_STI014.py",
