@@ -98,10 +98,8 @@ def main():
     if not args.show:
         pyvista.OFF_SCREEN = True
 
-    try:
-        mne.viz.set_3d_backend("pyvistaqt")
-    except Exception:
-        print("Could not set pyvista backend, falling back to default.")
+    # Force pyvistaqt backend. Do not fallback to notebook which crashes in terminal.
+    mne.viz.set_3d_backend("pyvistaqt")
 
     import re
     # Regex for split files: ends with hyphen then digit(s)
@@ -129,13 +127,19 @@ def main():
         try:
             raw = mne.io.read_raw_fif(fif_path, preload=False, verbose=False)
             
+            if raw.info['dig'] is None or len(raw.info['dig']) == 0:
+                print(f"  Warning: No digitization data found for {fif_path.name}. Plotting sensors only.")
+                curr_dig = False
+            else:
+                curr_dig = True
+            
             # Generate plot
             # Using the user's requested command
             
             fig = mne.viz.plot_alignment(
                 raw.info,
                 meg=["helmet", "sensors"],
-                dig=True,
+                dig=curr_dig,
                 show_axes=True,
                 subject=None,
                 surfaces=[],

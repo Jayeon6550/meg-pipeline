@@ -32,7 +32,17 @@ from mne_bids import find_matching_paths, get_entity_vals
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     NYUAD_KIT_CONSTANTS as C,
     bids_name_from_entities,
+    bids_name_from_entities,
+    bids_name_from_entities,
     build_fif_output_name_from_entities
+)
+from pipeline.mne_pipelines.kit_general_pipelines.coreg_optimization import (
+    optimize_coregistration, 
+    plot_coregistration
+)
+from pipeline.mne_pipelines.kit_general_pipelines.coreg_optimization import (
+    optimize_coregistration, 
+    plot_coregistration
 )
 
 DESC_TAG = "rawkit"  # desc-rawkit in output filenames
@@ -369,6 +379,35 @@ def main():
                     print(f"ELP: {edited_points_path}")
                     print(f"MRK: {mrk_for_group}")
 
+                    # --- Coregistration Optimization ---
+                    print("Running coregistration optimization...")
+                    try:
+                        best_trans, dropped_coils, metrics, points_data = optimize_coregistration(
+                            mrk_paths=[str(p) for p in mrk_for_group], 
+                            elp_path=str(edited_points_path),
+                            hsp_path=str(hsp_path)
+                        )
+                        
+                        # Select best metric content for logging
+                        best_metric = next(m for m in metrics if m['dropped'] == dropped_coils)
+                        params_log = f"Opt: dropped={dropped_coils}, rms={best_metric['rms_error']*1000:.2f}mm"
+                        print(f"  {params_log}")
+                        
+                        # Generate Plot Path
+                        plot_out_name = build_fif_output_name_from_entities(entities, "coreg")
+                        plot_out_path = run_deriv / (plot_out_name + ".png")
+                        
+                        plot_coregistration(points_data, best_trans, str(plot_out_path), show=False)
+                        print(f"  Saved Coreg Plot: {plot_out_path}")
+                        
+                    except Exception as e_opt:
+                        print(f"  Coreg optimization failed: {e_opt}")
+                        import traceback
+                        traceback.print_exc()
+                        best_trans = None
+                        params_log = "Opt: Failed"
+                        # Fallback to standard reading (will compute its own trans)
+
                     raw = mne.io.read_raw_kit(
                         input_fname=str(con_file),
                         mrk=[str(p) for p in mrk_for_group],
@@ -378,6 +417,12 @@ def main():
                         verbose=False,
                         **kit2fiff_kwargs,  # Pass only explicitly configured stim params
                     )
+                    
+                    # Apply optimized transform if successful
+                    if best_trans is not None:
+                         # Overwrite the device->head transform
+                         raw.info['dev_head_t'] = mne.transforms.Transform('meg', 'head', best_trans)
+
 
                     out_name = build_fif_output_name_from_entities(entities, DESC_TAG)
                     out_path = run_deriv / out_name
@@ -403,6 +448,7 @@ def main():
                     "fif_out": str(out_path) if out_path else "",
                     "status": status,
                     "error": err_msg,
+                    "coreg_info": params_log if status == "success" else "",
                 }
                 summary_rows.append(row)
 
