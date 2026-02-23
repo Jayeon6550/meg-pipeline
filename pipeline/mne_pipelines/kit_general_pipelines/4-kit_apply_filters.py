@@ -71,7 +71,7 @@ def _compute_harmonics(line_freq: float, sfreq: float) -> np.ndarray:
     # Ensure strictly below Nyquist (minus small epsilon to be safe against float errors/notch width)
     kmax = int((nyq - 1e-5) // line_freq)
     # Limit to at most 3 harmonics (fundamental + 2 harmonics, or just first 3 multiples)
-    # User requested "3 harmonics ... at most"
+
     if kmax > 3:
         kmax = 3
     if kmax <= 0:

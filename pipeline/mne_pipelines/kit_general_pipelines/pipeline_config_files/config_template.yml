@@ -36,7 +36,7 @@ kit2fiff:
 filters: # Used when executing kit_apply_filters.py
   notch:
     enabled: true # default: true
-    # freqs: [50, 100, 150]  # optional explicit list; if omitted we use harmonics of C.LINE_FREQUENCY up to Nyquist
+     freqs: [50, 100, 150]  # optional explicit list; if omitted we use harmonics of C.LINE_FREQUENCY up to Nyquist
     # kwargs:               # optional extra args passed to raw.notch_filter
     #   notch_widths: 2.0
 

@@ -6,6 +6,7 @@ channels:
   - https://repo.anaconda.com/pkgs/r
   - https://repo.anaconda.com/pkgs/msys2
 dependencies:
+  - quarto
   - anyio=4.10.0
   - argon2-cffi=25.1.0
   - argon2-cffi-bindings=25.1.0
@@ -61,7 +62,7 @@ dependencies:
   - notebook-shim=0.2.4
   - openssl=3.6.0
   - packaging=25.0
-  - pandoc=3.8.3
+  - pandoc
   - pandocfilters=1.5.1
   - parso=0.8.5
   - perl=5.32.1.1

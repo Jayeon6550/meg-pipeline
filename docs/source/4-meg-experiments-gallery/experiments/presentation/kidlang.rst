@@ -63,9 +63,18 @@ Only channels from MISC 001 to MISC 008 are used to code the triggers
 
 
 12 trigger ID's should be found because (3 conditions for every task and four tasks = 12), but for this study we care about 4 of them only.
-The acquired data has 50 events per run. The total number of events per file is therefore. Meaning there should be 600 triggers per data acquisition session (could span over multiple files if the participant took alot of breaks or completed the task over multiple days).
+The acquired data has 50 events per run. The total number of events per file is therefore. Meaning there should be 600 trigger codes per data acquisition session (could span over multiple files if the participant took alot of breaks or completed the task over multiple days).
+
+- verified that 20 subjects have 600 trigger codes
+- 1 subject Y0392 has less than 600 trigger codes (but should have what's needed for the tasks that we will analyse)
 
 The stimuli has 6 objects and 6 colors
+
+(ICA before and filter of 50Hz with harmonics and bandpass most probably)
+
+Next is to compute the epochs for the events
+
+
 
 
 Stimulus Code access
