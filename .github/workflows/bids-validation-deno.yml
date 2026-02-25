@@ -5,7 +5,7 @@ on:
     inputs:
       box_folder_id:
         description: "Box folder ID containing dataset subfolders"
-        required: true
+        required: false
         default: ""
       create_placeholders:
         description: "Create zero-byte large file placeholders (true/false)"
