@@ -557,22 +557,31 @@ def validate_local_root(root: Path, exclude: list[str] | None = None, bidsignore
 
 from boxsdk.exception import BoxAPIException
 
-def _upload_or_update_file(client, parent_id: str, local_path: Path, fname: str) -> None:
+def _upload_or_update_file(client, parent_id: str, local_path: Path, fname: str, retry_401: bool = True) -> None:
     if not local_path.exists():
         LOG.info("Skip upload (missing): %s", local_path)
         return
     try:
-        client.folder(parent_id).upload(str(local_path), file_name=fname)
-        LOG.info("Uploaded: %s -> folder %s", fname, parent_id)
+        try:
+            client.folder(parent_id).upload(str(local_path), file_name=fname)
+            LOG.info("Uploaded: %s -> folder %s", fname, parent_id)
+        except BoxAPIException as e:
+            # Box sends 409 + code="item_name_in_use" if the name already exists
+            if e.status == 409 and getattr(e, "code", "") == "item_name_in_use":
+                items = client.folder(parent_id).get_items(limit=1000, fields=["id","name","type"])
+                file_id = next((it.id for it in items if it.type == "file" and it.name == fname), None)
+                if not file_id:
+                    raise  # unexpected; bubble up
+                client.file(file_id).update_contents(str(local_path))
+                LOG.info("Uploaded new version: %s -> folder %s", fname, parent_id)
+            else:
+                raise
     except BoxAPIException as e:
-        # Box sends 409 + code="item_name_in_use" if the name already exists
-        if e.status == 409 and getattr(e, "code", "") == "item_name_in_use":
-            items = client.folder(parent_id).get_items(limit=1000, fields=["id","name","type"])
-            file_id = next((it.id for it in items if it.type == "file" and it.name == fname), None)
-            if not file_id:
-                raise  # unexpected; bubble up
-            client.file(file_id).update_contents(str(local_path))
-            LOG.info("Uploaded new version: %s -> folder %s", fname, parent_id)
+        # Check for 401 failure on upload.box.com (missing JSON body edge case)
+        if e.status == 401 and retry_401:
+            LOG.warning("Caught 401 Unauthorized. Refreshing token and retrying upload for %s...", fname)
+            client.auth.authenticate_instance()
+            _upload_or_update_file(client, parent_id, local_path, fname, retry_401=False)
         else:
             raise
 
