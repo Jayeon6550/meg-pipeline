@@ -186,6 +186,13 @@ Download the latest lab documentation and lab manual from `Release v-report-docs
    6-meg-pipeline-gallery/1-meg-pipeline-overview.rst
    6-meg-pipeline-gallery/2-meg-pipeline-gallery.rst
 
+.. toctree::
+   :maxdepth: 2
+   :caption: BESA Software
+   :hidden:
+
+   6-meg-pipeline-gallery/3-epilepsy-besa-pipeline.rst
+
 
 .. toctree::
    :maxdepth: 2
