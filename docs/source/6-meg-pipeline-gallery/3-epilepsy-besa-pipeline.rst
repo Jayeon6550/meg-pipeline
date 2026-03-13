@@ -1,6 +1,6 @@
-----------------------------------------------
+-----------------------------------------------
 Epilepsy Project: BESA Data Processing Pipeline
-----------------------------------------------
+-----------------------------------------------
 
 This page documents the data processing pipeline for the Epilepsy project using BESA Research software.
 
@@ -110,7 +110,7 @@ Display Settings
 
 
 Identifying Epileptic Spikes
-"""""""""""""""""""""""""""""
+""""""""""""""""""""""""""""""""""""
 
 In EEG, most epileptic spikes are **surface-negative**:
 
@@ -135,8 +135,12 @@ Spike Marking and Averaging Workflow
 4. Pick a time window (typically **–250 ms to +250 ms**).
 
 
+MRI segmentation and processing in BESA and create EEG leadfield
+""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
+
+
 Source Analysis
-"""""""""""""""
+^^^^^^^^^^^^^^^
 
 1. After averaging, initiate source analysis — it will display the PCA components.
 2. Ensure the **baseline** is set well before the spike pattern.
