@@ -1,0 +1,52 @@
+name: Report Generation CTP Shutdown SOP
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-docs:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write # Required for managing releases
+    env:
+      BOX_CLIENT_ID: ${{ secrets.BOX_CLIENT_ID }}
+      BOX_CLIENT_SECRET: ${{ secrets.BOX_CLIENT_SECRET }}
+      BOX_ENTERPRISE_ID: ${{ secrets.BOX_ENTERPRISE_ID }}
+      BOX_PUBLIC_KEY_ID: ${{ secrets.BOX_PUBLIC_KEY_ID }}
+      BOX_PRIVATE_KEY: ${{ secrets.BOX_PRIVATE_KEY }}
+      BOX_PASSPHRASE: ${{ secrets.BOX_PASSPHRASE }}
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v3
+        with:
+          fetch-depth: 0 # Fetch all history for all branches
+
+      - name: Install pandoc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pandoc
+
+      - name: Install TeX Live for LaTeX PDF generation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y texlive-latex-base texlive-latex-extra texlive-fonts-recommended texlive-xetex texlive-luatex texlive-plain-generic latexmk
+
+      - name: Build PDF from RST
+        working-directory: docs/source/9-meg-standard-operating-procedure
+        run: |
+          mkdir -p ../../../rtd-build-output/pdf
+          pandoc ctp-shutdown-sop.rst -o ../../../rtd-build-output/pdf/meg-ctp-shutdown-sop.pdf --pdf-engine=lualatex
+
+      - name: Create or Update GitHub Release and Upload PDF
+        if: ${{ success() && (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.merged == true) }}
+        uses: softprops/action-gh-release@v1
+        with:
+          files: rtd-build-output/pdf/meg-ctp-shutdown-sop.pdf
+          tag_name: v-report-docs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
