@@ -1,6 +1,8 @@
 CTP Shutdown SOP - KIT-MEG and QD Helium Recovery System
 ========================================================
 
+`Download PDF Version <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/v-report-docs/meg-ctp-shutdown-sop.pdf>`_
+
 1. EMERGENCY CONTACTS
 ---------------------
 
@@ -63,8 +65,8 @@ This SOP does not cover emergency quench procedures. For unplanned or emergency 
 
 The decision to initiate a controlled shutdown must be deliberate and formally authorised.
 
-* **He supply disruption confirmed:** Begin controlled shutdown planning with vendor (He level ≤ 60% or vendor recommendation).
-* **He level drops below operational minimum:** Initiate Case A or B shutdown (He level ≤ 30%).
+* **He supply disruption confirmed:** Begin controlled shutdown planning with vendor (He level <= 60% or vendor recommendation).
+* **He level drops below operational minimum:** Initiate Case A or B shutdown (He level <= 30%).
 * **Vendor unreachable within required lead time:** Initiate Case B (without vendor) based on boil-off rate.
 * **Controlled shutdown not feasible — immediate safety risk:** See emergency SOP for this system.
 
@@ -75,7 +77,7 @@ The decision to initiate a controlled shutdown must be deliberate and formally a
 
 Complete this checklist before initiating shutdown. All applicable items must be verified and initialled by the responsible staff member. Do not proceed until all items are confirmed.
 
-* [ ] O₂ deficiency monitor(s) confirmed operational and calibrated.
+* [ ] O\ :sub:`2` deficiency monitor(s) confirmed operational and calibrated.
 * [ ] Ventilation in equipment room confirmed active.
 * [ ] Room access restricted — warning signage posted, adjacent labs notified.
 * [ ] PPE available: cryogenic gloves, safety glasses, lab coat.
@@ -104,7 +106,7 @@ Complete this checklist before initiating shutdown. All applicable items must be
 
 The following steps must be completed in the presence of, or under direct guidance of, the vendor representative.
 
-1. Confirm vendor representative is on-site or connected via video/phone. Log name, start time, current He level, and ambient O₂ reading.
+1. Confirm vendor representative is on-site or connected via video/phone. Log name, start time, current He level, and ambient O\ :sub:`2` reading.
 2. Power down the DAQ systems and ensure MEG electronics are placed in standby following vendor instructions.
 3. Begin controlled depressurisation according to Yokogawa Service Engineer guidance.
 4. Secure the Dewar valve as directed.
@@ -114,7 +116,7 @@ The following steps must be completed in the presence of, or under direct guidan
 7.3 Post-Shutdown Verification (Both Cases)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-1. Confirm ambient O₂ level returns to normal (≥20.9%) before re-entry by any personnel.
+1. Confirm ambient O\ :sub:`2` level returns to normal (>= 20.9%) before re-entry by any personnel.
 2. Secure all cryogenic ports, valves, and exhaust lines.
 3. Log final system state in the equipment logbook and procedure record sheet.
 4. Affix ‘OUT OF SERVICE — DO NOT OPERATE’ notice to the instrument.
@@ -137,7 +139,7 @@ Case B should only be initiated if vendor support is genuinely unavailable withi
 8.2 Shutdown Procedure — Without Vendor
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Two-person team confirmed present. Log both names, start time, current He level, and ambient O₂ reading.
+Two-person team confirmed present. Log both names, start time, current He level, and ambient O\ :sub:`2` reading.
 
 1. Shut down data acquisition from the MEG software interface: ``Acquire → Shutdown DAQ → Shut Down Data Acquisition Equipment``.
 2. Allow pressure to vent strictly per the service manual procedures. 
@@ -151,7 +153,7 @@ If any step cannot be completed safely: STOP immediately. Do not continue. Escal
 A passive quench may occur if helium is exhausted before a controlled shutdown can be completed, or due to a system failure. If a passive quench is detected, treat it as an emergency:
 
 * Do NOT remain in the equipment room if a rapid quench is occurring.
-* Do NOT re-enter until O₂ levels are confirmed safe (≥20.9%).
+* Do NOT re-enter until O\ :sub:`2` levels are confirmed safe (>= 20.9%).
 * Do NOT touch cryogenic exhaust lines or cold surfaces.
 * Activate all emergency contacts immediately.
 
@@ -162,20 +164,20 @@ Normal observations during controlled discharge:
 
 * Gradual decrease in system helium level readings.
 * Possible gentle venting noise from the cryogenic exhaust port.
-* No sudden pressure release, fog formation, or O₂ alarm should occur under normal conditions.
+* No sudden pressure release, fog formation, or O\ :sub:`2` alarm should occur under normal conditions.
 
 Warning signs requiring immediate stop:
 
 * Sudden fog or white cloud formation inside or outside the equipment room.
 * Audible hissing or rapid gas release inconsistent with controlled venting.
-* O₂ monitor alarm activation.
+* O\ :sub:`2` monitor alarm activation.
 * Any physical anomaly not described in vendor documentation.
 
 11. POST-SHUTDOWN MANAGEMENT AND LONG-TERM STORAGE
 --------------------------------------------------
 
 * Restrict access to the equipment room until the system has fully stabilised.
-* Verify and log O₂ levels before any personnel enter the room.
+* Verify and log O\ :sub:`2` levels before any personnel enter the room.
 * Do not resume operation until: the system has been professionally inspected and recommissioned; and liquid helium supply has been restored and confirmed stable.
 * Keep equipment room locked with notice: ‘OUT OF SERVICE — DO NOT ENTER WITHOUT AUTHORISATION’.
 * Notify all current and prospective users of the system status and estimated downtime.
@@ -196,7 +198,7 @@ If any part of the shutdown procedure cannot be completed safely or as planned, 
 
 * Remove affected person immediately from the area to fresh air.
 * Initiate first aid and call emergency services (999) if person is unresponsive.
-* Do not re-enter the area without confirmed safe O₂ levels.
+* Do not re-enter the area without confirmed safe O\ :sub:`2` levels.
 
 **Cryogenic exposure (frostbite):**
 
@@ -226,3 +228,4 @@ Email:
 Date: 
 
 Reviewed by:
+
