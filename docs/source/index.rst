@@ -208,7 +208,9 @@ Download the latest lab documentation and lab manual from `Release v-report-docs
    :maxdepth: 1
    :caption: MEG Standard Operating Procedure
 
-   9-meg-standard-operating-procedure/standard-operating-procedures
+   9-meg-standard-operating-procedure/1-standard-operating-procedures
+   9-meg-standard-operating-procedure/2-ctp-shutdown-sop
+   9-meg-standard-operating-procedure/3-meg-lab-contingency-staffing-plan
 
 
 .. toctree::
