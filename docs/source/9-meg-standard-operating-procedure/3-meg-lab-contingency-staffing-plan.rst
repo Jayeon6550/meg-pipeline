@@ -1,6 +1,8 @@
 MEG Lab Contingency Staffing Plan
 =================================
 
+`Download PDF Version <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/v-report-docs/meg-contingency-staffing-plan.pdf>`_
+
 1. PURPOSE
 ----------
 

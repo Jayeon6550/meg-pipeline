@@ -1,6 +1,8 @@
 CTP Shutdown SOP - KIT-MEG and QD Helium Recovery System
 ========================================================
 
+`Download PDF Version <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/v-report-docs/meg-ctp-shutdown-sop.pdf>`_
+
 1. EMERGENCY CONTACTS
 ---------------------
 
