@@ -65,12 +65,11 @@ This SOP does not cover emergency quench procedures. For unplanned or emergency 
 
 The decision to initiate a controlled shutdown must be deliberate and formally authorised.
 
-* **He supply disruption confirmed:** Begin controlled shutdown planning with vendor (He level <= 60% or vendor recommendation).
-* **He level drops below operational minimum:** Initiate Case A or B shutdown (He level <= 30%).
-* **Vendor unreachable within required lead time:** Initiate Case B (without vendor) based on boil-off rate.
+* **He supply disruption confirmed:** Begin shutdown planning (He level <= 60% or vendor recommendation).
+* **He level drops below operational minimum:** Initiate shutdown (He level <= 30%).
 * **Controlled shutdown not feasible — immediate safety risk:** See emergency SOP for this system.
 
-**A controlled discharge from the SQUIDs prevents hardware damage. Recommissioning requires a complete He refill — which may not be feasible during a supply disruption. This decision requires Director-level written authorisation and must not be taken unilaterally.**
+**A controlled discharge from the SQUIDs prevents hardware damage. Recommissioning requires a complete He refill (at least 200 liters) — which may not be feasible during a supply disruption. This decision requires Director-level written authorisation and must not be taken unilaterally.**
 
 6. SAFETY SYSTEMS CHECKLIST
 ---------------------------
@@ -82,70 +81,28 @@ Complete this checklist before initiating shutdown. All applicable items must be
 * [ ] Room access restricted — warning signage posted, adjacent labs notified.
 * [ ] PPE available: cryogenic gloves, safety glasses, lab coat.
 * [ ] Emergency contacts on standby (Section 1).
-* [ ] Vendor confirmed available and scheduled (Case A only).
 * [ ] Written authorisation obtained from Director, CTP.
 * [ ] Lab record sheet prepared to log all steps, observations, and anomalies.
 
-7. CASE A: CONTROLLED SHUTDOWN — WITH VENDOR SUPPORT
-----------------------------------------------------
+7. SHUTDOWN PROCEDURE
+---------------------
 
-7.1 Pre-Shutdown Preparation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Shutting down the SQUID system is a straightforward process:
 
-1. Notify Director, CTP, and obtain written authorisation to proceed.
-2. Contact vendor in advance to schedule on-site visit or remote support session.
-3. Confirm vendor holds current service records for this system.
-4. Notify building Facilities Management and Safety Officer.
-5. Complete the Safety Systems Checklist (Section 6) in full.
-6. Secure the equipment room: post warning signage, restrict access, notify adjacent labs and all active users.
-7. Confirm all active experiments have concluded and all data are saved and backed up.
-8. Confirm helium recovery / exhaust pathway is unobstructed and free from blockage.
+1. **Turn off SQUID electronics:** Power down the SQUID electronics racks.
+2. **Turn off Main PCs:** Safely shut down all main workstation computers.
+3. **Turn off DAQ PCs:** Safely shut down all data acquisition computers.
+4. **Allow Helium to Empty Naturally:** You do not need to manually remove or vent liquid helium yourselves; the dewar will empty on its own through natural boil-off.
+5. **Turn off Dewar Heater:** Once the dewar naturally reaches empty (or while running down to empty, since the local environment is dry and poses little risk of ice buildup), turn off the heater located on top of the dewar.
 
-7.2 Shutdown Procedure — With Vendor
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+8. RESTART PROCEDURE
+--------------------
 
-The following steps must be completed in the presence of, or under direct guidance of, the vendor representative.
+Restarting the SQUID system requires significant effort and helium volume:
 
-1. Confirm vendor representative is on-site or connected via video/phone. Log name, start time, current He level, and ambient O\ :sub:`2` reading.
-2. Power down the DAQ systems and ensure MEG electronics are placed in standby following vendor instructions.
-3. Begin controlled depressurisation according to Yokogawa Service Engineer guidance.
-4. Secure the Dewar valve as directed.
-5. Log completion time, final He level (if measurable), and final readings.
-6. Vendor to confirm safe completion and provide written service record.
-
-7.3 Post-Shutdown Verification (Both Cases)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-1. Confirm ambient O\ :sub:`2` level returns to normal (>= 20.9%) before re-entry by any personnel.
-2. Secure all cryogenic ports, valves, and exhaust lines.
-3. Log final system state in the equipment logbook and procedure record sheet.
-4. Affix ‘OUT OF SERVICE — DO NOT OPERATE’ notice to the instrument.
-5. Notify all users, stakeholders, and the Director of the completed shutdown and current status.
-6. Retain all service records provided by the vendor.
-
-8. CASE B: CONTROLLED SHUTDOWN — WITHOUT VENDOR SUPPORT
--------------------------------------------------------
-
-Case B should only be initiated if vendor support is genuinely unavailable within the required timeframe. This Case carries higher procedural risk. Director-level written authorisation is mandatory. A two-person execution requirement applies throughout. Do not proceed with a single operator.
-
-8.1 Pre-Conditions for Proceeding Without Vendor
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-1. Director, CTP has provided written authorisation to proceed without vendor.
-2. At least two trained CTP technical staff members are present and will remain present throughout.
-3. Vendor has been contacted and confirmed unreachable.
-4. Responsible staff have reviewed all available vendor documentation (installation manual, service notes, technical specifications) for this system.
-
-8.2 Shutdown Procedure — Without Vendor
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Two-person team confirmed present. Log both names, start time, current He level, and ambient O\ :sub:`2` reading.
-
-1. Shut down data acquisition from the MEG software interface: ``Acquire → Shutdown DAQ → Shut Down Data Acquisition Equipment``.
-2. Allow pressure to vent strictly per the service manual procedures. 
-3. Log completion time and final system state.
-
-If any step cannot be completed safely: STOP immediately. Do not continue. Escalate to Director, CTP, and contact emergency services if required. Follow the Post-Shutdown Verification steps.
+1. **Evacuate Vacuum Layer:** The vacuum layer of the dewar must be fully evacuated by pumping *before* refilling any liquid helium.
+2. **Initial Helium Fill:** Procure at least 200 liters of liquid helium for the initial cooling and refilling process.
+3. **Calibration Status:** Because the dewar was not opened and no electronics were replaced during this shutdown, **no calibration is needed** following the system restart.
 
 9. PASSIVE QUENCH: DECISION CRITERIA AND RESPONSE
 -------------------------------------------------
