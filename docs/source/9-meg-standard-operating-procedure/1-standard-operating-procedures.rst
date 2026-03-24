@@ -1,5 +1,10 @@
-KIT-MEG SOP
-===========
+SOP: KIT-MEG
+============
+
+:Subtitle: Routine Research Sessions
+:Author: Hadi Zaatiti
+:DocID: CTP_MEG_000
+:Date: March 2026
 
 Purpose
 -------

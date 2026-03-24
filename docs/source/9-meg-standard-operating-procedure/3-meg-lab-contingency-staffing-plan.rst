@@ -1,5 +1,10 @@
-MEG Lab Contingency Staffing Plan
-=================================
+SOP: MEG Contingency Plan
+=========================
+
+:Subtitle: Emergency Operations
+:Author: Hadi Zaatiti
+:DocID: CTP_MEG_002
+:Date: March 2026
 
 `Download PDF Version <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/v-report-docs/meg-contingency-staffing-plan.pdf>`_
 
