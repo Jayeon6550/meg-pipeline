@@ -1,5 +1,8 @@
-CTP Shutdown SOP - KIT-MEG and QD Helium Recovery System
-========================================================
+CTP Shutdown SOP
+================
+
+This document describes the emergency shutdown procedures for the KIT-MEG and QD Helium Recovery System
+
 
 `Download PDF Version <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/v-report-docs/meg-ctp-shutdown-sop.pdf>`_
 
@@ -8,17 +11,14 @@ CTP Shutdown SOP - KIT-MEG and QD Helium Recovery System
 
 In the event of an emergency during shutdown, contact the following immediately:
 
-* **NYU Abu Dhabi Security (24 hrs):** 971-2-628-5555
-* **Director of CTP:** Osama Abdullah oa22@nyu.edu (02 628 4110)
-* **Director of Laboratory Operations and Maintenance:** Jake Edmondson je53@nyu.edu 
-  
-  Office Tel (UAE): +971 2 628 4756, Mobile (UAE): +971 56 194 5026
-
-* **Lab Responsible Person:** Hadi Zaatiti (056 275 4921)
+* |nyuad_sec|
+* |dir_ctp|
+* |dir_ops|
+* |meg_sci|
 * **Vendor Emergency / Hotline:** 
 
-  * KIT Corporation / Yokogawa Representative: Yoshiaki Adachi adachi@ael.kanazawa-it.ac.jp
-  * QD Helium: heliumrecovery@qd-europe.com, voigt@qd-europe.com, adler@qd-europe.com
+  * |vend_kit|
+  * |vend_qd|
 
 * **Facilities Management:** Jake Edmondson (02 628 4051)
 * **Building Safety Officer:** 
