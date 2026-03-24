@@ -9,7 +9,7 @@ SOP: MEG Contingency Plan
 :Date: March 2026
 :approved_by: Reza Rowshan
 :date_approved: March 2026
-:Location: C2, MEG Lab
+:Location: A2-008, MEG Lab
 
 `Download PDF Version <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/v-report-docs/meg-contingency-staffing-plan.pdf>`_
 

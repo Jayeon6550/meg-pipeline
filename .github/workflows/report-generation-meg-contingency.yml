@@ -40,6 +40,9 @@ jobs:
         working-directory: docs/source/9-meg-standard-operating-procedure
         run: |
           mkdir -p ../../../rtd-build-output/pdf
+          # Install missing LaTeX packages
+          tlmgr option repository http://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final
+          tlmgr install titlesec amiri
           pandoc 3-meg-lab-contingency-staffing-plan.rst ../global_substitutions.rst --template=../pandoc-template.tex -o ../../../rtd-build-output/pdf/meg-contingency-staffing-plan.pdf --pdf-engine=lualatex
 
       - name: Create or Update GitHub Release and Upload PDF
