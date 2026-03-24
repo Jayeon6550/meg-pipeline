@@ -1,15 +1,21 @@
-﻿SOP: Shutdown Procedures
+SOP: Shutdown Procedures
 ========================
 
-:Subtitle: (Helium Supply Disruption)
+:Subtitle: (MEG-KIT Shutdown procedures)
 :Author: Hadi Zaatiti
 :DocID: CTP_MEG_001
+:Issue: 1.0
+:po_number: 
 :Date: March 2026
+:approved_by: Reza Rowshan
+:date_approved: March 2026
+:Location: C2, MEG Lab
 
-This document describes the emergency shutdown procedures for the KIT-MEG and QD Helium Recovery System
-
+This document describes the emergency shutdown procedures for the KIT-MEG system.
 
 `Download PDF Version <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/v-report-docs/meg-ctp-shutdown-sop.pdf>`_
+
+
 
 1. EMERGENCY CONTACTS
 ---------------------
@@ -17,8 +23,6 @@ This document describes the emergency shutdown procedures for the KIT-MEG and QD
 In the event of an emergency during shutdown, contact the following immediately:
 
 * |nyuad_sec|
-* |dir_ctp|
-* |dir_ops|
 * |meg_sci|
 
 * **Vendor Emergency / Hotline:** 
@@ -26,8 +30,10 @@ In the event of an emergency during shutdown, contact the following immediately:
   * |vend_kit|
   * |vend_qd|
 
-* **Facilities Management:** Jake Edmondson (02 628 4051)
-* **Building Safety Officer:** 
+* **Higher management NYUAD:**
+
+* |dir_ctp|
+* |dir_ops|
 
 
 
