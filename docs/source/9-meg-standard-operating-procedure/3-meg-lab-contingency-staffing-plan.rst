@@ -16,11 +16,12 @@ This plan applies to all Core Technology Platform (CTP) technical staff, princip
 3. EMERGENCY CONTACTS
 ---------------------
 
-* **CTP Operations Lead / Lab Manager:** Hadi Zaatiti (056 275 4921)
-* **CTP Team / Technical Contacts:** Osama Abdullah (056 679 3378), Haidee Paterson (02 628 7635)
+* |nyuad_sec|
+* |dir_ctp|
+* |meg_sci|
+* |dir_ops|
 * **Director of Laboratory:** Reza Rowshan (02 628 4110)
-* **Facilities Management:** Jake Edmondson (02 628 4051)
-* **NYU Abu Dhabi Security (24 hrs):** 971-2-628-5555
+* **CTP Technical Contact:** Haidee Paterson (02 628 7635)
 
 4. OPERATIONAL TIERS AND MINIMUM STAFFING
 -----------------------------------------

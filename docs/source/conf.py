@@ -49,6 +49,13 @@ elif PDF_GENERATION_INDEX == 'EEG_FMRI_MANUAL':
 
 # -- General configuration
 
+# Load global substitutions for Sphinx so they apply to every RST page automatically
+try:
+    with open(os.path.join(os.path.dirname(__file__), 'global_substitutions.rst'), 'r', encoding='utf-8') as f:
+        rst_prolog = f.read()
+except FileNotFoundError:
+    rst_prolog = ''
+
 extensions = [
     "sphinx.ext.duration",
     "sphinx.ext.doctest",
