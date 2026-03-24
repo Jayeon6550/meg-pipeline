@@ -7,7 +7,7 @@ SOP: Shutdown Procedures
 :Issue: 1.0
 :po_number: 
 :Date: March 2026
-:approved_by: Reza Rowshan
+:approved_by: NA
 :date_approved: March 2026
 :Location: A2-008, MEG Lab
 

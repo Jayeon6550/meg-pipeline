@@ -555,8 +555,9 @@ $endif$
 \usepackage{tabularx}
 \usepackage{graphicx}
 
-\usepackage{fontspec}
-\newfontfamily\arabicfont[Script=Arabic, Renderer=HarfBuzz]{Amiri}
+% Arabic support
+\usepackage[bidi=basic,arabic,english]{babel}
+\babelfont[arabic]{rm}{Amiri}
 
 \definecolor{NYUPurple}{HTML}{57068c}
 
@@ -569,7 +570,7 @@ $endif$
     \begin{tabularx}{\textwidth}{| m{4cm} | X | p{5.5cm} |}
     \hline
     \centering\vspace{0.1cm}
-    \textcolor{NYUPurple}{\textbf{\arabicfont جامعة نيويورك أبوظبي}} \\
+    \textcolor{NYUPurple}{\textbf{\foreignlanguage{arabic}{جامعة نيويورك أبوظبي}}} \\
     \vspace{0.1cm}
     \textcolor{NYUPurple}{\textbf{NYU | ABU DHABI}}
     \vspace{0.1cm}
