@@ -4,7 +4,12 @@ SOP: KIT-MEG
 :Subtitle: Routine Research Sessions
 :Author: Hadi Zaatiti
 :DocID: CTP_MEG_000
+:Issue: 1.0
+:po_number: 
 :Date: March 2026
+:approved_by: Reza Rowshan
+:date_approved: March 2026
+:Location: C2, MEG Lab
 
 Purpose
 -------

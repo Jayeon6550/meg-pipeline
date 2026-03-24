@@ -555,6 +555,10 @@ $endif$
 \usepackage{tabularx}
 \usepackage{graphicx}
 
+% Arabic support with LuaTeX primitives for stability in tabularx
+\usepackage{fontspec}
+\newfontfamily\arabicfont[Script=Arabic,Renderer=HarfBuzz]{Amiri}
+
 \definecolor{NYUPurple}{HTML}{57068c}
 
 \pagestyle{fancy}
@@ -565,7 +569,11 @@ $endif$
     \renewcommand{\arraystretch}{1.2}
     \begin{tabularx}{\textwidth}{| m{4cm} | X | p{5.5cm} |}
     \hline
-    \centering\vspace{0.1cm}\includegraphics[width=3.5cm]{../graphic/NYU_Logo.png}\vspace{0.1cm}
+    \centering\arraybackslash\vspace{0.1cm}
+    {\textdir TRT\arabicfont\textcolor{NYUPurple}{\textbf{جامعة نيويورك أبوظبي}}} \\
+    \vspace{0.1cm}
+    \textcolor{NYUPurple}{\textbf{NYU | ABU DHABI}}
+    \vspace{0.1cm}
     & 
     \centering
     \textcolor{NYUPurple}{\textbf{STANDARD OPERATING PROCEDURE}} \\
@@ -574,12 +582,13 @@ $endif$
     &
     \fontsize{9pt}{11pt}\selectfont
     \textcolor{NYUPurple}{\textbf{$docid$}} \newline
-    \textbf{Issue:} \newline
+    \textbf{Issue:} $issue$ \newline
+    \textbf{PO\#:} $po_number$ \newline
     \textbf{Author:} $author$ \newline
     \textbf{Date prepared:} $date$ \newline
-    \textbf{Approved by:} \newline
-    \textbf{Date approved:} \newline
-    \textbf{Location:} C2, MEG Lab
+    \textbf{Approved by:} $approved_by$ \newline
+    \textbf{Date approved:} $date_approved$ \newline
+    \textbf{Location:} $location$
     \\ \hline
     \end{tabularx}
 }

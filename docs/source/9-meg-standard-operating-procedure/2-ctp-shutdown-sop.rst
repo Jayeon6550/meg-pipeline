@@ -1,15 +1,21 @@
-﻿SOP: Shutdown Procedures
+SOP: Shutdown Procedures
 ========================
 
-:Subtitle: (Helium Supply Disruption)
+:Subtitle: (MEG-KIT Shutdown procedures)
 :Author: Hadi Zaatiti
 :DocID: CTP_MEG_001
+:Issue: 1.0
+:po_number: 
 :Date: March 2026
+:approved_by: NA
+:date_approved: March 2026
+:Location: A2-008, MEG Lab
 
-This document describes the emergency shutdown procedures for the KIT-MEG and QD Helium Recovery System
-
+This document describes the emergency shutdown procedures for the KIT-MEG system.
 
 `Download PDF Version <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/v-report-docs/meg-ctp-shutdown-sop.pdf>`_
+
+
 
 1. EMERGENCY CONTACTS
 ---------------------
@@ -17,8 +23,6 @@ This document describes the emergency shutdown procedures for the KIT-MEG and QD
 In the event of an emergency during shutdown, contact the following immediately:
 
 * |nyuad_sec|
-* |dir_ctp|
-* |dir_ops|
 * |meg_sci|
 
 * **Vendor Emergency / Hotline:** 
@@ -26,8 +30,10 @@ In the event of an emergency during shutdown, contact the following immediately:
   * |vend_kit|
   * |vend_qd|
 
-* **Facilities Management:** Jake Edmondson (02 628 4051)
-* **Building Safety Officer:** 
+* **Higher management NYUAD:**
+
+* |dir_ctp|
+* |dir_ops|
 
 
 
@@ -49,22 +55,23 @@ This SOP does not cover emergency quench procedures. For unplanned or emergency 
 
 * **System / Instrument Name:** KIT-MEG System
 * **Manufacturer:** KIT / Yokogawa
-* **Model / Serial Number:** 160-Channel / 256-Channel System (verify plate)
-* **Field Strength:** N/A (Liquid Helium Dewar for SQUIDs)
+* **Model / Serial Number:** 256-Channel System with 208 axial gradiometer SQUIDS and 8 magnetometers
+* **Field Strength:** N/A 
 * **Nominal Helium Volume:** 100 L liquid He-4 (Approximate working volume)
-* **Location (Building / Room):** C2, MEG Lab
+* **Location (Building / Room):** A2-008, MEG Lab
 * **Responsible CTP Platform:** NeuroWaves Lab (Hadi Zaatiti)
-* **Vendor Emergency Contact:** Yokogawa Service Engineer
-* **Internal Technical Contact:** Osama Abdullah (056 679 3378)
+* **Vendor Emergency Contact:** |vend_kit|
+* **Internal Technical Contact:** |meg_sci|
+* **Related Emergency SOP:** CTP_BI_016
 
 4. RESPONSIBILITIES
 -------------------
 
-* **Director, Core Technology Platforms:** Authorises the decision to initiate shutdown in writing. Notifies relevant stakeholders including users and institutional leadership as appropriate.
-* **Core Platform Manager / Responsible Technical Staff:** Leads execution of the shutdown procedure. Coordinates with vendor. Records all steps and observations throughout.
-* **Facilities Management:** Confirms ventilation systems are operational prior to and during the procedure. Responds to any building-level safety or infrastructure issues.
-* **Security:** Restricts access to the affected area. Stands by during the procedure if required.
-* **Vendor Representative (Case A):** Provides step-by-step guidance on-site or via phone/video call. Confirms safe completion of each stage and provides a written service record.
+* |dir_ctp| Authorises the decision to initiate shutdown in writing. Notifies relevant stakeholders including users and institutional leadership as appropriate.
+* |meg_sci| Leads execution of the shutdown procedure. Coordinates with vendor. Records all steps and observations throughout.
+* |dir_ops| Confirms ventilation systems are operational prior to and during the procedure. Responds to any building-level safety or infrastructure issues.
+* |nyuad_sec| Restricts access to the affected area. Stands by during the procedure if required.
+* |vend_kit| Provides step-by-step guidance on-site or via phone/video call. Confirms safe completion of each stage and provides a written service record.
 
 5. DECISION THRESHOLD: WHEN TO INITIATE CONTROLLED SHUTDOWN
 -----------------------------------------------------------
