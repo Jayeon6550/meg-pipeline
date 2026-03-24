@@ -29,8 +29,8 @@ jobs:
       - name: Build PDF from RST (Docker)
         run: |
           mkdir -p rtd-build-output/pdf
-          # Use pandoc/latex Docker image to ensure a consistent TeX Live 2024 environment
-          docker run --rm -v ${{ github.workspace }}:/workspace -w /workspace/docs/source/9-meg-standard-operating-procedure pandoc/latex:3.2 sh -c "
+          # Use pandoc/latex Docker image with --entrypoint override to allow tlmgr and sh commands
+          docker run --rm --entrypoint sh -v ${{ github.workspace }}:/workspace -w /workspace/docs/source/9-meg-standard-operating-procedure pandoc/latex:3.2 -c "
             tlmgr option repository http://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final && \
             tlmgr install titlesec amiri && \
             luaotfload-tool --update && \
