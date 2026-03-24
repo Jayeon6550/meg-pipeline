@@ -1,5 +1,10 @@
-CTP Shutdown SOP
-================
+SOP: Shutdown
+=============
+
+:Subtitle: (Helium Supply Disruption)
+:Author: Hadi Zaatiti
+:DocID: CTP_MEG_001
+:Date: March 2026
 
 This document describes the emergency shutdown procedures for the KIT-MEG and QD Helium Recovery System
 
@@ -15,6 +20,7 @@ In the event of an emergency during shutdown, contact the following immediately:
 * |dir_ctp|
 * |dir_ops|
 * |meg_sci|
+
 * **Vendor Emergency / Hotline:** 
 
   * |vend_kit|
