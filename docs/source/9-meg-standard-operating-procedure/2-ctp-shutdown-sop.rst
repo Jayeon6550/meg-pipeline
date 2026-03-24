@@ -1,5 +1,5 @@
-SOP: Shutdown
-=============
+﻿SOP: Shutdown Procedures
+========================
 
 :Subtitle: (Helium Supply Disruption)
 :Author: Hadi Zaatiti

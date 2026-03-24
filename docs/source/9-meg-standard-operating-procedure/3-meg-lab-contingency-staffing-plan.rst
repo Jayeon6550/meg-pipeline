@@ -1,5 +1,5 @@
-MEG Lab Contingency Staffing Plan
-=================================
+SOP: MEG Contingency Plan
+=========================
 
 :Subtitle: Emergency Operations
 :Author: Hadi Zaatiti
