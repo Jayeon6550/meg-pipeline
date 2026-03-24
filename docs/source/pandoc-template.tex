@@ -555,6 +555,9 @@ $endif$
 \usepackage{tabularx}
 \usepackage{graphicx}
 
+\usepackage{fontspec}
+\newfontfamily\arabicfont[Script=Arabic, Renderer=HarfBuzz]{Amiri}
+
 \definecolor{NYUPurple}{HTML}{57068c}
 
 \pagestyle{fancy}
@@ -565,7 +568,11 @@ $endif$
     \renewcommand{\arraystretch}{1.2}
     \begin{tabularx}{\textwidth}{| m{4cm} | X | p{5.5cm} |}
     \hline
-    \centering\vspace{0.1cm}\includegraphics[width=3.5cm]{../graphic/NYU_Logo.png}\vspace{0.1cm}
+    \centering\vspace{0.1cm}
+    \textcolor{NYUPurple}{\textbf{\arabicfont جامعة نيويورك أبوظبي}} \\
+    \vspace{0.1cm}
+    \textcolor{NYUPurple}{\textbf{NYU | ABU DHABI}}
+    \vspace{0.1cm}
     & 
     \centering
     \textcolor{NYUPurple}{\textbf{STANDARD OPERATING PROCEDURE}} \\
