@@ -73,7 +73,7 @@ extensions = [
 
 
 
-exclude_patterns = ['**/template_*.ipynb']
+exclude_patterns = ['**/template_*.ipynb', 'global_substitutions.rst']
 
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3/", None),
