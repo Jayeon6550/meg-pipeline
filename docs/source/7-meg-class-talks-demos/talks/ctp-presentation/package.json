@@ -1,15 +1,15 @@
 {
   "name": "ctp-presentation",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "NeuroWaves MEG/EEG Core - CTP Knowledge Exchange Presentation",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "slidev",
+    "build": "slidev build",
+    "export": "slidev export"
   },
   "keywords": [],
-  "author": "",
+  "author": "Hadi Zaatiti",
   "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
     "@slidev/cli": "^52.14.2",
     "@slidev/theme-default": "^0.25.0"
