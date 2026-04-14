@@ -1,0 +1,55 @@
+name: Deploy CTP Presentation to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    # Only run this workflow when the presentation files themselves are changed
+    paths:
+      - 'docs/source/7-meg-class-talks-demos/talks/ctp-presentation/**'
+
+# Grants permissions to push to GitHub Pages
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Build Slidev Presentation
+        working-directory: docs/source/7-meg-class-talks-demos/talks/ctp-presentation
+        run: |
+          npm install
+          # The --base flag ensures assets load correctly when hosted on GitHub pages under a repo name
+          npx slidev build slides.md --base /neurowaves-lab-documentation/
+          
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          # Point the uploader at the generated Slidev 'dist' folder
+          path: docs/source/7-meg-class-talks-demos/talks/ctp-presentation/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
