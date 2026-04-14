@@ -235,3 +235,8 @@ pipeline/mne_pipelines/kit_general_pipelines/report_generation/_output/report_fi
 pipeline/mne_pipelines/kit_general_pipelines/report_generation/_output/report_files/libs/quarto-html/tabsets/tabsets.js
 experiments/psychtoolbox/general/logs/sub-test_task-visualimagery_desc-console_log.txt
 
+# --- Node & Slidev Presentations ---
+node_modules/
+.slidev/
+dist/
+*-export.pdf
