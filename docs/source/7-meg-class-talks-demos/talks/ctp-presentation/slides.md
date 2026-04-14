@@ -34,15 +34,37 @@ a {
 
 ---
 
-layout: center
---------------
+layout: two-cols
+----------------
 
 # What is MEG?
 
 - **Magnetoencephalography** is a non-invasive neuroimaging technique.
-- Records the magnetic fields produced by electrical currents occurring naturally in the brain.
+- Records the magnetic fields produced by electrical currents.
 - Offers exceptional **temporal resolution** (milliseconds) and good **spatial resolution**.
-- Crucial for understanding the dynamics of brain activity in real-time.
+- Crucial for understanding real-time brain dynamics.
+
+::right::
+
+<div class="mt-8 pl-4 transform scale-90">
+
+```mermaid
+quadrantChart
+    title Spatio-Temporal Resolution
+    x-axis Low Temporal --> High Temporal
+    y-axis Low Spatial --> High Spatial
+    quadrant-1  
+    quadrant-2  
+    quadrant-3  
+    quadrant-4  
+    fMRI: [0.15, 0.90]
+    PET: [0.05, 0.60]
+    MEG: [0.85, 0.75]
+    EEG: [0.95, 0.25]
+    fNIRS: [0.35, 0.40]
+```
+
+</div>
 
 ---
 
