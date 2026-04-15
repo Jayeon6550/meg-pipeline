@@ -89,17 +89,17 @@ Today I want to take you on a journey, to discover the MEG and EEG technologies,
 
 <div class="light-purple-bg flex items-center gap-4">
   <span class="text-3xl font-bold purple">2</span>
-  <div><strong>Our Two MEG technologies at NYUAD </strong> <br> SQUID-based KIT system and OPM-based HEDscan system</div>
+  <div><strong> Two MEG technologies at NYUAD </strong> <br> SQUID-based KIT system and OPM-based HEDscan system</div>
 </div>
 
 <div class="light-purple-bg flex items-center gap-4">
   <span class="text-3xl font-bold purple">3</span>
-  <div><strong>Projects and collaborations</strong> <br> From electrical engineering, to neuroscience, psychology and clinical applications</div>
+  <div><strong>Projects and collaborations</strong> <br> From Electrical Engineering, to Neuroscience, Psychology and soon... Clinical Applications</div>
 </div>
 
 <div class="light-purple-bg flex items-center gap-4">
   <span class="text-3xl font-bold purple">4</span>
-  <div><strong>How We Work</strong>  <br> Collaborative platforms, Community-driven documentation, reproducible pipelines</div>
+  <div><strong>How We Work</strong>  <br> Collaborative platforms, Community-driven documentation, Reproducible pipelines</div>
 </div>
 
 <div class="light-purple-bg flex items-center gap-4">
@@ -127,22 +127,24 @@ NeuroWaves is the MEG (MagnetoEncephaloGraphy) / EEG (ElectroEncephaloGraphy) co
 
 We provide training, experiment code, processing pipelines, and comprehensive documentation for researchers using magnetoencephalography and electroencephalography at NYUAD.
 
-<div class="mt-4 grid grid-cols-2 gap-2 text-sm">
-  <div class="light-purple-bg">
-    <strong class="purple">Dual MEG Systems</strong><br/>
-    SQUID + OPM in one MSR
-  </div>
-  <div class="light-purple-bg">
-    <strong class="purple">Open Science</strong><br/>
-    ReadTheDocs + GitHub
-  </div>
-  <div class="light-purple-bg">
-    <strong class="purple">KIT/CCAD Partners</strong><br/>
-    Kanazawa IT + Cleveland Clinic
-  </div>
-  <div class="light-purple-bg">
-    <strong class="purple">Cutting-Edge</strong><br/>
-    First SQUID vs OPM comparison
+<div class="mt-4">
+  <strong class="purple text-sm">The Team</strong>
+  <div class="grid grid-cols-3 gap-3 mt-2">
+    <div class="text-center">
+      <img src="/images/hadi.jpg" class="rounded-full w-20 h-20 object-cover mx-auto shadow-md" />
+      <div class="mt-2 font-bold text-sm purple">Hadi Zaatiti</div>
+      <div class="text-xs text-gray-500">MEG Research Scientist</div>
+    </div>
+    <div class="text-center">
+      <img src="/images/haidee.jpg" class="rounded-full w-20 h-20 object-cover object-top mx-auto shadow-md" />
+      <div class="mt-2 font-bold text-sm purple">Haidee Paterson</div>
+      <div class="text-xs text-gray-500">MRI Instrumentation Specialist</div>
+    </div>
+    <div class="text-center">
+      <img src="/images/osama.jpg" class="rounded-full w-20 h-20 object-cover mx-auto shadow-md" />
+      <div class="mt-2 font-bold text-sm purple">Osama Abdullah</div>
+      <div class="text-xs text-gray-500">MRI Physicist <br> CTP Director</div>
+    </div>
   </div>
 </div>
 
@@ -160,6 +162,8 @@ What makes us special is a few things. First, we have two MEG systems — a conv
 
 Second, we're deeply committed to open science. Everything we do — our protocols, our code, our documentation — lives on GitHub and is published through ReadTheDocs. And third, we have strong international partnerships, with Kanazawa Institute of Technology in Japan and Cleveland Clinic Abu Dhabi, which have already produced published results.
 
+Below you can see our team. I'm Hadi, MEG Research Scientist — I handle the day-to-day MEG operations, data processing, and the OPM system. Haidee Paterson is our MRI Instrumentation Specialist with 25 years of imaging experience — she manages MRI data acquisition and supports our combined MRI-EEG and MEG workflows. And Osama Abdullah is our MRI Physicist who oversees the entire BioMedical Imaging Core, including the 3T Siemens MRI scanner, the MEG lab, and the Small Animal Imaging facility.
+
 On the right you can see one of our OPM recording sessions — a participant wearing the flexible OPM helmet inside the shielded room.
 -->
 
@@ -169,13 +173,14 @@ layout: two-cols
 
 # What is MEG?
 
-**Magnetoencephalography** measures the magnetic fields produced by electrical currents in the brain.
+**Magnetoencephalography** measures the `tiny` magnetic fields produced by neuronal activity in the brain.
 
-These fields are extraordinarily small — on the order of **femtoteslas** (10⁻¹⁵ T) — requiring superconducting or optically pumped sensors to detect them.
+These fields are extraordinarily small, on the order of **femtoteslas** (10⁻¹⁵ T), requiring therefore sensors with extreme sensitivities to small fluctuations in the magnetic field.
+
 
 <div class="mt-6 grid grid-cols-2 gap-2 text-center">
   <div class="light-purple-bg">
-    <div class="text-2xl font-bold purple">< 1 ms</div>
+    <div class="text-2xl font-bold purple">~ 1 ms</div>
     <div class="text-xs">Temporal Resolution</div>
   </div>
   <div class="light-purple-bg">
@@ -194,33 +199,36 @@ These fields are extraordinarily small — on the order of **femtoteslas** (10�
 
 ::right::
 
-<div class="ml-4 mt-4">
-  <div class="text-sm font-bold purple text-center mb-2">Spatio-Temporal Resolution</div>
-  <div style="position: relative; width: 320px; height: 280px; border-left: 2px solid #57068c; border-bottom: 2px solid #57068c; margin: 0 auto;">
-    <div style="position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-size: 10px; color: #666;">Low Temporal → High Temporal</div>
-    <div style="position: absolute; left: -24px; top: 50%; transform: translateY(-50%) rotate(-90deg); font-size: 10px; color: #666; white-space: nowrap;">Low Spatial → High Spatial</div>
+<div class="ml-4 mt-8">
+  <div class="text-sm font-bold purple text-center mb-12">Spatio-Temporal Resolution</div>
+  <div style="position: relative; width: 300px; height: 260px; border-left: 2px solid #57068c; border-bottom: 2px solid #57068c; margin: 0 auto;">
+    <div style="position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%); font-size: 9px; color: #666;">Low Temporal → High Temporal</div>
+    <div style="position: absolute; left: -70px; top: 50%; transform: translateY(-50%) rotate(-90deg); font-size: 9px; color: #666; white-space: nowrap;">Low Spatial → High Spatial</div>
     <!-- fMRI -->
-    <div style="position: absolute; left: 15%; bottom: 90%; transform: translate(-50%,-50%);">
-      <div style="width: 44px; height: 44px; background: #57068c; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 9px; font-weight: bold;">fMRI</div>
+    <div style="position: absolute; left: 18%; bottom: 82%; transform: translate(-50%,-50%);">
+      <div style="width: 40px; height: 40px; background: #57068c; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 8px; font-weight: bold;">fMRI</div>
     </div>
     <!-- PET -->
-    <div style="position: absolute; left: 5%; bottom: 60%; transform: translate(-50%,-50%);">
-      <div style="width: 40px; height: 40px; background: #8C4FBB; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 9px; font-weight: bold;">PET</div>
+    <div style="position: absolute; left: 10%; bottom: 55%; transform: translate(-50%,-50%);">
+      <div style="width: 36px; height: 36px; background: #8C4FBB; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 8px; font-weight: bold;">PET</div>
     </div>
     <!-- MEG -->
-    <div style="position: absolute; left: 85%; bottom: 75%; transform: translate(-50%,-50%);">
-      <div style="width: 48px; height: 48px; background: #E88D00; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 9px; font-weight: bold;">MEG</div>
+    <div style="position: absolute; left: 85%; bottom: 70%; transform: translate(-50%,-50%);">
+      <div style="width: 42px; height: 42px; background: #E88D00; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 8px; font-weight: bold;">MEG</div>
     </div>
     <!-- EEG -->
-    <div style="position: absolute; left: 95%; bottom: 25%; transform: translate(-50%,-50%);">
-      <div style="width: 40px; height: 40px; background: #6E2A9E; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 9px; font-weight: bold;">EEG</div>
+    <div style="position: absolute; left: 85%; bottom: 22%; transform: translate(-50%,-50%);">
+      <div style="width: 36px; height: 36px; background: #6E2A9E; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 8px; font-weight: bold;">EEG</div>
     </div>
     <!-- fNIRS -->
-    <div style="position: absolute; left: 35%; bottom: 40%; transform: translate(-50%,-50%);">
-      <div style="width: 42px; height: 42px; background: #8C4FBB; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 8px; font-weight: bold;">fNIRS</div>
+    <div style="position: absolute; left: 40%; bottom: 38%; transform: translate(-50%,-50%);">
+      <div style="width: 36px; height: 36px; background: #8C4FBB; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 7px; font-weight: bold;">fNIRS</div>
     </div>
   </div>
 </div>
+
+
+
 
 <!--
 For those less familiar with MEG, let me give a quick primer. Magnetoencephalography measures the tiny magnetic fields that are generated when neurons in your brain fire. These fields are incredibly small — we're talking femtoteslas, which is about a billion times weaker than the Earth's magnetic field. To detect something that faint, you need extremely sensitive sensors and a magnetically shielded environment.
@@ -231,8 +239,6 @@ It's also completely non-invasive and silent, which makes it ideal for studying 
 -->
 
 ---
-
-# How MEG Sensors Work
 
 <MegSensorDemo />
 
@@ -1202,9 +1208,4 @@ github.com/neurowaves
 </div>
 
 <!--
-Thank you all for your time and attention. I hope this gave you a clear picture of what the NeuroWaves lab does, why our dual-system MEG facility is unique, and where we can find opportunities to work together.
-
-Our documentation is all online at neurowaves.readthedocs.io, and our code is on GitHub. Please feel free to reach out — whether it's for a pilot study, a collaboration, or just to learn more about brain imaging.
-
-I'm happy to take any questions.
--->
+Thank you all for your time and attention. I hope this gave you a clear picture of what the NeuroWaves la
