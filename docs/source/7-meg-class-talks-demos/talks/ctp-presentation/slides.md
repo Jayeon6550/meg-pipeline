@@ -41,12 +41,48 @@ a {
   border-radius: 8px;
   padding: 16px;
 }
+/* h2 is treated as a slide subtitle: smaller, softer, tucked under the h1 */
+.slidev-layout h2 {
+  font-size: 1.15rem;
+  font-weight: 500;
+  color: #8C4FBB !important;
+  margin-top: -0.5rem;
+  margin-bottom: 1rem;
+  letter-spacing: 0.01em;
+  opacity: 0.9;
+}
+/* Cover slide keeps the bigger subtitle look */
+.slidev-layout.cover h2,
+.slidev-layout.intro h2,
+.slidev-layout.center h2 {
+  font-size: 1.6rem;
+  margin-top: 0;
+  margin-bottom: 1.5rem;
+  opacity: 1;
+}
 table th {
   background: #57068c !important;
   color: white !important;
 }
 table td {
   font-size: 0.85em;
+}
+/* MegFigure sizing — override Slidev's default .slidev-layout svg { width: 100% }
+   which would otherwise stretch these 460x200-viewBox figures to full slide width. */
+.slidev-layout .meg-figure,
+.meg-figure {
+  width: 100% !important;
+  max-width: 760px !important;
+  margin: 0 auto !important;
+}
+.slidev-layout .meg-figure > svg,
+.meg-figure > svg {
+  width: 100% !important;
+  max-width: 720px !important;
+  height: auto !important;
+  aspect-ratio: 460 / 200 !important;
+  display: block !important;
+  margin: 0 auto !important;
 }
 </style>
 
@@ -80,29 +116,29 @@ Today I want to take you on a journey, to discover the MEG and EEG technologies,
 
 # Today's Roadmap
 
-<div class="grid grid-cols-1 gap-3 mt-4">
+<div class="grid grid-cols-1 gap-2 mt-3">
 
-<div class="light-purple-bg flex items-center gap-4">
+<div class="light-purple-bg flex items-center gap-4" style="padding: 8px 16px;">
   <span class="text-3xl font-bold purple">1</span>
   <div><strong>The NeuroWaves Lab</strong> <br> Who we are, our mission within NYUAD's research ecosystem</div>
 </div>
 
-<div class="light-purple-bg flex items-center gap-4">
+<div class="light-purple-bg flex items-center gap-4" style="padding: 8px 16px;">
   <span class="text-3xl font-bold purple">2</span>
   <div><strong> Two MEG technologies at NYUAD </strong> <br> SQUID-based KIT system and OPM-based HEDscan system</div>
 </div>
 
-<div class="light-purple-bg flex items-center gap-4">
+<div class="light-purple-bg flex items-center gap-4" style="padding: 8px 16px;">
   <span class="text-3xl font-bold purple">3</span>
   <div><strong>Projects and collaborations</strong> <br> From Electrical Engineering, to Neuroscience, Psychology and soon... Clinical Applications</div>
 </div>
 
-<div class="light-purple-bg flex items-center gap-4">
+<div class="light-purple-bg flex items-center gap-4" style="padding: 8px 16px;">
   <span class="text-3xl font-bold purple">4</span>
   <div><strong>How We Work</strong>  <br> Collaborative platforms, Community-driven documentation, Reproducible pipelines</div>
 </div>
 
-<div class="light-purple-bg flex items-center gap-4">
+<div class="light-purple-bg flex items-center gap-4" style="padding: 8px 16px;">
   <span class="text-3xl font-bold purple">5</span>
   <div><strong>Next steps </strong> </div>
 </div>
@@ -121,11 +157,11 @@ After that, I'll share some of our recent research results from two publications
 layout: two-cols
 ---
 
-# The NeuroWaves Laboratory
+# The NeuroWaves Lab
 
-NeuroWaves is the MEG (MagnetoEncephaloGraphy) / EEG (ElectroEncephaloGraphy) core facility within NYUAD's BioMedical Imaging Core, part of the Core Technology Platforms.
+NeuroWaves is a core facility within NYUAD's BioMedical Imaging Core, part of the Core Technology Platforms.
 
-We provide training, experiment code, processing pipelines, and comprehensive documentation for researchers using magnetoencephalography and electroencephalography at NYUAD.
+We provide training, experiment code, processing pipelines, and comprehensive documentation for researchers using **Magnetoencephalography** (MEG) and **Electroencephalography** (EEG) at NYUAD.
 
 <div class="mt-4">
   <strong class="purple text-sm">The Team</strong>
@@ -168,40 +204,23 @@ On the right you can see one of our OPM recording sessions — a participant wea
 -->
 
 ---
-layout: two-cols
----
 
-# What is MEG?
+# The NeuroWaves Laboratory
 
-**Magnetoencephalography** measures the `tiny` magnetic fields produced by neuronal activity in the brain.
+## What is MEG/EEG?
 
-These fields are extraordinarily small, on the order of **femtoteslas** (10⁻¹⁵ T), requiring therefore sensors with extreme sensitivities to small fluctuations in the magnetic field.
+<div class="grid grid-cols-2 gap-6 items-start">
 
+<div>
 
-<div class="mt-6 grid grid-cols-2 gap-2 text-center">
-  <div class="light-purple-bg">
-    <div class="text-2xl font-bold purple">~ 1 ms</div>
-    <div class="text-xs">Temporal Resolution</div>
-  </div>
-  <div class="light-purple-bg">
-    <div class="text-2xl font-bold purple">~2-3 mm</div>
-    <div class="text-xs">Spatial Resolution</div>
-  </div>
-  <div class="light-purple-bg">
-    <div class="text-2xl font-bold purple">100%</div>
-    <div class="text-xs">Non-Invasive</div>
-  </div>
-  <div class="light-purple-bg">
-    <div class="text-2xl font-bold purple">2</div>
-    <div class="text-xs">MEG Systems at NYUAD</div>
-  </div>
+**Magnetoencephalography** (MEG) and **Electroencephalography** (EEG) non-invasively measure:
+- the `tiny` magnetic **femtoteslas** (fT, 10⁻¹⁵ T)/electric **microvolts** (μV, 10⁻⁶ V) fields produced by neuronal activity. Sensors with extreme sensitivity are required.
+
 </div>
 
-::right::
-
-<div class="ml-4 mt-8">
-  <div class="text-sm font-bold purple text-center mb-12">Spatio-Temporal Resolution</div>
-  <div style="position: relative; width: 300px; height: 260px; border-left: 2px solid #57068c; border-bottom: 2px solid #57068c; margin: 0 auto;">
+<div class="-mt-14">
+  <div class="text-sm font-bold purple text-center mb-4">Spatio-Temporal Resolution</div>
+  <div style="position: relative; width: 300px; height: 220px; border-left: 2px solid #57068c; border-bottom: 2px solid #57068c; margin: 0 auto;">
     <div style="position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%); font-size: 9px; color: #666;">Low Temporal → High Temporal</div>
     <div style="position: absolute; left: -70px; top: 50%; transform: translateY(-50%) rotate(-90deg); font-size: 9px; color: #666; white-space: nowrap;">Low Spatial → High Spatial</div>
     <!-- fMRI -->
@@ -227,8 +246,26 @@ These fields are extraordinarily small, on the order of **femtoteslas** (10⁻¹
   </div>
 </div>
 
+</div>
 
-
+<div class="mt-8 grid grid-cols-4 gap-3 text-center">
+  <div class="light-purple-bg" style="padding: 10px 12px;">
+    <div class="text-2xl font-bold purple">~ 1 ms</div>
+    <div class="text-xs">MEG and EEG Temporal Resolution</div>
+  </div>
+  <div class="light-purple-bg" style="padding: 10px 12px;">
+    <div class="text-2xl font-bold purple">~2-3 mm</div>
+    <div class="text-xs">MEG Spatial Resolution</div>
+  </div>
+  <div class="light-purple-bg" style="padding: 10px 12px;">
+    <div class="text-2xl font-bold purple">100%</div>
+    <div class="text-xs">Non-Invasive</div>
+  </div>
+  <div class="light-purple-bg" style="padding: 10px 12px;">
+    <div class="text-2xl font-bold purple">2</div>
+    <div class="text-xs">MEG Systems at NYUAD</div>
+  </div>
+</div>
 
 <!--
 For those less familiar with MEG, let me give a quick primer. Magnetoencephalography measures the tiny magnetic fields that are generated when neurons in your brain fire. These fields are incredibly small — we're talking femtoteslas, which is about a billion times weaker than the Earth's magnetic field. To detect something that faint, you need extremely sensitive sensors and a magnetically shielded environment.
@@ -240,21 +277,151 @@ It's also completely non-invasive and silent, which makes it ideal for studying 
 
 ---
 
+# Two MEG technologies at NYUAD
+
 <MegSensorDemo />
 
 <!--
-This interactive demo walks you through the MEG signal chain step by step. Let me click through it.
-
-First, neurons fire in the cortex — specifically, it's the postsynaptic currents in pyramidal cells that generate the signal. These currents produce a tiny magnetic field, following the right-hand rule — the field wraps perpendicular to the current flow.
-
-Now here's where it gets interesting. You can toggle between our two sensor types. The SQUID sensor uses a superconducting loop with a Josephson junction, cooled to 4 Kelvin with liquid helium. The OPM sensor uses optically pumped rubidium atoms at room temperature — no cryogenics needed.
-
-Notice the key difference: the SQUID sits about 20 millimeters from the scalp because of the dewar, while the OPM goes directly on the scalp. That proximity means OPM picks up 3 to 4 times higher signal amplitude. But as you'll see later, higher amplitude doesn't automatically mean better source localization — there are trade-offs.
+We have two MEG technologies at NYUAD — a conventional SQUID system and a next-generation OPM system. They share the same underlying physics but differ fundamentally in how they sense the brain's field. Click a card to walk through each path step by step.
 -->
 
 ---
 
-# MEG Lab Facilities
+# SQUID Path · Step 1
+## The Brain — where the signal originates
+
+<div style="width: 720px; max-width: 95%; margin: 1rem auto; display: block;"><MegFigure step="brain" /></div>
+
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+A localized cortical region activates. MEG signals primarily originate from <strong>sulci</strong>, where current flows <strong>tangentially</strong> to the scalp — producing an external magnetic field detectable outside the head.
+</div>
+
+<!--
+Let's start the SQUID journey. Neural activity is highly localized — a specific cortical region activates in response to a stimulus or task. MEG is particularly sensitive to activity in sulci because the pyramidal neurons there are oriented tangentially to the scalp, and it's that tangential current orientation that produces a magnetic field escaping the head.
+-->
+
+---
+
+# SQUID Path · Step 2
+## Neurons — how the field is generated
+
+<div style="width: 720px; max-width: 95%; margin: 1rem auto; display: block;"><MegFigure step="neurons" /></div>
+
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+Roughly <strong>50,000 pyramidal neurons</strong> fire synchronously. Postsynaptic currents along their apical dendrites produce a <strong>~100 fT</strong> magnetic field — wrapping around the current by the right-hand rule.
+</div>
+
+<!--
+Zooming in further: each pyramidal neuron has a long apical dendrite, and when postsynaptic currents flow along that dendrite, they produce a tiny magnetic field — following the right-hand rule. Individually the signal is nothing, but tens of thousands of neurons firing synchronously sum to about 100 femtotesla at the scalp. That's the signal we're chasing.
+-->
+
+---
+
+# SQUID Path · Step 3
+## The Sensor — superconducting pickup at 4 K
+
+<div style="width: 720px; max-width: 95%; margin: 1rem auto; display: block;"><MegFigure step="sensor" mode="squid" /></div>
+
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+A <strong>pickup coil</strong> couples to the brain's field through a <strong>Josephson junction</strong> — a superconducting weak link that converts magnetic flux to voltage. Everything sits in a <strong>liquid-helium dewar at 4 K</strong>, about 20 mm from the scalp.
+</div>
+
+<!--
+The SQUID sensor is built around a superconducting pickup coil. It couples the brain's magnetic field into a Josephson junction — a weak superconducting link where the phase of the electron wavefunction is extremely sensitive to flux. The junction converts flux to voltage, which we measure. A compensation coil paired with the pickup rejects uniform environmental noise. The whole assembly lives in a liquid-helium dewar at 4 Kelvin — which is why there's always about a 20-mm gap between the sensor and the scalp.
+-->
+
+---
+
+# SQUID Path · Step 4
+## The Signal — what we record
+
+<div style="width: 720px; max-width: 95%; margin: 1rem auto; display: block;"><MegFigure step="signal" mode="squid" /></div>
+
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+<strong>208 channels</strong>, digitized at <strong>2 kHz</strong>, noise floor <strong>4 fT/√Hz</strong>. The classic N100/P200 evoked response emerges after averaging. Ultra-low noise, fixed sensor position.
+</div>
+
+<!--
+The output of every SQUID channel is digitized at 2 kHz, and we have 208 channels spread across the helmet. The noise floor is about 4 fT per root-Hz — the cleanest in the field. After averaging across trials, we see the classic evoked components: N100 around 100 ms post-stimulus, P200 around 200 ms. The trade-off: the sensor sits 20 mm from the scalp, which reduces the signal amplitude reaching it.
+
+That's the SQUID story. Now let's see how OPM solves the same problem differently.
+-->
+
+---
+
+# OPM Path · Step 1
+## The Brain — same neural source
+
+<div style="width: 720px; max-width: 95%; margin: 1rem auto; display: block;"><MegFigure step="brain" /></div>
+
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+Same physics, same source. Cortex activates, fields emerge from sulci. <strong>What changes is how we sense them.</strong>
+</div>
+
+<!--
+The brain doesn't care what sensor we're using. Same cortical activation, same physics, same signal source. The difference is entirely in the sensing technology.
+-->
+
+---
+
+# OPM Path · Step 2
+## Neurons — same pyramidal source
+
+<div style="width: 720px; max-width: 95%; margin: 1rem auto; display: block;"><MegFigure step="neurons" /></div>
+
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+Synchronous postsynaptic currents, ~100 fT magnetic field, right-hand rule. The signal is identical — <strong>OPM sensors just sit closer to it.</strong>
+</div>
+
+<!--
+Same story at the neural level — tens of thousands of pyramidal neurons, postsynaptic currents along apical dendrites, 100 fT field. The key OPM advantage appears at the sensor: because OPMs work at room temperature, they can sit directly on the scalp, 3-4× closer to the source than SQUIDs.
+-->
+
+---
+
+# OPM Path · Step 3
+## The Sensor — atomic magnetometer at room temp
+
+<div style="width: 720px; max-width: 95%; margin: 1rem auto; display: block;"><MegFigure step="sensor" mode="opm" /></div>
+
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+A <strong>795 nm laser</strong> aligns <strong>Rb-87</strong> electron spins inside a vapor cell. The brain's field causes the spins to <strong>precess</strong>, which changes light absorption. A <strong>photodetector</strong> reads the change — all at <strong>room temperature, directly on the scalp</strong>.
+</div>
+
+<!--
+Here's the OPM trick. Inside a small vapor cell we have rubidium-87 atoms. A 795-nanometer laser optically pumps them, aligning all their electron spins in one direction. When the brain's magnetic field arrives, it causes the spins to precess around it — and the degree of precession changes how much of the laser light gets absorbed. A photodetector on the other side measures that change in transmitted light intensity. Because this all works at room temperature, there's no cryogenic dewar — the sensor sits directly on the scalp in a soft helmet.
+-->
+
+---
+
+# OPM Path · Step 4
+## The Signal — stronger but noisier
+
+<div style="width: 720px; max-width: 95%; margin: 1rem auto; display: block;"><MegFigure step="signal" mode="opm" /></div>
+
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+<strong>96 channels</strong>, digitized at <strong>5 kHz</strong>, noise floor <strong>12 fT/√Hz</strong>. On-scalp placement gives <strong>3-4× stronger signal</strong>, but higher intrinsic sensor noise. Wearable, room-temperature, head-motion-tolerant.
+</div>
+
+<!--
+The OPM output is digitized at 5 kHz across 96 channels. The intrinsic noise is higher — 12 fT per root-Hz versus the SQUID's 4 — but because OPMs sit directly on the scalp, the signal amplitude they see is 3 to 4 times larger. In SNR terms that roughly cancels out. What you really get with OPM is wearability — participants can move their head, we can scan children, we can scan in naturalistic tasks. That's the game-changer.
+-->
+
+---
+
+<div class="h-full flex flex-col items-center justify-center">
+  <a href="#/5" class="text-sm purple no-underline hover:underline">← Back to sensor picker</a>
+</div>
+
+<!--
+So that's both paths. Two sensors, one brain, two complementary windows. Now let me show you the lab where this happens.
+-->
+
+---
+
+# Two MEG technologies at NYUAD
+## Lab space and Magnetically Shielded Room (MSR)
+
 
 <div class="grid grid-cols-3 gap-4 mt-4">
 
@@ -296,7 +463,8 @@ We also have multimodal capabilities — we can run high-density EEG simultaneou
 layout: two-cols
 ---
 
-# SQUID-MEG: The KIT System
+# Two MEG technologies at NYUAD
+## SQUID-MEG: The KIT System
 
 `<span class="text-sm text-gray-500">`Eagle Technology / Kanazawa Institute of Technology
 
@@ -350,7 +518,8 @@ On the right you can see both systems installed inside our MSR — the OPM on th
 layout: two-cols
 ---
 
-# OPM-MEG: The HEDscan System
+# Two MEG technologies at NYUAD
+## OPM-MEG: The HEDscan System
 
 `<span class="text-sm text-gray-500">`FieldLine Medical Inc., Boulder, CO, USA
 
@@ -402,7 +571,9 @@ On the right you can see the spherical coil array we use for calibrating the OPM
 
 ---
 
-# SQUID vs OPM: Side by Side
+# Two MEG technologies at NYUAD
+
+## SQUID vs OPM: Side by Side
 
 | Feature                         | SQUID-MEG (KIT)      | OPM-MEG (HEDscan)            |
 | ------------------------------- | -------------------- | ---------------------------- |
@@ -435,7 +606,8 @@ And the critical point at the bottom: having both systems in the same MSR lets u
 layout: two-cols
 ---
 
-# Source Localization: SQUID vs OPM
+# Two MEG technologies at NYUAD
+## Data processing time vs frequency analysis
 
 <div class="light-purple-bg text-sm mb-3">
   <strong class="purple">Oyama, D. & Zaatiti, H. (2025)</strong><br/>
@@ -584,7 +756,7 @@ The results were dramatic: ECD localization variability dropped by about 50%, an
 
 ---
 
-# Research Applications
+# Projects and Collaborations: Research Applications
 
 <div class="grid grid-cols-3 gap-4 mt-4 text-sm">
 
@@ -634,7 +806,7 @@ If any of these areas intersect with your work, we'd love to explore how MEG cou
 layout: two-cols
 ---
 
-# MEG Demo Classes
+# Projects and Collaborations: MEG Demo Classes
 
 `<span class="text-sm text-gray-500">`Hands-on lab sessions for NYUAD courses
 
@@ -740,7 +912,8 @@ Every single step of this workflow is documented on our ReadTheDocs site. A new 
 
 ---
 
-# Analysis Pipelines
+# Two MEG technologies at NYUAD
+## Analysis Pipelines
 
 `<span class="text-sm text-gray-500">`Modular, reproducible pipelines for both SQUID and OPM data
 
@@ -1193,19 +1366,4 @@ class: purple-bg
 
 BioMedical Imaging Core · Core Technology Platforms · NYUAD Research Institute
 
-<div class="mt-4 gold">
-
-neurowaves.readthedocs.io
-
-github.com/neurowaves
-
-</div>
-
-<div class="mt-6 text-xl font-bold gold">
-  Questions & Discussion
-</div>
-
-</div>
-
-<!--
-Thank you all for your time and attention. I hope this gave you a clear picture of what the NeuroWaves la
+<
