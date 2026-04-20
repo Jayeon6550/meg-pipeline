@@ -3,30 +3,30 @@
     <h2 class="intro-title">How MEG Sensors Work</h2>
     <p class="intro-sub">Two technologies exist for measuring the brain's magnetic fields — click a card to explore</p>
     <div class="intro-cards">
-      <a href="#/6" class="icard squid" aria-label="Explore SQUID-MEG">
+      <Link to="6" class="icard squid" title="Explore SQUID-MEG path">
         <img src="/images/squid-system.png" class="icard-img" alt="SQUID-MEG system" />
         <div class="icard-head purple">SQUID-MEG</div>
         <div class="icard-body">Superconducting sensors at 4 K.<br/>Gold-standard conventional system.</div>
         <div class="icard-specs">208 ch · 4 fT/√Hz · Fixed helmet</div>
         <div class="icard-go purple">Explore SQUID path →</div>
-      </a>
-      <a href="#/10" class="icard opm" aria-label="Explore OPM-MEG">
+      </Link>
+      <Link to="10" class="icard opm" title="Explore OPM-MEG path">
         <img src="/images/opm-system.jpg" class="icard-img" alt="OPM-MEG system" />
         <div class="icard-head gold">OPM-MEG</div>
         <div class="icard-body">Rubidium vapor at room temp.<br/>Next-generation wearable system.</div>
         <div class="icard-specs">96 ch · 12 fT/√Hz · On-scalp</div>
         <div class="icard-go gold">Explore OPM path →</div>
-      </a>
+      </Link>
     </div>
   </div>
 </template>
 
 <script setup>
-// Intro-only picker. Each card is a plain anchor that navigates Slidev
-// via its hash-based routing (#/<slide-number>).
-//   - SQUID path starts at slide 6
-//   - OPM   path starts at slide 10
-// If slides are reordered, update the href values above.
+// Picker is slide 5. Each card uses Slidev's built-in <Link> component
+// to navigate — more reliable than hash URLs across Slidev versions.
+//   SQUID path starts at slide 6 (SQUID · Step 1)
+//   OPM   path starts at slide 10 (OPM   · Step 1)
+// If slides are reordered, update the `to` values above.
 </script>
 
 <style scoped>
