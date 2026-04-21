@@ -405,16 +405,6 @@ The OPM output is digitized at 5 kHz across 96 channels. The intrinsic noise is 
 
 ---
 
-<div class="h-full flex flex-col items-center justify-center">
-  <a href="#/5" class="text-sm purple no-underline hover:underline">← Back to sensor picker</a>
-</div>
-
-<!--
-So that's both paths. Two sensors, one brain, two complementary windows. Now let me show you the lab where this happens.
--->
-
----
-
 # Two MEG technologies at NYUAD
 
 ## Lab space and Magnetically Shielded Room (MSR)
@@ -434,7 +424,7 @@ So that's both paths. Two sensors, one brain, two complementary windows. Now let
 </div>
 
 <div class="mt-2 text-xs text-gray-700 text-center px-6 leading-snug">
-The <strong class="purple">Magnetically Shielded Room</strong> is a room-within-a-room built from multiple layers of <strong>mu-metal</strong> (high-permeability Ni-Fe alloy) and <strong>aluminum</strong>. Together these attenuate external magnetic noise by roughly <strong>six orders of magnitude</strong>, essential because the brain's fields (~100 fT) are a <em>100 million times weaker</em> than Earth's field. Today, both SQUID-MEG and OPM-MEG systems operate inside.
+The <strong class="purple">Magnetically Shielded Room (MSR)</strong> built from multiple layers of <strong>mu-metal</strong> (high-permeability Ni-Fe alloy) and <strong>aluminum</strong>. Together these attenuate external magnetic noise by roughly <strong>six orders of magnitude</strong>, essential because the brain's fields (~100 fT) are a <em>100 million times weaker</em> than Earth's field. Today, both SQUID-MEG and OPM-MEG systems operate inside.
 </div>
 
 <div class="mt-2 grid grid-cols-3 gap-2 text-xs">
@@ -482,7 +472,7 @@ layout: two-cols
 </div>
 
 <div class="light-purple-bg" style="padding: 6px 10px;">
-  <strong class="purple">16 Reference Channels</strong><br/>
+  <strong class="purple">16 Magnetometers </strong><br/>
   SQUID magnetometers for environmental noise suppression
 </div>
 
@@ -498,7 +488,11 @@ layout: two-cols
 
 <div class="light-purple-bg" style="padding: 6px 10px;">
   <strong class="purple">4 fT/√Hz Noise Floor</strong><br/>
-  Ultra-low noise at 180 Hz for precise measurements
+  Ultra-low noise at 180 Hz
+</div>
+
+<div class="light-purple-bg" style="padding: 6px 10px;">
+  <strong class="purple">12 years old system</strong><br/>
 </div>
 
 </div>
@@ -556,6 +550,10 @@ layout: two-cols
   No liquid helium, lower operational costs and complexity
 </div>
 
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+  <strong class="gold">2 years old</strong><br/>
+</div>
+
 </div>
 
 ::right::
@@ -580,100 +578,136 @@ On the right you can see the spherical coil array we use for calibrating the OPM
 ---
 
 # Two MEG technologies at NYUAD
-## Data processing: pre-processing steps
+## Data processing: preprocessing, time and frequency analysis
 
-<div class="text-xs text-gray-600 mb-2">A raw MEG recording is a sum of many magnetic sources. Our goal is to isolate the neural signal of interest.</div>
+<div class="text-[10px] text-gray-700 mb-2 light-purple-bg" style="padding: 5px 10px;">
+  <strong class="purple">Preprocessing</strong>: band pass filter 0.1 to 200 Hz with a 50 Hz notch, bad channel interpolation from spatial neighbours, ICA removes ECG, EOG and muscle components, HPI tracking corrects head motion, then epoching around stimulus events.
+</div>
 
-<div class="grid grid-cols-2 gap-3 text-xs">
+<div class="grid grid-cols-2 gap-3">
 
 <div>
-  <div class="light-purple-bg" style="padding: 8px 12px;">
-    <strong class="purple">Sources mixed in the recording</strong>
-    <ul class="mt-1 ml-3 list-disc leading-snug">
-      <li>Brain activity of the phenomenon under study</li>
-      <li>Other brain activity not related to the task</li>
-      <li>Body artifacts: heartbeat, breathing, blinks, muscle activity</li>
-      <li>Residual environmental noise passing through the MSR</li>
-      <li>Equipment inside the MSR: screen, marker box, eyetracker, lighting</li>
-    </ul>
+  <div class="light-purple-bg" style="padding: 4px 8px; margin-bottom: 4px;">
+    <strong class="purple text-[11px]">Time domain, Evoked Response (ERF)</strong>
+  </div>
+
+  <svg viewBox="0 0 460 200" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block;">
+    <rect x="50" y="20" width="390" height="140" rx="3" fill="white" stroke="#ccc" stroke-width="0.8"/>
+    <line x1="50" y1="90" x2="440" y2="90" stroke="#e8e8e8" stroke-width="0.6"/>
+    <line x1="115" y1="20" x2="115" y2="160" stroke="#ff3333" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.9"/>
+    <polygon points="112,20 118,20 115,25" fill="#ff3333"/>
+    <text x="115" y="15" text-anchor="middle" fill="#ff3333" font-size="7" font-weight="700">stimulus</text>
+    <polyline points="50,91 65,90 80,89 95,91 110,89 115,90 128,93 143,101 158,111 173,118 181,120 188,118 203,108 218,95 233,80 248,70 260,73 273,79 288,85 303,89 318,91 333,90 348,90 370,90 390,90 410,90 430,90 440,90" fill="none" stroke="#57068c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="181" cy="120" r="2" fill="#57068c"/>
+    <text x="181" y="134" text-anchor="middle" fill="#57068c" font-size="8" font-weight="700">M100</text>
+    <circle cx="248" cy="70" r="2" fill="#57068c"/>
+    <text x="248" y="64" text-anchor="middle" fill="#57068c" font-size="8" font-weight="700">M200</text>
+    <text x="115" y="173" text-anchor="middle" fill="#333" font-size="7" font-weight="600">0</text>
+    <text x="180" y="173" text-anchor="middle" fill="#333" font-size="7" font-weight="600">100</text>
+    <text x="245" y="173" text-anchor="middle" fill="#333" font-size="7" font-weight="600">200</text>
+    <text x="310" y="173" text-anchor="middle" fill="#333" font-size="7" font-weight="600">300</text>
+    <text x="375" y="173" text-anchor="middle" fill="#333" font-size="7" font-weight="600">400</text>
+    <text x="440" y="173" text-anchor="middle" fill="#333" font-size="7" font-weight="600">500</text>
+    <text x="245" y="190" text-anchor="middle" fill="#666" font-size="8" font-weight="600">Time (ms)</text>
+    <text x="18" y="90" text-anchor="middle" fill="#666" font-size="8" font-weight="600" transform="rotate(-90,18,90)">Amplitude (fT)</text>
+  </svg>
+
+  <div class="text-[9px] text-gray-600 mt-1 px-1 leading-snug">
+    Averaging trials time locked to a stimulus reveals <strong>M100</strong>, <strong>M200</strong>, and later components. Captures phase locked activity only.
   </div>
 </div>
 
-<div class="space-y-2">
-  <div class="light-purple-bg" style="padding: 6px 10px;">
-    <strong class="purple">Filtering</strong><br/>
-    High pass (0.1 Hz) removes slow drifts. Low pass (≤ 200 Hz) keeps physiological bands. Notch at 50 Hz suppresses line noise.
+<div class="flex flex-col gap-1">
+  <div class="light-purple-bg" style="padding: 3px 8px;">
+    <strong class="purple text-[11px]">Frequency domain: α example (time then spectrum)</strong>
   </div>
-  <div class="light-purple-bg" style="padding: 6px 10px;">
-    <strong class="purple">Bad channel detection</strong><br/>
-    Flat, noisy, or saturated channels are flagged and interpolated using spatial neighbors.
-  </div>
-  <div class="light-purple-bg" style="padding: 6px 10px;">
-    <strong class="purple">Artifact rejection by ICA</strong><br/>
-    Independent Component Analysis isolates cardiac (ECG), ocular (EOG), and muscle components for removal.
-  </div>
-  <div class="light-purple-bg" style="padding: 6px 10px;">
-    <strong class="purple">Head movement compensation</strong><br/>
-    Continuous HPI coil tracking corrects sensor to head coordinates across the recording.
+
+  <svg viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block;">
+    <rect x="50" y="20" width="390" height="90" rx="3" fill="white" stroke="#ccc" stroke-width="0.8"/>
+    <line x1="50" y1="70" x2="440" y2="70" stroke="#e8e8e8" stroke-width="0.6"/>
+    <polyline points="50.0,70.0 53.9,60.1 57.8,51.2 61.7,44.1 65.6,39.6 69.5,38.0 73.4,39.6 77.3,44.1 81.2,51.2 85.1,60.1 89.0,70.0 92.9,79.9 96.8,88.8 100.7,95.9 104.6,100.4 108.5,102.0 112.4,100.4 116.3,95.9 120.2,88.8 124.1,79.9 128.0,70.0 131.9,60.1 135.8,51.2 139.7,44.1 143.6,39.6 147.5,38.0 151.4,39.6 155.3,44.1 159.2,51.2 163.1,60.1 167.0,70.0 170.9,79.9 174.8,88.8 178.7,95.9 182.6,100.4 186.5,102.0 190.4,100.4 194.3,95.9 198.2,88.8 202.1,79.9 206.0,70.0 209.9,60.1 213.8,51.2 217.7,44.1 221.6,39.6 225.5,38.0 229.4,39.6 233.3,44.1 237.2,51.2 241.1,60.1 245.0,70.0 248.9,79.9 252.8,88.8 256.7,95.9 260.6,100.4 264.5,102.0 268.4,100.4 272.3,95.9 276.2,88.8 280.1,79.9 284.0,70.0 287.9,60.1 291.8,51.2 295.7,44.1 299.6,39.6 303.5,38.0 307.4,39.6 311.3,44.1 315.2,51.2 319.1,60.1 323.0,70.0 326.9,79.9 330.8,88.8 334.7,95.9 338.6,100.4 342.5,102.0 346.4,100.4 350.3,95.9 354.2,88.8 358.1,79.9 362.0,70.0 365.9,60.1 369.8,51.2 373.7,44.1 377.6,39.6 381.5,38.0 385.4,39.6 389.3,44.1 393.2,51.2 397.1,60.1 401.0,70.0 404.9,79.9 408.8,88.8 412.7,95.9 416.6,100.4 420.5,102.0 424.4,100.4 428.3,95.9 432.2,88.8 436.1,79.9 440.0,70.0" fill="none" stroke="#22863a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="128" y1="40" x2="128" y2="102" stroke="#22863a" stroke-width="0.5" stroke-dasharray="2 2" opacity="0.6"/>
+    <line x1="206" y1="40" x2="206" y2="102" stroke="#22863a" stroke-width="0.5" stroke-dasharray="2 2" opacity="0.6"/>
+    <path d="M 128,30 L 206,30" stroke="#22863a" stroke-width="0.8" fill="none"/>
+    <path d="M 128,27 L 128,33" stroke="#22863a" stroke-width="0.8"/>
+    <path d="M 206,27 L 206,33" stroke="#22863a" stroke-width="0.8"/>
+    <text x="167" y="26" text-anchor="middle" fill="#22863a" font-size="7" font-weight="700">T = 100 ms (10 Hz α)</text>
+    <text x="50" y="122" text-anchor="middle" fill="#333" font-size="6" font-weight="600">0</text>
+    <text x="128" y="122" text-anchor="middle" fill="#333" font-size="6" font-weight="600">100</text>
+    <text x="206" y="122" text-anchor="middle" fill="#333" font-size="6" font-weight="600">200</text>
+    <text x="284" y="122" text-anchor="middle" fill="#333" font-size="6" font-weight="600">300</text>
+    <text x="362" y="122" text-anchor="middle" fill="#333" font-size="6" font-weight="600">400</text>
+    <text x="440" y="122" text-anchor="middle" fill="#333" font-size="6" font-weight="600">500</text>
+    <text x="245" y="135" text-anchor="middle" fill="#666" font-size="7" font-weight="600">Time (ms)</text>
+    <text x="18" y="65" text-anchor="middle" fill="#666" font-size="7" font-weight="600" transform="rotate(-90,18,65)">Amplitude</text>
+  </svg>
+
+  <svg viewBox="0 0 460 140" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block;">
+    <rect x="50" y="20" width="390" height="90" rx="3" fill="white" stroke="#ccc" stroke-width="0.8"/>
+    <rect x="50" y="20" width="123.4" height="90" fill="#fce4ec" opacity="0.55"/>
+    <rect x="173.4" y="20" width="61.7" height="90" fill="#fff3cd" opacity="0.55"/>
+    <rect x="235.1" y="20" width="43.2" height="90" fill="#d4edda" opacity="0.7"/>
+    <rect x="278.3" y="20" width="74.4" height="90" fill="#cce5ff" opacity="0.55"/>
+    <rect x="352.7" y="20" width="87.3" height="90" fill="#e1d5e7" opacity="0.55"/>
+    <line x1="173.4" y1="20" x2="173.4" y2="110" stroke="#bbb" stroke-width="0.4" stroke-dasharray="2 2"/>
+    <line x1="235.1" y1="20" x2="235.1" y2="110" stroke="#bbb" stroke-width="0.4" stroke-dasharray="2 2"/>
+    <line x1="278.3" y1="20" x2="278.3" y2="110" stroke="#bbb" stroke-width="0.4" stroke-dasharray="2 2"/>
+    <line x1="352.7" y1="20" x2="352.7" y2="110" stroke="#bbb" stroke-width="0.4" stroke-dasharray="2 2"/>
+    <text x="111.7" y="17" text-anchor="middle" fill="#c62828" font-size="8" font-weight="700">δ</text>
+    <text x="204.2" y="17" text-anchor="middle" fill="#b7791f" font-size="8" font-weight="700">θ</text>
+    <text x="256.7" y="17" text-anchor="middle" fill="#22863a" font-size="8" font-weight="700">α</text>
+    <text x="315.5" y="17" text-anchor="middle" fill="#0366d6" font-size="8" font-weight="700">β</text>
+    <text x="396.4" y="17" text-anchor="middle" fill="#57068c" font-size="8" font-weight="700">γ</text>
+    <polyline points="50.0,92.9 53.2,93.0 56.5,93.1 59.8,93.1 63.0,93.2 66.2,93.2 69.5,93.3 72.8,93.4 76.0,93.4 79.2,93.5 82.5,93.6 85.8,93.6 89.0,93.7 92.2,93.8 95.5,93.8 98.8,93.9 102.0,94.0 105.2,94.1 108.5,94.1 111.8,94.2 115.0,94.3 118.2,94.3 121.5,94.4 124.8,94.5 128.0,94.6 131.2,94.6 134.5,94.7 137.8,94.8 141.0,94.8 144.2,94.9 147.5,95.0 150.8,95.1 154.0,95.1 157.2,95.2 160.5,95.3 163.8,95.4 167.0,95.4 170.2,95.5 173.5,95.6 176.8,95.6 180.0,95.7 183.3,95.8 186.5,95.9 189.8,95.9 193.0,96.0 196.2,96.0 199.5,95.9 202.8,95.8 206.0,95.6 209.2,95.1 212.5,94.2 215.8,92.9 219.0,90.9 222.2,88.1 225.5,84.3 228.8,79.4 232.0,73.5 235.2,66.7 238.5,59.4 241.8,52.1 245.0,45.4 248.2,40.1 251.5,36.5 254.8,35.2 258.0,36.4 261.2,39.8 264.5,45.1 267.8,51.8 271.0,59.2 274.2,66.6 277.5,73.6 280.8,79.7 284.0,84.9 287.2,88.9 290.5,91.9 293.8,94.1 297.0,95.6 300.2,96.6 303.5,97.3 306.8,97.6 310.0,97.9 313.2,98.0 316.5,98.1 319.8,98.2 323.0,98.3 326.3,98.3 329.5,98.4 332.7,98.4 336.0,98.4 339.2,98.5 342.5,98.5 345.8,98.6 349.0,98.6 352.2,98.6 355.5,98.7 358.8,98.7 362.0,98.7 365.3,98.8 368.5,98.8 371.8,98.8 375.0,98.9 378.2,98.9 381.5,98.9 384.7,98.9 388.0,99.0 391.2,99.0 394.5,99.0 397.8,99.0 401.0,99.1 404.2,99.1 407.5,99.1 410.8,99.1 414.0,99.2 417.3,99.2 420.5,99.2 423.8,99.2 427.0,99.2 430.2,99.3 433.5,99.3 436.8,99.3 440.0,99.3" fill="none" stroke="#57068c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="254.8" cy="35.2" r="2.5" fill="#22863a"/>
+    <text x="256.7" y="30" text-anchor="middle" fill="#22863a" font-size="7" font-weight="700">10 Hz peak</text>
+    <text x="50" y="122" text-anchor="middle" fill="#333" font-size="6" font-weight="600">1</text>
+    <text x="173.4" y="122" text-anchor="middle" fill="#333" font-size="6" font-weight="600">4</text>
+    <text x="235.1" y="122" text-anchor="middle" fill="#333" font-size="6" font-weight="600">8</text>
+    <text x="278.3" y="122" text-anchor="middle" fill="#333" font-size="6" font-weight="600">13</text>
+    <text x="352.7" y="122" text-anchor="middle" fill="#333" font-size="6" font-weight="600">30</text>
+    <text x="440" y="122" text-anchor="middle" fill="#333" font-size="6" font-weight="600">80</text>
+    <text x="245" y="135" text-anchor="middle" fill="#666" font-size="7" font-weight="600">Frequency (Hz, log scale)</text>
+    <text x="18" y="65" text-anchor="middle" fill="#666" font-size="7" font-weight="600" transform="rotate(-90,18,65)">Power</text>
+  </svg>
+
+  <div class="text-[8px] text-gray-600 px-1 leading-snug">
+    A 10 Hz α sinusoid (top) becomes a sharp peak inside the α band (bottom). Welch decomposition splits activity across canonical bands.
   </div>
 </div>
 
 </div>
 
-<div class="mt-2 text-xs text-gray-500 italic">Characterising noise sources is what makes filters effective. Pipelines in our MNE-Python stack log every parameter so any step can be rerun.</div>
+<div class="grid grid-cols-5 gap-1 mt-2 text-[9px] text-center">
+  <div style="background:#fce4ec; border-radius: 4px; padding: 4px 3px;">
+    <strong style="color:#c62828; font-size: 11px;">δ Delta</strong><br/>
+    <span style="color:#555; font-weight:600;">1 to 4 Hz</span><br/>
+    <span style="color:#777;">deep sleep, unconscious processes</span>
+  </div>
+  <div style="background:#fff3cd; border-radius: 4px; padding: 4px 3px;">
+    <strong style="color:#b7791f; font-size: 11px;">θ Theta</strong><br/>
+    <span style="color:#555; font-weight:600;">4 to 8 Hz</span><br/>
+    <span style="color:#777;">drowsiness, memory encoding, meditation</span>
+  </div>
+  <div style="background:#d4edda; border-radius: 4px; padding: 4px 3px;">
+    <strong style="color:#22863a; font-size: 11px;">α Alpha</strong><br/>
+    <span style="color:#555; font-weight:600;">8 to 13 Hz</span><br/>
+    <span style="color:#777;">relaxed wakefulness, idle visual cortex</span>
+  </div>
+  <div style="background:#cce5ff; border-radius: 4px; padding: 4px 3px;">
+    <strong style="color:#0366d6; font-size: 11px;">β Beta</strong><br/>
+    <span style="color:#555; font-weight:600;">13 to 30 Hz</span><br/>
+    <span style="color:#777;">active thinking, motor control, focus</span>
+  </div>
+  <div style="background:#e1d5e7; border-radius: 4px; padding: 4px 3px;">
+    <strong style="color:#57068c; font-size: 11px;">γ Gamma</strong><br/>
+    <span style="color:#555; font-weight:600;">30 to 80 Hz</span><br/>
+    <span style="color:#777;">perception, attention, neural binding</span>
+  </div>
+</div>
 
 <!--
-A raw MEG recording mixes many magnetic sources. Our goal in preprocessing is to isolate neural activity of interest from everything else. The left panel lists what contaminates the signal: other brain activity, body artifacts like heartbeat and blinks, residual environmental noise, and noise from equipment inside the MSR. The right panel lists our standard preprocessing steps, all implemented in MNE-Python and fully parametrized in our pipeline on GitHub.
--->
-
----
-
-# Two MEG technologies at NYUAD
-
-## Data processing time vs frequency analysis
-
-<div class="grid grid-cols-2 gap-4 mt-2 text-xs">
-
-<div class="space-y-2">
-  <div class="light-purple-bg" style="padding: 8px 12px;">
-    <strong class="purple">Time domain: Evoked Responses</strong><br/>
-    Averaging trials time locked to a stimulus reveals <strong>Event Related Fields</strong> (M100, M200, MMF). Amplitude (fT) plotted vs latency (ms) isolates phase locked activity.
-  </div>
-  <div class="light-purple-bg" style="padding: 8px 12px;">
-    <strong class="purple">Frequency domain: Power Spectral Density</strong><br/>
-    Welch's method decomposes the signal into canonical bands: <strong>delta</strong> (1 to 4 Hz), <strong>theta</strong> (4 to 8), <strong>alpha</strong> (8 to 13), <strong>beta</strong> (13 to 30), <strong>gamma</strong> (30 to 80).
-  </div>
-  <div class="light-purple-bg" style="padding: 8px 12px;">
-    <strong class="purple">Time frequency: Wavelets and Multitaper</strong><br/>
-    Morlet wavelets and DPSS multitapers reveal how spectral power evolves over time, capturing <strong>induced</strong> (non phase locked) oscillations that averaging would cancel out.
-  </div>
-</div>
-
-<div>
-  <div class="light-purple-bg" style="padding: 8px 12px;">
-    <strong class="purple">Why both matter</strong><br/>
-    Evoked fields localise fast cortical responses in time. Oscillatory power reveals attentional states, memory, and network rhythms that unfold across hundreds of milliseconds. A complete MEG analysis reports both.
-  </div>
-  <div class="light-purple-bg mt-2" style="padding: 8px 12px;">
-    <strong class="purple">Typical outputs</strong>
-    <ul class="mt-1 ml-3 list-disc leading-snug">
-      <li>Butterfly plots of evoked activity</li>
-      <li>Topographic maps at peak latencies</li>
-      <li>Time frequency spectrograms per sensor or source</li>
-      <li>Event Related Spectral Perturbation (ERSP) maps</li>
-      <li>Inter Trial Coherence (ITC)</li>
-    </ul>
-  </div>
-  <div class="light-purple-bg mt-2 border-l-4 border-amber-500" style="padding: 6px 10px;">
-    <strong class="gold">MNE Python tools</strong><br/>
-    <code>Epochs.average()</code>, <code>tfr_morlet</code>, <code>tfr_multitaper</code>, <code>psd_welch</code>.
-  </div>
-</div>
-
-</div>
-
-<!--
-We analyse MEG data in two complementary domains. In the time domain, averaging trials time locked to a stimulus reveals evoked responses: the M100 around 100 ms, M200 around 200 ms, and late components. In the frequency domain, power spectral density decomposes the continuous signal into canonical bands, from delta to gamma. Time frequency analysis bridges both, letting us see how spectral power evolves across a trial and revealing induced oscillations that averaging would otherwise cancel. Every complete MEG analysis reports both views.
+We preprocess the raw signal first: filtering removes drifts and line noise, bad channels are interpolated, ICA removes cardiac, ocular and muscle components, HPI tracking compensates head motion, and we epoch around events. To read a MEG recording we look at it in two complementary views. In the time domain we see how amplitude evolves moment to moment: a 10 Hz rhythm traces a clean sinusoid with a 100 ms period. In the frequency domain, the Welch decomposition converts that trace into a power spectrum, and the same 10 Hz rhythm shows up as a sharp peak inside the alpha band. Each canonical band carries a distinct physiological meaning: delta for deep sleep, theta for drowsiness and memory encoding, alpha for relaxed wakefulness and idle visual cortex, beta for active thinking and motor control, and gamma for perception, attention and neural binding. A complete MEG analysis reports both views.
 -->
 
 ---
@@ -734,6 +768,22 @@ We analyse MEG data in two complementary domains. In the time domain, averaging 
 
 <!--
 Source localization answers the question: given the magnetic field recorded at 208 or 96 sensors, what cortical activity most likely produced it? It starts with an individual MRI that FreeSurfer segments into brain, skull, and scalp surfaces. We coregister MEG sensor space to the MRI using fiducial digitisation and HPI coil positions. The forward model computes how a unit dipole anywhere on the cortex would project onto each sensor. Then we solve the inverse problem with one of three approaches: dipole fitting for focal sources like epileptic spikes, distributed estimates like MNE and sLORETA for broader cortical dynamics, or beamforming for adaptive spatial filtering. The output is a source time course on each participant's cortex, which we then map to a common atlas for group statistics.
+-->
+
+---
+
+# Two MEG technologies at NYUAD
+
+<div class="text-base text-[#57068c] font-medium -mt-2 mb-1">Source estimates: Visual and Auditory</div>
+
+<div class="text-[10px] text-gray-600 mb-1">
+  Drag each slider to scrub through time. Left: visual (checkerboard). Right: auditory (tone). Dataset: ds000248, MNE BIDS pipeline, sub-01.
+</div>
+
+<SourceEstimates />
+
+<!--
+Each panel shows estimated cortical activity on the inflated brain surface at a given time point. The sliders scrub the epoch from 200 ms before to 500 ms after stimulus onset. On the left, a checkerboard visual stimulus drives occipital activity that later extends into higher visual areas. On the right, a tone produces bilateral activity around auditory cortex. The same analysis pipeline is used on our SQUID and OPM recordings at NYUAD.
 -->
 
 ---
@@ -1559,6 +1609,5 @@ GitHub: <a href="https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-
 </div>
 
 <!--
-Thank you for your time. Please reach out if you would like to discuss collaborations, bring a class to the lab for a demo, or explore how MEG could contribute to your research. All our documentation, pipelines and protocols are public on ReadTheDocs and GitHub.
+Thank you for your time. Please reach out if you would like to discuss collaborations, bring a class to the lab for a demo, or explore how MEG could contribute to your research programme.
 -->
-                                                                                                                  
