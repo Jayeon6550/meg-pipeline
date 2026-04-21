@@ -1,0 +1,953 @@
+---
+theme: default
+title: "From Data to Insight: Building Reproducible Neuroscience with NeuroWaves"
+info: |
+  ## NeuroWaves MEG/EEG Laboratory
+  Core Technology Platforms - Knowledge Exchange Series
+  NYUAD Research Institute
+fonts:
+  sans: 'Inter'
+  serif: 'Roboto Slab'
+  mono: 'Fira Code'
+drawings:
+  persist: false
+transition: slide-left
+---
+<style>
+:root {
+  --slidev-theme-primary: #57068c;
+}
+h1, h2, h3, h4, h5, h6 {
+  color: #57068c !important;
+}
+a {
+  color: #8900e1;
+}
+.purple-bg {
+  background: #57068c;
+  color: white;
+}
+.purple-bg h1, .purple-bg h2, .purple-bg h3 {
+  color: white !important;
+}
+.gold {
+  color: #E88D00;
+}
+.purple {
+  color: #57068c;
+}
+.light-purple-bg {
+  background: #F5F0FA;
+  border-radius: 8px;
+  padding: 16px;
+}
+table th {
+  background: #57068c !important;
+  color: white !important;
+}
+table td {
+  font-size: 0.85em;
+}
+</style>
+
+# From Data to Insight
+
+## Building Reproducible Neuroscience with NeuroWaves
+
+<div class="pt-4">
+
+**Core Technology Platforms, Knowledge Exchange Series**
+
+BioMedical Imaging Core · NYUAD Research Institute
+
+</div>
+
+<div class="pt-8 flex items-center gap-4">
+  <img src="/images/nyuad-logo.png" class="h-12" />
+</div>
+
+<div class="abs-br m-6 text-sm text-gray-400">
+  Hadi Zaatiti · April 2026
+</div>
+
+---
+
+# Today's Roadmap
+
+<div class="grid grid-cols-1 gap-3 mt-4">
+
+<div class="light-purple-bg flex items-center gap-4">
+  <span class="text-3xl font-bold purple">01</span>
+  <div><strong>The NeuroWaves Lab</strong> — Who we are, our mission within NYUAD's research ecosystem</div>
+</div>
+
+<div class="light-purple-bg flex items-center gap-4">
+  <span class="text-3xl font-bold purple">02</span>
+  <div><strong>Our Two MEG Systems</strong> — SQUID-based KIT system and OPM-based HEDscan system</div>
+</div>
+
+<div class="light-purple-bg flex items-center gap-4">
+  <span class="text-3xl font-bold purple">03</span>
+  <div><strong>Research & Publications</strong> — Source localization comparison and OPM calibration results</div>
+</div>
+
+<div class="light-purple-bg flex items-center gap-4">
+  <span class="text-3xl font-bold purple">04</span>
+  <div><strong>How We Work</strong> — GitHub-driven documentation, reproducible pipelines</div>
+</div>
+
+<div class="light-purple-bg flex items-center gap-4">
+  <span class="text-3xl font-bold purple">05</span>
+  <div><strong>Collaborations & Next Steps</strong> — KIT partnership, Cleveland Clinic epilepsy project, CTP synergies</div>
+</div>
+
+</div>
+
+---
+
+layout: two-cols
+----------------
+
+# The NeuroWaves Laboratory
+
+NeuroWaves is the MEG/EEG core facility within NYUAD's BioMedical Imaging Core, part of the Core Technology Platforms.
+
+We provide experiment code, processing pipelines, and comprehensive documentation for researchers using magnetoencephalography and electroencephalography at NYUAD.
+
+<div class="mt-4 grid grid-cols-2 gap-2 text-sm">
+  <div class="light-purple-bg">
+    <strong class="purple">Dual MEG Systems</strong><br/>
+    SQUID + OPM in one MSR
+  </div>
+  <div class="light-purple-bg">
+    <strong class="purple">Open Science</strong><br/>
+    ReadTheDocs + GitHub
+  </div>
+  <div class="light-purple-bg">
+    <strong class="purple">KIT/CCAD Partners</strong><br/>
+    Kanazawa IT + Cleveland Clinic
+  </div>
+  <div class="light-purple-bg">
+    <strong class="purple">Cutting-Edge</strong><br/>
+    First SQUID vs OPM comparison
+  </div>
+</div>
+
+::right::
+
+<div class="ml-4 mt-8">
+  <img src="/images/opm-recording.jpg" class="rounded-lg shadow-lg" />
+  <p class="text-xs text-gray-400 mt-2 text-center">OPM-MEG recording session at the NeuroWaves lab</p>
+</div>
+
+---
+
+layout: two-cols
+----------------
+
+# What is MEG?
+
+**Magnetoencephalography** measures the magnetic fields produced by electrical currents in the brain.
+
+These fields are extraordinarily small — on the order of **femtoteslas** (10⁻¹⁵ T) — requiring superconducting or optically pumped sensors to detect them.
+
+<div class="mt-6 grid grid-cols-2 gap-2 text-center">
+  <div class="light-purple-bg">
+    <div class="text-2xl font-bold purple">< 1 ms</div>
+    <div class="text-xs">Temporal Resolution</div>
+  </div>
+  <div class="light-purple-bg">
+    <div class="text-2xl font-bold purple">~2-3 mm</div>
+    <div class="text-xs">Spatial Resolution</div>
+  </div>
+  <div class="light-purple-bg">
+    <div class="text-2xl font-bold purple">100%</div>
+    <div class="text-xs">Non-Invasive</div>
+  </div>
+  <div class="light-purple-bg">
+    <div class="text-2xl font-bold purple">2</div>
+    <div class="text-xs">MEG Systems at NYUAD</div>
+  </div>
+</div>
+
+::right::
+
+<div class="ml-4 mt-4 transform scale-90">
+
+```mermaid
+quadrantChart
+    title Spatio-Temporal Resolution
+    x-axis Low Temporal --> High Temporal
+    y-axis Low Spatial --> High Spatial
+    fMRI: [0.15, 0.90]
+    PET: [0.05, 0.60]
+    MEG: [0.85, 0.75]
+    EEG: [0.95, 0.25]
+    fNIRS: [0.35, 0.40]
+```
+
+</div>
+
+---
+
+# MEG Lab Facilities
+
+<div class="grid grid-cols-3 gap-4 mt-4">
+
+<div>
+  <img src="/images/msr1.png" class="rounded-lg shadow-md h-48 object-cover w-full" />
+  <p class="text-xs text-gray-400 mt-1 text-center">Magnetically Shielded Room</p>
+</div>
+
+<div>
+  <img src="/images/lab-plan.png" class="rounded-lg shadow-md h-48 object-cover w-full" />
+  <p class="text-xs text-gray-400 mt-1 text-center">Lab Floor Plan</p>
+</div>
+
+<div>
+  <img src="/images/kit-racks.png" class="rounded-lg shadow-md h-48 object-cover w-full" />
+  <p class="text-xs text-gray-400 mt-1 text-center">KIT Electronics Racks</p>
+</div>
+
+</div>
+
+<div class="mt-4 grid grid-cols-2 gap-3 text-sm">
+  <div class="light-purple-bg">
+    <strong class="purple">Magnetically Shielded Room (MSR)</strong> — Heavily shielded environment canceling environmental magnetic noise. Houses both MEG systems.
+  </div>
+  <div class="light-purple-bg">
+    <strong class="purple">Multimodal Capabilities</strong> — Simultaneous high-density EEG, high-precision visual/auditory/somatosensory stimulus delivery systems.
+  </div>
+</div>
+
+---
+
+layout: two-cols
+----------------
+
+# SQUID-MEG: The KIT System
+
+`<span class="text-sm text-gray-500">`Eagle Technology / Kanazawa Institute of Technology
+
+<div class="mt-4 space-y-2 text-sm">
+
+<div class="light-purple-bg">
+  <strong class="purple">208 SQUID Sensors</strong><br/>
+  First-order axial gradiometers for measuring brain magnetic fields
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">16 Reference Channels</strong><br/>
+  SQUID magnetometers for environmental noise suppression
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Cryogenic Cooling</strong><br/>
+  Liquid helium dewar at ~4 K maintaining superconductivity
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">2 kHz Sampling</strong><br/>
+  High-fidelity continuous data acquisition
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">4 fT/√Hz Noise Floor</strong><br/>
+  Ultra-low noise at 180 Hz for precise measurements
+</div>
+
+</div>
+
+::right::
+
+<div class="ml-4 mt-8">
+  <img src="/images/lab-setup.jpg" class="rounded-lg shadow-lg" />
+  <p class="text-xs text-gray-400 mt-2 text-center">MSR layout: OPM (left) and SQUID (right) systems</p>
+</div>
+
+---
+
+layout: two-cols
+----------------
+
+# OPM-MEG: The HEDscan System
+
+`<span class="text-sm text-gray-500">`FieldLine Medical Inc., Boulder, CO, USA
+
+<div class="mt-4 space-y-2 text-sm">
+
+<div class="light-purple-bg border-l-4 border-amber-500">
+  <strong class="gold">96 OPM Sensors</strong><br/>
+  Optically pumped magnetometers — no cryogenic cooling required
+</div>
+
+<div class="light-purple-bg border-l-4 border-amber-500">
+  <strong class="gold">Flexible Helmet</strong><br/>
+  Wearable sensor holder adaptable to individual head shapes
+</div>
+
+<div class="light-purple-bg border-l-4 border-amber-500">
+  <strong class="gold">On-Scalp Recording</strong><br/>
+  Sensors positioned directly on scalp for higher signal amplitude
+</div>
+
+<div class="light-purple-bg border-l-4 border-amber-500">
+  <strong class="gold">5 kHz Sampling</strong><br/>
+  High-frequency acquisition for detailed signal capture
+</div>
+
+<div class="light-purple-bg border-l-4 border-amber-500">
+  <strong class="gold">Room Temperature</strong><br/>
+  No liquid helium — lower operational costs and complexity
+</div>
+
+</div>
+
+::right::
+
+<div class="ml-4 mt-8">
+  <img src="/images/sph-coil.jpg" class="rounded-lg shadow-lg" />
+  <p class="text-xs text-gray-400 mt-2 text-center">Spherical coil array for OPM sensor calibration</p>
+</div>
+
+---
+
+# SQUID vs OPM: Side by Side
+
+| Feature                         | SQUID-MEG (KIT)      | OPM-MEG (HEDscan)            |
+| ------------------------------- | -------------------- | ---------------------------- |
+| **Sensor Count**          | 208 channels         | 96 channels                  |
+| **Sensor Type**           | Axial gradiometers   | Magnetometers                |
+| **Cooling**               | Liquid helium (~4 K) | Room temperature             |
+| **Sensor-Scalp Distance** | ~20 mm (dewar gap)   | On-scalp (0 mm)              |
+| **Noise Floor**           | 4 fT/√Hz @ 180 Hz   | 12 fT/√Hz @ 70 Hz           |
+| **Signal Amplitude**      | Baseline             | 3-4x higher (closer sensors) |
+| **Head Movement**         | Fixed helmet         | Flexible, allows motion      |
+| **Source Loc. Error**     | 1.07 ± 0.17 mm      | 3.48 ± 0.58 mm              |
+
+<div class="mt-4 light-purple-bg border-l-4 border-amber-500 text-sm">
+  <strong>Both systems installed in the same MSR at NYUAD</strong> — enabling direct, controlled comparisons under identical conditions.
+</div>
+
+---
+
+layout: two-cols
+----------------
+
+# Noise Characteristics
+
+`<span class="text-sm text-gray-500">`Environmental noise spectra comparison
+
+<div class="mt-4">
+  <img src="/images/noise-spectra.jpg" class="rounded-lg shadow-md" />
+  <p class="text-xs text-gray-400 mt-1 text-center">Oyama & Zaatiti (Sensors, 2025) — Fig. 2</p>
+</div>
+
+::right::
+
+<div class="ml-6 mt-8 space-y-4 text-sm">
+
+<div class="light-purple-bg">
+  <strong class="purple">SQUID Noise Floor</strong><br/>
+  4 fT/√Hz at 180 Hz — ultra-low noise from gradiometric design
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">OPM Noise Floor</strong><br/>
+  12 fT/√Hz at 70 Hz — higher but compensated by closer proximity
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Power Line Noise</strong><br/>
+  SQUID 50 Hz noise is 1/20th of OPM due to gradiometer rejection
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Vibration Sensitivity</strong><br/>
+  OPM shows elevated noise below 30 Hz from environmental vibrations
+</div>
+
+</div>
+
+---
+
+layout: two-cols
+----------------
+
+# Source Localization: SQUID vs OPM
+
+<div class="light-purple-bg text-sm mb-3">
+  <strong class="purple">Oyama, D. & Zaatiti, H. (2025)</strong><br/>
+  <em>Phantom-Based Approach for Comparing Conventional and Optically Pumped Magnetometer MEG Systems</em> — Sensors, 25(7), 2063
+</div>
+
+<div class="mt-2">
+  <img src="/images/field-topo.jpg" class="rounded shadow-md mb-2" />
+  <p class="text-xs text-gray-400 text-center">Magnetic field distribution: (a) SQUID, (b) OPM</p>
+</div>
+
+<div class="mt-2">
+  <img src="/images/source-loc.jpg" class="rounded shadow-md" />
+  <p class="text-xs text-gray-400 text-center">Source localization error across configurations</p>
+</div>
+
+::right::
+
+<div class="ml-6 mt-16 space-y-3 text-sm">
+
+<div class="light-purple-bg">
+  <strong class="purple">SQUID Accuracy</strong><br/>
+  1.07 ± 0.17 mm displacement with 202 sensors
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">OPM Accuracy</strong><br/>
+  3.48 ± 0.58 mm displacement with 90 sensors (closest position)
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Signal Strength</strong><br/>
+  OPM detected 3-4x higher amplitude due to on-scalp proximity
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">40 vs 90 Sensors</strong><br/>
+  40-channel SQUID achieved comparable accuracy to 90-channel OPM
+</div>
+
+</div>
+
+---
+
+layout: two-cols
+----------------
+
+# Experimental Setup
+
+<div class="mt-4">
+  <img src="/images/experimental-setup.jpg" class="rounded-lg shadow-lg" />
+  <p class="text-xs text-gray-400 mt-2 text-center">(a) SQUID-MEG, (b) OPM closest, (c) OPM lift-off</p>
+</div>
+
+::right::
+
+<div class="ml-6 mt-4 text-sm">
+
+<div class="light-purple-bg mb-3">
+  <strong class="purple">Dry-Type Phantom</strong><br/>
+  50 triangular coils generating equivalent current dipoles (ECDs), simulating brain activity for controlled MEG validation.
+</div>
+
+<div class="light-purple-bg mb-3">
+  <strong class="purple">Three Configurations Tested</strong><br/>
+  SQUID fixed position, OPM on-scalp (closest), and OPM with 20 mm lift-off matching SQUID dewar gap.
+</div>
+
+<div class="light-purple-bg mb-3 border-l-4 border-amber-500">
+  <strong class="gold">Key Insight</strong><br/>
+  OPM sensor proximity advantage is real but must be balanced against sensor count, spatial coverage, and calibration accuracy for source localization.
+</div>
+
+</div>
+
+---
+
+layout: two-cols
+----------------
+
+# OPM Sensor Calibration
+
+<div class="light-purple-bg text-sm mb-3">
+  <strong class="purple">Adachi, Y., Oyama, D., Uehara, G. & Zaatiti, H. (2025)</strong><br/>
+  <em>Sensor Array Geometry Acquisition by Spherical Coil Array for OPM-Based MEG System</em> — IEEE Sensors Journal, 25(22)
+</div>
+
+<div class="mt-2">
+  <img src="/images/3d-geometry.jpg" class="rounded-lg shadow-md h-64 object-contain" />
+  <p class="text-xs text-gray-400 mt-1 text-center">3D sensor geometry: original (blue) vs calibrated (orange)</p>
+</div>
+
+::right::
+
+<div class="ml-6 mt-16 space-y-3 text-sm">
+
+<div class="light-purple-bg">
+  <strong class="purple">Spherical Coil Array</strong><br/>
+  16 concentric circular coils (150 mm diameter), previously used for SQUID, now validated for OPM
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">50% Variability Reduction</strong><br/>
+  ECD localization variability reduced by ~50% in close (on-scalp) recordings
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Orientation Accuracy</strong><br/>
+  Sensor orientation deviations of 7.2° from CAD-based values were detected and corrected
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Goodness of Fit</strong><br/>
+  Improved from 99.22% (original) to 99.90% (spherical coil calibration) in close mode
+</div>
+
+</div>
+
+---
+
+# Research Applications
+
+<div class="grid grid-cols-3 gap-4 mt-4 text-sm">
+
+<div class="light-purple-bg">
+  <strong class="purple">Cognitive Neuroscience</strong><br/>
+  Attention, memory, decision-making, language processing with millisecond timing
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Sensory Processing</strong><br/>
+  Auditory, visual, and somatosensory evoked fields and oscillatory responses
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Clinical Research</strong><br/>
+  Epilepsy focus localization, pre-surgical mapping, and neurological disorders
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Brain-Computer Interface</strong><br/>
+  Real-time decoding of neural signals for BCI development
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Language & Speech</strong><br/>
+  Neural dynamics of speech perception, bilingual processing, and reading
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Developmental Studies</strong><br/>
+  Tracking brain maturation and cognitive development across the lifespan
+</div>
+
+</div>
+
+---
+
+# Data Acquisition Workflow
+
+<div class="grid grid-cols-4 gap-3 mt-6 text-sm">
+
+<div class="light-purple-bg text-center">
+  <div class="text-white bg-[#57068c] rounded-t-lg py-2 -mx-4 -mt-4 mb-3 font-bold">Preparation</div>
+  Participant screening<br/>
+  HPI coil placement<br/>
+  Digitization of landmarks<br/>
+  MSR demagnetization
+</div>
+
+<div class="light-purple-bg text-center">
+  <div class="text-white bg-[#6E2A9E] rounded-t-lg py-2 -mx-4 -mt-4 mb-3 font-bold">Recording</div>
+  Resting state or task<br/>
+  208/96-ch acquisition<br/>
+  Continuous HPI tracking<br/>
+  Simultaneous EEG option
+</div>
+
+<div class="light-purple-bg text-center">
+  <div class="text-white bg-[#8C4FBB] rounded-t-lg py-2 -mx-4 -mt-4 mb-3 font-bold">Quality Check</div>
+  Signal-to-noise review<br/>
+  Bad channel identification<br/>
+  Head movement check<br/>
+  Artifact screening
+</div>
+
+<div class="light-purple-bg text-center">
+  <div class="text-white bg-[#57068c] rounded-t-lg py-2 -mx-4 -mt-4 mb-3 font-bold">Archival</div>
+  BIDS-format conversion<br/>
+  Metadata documentation<br/>
+  Secure data storage<br/>
+  Quality metrics logged
+</div>
+
+</div>
+
+<div class="mt-4 text-sm text-gray-500">
+  Full operational protocol documented at <a href="https://neurowaves.readthedocs.io">neurowaves.readthedocs.io</a>
+</div>
+
+---
+
+# Analysis Pipelines
+
+`<span class="text-sm text-gray-500">`Modular, reproducible pipelines for both SQUID and OPM data
+
+<div class="grid grid-cols-2 gap-3 mt-4 text-sm">
+
+<div class="light-purple-bg">
+  <strong class="purple">Preprocessing</strong><br/>
+  Filtering, ICA artifact rejection, bad channel interpolation, head movement compensation
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Source Localization</strong><br/>
+  Beamforming (LCMV/DICS), MNE estimates, dipole fitting for brain region mapping
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Time-Frequency</strong><br/>
+  Wavelet analysis, multitaper spectral estimation, ERSP for oscillatory dynamics
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Connectivity</strong><br/>
+  PLV, coherence, Granger causality, graph-theoretic functional network measures
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Statistics</strong><br/>
+  Cluster-based permutation testing, Bayesian inference, mixed-effects modeling
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Visualization</strong><br/>
+  Topographic maps, source projections, time-frequency plots, 3D brain renderings
+</div>
+
+</div>
+
+---
+
+# Software Ecosystem
+
+<div class="grid grid-cols-2 gap-3 mt-4 text-sm">
+
+<div class="light-purple-bg flex gap-3 items-start">
+  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">M</span>
+  <div>
+    <strong class="purple">MNE-Python</strong><br/>
+    Primary analysis framework for MEG/EEG preprocessing, source estimation, visualization
+  </div>
+</div>
+
+<div class="light-purple-bg flex gap-3 items-start">
+  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">F</span>
+  <div>
+    <strong class="purple">FieldTrip</strong><br/>
+    MATLAB toolbox for beamforming, connectivity analysis, and advanced methods
+  </div>
+</div>
+
+<div class="light-purple-bg flex gap-3 items-start">
+  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">F</span>
+  <div>
+    <strong class="purple">FreeSurfer</strong><br/>
+    Cortical surface reconstruction and anatomical parcellation for source space
+  </div>
+</div>
+
+<div class="light-purple-bg flex gap-3 items-start">
+  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">B</span>
+  <div>
+    <strong class="purple">BIDS Tools</strong><br/>
+    Brain Imaging Data Structure for standardized data organization
+  </div>
+</div>
+
+<div class="light-purple-bg flex gap-3 items-start">
+  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">J</span>
+  <div>
+    <strong class="purple">Jupyter / Python</strong><br/>
+    Interactive notebooks for exploratory analysis and pipeline prototyping
+  </div>
+</div>
+
+<div class="light-purple-bg flex gap-3 items-start">
+  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">G</span>
+  <div>
+    <strong class="purple">Git / GitHub</strong><br/>
+    Version control for all experiment code, scripts, and documentation
+  </div>
+</div>
+
+</div>
+
+---
+
+layout: two-cols
+----------------
+
+# GitHub-Driven Documentation
+
+`<span class="text-sm text-gray-500">`Every protocol, script, and pipeline is version-controlled and publicly documented
+
+<div class="mt-4 space-y-1 text-sm">
+
+**neurowaves.readthedocs.io**
+
+- Lab Overview & General Policies
+- MEG KIT System Technical Documentation
+- Training Materials & Certification
+- Operational Protocols & SOPs
+- Analysis Pipeline Gallery
+- MEG Operations & Maintenance
+- Troubleshooting Guides
+
+</div>
+
+::right::
+
+<div class="ml-6 mt-8 space-y-3 text-sm">
+
+<div class="light-purple-bg">
+  <strong class="purple">Reproducibility</strong><br/>
+  Every analysis step tracked and replicable
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Onboarding</strong><br/>
+  New members get up to speed with comprehensive guides
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Transparency</strong><br/>
+  Methods open for review and improvement
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Continuity</strong><br/>
+  Knowledge persists beyond individual researchers
+</div>
+
+</div>
+
+---
+
+# From Data to Publication
+
+<div class="grid grid-cols-5 gap-2 mt-6 text-center text-sm">
+
+<div class="light-purple-bg">
+  <div class="text-white bg-[#57068c] rounded-full w-8 h-8 flex items-center justify-center mx-auto mb-2 font-bold">1</div>
+  <strong class="purple">Experiment Design</strong><br/>
+  <span class="text-xs">Paradigm coding in Python/PsychoPy, version-controlled</span>
+</div>
+
+<div class="light-purple-bg">
+  <div class="text-white bg-[#6E2A9E] rounded-full w-8 h-8 flex items-center justify-center mx-auto mb-2 font-bold">2</div>
+  <strong class="purple">Data Collection</strong><br/>
+  <span class="text-xs">KIT/OPM recording, BIDS conversion, automated QC</span>
+</div>
+
+<div class="light-purple-bg">
+  <div class="text-white bg-[#8C4FBB] rounded-full w-8 h-8 flex items-center justify-center mx-auto mb-2 font-bold">3</div>
+  <strong class="purple">Analysis</strong><br/>
+  <span class="text-xs">Documented pipelines, Jupyter notebooks, parametrized scripts</span>
+</div>
+
+<div class="light-purple-bg">
+  <div class="text-white bg-[#57068c] rounded-full w-8 h-8 flex items-center justify-center mx-auto mb-2 font-bold">4</div>
+  <strong class="purple">Results</strong><br/>
+  <span class="text-xs">Automated figures, statistical reports, reproducible outputs</span>
+</div>
+
+<div class="light-purple-bg">
+  <div class="text-white bg-[#E88D00] rounded-full w-8 h-8 flex items-center justify-center mx-auto mb-2 font-bold">5</div>
+  <strong class="gold">Publication</strong><br/>
+  <span class="text-xs">Preprints, papers, shared code & data, open datasets</span>
+</div>
+
+</div>
+
+<div class="mt-6 light-purple-bg border-l-4 border-amber-500 text-sm">
+  <strong>Our goal:</strong> every finding should be traceable from raw data to published figure, with every processing step documented and reproducible.
+</div>
+
+---
+
+# Collaboration Opportunities
+
+`<span class="text-sm text-gray-500">`How the MEG core can work with your research and facilities
+
+<div class="grid grid-cols-2 gap-4 mt-4 text-sm">
+
+<div class="light-purple-bg">
+  <strong class="purple">Multi-Modal Integration</strong><br/>
+  Combine MEG with MRI, fMRI, or other imaging modalities from fellow CTP cores for comprehensive brain mapping
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Shared Methods Development</strong><br/>
+  Cross-pollinate analysis techniques, signal processing, and data management best practices across cores
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Joint Grant Applications</strong><br/>
+  Leverage multi-core capabilities for competitive funding proposals demonstrating NYUAD's research infrastructure
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Pilot Studies</strong><br/>
+  Quick-turnaround pilot measurements for researchers exploring whether MEG could complement their work
+</div>
+
+</div>
+
+---
+
+layout: two-cols
+----------------
+
+# KIT Collaboration
+
+`<span class="text-sm text-gray-500">`Joint research with Kanazawa Institute of Technology, Japan
+
+<div class="mt-4 space-y-3 text-sm">
+
+<div class="light-purple-bg">
+  <strong class="purple">SQUID-MEG System</strong><br/>
+  Eagle Technology / KIT provided and installed the 208-channel SQUID system at NYUAD
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Phantom Development</strong><br/>
+  KIT's dry-type phantom with 50 triangular coils for controlled MEG validation studies
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Spherical Coil Array</strong><br/>
+  16-coil calibration device originally designed for SQUID, now validated for OPM systems
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Joint Publications</strong><br/>
+  Two peer-reviewed papers (Sensors 2025, IEEE Sensors Journal 2025) from this collaboration
+</div>
+
+</div>
+
+::right::
+
+<div class="ml-6 mt-8">
+  <img src="/images/kit-logo.png" class="h-12 mb-4" />
+
+<div class="space-y-3 text-sm">
+    <div class="light-purple-bg">
+      <strong class="purple">Dr. Daisuke Oyama</strong><br/>
+      KIT — SQUID-MEG system design, phantom development
+    </div>
+    <div class="light-purple-bg">
+      <strong class="purple">Dr. Yoshiaki Adachi</strong><br/>
+      KIT — Sensor array geometry, calibration methods
+    </div>
+    <div class="light-purple-bg">
+      <strong class="purple">Dr. Gen Uehara</strong><br/>
+      KIT — Sensor instrumentation and hardware
+    </div>
+    <div class="light-purple-bg">
+      <strong class="purple">Dr. Hadi Zaatiti</strong><br/>
+      NYUAD — OPM operation, comparative study design
+    </div>
+  </div>
+</div>
+
+---
+
+# Epilepsy Research with Cleveland Clinic
+
+`<span class="text-sm text-gray-500">`NYUAD + Cleveland Clinic Abu Dhabi — Multi-modal neuroimaging of refractory focal epilepsy
+
+<div class="grid grid-cols-2 gap-4 mt-4 text-sm">
+
+<div class="light-purple-bg border-l-4 border-amber-500">
+  <strong class="gold">Study Overview</strong><br/>
+  Observational study mapping abnormal brain dynamics in adults with medically refractory focal epilepsy referred from CCAD. Multi-modal imaging battery: MEG, EEG, structural MRI, fMRI, diffusion tractography, and simultaneous EEG-fMRI.
+</div>
+
+<div class="light-purple-bg border-l-4 border-amber-500">
+  <strong class="gold">Study Details</strong><br/>
+  <strong>PI:</strong> Prof. David Melcher (NYUAD)<br/>
+  <strong>Duration:</strong> 3 years (Oct 2025 – Oct 2028)<br/>
+  <strong>Sites:</strong> NYUAD + Cleveland Clinic Abu Dhabi<br/>
+  <strong>IRB:</strong> Abu Dhabi Department of Health approved
+</div>
+
+</div>
+
+<div class="grid grid-cols-2 gap-4 mt-4 text-sm">
+
+<div class="light-purple-bg">
+  <strong class="purple">Research Team</strong><br/>
+  <strong>NYUAD:</strong> Prof. Melcher, Dr. Abdullah, Prof. Sreenivasan, Prof. Rokers, Dr. Zaatiti, Dr. Zhang, H. Paterson<br/>
+  <strong>CCAD:</strong> Dr. Roser, Dr. Achi, Dr. Haykal, Dr. Fahoum
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Key Objectives</strong><br/>
+  Identify spatiotemporal biomarkers of seizure onset · Compare sensitivity of MEG vs EEG vs fMRI · Map epileptic network organization and propagation · Inform future surgical strategies
+</div>
+
+</div>
+
+---
+
+layout: two-cols
+----------------
+
+# CTP Knowledge Exchange Series
+
+`<span class="text-sm text-gray-500">`A proposal for learning from each other
+
+<div class="mt-4 space-y-2 text-sm">
+
+**Talk Format**
+
+<div class="light-purple-bg flex gap-2 items-start">
+  <span class="text-white bg-[#57068c] rounded-full w-6 h-6 flex items-center justify-center shrink-0 text-xs font-bold">1</span>
+  <div><strong>30-Minute Presentation</strong> — Each CTP member presents their core's capabilities</div>
+</div>
+
+<div class="light-purple-bg flex gap-2 items-start">
+  <span class="text-white bg-[#57068c] rounded-full w-6 h-6 flex items-center justify-center shrink-0 text-xs font-bold">2</span>
+  <div><strong>Research Deep-Dive</strong> — Machines, methods, data, and most interesting findings</div>
+</div>
+
+<div class="light-purple-bg flex gap-2 items-start">
+  <span class="text-white bg-[#57068c] rounded-full w-6 h-6 flex items-center justify-center shrink-0 text-xs font-bold">3</span>
+  <div><strong>Q&A Session</strong> — Open discussion to explore synergies and collaboration</div>
+</div>
+
+</div>
+
+::right::
+
+<div class="ml-6 mt-12 space-y-2 text-sm">
+
+**Beyond the Talks**
+
+<div class="light-purple-bg">
+  <strong class="purple">AI-Powered Workflows</strong><br/>
+  Explore tools that automate documentation, data processing, and reporting
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Shared Documentation</strong><br/>
+  Each core builds a ReadTheDocs-style knowledge base
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Publication Support</strong><br/>
+  Collaborative pathways from collected data to published research
+</div>
+
+<div class="light-purple-bg">
+  <strong class="purple">Skill Building</strong><br/>
+  Cross-training opportunities across CTP specialties
+</div>
+
+</div>
+
+---
+
+layout: center
+class: purple-bg
+---
