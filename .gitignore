@@ -15,6 +15,7 @@ rtd-build-output
 *_local*
 *.local*
 *local*
+CLAUDE.md
 
 # IPython
 profile_default/

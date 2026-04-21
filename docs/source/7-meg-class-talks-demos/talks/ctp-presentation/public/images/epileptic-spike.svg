@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" width="760" height="360">
+  <style>
+    .label { font: 600 12px "Inter", sans-serif; fill: #57068c; }
+    .axis-label { font: 500 11px "Inter", sans-serif; fill: #555; }
+    .tick { font: 400 10px "Inter", sans-serif; fill: #888; }
+    .trace { fill: none; stroke: #222; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+    .trace-focal { fill: none; stroke: #c8102e; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+    .grid { stroke: #eee; stroke-width: 0.6; }
+    .spike-box { fill: rgba(200,16,46,0.08); stroke: #c8102e; stroke-width: 1; stroke-dasharray: 4 3; }
+    .annot { font: 700 11px "Inter", sans-serif; fill: #c8102e; }
+    .title { font: 700 13px "Inter", sans-serif; fill: #57068c; }
+  </style>
+
+  <rect x="0" y="0" width="760" height="360" fill="#fff"/>
+  <text x="20" y="22" class="title">Interictal epileptiform discharge, spike and slow-wave complex, right temporal</text>
+
+  <!-- Grid -->
+  <g class="grid">
+    <line x1="120" y1="50" x2="120" y2="330"/>
+    <line x1="240" y1="50" x2="240" y2="330"/>
+    <line x1="360" y1="50" x2="360" y2="330"/>
+    <line x1="480" y1="50" x2="480" y2="330"/>
+    <line x1="600" y1="50" x2="600" y2="330"/>
+    <line x1="720" y1="50" x2="720" y2="330"/>
+  </g>
+
+  <!-- Spike event region -->
+  <rect x="345" y="50" width="90" height="280" class="spike-box"/>
+  <text x="355" y="66" class="annot">spike (~70 ms) + slow wave (~300 ms)</text>
+
+  <!-- Channel labels -->
+  <text x="14" y="88" class="label">Fp2-F8</text>
+  <text x="14" y="138" class="label">F8-T4</text>
+  <text x="14" y="188" class="label">T4-T6</text>
+  <text x="14" y="238" class="label">T6-O2</text>
+  <text x="14" y="288" class="label">Cz-Pz</text>
+
+  <!-- Fp2-F8: quiet with minor spike -->
+  <path class="trace" d="M70 88 L90 86 L110 90 L130 84 L150 88 L170 86 L190 90 L210 88 L230 86 L250 90 L270 88 L290 86 L310 88 L330 86 L345 88 L360 76 L372 108 L384 92 L396 80 L410 92 L425 88 L445 86 L465 90 L485 88 L505 86 L525 90 L545 88 L565 86 L585 90 L605 88 L625 86 L645 90 L665 88 L685 86 L705 90 L725 88"/>
+
+  <!-- F8-T4: sharp spike, most prominent (focal) -->
+  <path class="trace-focal" d="M70 138 L90 136 L110 140 L130 134 L150 138 L170 136 L190 140 L210 138 L230 136 L250 140 L270 138 L290 136 L310 138 L330 136 L345 138 L352 128 L358 102 L362 68 L366 146 L374 174 L385 154 L400 128 L415 130 L432 138 L450 136 L470 140 L490 138 L510 136 L530 140 L550 138 L570 136 L590 140 L610 138 L630 136 L650 140 L670 138 L690 136 L710 140 L725 138"/>
+
+  <!-- T4-T6: moderate spike propagation -->
+  <path class="trace" d="M70 188 L90 186 L110 190 L130 184 L150 188 L170 186 L190 190 L210 188 L230 186 L250 190 L270 188 L290 186 L310 188 L330 186 L345 188 L358 180 L365 164 L372 198 L382 216 L395 204 L410 186 L430 188 L450 186 L470 190 L490 188 L510 186 L530 190 L550 188 L570 186 L590 190 L610 188 L630 186 L650 190 L670 188 L690 186 L710 190 L725 188"/>
+
+  <!-- T6-O2: small phase reversal -->
+  <path class="trace" d="M70 238 L90 236 L110 240 L130 234 L150 238 L170 236 L190 240 L210 238 L230 236 L250 240 L270 238 L290 236 L310 238 L330 236 L345 238 L360 244 L372 254 L385 240 L400 232 L415 236 L432 240 L450 238 L470 240 L490 238 L510 236 L530 240 L550 238 L570 236 L590 240 L610 238 L630 236 L650 240 L670 238 L690 236 L710 240 L725 238"/>
+
+  <!-- Cz-Pz: barely perturbed (midline) -->
+  <path class="trace" d="M70 288 L90 287 L110 290 L130 286 L150 288 L170 287 L190 290 L210 288 L230 287 L250 290 L270 288 L290 287 L310 288 L330 287 L350 288 L370 289 L390 288 L410 287 L430 290 L450 288 L470 287 L490 290 L510 288 L530 287 L550 290 L570 288 L590 287 L610 290 L630 288 L650 287 L670 290 L690 288 L710 287 L725 288"/>
+
+  <!-- Time axis -->
+  <line x1="70" y1="340" x2="725" y2="340" stroke="#333" stroke-width="1"/>
+  <text x="70" y="354" class="tick">0</text>
+  <text x="196" y="354" class="tick">200 ms</text>
+  <text x="326" y="354" class="tick">400 ms</text>
+  <text x="456" y="354" class="tick">600 ms</text>
+  <text x="586" y="354" class="tick">800 ms</text>
+  <text x="700" y="354" class="tick">1000 ms</text>
+
+  <!-- Amplitude scale -->
+  <line x1="736" y1="120" x2="736" y2="160" stroke="#333" stroke-width="1.2"/>
+  <line x1="732" y1="120" x2="740" y2="120" stroke="#333" stroke-width="1.2"/>
+  <line x1="732" y1="160" x2="740" y2="160" stroke="#333" stroke-width="1.2"/>
+  <text x="742" y="144" class="tick" transform="rotate(90 742 144)">100 µV</text>
+</svg>

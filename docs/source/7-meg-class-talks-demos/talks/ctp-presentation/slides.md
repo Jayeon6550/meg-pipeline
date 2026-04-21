@@ -133,9 +133,9 @@ Today I want to take you on a journey, to discover the MEG and EEG technologies,
 <!--
 Here's a quick overview of what we'll cover in the next 30 minutes.
 
-First, I'll introduce the NeuroWaves lab — who we are and what we do. Then I'll walk you through our two MEG systems, because having two different technologies under one roof is actually quite rare and gives us a unique research advantage.
+First, I'll introduce the NeuroWaves lab, who we are and what we do. Then I'll walk you through our two MEG systems, because having two different technologies under one roof is actually quite rare and gives us a unique research advantage.
 
-After that, I'll share some of our recent research results from two publications. Then I'll show you how we've built a fully reproducible, GitHub-driven workflow — from data collection through to publication. And finally, I'll talk about our collaborations and, most importantly, how we might work together across the CTP.
+After that, I'll share some of our recent research results from two publications. Then I'll show you how we've built a fully reproducible, GitHub-driven workflow, from data collection through to publication. And finally, I'll talk about our collaborations and, most importantly, how we might work together across the CTP.
 -->
 
 ---
@@ -179,13 +179,13 @@ We provide training, experiment code, processing pipelines, and comprehensive do
 <!--
 So what is NeuroWaves? We are the MEG and EEG core facility, sitting within the BioMedical Imaging Core of the CTP. Our mission is to provide researchers at NYUAD with everything they need to run brain imaging experiments using magnetoencephalography and electroencephalography.
 
-What makes us special is a few things. First, we have two MEG systems — a conventional SQUID-based system and a next-generation OPM-based system — both housed in the same magnetically shielded room. That's an extremely rare setup worldwide and it lets us do direct head-to-head comparisons.
+What makes us special is a few things. First, we have two MEG systems: a conventional SQUID-based system and a next-generation OPM-based system, both housed in the same magnetically shielded room. That's an extremely rare setup worldwide and it lets us do direct head-to-head comparisons.
 
-Second, we're deeply committed to open science. Everything we do — our protocols, our code, our documentation — lives on GitHub and is published through ReadTheDocs. And third, we have strong international partnerships, with Kanazawa Institute of Technology in Japan and Cleveland Clinic Abu Dhabi, which have already produced published results.
+Second, we're deeply committed to open science. Everything we do, including our protocols, our code, and our documentation, lives on GitHub and is published through ReadTheDocs. And third, we have strong international partnerships, with Kanazawa Institute of Technology in Japan and Cleveland Clinic Abu Dhabi, which have already produced published results.
 
-Below you can see our team. I'm Hadi, MEG Research Scientist — I handle the day-to-day MEG operations, data processing, and the OPM system. Haidee Paterson is our MRI Instrumentation Specialist with 25 years of imaging experience — she manages MRI data acquisition and supports our combined MRI-EEG and MEG workflows. And Osama Abdullah is our MRI Physicist who oversees the entire BioMedical Imaging Core, including the 3T Siemens MRI scanner, the MEG lab, and the Small Animal Imaging facility.
+Below you can see our team. I'm Hadi, MEG Research Scientist. I handle the day-to-day MEG operations, data processing, and the OPM system. Haidee Paterson is our MRI Instrumentation Specialist with 25 years of imaging experience. She manages MRI data acquisition and supports our combined MRI-EEG and MEG workflows. And Osama Abdullah is our MRI Physicist who oversees the entire BioMedical Imaging Core, including the 3T Siemens MRI scanner, the MEG lab, and the Small Animal Imaging facility.
 
-On the right you can see one of our OPM recording sessions — a participant wearing the flexible OPM helmet inside the shielded room.
+On the right you can see one of our OPM recording sessions, showing a participant wearing the flexible OPM helmet inside the shielded room.
 -->
 
 ---
@@ -205,7 +205,7 @@ On the right you can see one of our OPM recording sessions — a participant wea
 </div>
 
 <div class="-mt-14">
-  <div class="text-sm font-bold purple text-center mb-4">Spatio-Temporal Resolution</div>
+  <div class="text-sm font-bold purple text-center mb-8">Spatio-Temporal Resolution</div>
   <div style="position: relative; width: 300px; height: 220px; border-left: 2px solid #57068c; border-bottom: 2px solid #57068c; margin: 0 auto;">
     <div style="position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%); font-size: 9px; color: #666;">Low Temporal → High Temporal</div>
     <div style="position: absolute; left: -70px; top: 50%; transform: translateY(-50%) rotate(-90deg); font-size: 9px; color: #666; white-space: nowrap;">Low Spatial → High Spatial</div>
@@ -254,9 +254,9 @@ On the right you can see one of our OPM recording sessions — a participant wea
 </div>
 
 <!--
-For those less familiar with MEG, let me give a quick primer. Magnetoencephalography measures the tiny magnetic fields that are generated when neurons in your brain fire. These fields are incredibly small — we're talking femtoteslas, which is about a billion times weaker than the Earth's magnetic field. To detect something that faint, you need extremely sensitive sensors and a magnetically shielded environment.
+For those less familiar with MEG, let me give a quick primer. Magnetoencephalography measures the tiny magnetic fields that are generated when neurons in your brain fire. These fields are incredibly small. We're talking femtoteslas, which is about a billion times weaker than the Earth's magnetic field. To detect something that faint, you need extremely sensitive sensors and a magnetically shielded environment.
 
-The key advantage of MEG, as you can see in the chart on the right, is that it sits in a sweet spot — it gives you both excellent temporal resolution, under one millisecond, and good spatial resolution of about 2 to 3 millimeters. That combination is unique. fMRI gives you great spatial resolution but poor timing. EEG gives you great timing but poor spatial accuracy. MEG gives you the best of both worlds.
+The key advantage of MEG, as you can see in the chart on the right, is that it sits in a sweet spot: it gives you both excellent temporal resolution, under one millisecond, and good spatial resolution of about 2 to 3 millimeters. That combination is unique. fMRI gives you great spatial resolution but poor timing. EEG gives you great timing but poor spatial accuracy. MEG gives you the best of both worlds.
 
 It's also completely non-invasive and silent, which makes it ideal for studying populations like children or clinical patients.
 -->
@@ -268,80 +268,81 @@ It's also completely non-invasive and silent, which makes it ideal for studying 
 <MegSensorDemo />
 
 <!--
-We have two MEG technologies at NYUAD — a conventional SQUID system and a next-generation OPM system. They share the same underlying physics but differ fundamentally in how they sense the brain's field. Click a card to walk through each path step by step.
+We have two MEG technologies at NYUAD: a conventional SQUID system and a next-generation OPM system. They share the same underlying physics but differ fundamentally in how they sense the brain's field. Click a card to walk through each path step by step.
 -->
 
 ---
 
-# SQUID Path · Step 1
+# Two MEG technologies at NYUAD
 
-## The Brain — where the signal originates
+## SQUID Operation · 1: The Brain, where the signal originates
 
 <MegFigure step="brain" />
 
 <div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
-A localized cortical region activates. MEG signals primarily originate from <strong>sulci</strong>, where current flows <strong>tangentially</strong> to the scalp — producing an external magnetic field detectable outside the head.
+A localized cortical region activates. MEG signals primarily originate from <strong>sulci</strong>, where current flows <strong>tangentially</strong> to the scalp, producing an external magnetic field detectable outside the head.
 </div>
 
 <!--
-Let's start the SQUID journey. Neural activity is highly localized — a specific cortical region activates in response to a stimulus or task. MEG is particularly sensitive to activity in sulci because the pyramidal neurons there are oriented tangentially to the scalp, and it's that tangential current orientation that produces a magnetic field escaping the head.
+Let's start the SQUID journey. Neural activity is highly localized. A specific cortical region activates in response to a stimulus or task. MEG is particularly sensitive to activity in sulci because the pyramidal neurons there are oriented tangentially to the scalp, and it's that tangential current orientation that produces a magnetic field escaping the head.
 -->
 
 ---
 
-# SQUID Path · Step 2
+# Two MEG technologies at NYUAD
 
-## Neurons — how the field is generated
+## SQUID Operation · 2: Neurons, how the field is generated
 
 <MegFigure step="neurons" />
 
 <div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
-Roughly <strong>50,000 pyramidal neurons</strong> fire synchronously. Postsynaptic currents along their apical dendrites produce a <strong>~100 fT</strong> magnetic field — wrapping around the current by the right-hand rule.
+A single neuron produces only a fraction of a femtotesla, far below detector noise. The resulting <strong>~100 fT</strong> field is roughly <strong>500 million times weaker</strong> than Earth's magnetic field, which is why MEG requires heavy magnetic shielding.
 </div>
 
 <!--
-Zooming in further: each pyramidal neuron has a long apical dendrite, and when postsynaptic currents flow along that dendrite, they produce a tiny magnetic field — following the right-hand rule. Individually the signal is nothing, but tens of thousands of neurons firing synchronously sum to about 100 femtotesla at the scalp. That's the signal we're chasing.
+Zooming in further: each pyramidal neuron has a long apical dendrite, and when postsynaptic currents flow along that dendrite, they produce a tiny magnetic field, following the right-hand rule. Individually the signal is nothing, but tens of thousands of neurons firing synchronously sum to about 100 femtotesla at the scalp. That's the signal we're chasing.
 -->
 
 ---
 
-# SQUID Path · Step 3
 
-## The Sensor — superconducting pickup at 4 K
+# Two MEG technologies at NYUAD
+
+## SQUID Operation · 3: The Sensor, superconducting pickup at 4 K
 
 <MegFigure step="sensor" mode="squid" />
 
 <div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
-A <strong>pickup coil</strong> couples to the brain's field through a <strong>Josephson junction</strong> — a superconducting weak link that converts magnetic flux to voltage. Everything sits in a <strong>liquid-helium dewar at 4 K</strong>, about 20 mm from the scalp.
+Two coils wound in opposition, connected in series, form an <strong>axial gradiometer</strong>. The closed superconducting loop threads a <strong>SQUID ring</strong>, whose two <strong>Josephson junctions</strong> convert the flux difference between the coils into voltage. The assembly sits in a liquid helium dewar at 4 K, about 20 mm from the scalp.
 </div>
 
 <!--
-The SQUID sensor is built around a superconducting pickup coil. It couples the brain's magnetic field into a Josephson junction — a weak superconducting link where the phase of the electron wavefunction is extremely sensitive to flux. The junction converts flux to voltage, which we measure. A compensation coil paired with the pickup rejects uniform environmental noise. The whole assembly lives in a liquid-helium dewar at 4 Kelvin — which is why there's always about a 20-mm gap between the sensor and the scalp.
+The SQUID sensor is built around a superconducting pickup coil. It couples the brain's magnetic field into a Josephson junction, a weak superconducting link where the phase of the electron wavefunction is extremely sensitive to flux. The junction converts flux to voltage, which we measure. A compensation coil paired with the pickup rejects uniform environmental noise. The whole assembly lives in a liquid-helium dewar at 4 Kelvin, which is why there's always about a 20-mm gap between the sensor and the scalp.
 -->
 
 ---
 
-# SQUID Path · Step 4
+# Two MEG technologies at NYUAD
 
-## The Signal — what we record
+## SQUID Operation · 4: The Signal, what we record
 
 <MegFigure step="signal" mode="squid" />
 
 <div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
-<strong>208 channels</strong>, digitized at <strong>2 kHz</strong>, noise floor <strong>4 fT/√Hz</strong>. The classic N100/P200 evoked response emerges after averaging. Ultra-low noise, fixed sensor position.
+<strong>208 channels</strong>, digitized at <strong>2 kHz</strong>, noise floor <strong>4 fT/√Hz</strong>. The classic M100/M200 evoked response emerges after averaging. Ultra-low noise, fixed sensor position.
 </div>
 
 <!--
-The output of every SQUID channel is digitized at 2 kHz, and we have 208 channels spread across the helmet. The noise floor is about 4 fT per root-Hz — the cleanest in the field. After averaging across trials, we see the classic evoked components: N100 around 100 ms post-stimulus, P200 around 200 ms. The trade-off: the sensor sits 20 mm from the scalp, which reduces the signal amplitude reaching it.
+The output of every SQUID channel is digitized at 2 kHz, and we have 208 channels spread across the helmet. The noise floor is about 4 fT per root-Hz, the cleanest in the field. After averaging across trials, we see the classic evoked components: M100 around 100 ms post-stimulus, M200 around 200 ms. In MEG we label the components M rather than N or P, because field polarity depends on source orientation, not on any inherent sign of the response. The trade-off: the sensor sits 20 mm from the scalp, which reduces the signal amplitude reaching it.
 
 That's the SQUID story. Now let's see how OPM solves the same problem differently.
 -->
 
 ---
 
-# OPM Path · Step 1
+# Two MEG technologies at NYUAD
 
-## The Brain — same neural source
+## OPM Operation · 1: The Brain, same neural source
 
 <MegFigure step="brain" />
 
@@ -355,41 +356,42 @@ The brain doesn't care what sensor we're using. Same cortical activation, same p
 
 ---
 
-# OPM Path · Step 2
+# Two MEG technologies at NYUAD
 
-## Neurons — same pyramidal source
+## OPM Operation · 2: Neurons, same pyramidal source
 
 <MegFigure step="neurons" />
 
 <div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
-Synchronous postsynaptic currents, ~100 fT magnetic field, right-hand rule. The signal is identical — <strong>OPM sensors just sit closer to it.</strong>
+Synchronous postsynaptic currents, ~100 fT magnetic field, right-hand rule. The signal is identical. <strong>OPM sensors just sit closer to it.</strong>
 </div>
 
 <!--
-Same story at the neural level — tens of thousands of pyramidal neurons, postsynaptic currents along apical dendrites, 100 fT field. The key OPM advantage appears at the sensor: because OPMs work at room temperature, they can sit directly on the scalp, 3-4× closer to the source than SQUIDs.
+Same story at the neural level: tens of thousands of pyramidal neurons, postsynaptic currents along apical dendrites, 100 fT field. The key OPM advantage appears at the sensor: because OPMs work at room temperature, they can sit directly on the scalp, 3-4× closer to the source than SQUIDs.
 -->
 
 ---
 
-# OPM Path · Step 3
 
-## The Sensor — atomic magnetometer at room temp
+# Two MEG technologies at NYUAD
+
+## OPM Operation · 3: The Sensor, atomic magnetometer at room temp
 
 <MegFigure step="sensor" mode="opm" />
 
 <div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
-A <strong>795 nm laser</strong> aligns <strong>Rb-87</strong> electron spins inside a vapor cell. The brain's field causes the spins to <strong>precess</strong>, which changes light absorption. A <strong>photodetector</strong> reads the change — all at <strong>room temperature, directly on the scalp</strong>.
+A <strong>795 nm laser</strong> aligns <strong>Rb-87</strong> electron spins inside a vapor cell. The brain's field causes the spins to <strong>precess</strong>, which changes light absorption. A <strong>photodetector</strong> reads the change, all at <strong>room temperature, directly on the scalp</strong>.
 </div>
 
 <!--
-Here's the OPM trick. Inside a small vapor cell we have rubidium-87 atoms. A 795-nanometer laser optically pumps them, aligning all their electron spins in one direction. When the brain's magnetic field arrives, it causes the spins to precess around it — and the degree of precession changes how much of the laser light gets absorbed. A photodetector on the other side measures that change in transmitted light intensity. Because this all works at room temperature, there's no cryogenic dewar — the sensor sits directly on the scalp in a soft helmet.
+Here's the OPM trick. Inside a small vapor cell we have rubidium-87 atoms. A 795-nanometer laser optically pumps them, aligning all their electron spins in one direction. When the brain's magnetic field arrives, it causes the spins to precess around it, and the degree of precession changes how much of the laser light gets absorbed. A photodetector on the other side measures that change in transmitted light intensity. Because this all works at room temperature, there's no cryogenic dewar. The sensor sits directly on the scalp in a soft helmet.
 -->
 
 ---
 
-# OPM Path · Step 4
+# Two MEG technologies at NYUAD
 
-## The Signal — stronger but noisier
+## OPM Operation · 4: The Signal, stronger but noisier
 
 <MegFigure step="signal" mode="opm" />
 
@@ -398,7 +400,7 @@ Here's the OPM trick. Inside a small vapor cell we have rubidium-87 atoms. A 795
 </div>
 
 <!--
-The OPM output is digitized at 5 kHz across 96 channels. The intrinsic noise is higher — 12 fT per root-Hz versus the SQUID's 4 — but because OPMs sit directly on the scalp, the signal amplitude they see is 3 to 4 times larger. In SNR terms that roughly cancels out. What you really get with OPM is wearability — participants can move their head, we can scan children, we can scan in naturalistic tasks. That's the game-changer.
+The OPM output is digitized at 5 kHz across 96 channels. The intrinsic noise is higher, at 12 fT per root-Hz versus the SQUID's 4, but because OPMs sit directly on the scalp, the signal amplitude they see is 3 to 4 times larger. In SNR terms that roughly cancels out. What you really get with OPM is wearability. Participants can move their head, we can scan children, we can scan in naturalistic tasks. That's the game-changer.
 -->
 
 ---
@@ -454,13 +456,13 @@ The <strong class="purple">Magnetically Shielded Room</strong> is a room-within-
 </div>
 
 <!--
-Here's our facility. On the left you see the MSR from outside — a steel-clad room-within-a-room. On the right, the lab during its MEG installation phase, giving you a sense of the scale and the sensor arrays going in.
+Here's our facility. On the left you see the MSR from outside, a steel-clad room-within-a-room. On the right, the lab during its MEG installation phase, giving you a sense of the scale and the sensor arrays going in.
 
-The MSR is absolutely central to what we do. It's built from multiple layers of mu-metal — a nickel-iron alloy with extremely high magnetic permeability that redirects low-frequency static fields around the room — combined with aluminum layers that cancel higher-frequency AC fields via induced eddy currents. Together these give us about six orders of magnitude of attenuation across the relevant frequency range.
+The MSR is absolutely central to what we do. It's built from multiple layers of mu-metal (a nickel-iron alloy with extremely high magnetic permeability that redirects low-frequency static fields around the room), combined with aluminum layers that cancel higher-frequency AC fields via induced eddy currents. Together these give us about six orders of magnitude of attenuation across the relevant frequency range.
 
-That matters because brain magnetic fields are around 100 femtotesla — a billion times weaker than Earth's static field. Without the MSR, every passing elevator, every AC power line, every vehicle in the parking lot would drown out the signal. Inside, we're quiet enough to actually listen to the brain.
+That matters because brain magnetic fields are around 100 femtotesla, a billion times weaker than Earth's static field. Without the MSR, every passing elevator, every AC power line, every vehicle in the parking lot would drown out the signal. Inside, we're quiet enough to actually listen to the brain.
 
-You'll find us in A2-008 — part of the BioMedical Imaging Core — and inside that room both our SQUID and our OPM systems live side by side, which is the setup that makes direct comparisons between the two technologies possible.
+You'll find us in A2-008, part of the BioMedical Imaging Core, and inside that room both our SQUID and our OPM systems live side by side, which is the setup that makes direct comparisons between the two technologies possible.
 -->
 
 ---
@@ -509,13 +511,13 @@ layout: two-cols
 </div>
 
 <!--
-Let me introduce our first system — the SQUID-MEG, built by KIT through Eagle Technology. SQUID stands for Superconducting Quantum Interference Device. This is the gold standard technology that's been used in MEG for decades.
+Let me introduce our first system, the SQUID-MEG, built by KIT through Eagle Technology. SQUID stands for Superconducting Quantum Interference Device. This is the gold standard technology that's been used in MEG for decades.
 
-Our system has 208 SQUID sensors arranged as first-order axial gradiometers — that's important because the gradiometer design inherently rejects environmental noise. We also have 16 reference channels for additional noise cancellation.
+Our system has 208 SQUID sensors arranged as first-order axial gradiometers. That's important because the gradiometer design inherently rejects environmental noise. We also have 16 reference channels for additional noise cancellation.
 
-The sensors must be cooled to about 4 Kelvin using liquid helium to maintain superconductivity — that's one of the operational challenges, but it gives us an incredibly low noise floor of just 4 femtotesla per root-Hertz. The system samples at 2 kHz, giving us excellent temporal resolution.
+The sensors must be cooled to about 4 Kelvin using liquid helium to maintain superconductivity. That's one of the operational challenges, but it gives us an incredibly low noise floor of just 4 femtotesla per root-Hertz. The system samples at 2 kHz, giving us excellent temporal resolution.
 
-On the right you can see both systems installed inside our MSR — the OPM on the left side and the SQUID dewar on the right.
+On the right you can see both systems installed inside our MSR, the OPM on the left side and the SQUID dewar on the right.
 -->
 
 ---
@@ -564,58 +566,175 @@ layout: two-cols
 </div>
 
 <!--
-Our second system is the HEDscan by FieldLine Medical — this uses Optically Pumped Magnetometers, or OPMs. This is genuinely next-generation technology, and we're one of a handful of labs worldwide that has this system.
+Our second system is the HEDscan by FieldLine Medical, which uses Optically Pumped Magnetometers, or OPMs. This is genuinely next-generation technology, and we're one of a handful of labs worldwide that has this system.
 
-The key differences from SQUID: OPMs work at room temperature — no liquid helium needed. The sensors sit in a flexible, wearable helmet that adapts to each participant's head shape. And critically, because there's no dewar, the sensors sit directly on the scalp. That zero-distance proximity means we detect signals 3 to 4 times stronger than SQUID.
+The key differences from SQUID: OPMs work at room temperature, with no liquid helium needed. The sensors sit in a flexible, wearable helmet that adapts to each participant's head shape. And critically, because there's no dewar, the sensors sit directly on the scalp. That zero-distance proximity means we detect signals 3 to 4 times stronger than SQUID.
 
-We have 96 OPM channels sampling at 5 kHz. The noise floor is higher than SQUID — about 12 femtotesla per root-Hertz — but the proximity advantage more than compensates for many applications.
+We have 96 OPM channels sampling at 5 kHz. The noise floor is higher than SQUID, at about 12 femtotesla per root-Hertz, but the proximity advantage more than compensates for many applications.
 
-On the right you can see the spherical coil array we use for calibrating the OPM sensors — I'll talk about that calibration work in detail shortly, as it became one of our publications.
+On the right you can see the spherical coil array we use for calibrating the OPM sensors. I'll talk about that calibration work in detail shortly, as it became one of our publications.
 -->
 
 
 
 ---
-layout: two-cols
----
 
 # Two MEG technologies at NYUAD
 ## Data processing: pre-processing steps
 
-A measured MEG signal is the result measurement of several magnetic sources:
-- the brain's magnetic field resulting from the phenomena under study, but also
-- the magnetic field generated by the participant's own body (heartbeat, breathing, eye blinks, etc.)
-- the magnetic field generated by the brain areas not relevant to the phenomena of interest
-- the environmental residual noise that passed inside the MSR
-- noise from equipment inside the MSR (screen, marker box, eyetracker, lighting system,...)
+<div class="text-xs text-gray-600 mb-2">A raw MEG recording is a sum of many magnetic sources. Our goal is to isolate the neural signal of interest.</div>
 
+<div class="grid grid-cols-2 gap-3 text-xs">
 
-::right::
-What we really want to isolate is the first item, the brain's magnetic field resulting from the phenomena under study.
+<div>
+  <div class="light-purple-bg" style="padding: 8px 12px;">
+    <strong class="purple">Sources mixed in the recording</strong>
+    <ul class="mt-1 ml-3 list-disc leading-snug">
+      <li>Brain activity of the phenomenon under study</li>
+      <li>Other brain activity not related to the task</li>
+      <li>Body artifacts: heartbeat, breathing, blinks, muscle activity</li>
+      <li>Residual environmental noise passing through the MSR</li>
+      <li>Equipment inside the MSR: screen, marker box, eyetracker, lighting</li>
+    </ul>
+  </div>
+</div>
 
+<div class="space-y-2">
+  <div class="light-purple-bg" style="padding: 6px 10px;">
+    <strong class="purple">Filtering</strong><br/>
+    High pass (0.1 Hz) removes slow drifts. Low pass (≤ 200 Hz) keeps physiological bands. Notch at 50 Hz suppresses line noise.
+  </div>
+  <div class="light-purple-bg" style="padding: 6px 10px;">
+    <strong class="purple">Bad channel detection</strong><br/>
+    Flat, noisy, or saturated channels are flagged and interpolated using spatial neighbors.
+  </div>
+  <div class="light-purple-bg" style="padding: 6px 10px;">
+    <strong class="purple">Artifact rejection by ICA</strong><br/>
+    Independent Component Analysis isolates cardiac (ECG), ocular (EOG), and muscle components for removal.
+  </div>
+  <div class="light-purple-bg" style="padding: 6px 10px;">
+    <strong class="purple">Head movement compensation</strong><br/>
+    Continuous HPI coil tracking corrects sensor to head coordinates across the recording.
+  </div>
+</div>
 
-The first step in MEG data processing is therefore filtering out the other sources of noise as we can...
-The more we can characterise the noise sources, the more we can build efficient filters/cleaning strategies, this calls for heavy data processing methods but also knowledge of cognivitive processes in the brain
+</div>
+
+<div class="mt-2 text-xs text-gray-500 italic">Characterising noise sources is what makes filters effective. Pipelines in our MNE-Python stack log every parameter so any step can be rerun.</div>
+
+<!--
+A raw MEG recording mixes many magnetic sources. Our goal in preprocessing is to isolate neural activity of interest from everything else. The left panel lists what contaminates the signal: other brain activity, body artifacts like heartbeat and blinks, residual environmental noise, and noise from equipment inside the MSR. The right panel lists our standard preprocessing steps, all implemented in MNE-Python and fully parametrized in our pipeline on GitHub.
+-->
 
 ---
-layout: two-cols
----
-
 
 # Two MEG technologies at NYUAD
 
 ## Data processing time vs frequency analysis
 
+<div class="grid grid-cols-2 gap-4 mt-2 text-xs">
 
----
-layout: two-cols
+<div class="space-y-2">
+  <div class="light-purple-bg" style="padding: 8px 12px;">
+    <strong class="purple">Time domain: Evoked Responses</strong><br/>
+    Averaging trials time locked to a stimulus reveals <strong>Event Related Fields</strong> (M100, M200, MMF). Amplitude (fT) plotted vs latency (ms) isolates phase locked activity.
+  </div>
+  <div class="light-purple-bg" style="padding: 8px 12px;">
+    <strong class="purple">Frequency domain: Power Spectral Density</strong><br/>
+    Welch's method decomposes the signal into canonical bands: <strong>delta</strong> (1 to 4 Hz), <strong>theta</strong> (4 to 8), <strong>alpha</strong> (8 to 13), <strong>beta</strong> (13 to 30), <strong>gamma</strong> (30 to 80).
+  </div>
+  <div class="light-purple-bg" style="padding: 8px 12px;">
+    <strong class="purple">Time frequency: Wavelets and Multitaper</strong><br/>
+    Morlet wavelets and DPSS multitapers reveal how spectral power evolves over time, capturing <strong>induced</strong> (non phase locked) oscillations that averaging would cancel out.
+  </div>
+</div>
+
+<div>
+  <div class="light-purple-bg" style="padding: 8px 12px;">
+    <strong class="purple">Why both matter</strong><br/>
+    Evoked fields localise fast cortical responses in time. Oscillatory power reveals attentional states, memory, and network rhythms that unfold across hundreds of milliseconds. A complete MEG analysis reports both.
+  </div>
+  <div class="light-purple-bg mt-2" style="padding: 8px 12px;">
+    <strong class="purple">Typical outputs</strong>
+    <ul class="mt-1 ml-3 list-disc leading-snug">
+      <li>Butterfly plots of evoked activity</li>
+      <li>Topographic maps at peak latencies</li>
+      <li>Time frequency spectrograms per sensor or source</li>
+      <li>Event Related Spectral Perturbation (ERSP) maps</li>
+      <li>Inter Trial Coherence (ITC)</li>
+    </ul>
+  </div>
+  <div class="light-purple-bg mt-2 border-l-4 border-amber-500" style="padding: 6px 10px;">
+    <strong class="gold">MNE Python tools</strong><br/>
+    <code>Epochs.average()</code>, <code>tfr_morlet</code>, <code>tfr_multitaper</code>, <code>psd_welch</code>.
+  </div>
+</div>
+
+</div>
+
+<!--
+We analyse MEG data in two complementary domains. In the time domain, averaging trials time locked to a stimulus reveals evoked responses: the M100 around 100 ms, M200 around 200 ms, and late components. In the frequency domain, power spectral density decomposes the continuous signal into canonical bands, from delta to gamma. Time frequency analysis bridges both, letting us see how spectral power evolves across a trial and revealing induced oscillations that averaging would otherwise cancel. Every complete MEG analysis reports both views.
+-->
+
 ---
 
 # Two MEG technologies at NYUAD
 ## Data processing: source localization
 
+<div class="text-xs text-gray-600 mb-2">From sensors outside the head to estimated activity on the cortical surface.</div>
 
+<div class="grid grid-cols-4 gap-2 text-xs">
 
+<div class="light-purple-bg text-center" style="padding: 8px 10px;">
+  <div class="text-white bg-[#57068c] rounded-full w-7 h-7 flex items-center justify-center mx-auto mb-1 font-bold text-xs">1</div>
+  <strong class="purple">MRI and head model</strong><br/>
+  Individual T1 MRI segmented with FreeSurfer. Boundary Element Model (BEM) surfaces: brain, skull, scalp.
+</div>
+
+<div class="light-purple-bg text-center" style="padding: 8px 10px;">
+  <div class="text-white bg-[#6E2A9E] rounded-full w-7 h-7 flex items-center justify-center mx-auto mb-1 font-bold text-xs">2</div>
+  <strong class="purple">Coregistration</strong><br/>
+  Align MEG sensor space to MRI using digitised fiducials (nasion, LPA, RPA) and HPI coils.
+</div>
+
+<div class="light-purple-bg text-center" style="padding: 8px 10px;">
+  <div class="text-white bg-[#8C4FBB] rounded-full w-7 h-7 flex items-center justify-center mx-auto mb-1 font-bold text-xs">3</div>
+  <strong class="purple">Forward model</strong><br/>
+  Computes how a dipole anywhere on the cortex would project onto each sensor (the <em>lead field</em>).
+</div>
+
+<div class="light-purple-bg text-center border-l-4 border-amber-500" style="padding: 8px 10px;">
+  <div class="text-white bg-[#E88D00] rounded-full w-7 h-7 flex items-center justify-center mx-auto mb-1 font-bold text-xs">4</div>
+  <strong class="gold">Inverse solution</strong><br/>
+  Given sensor data, estimate the most likely cortical activity.
+</div>
+
+</div>
+
+<div class="grid grid-cols-3 gap-3 mt-3 text-xs">
+
+<div class="light-purple-bg" style="padding: 8px 12px;">
+  <strong class="purple">Dipole fitting</strong><br/>
+  Fits one or a few equivalent current dipoles. Best for focal, well modelled sources (e.g. evoked auditory response, epileptic spike).
+</div>
+
+<div class="light-purple-bg" style="padding: 8px 12px;">
+  <strong class="purple">Distributed: MNE, dSPM, sLORETA</strong><br/>
+  Estimates activity at thousands of cortical vertices under an L2 minimum norm prior. Good for distributed cortical dynamics.
+</div>
+
+<div class="light-purple-bg" style="padding: 8px 12px;">
+  <strong class="purple">Beamforming: LCMV, DICS</strong><br/>
+  Adaptive spatial filter passing activity from one point, suppressing everything else. LCMV for time domain, DICS for frequency domain.
+</div>
+
+</div>
+
+<div class="mt-2 text-xs text-gray-500">Output: source time courses on the individual or fsaverage cortical surface, used for group level statistics with cluster based permutation testing.</div>
+
+<!--
+Source localization answers the question: given the magnetic field recorded at 208 or 96 sensors, what cortical activity most likely produced it? It starts with an individual MRI that FreeSurfer segments into brain, skull, and scalp surfaces. We coregister MEG sensor space to the MRI using fiducial digitisation and HPI coil positions. The forward model computes how a unit dipole anywhere on the cortex would project onto each sensor. Then we solve the inverse problem with one of three approaches: dipole fitting for focal sources like epileptic spikes, distributed estimates like MNE and sLORETA for broader cortical dynamics, or beamforming for adaptive spatial filtering. The output is a source time course on each participant's cortex, which we then map to a common atlas for group statistics.
+-->
 
 ---
 
@@ -660,7 +779,7 @@ layout: two-cols
 </div>
 
 <!--
-On the analysis side, we've built modular pipelines that work for both SQUID and OPM data. The pipeline starts with preprocessing — filtering, ICA-based artifact rejection, bad channel interpolation, and head movement compensation.
+On the analysis side, we've built modular pipelines that work for both SQUID and OPM data. The pipeline starts with preprocessing: filtering, ICA-based artifact rejection, bad channel interpolation, and head movement compensation.
 
 From there, researchers can branch into different analysis streams depending on their question. Source localization uses techniques like beamforming and minimum-norm estimation to map sensor-level signals back onto the brain. Time-frequency analysis reveals oscillatory dynamics. Connectivity analysis maps functional networks.
 
@@ -715,9 +834,9 @@ All of these modules are parametrized and version-controlled. When a researcher 
 <!--
 Now let me shift to how we actually work day-to-day. This is our data acquisition workflow, broken into four stages.
 
-Preparation involves screening participants, placing head position indicator coils, digitizing anatomical landmarks, and demagnetizing the MSR. Recording is the actual measurement — whether it's resting state or a task paradigm, we're acquiring 208 or 96 channels with continuous head position tracking.
+Preparation involves screening participants, placing head position indicator coils, digitizing anatomical landmarks, and demagnetizing the MSR. Recording is the actual measurement. Whether it's resting state or a task paradigm, we're acquiring 208 or 96 channels with continuous head position tracking.
 
-After recording, we immediately do quality checks — reviewing signal-to-noise, identifying bad channels, checking head movement, and screening for artifacts. Only data that passes QC moves to the archival stage, where we convert everything to BIDS format, document all metadata, and store it securely.
+After recording, we immediately do quality checks: reviewing signal-to-noise, identifying bad channels, checking head movement, and screening for artifacts. Only data that passes QC moves to the archival stage, where we convert everything to BIDS format, document all metadata, and store it securely.
 
 Every single step of this workflow is documented on our ReadTheDocs site. A new team member can follow the protocol from start to finish without needing someone looking over their shoulder.
 -->
@@ -761,9 +880,9 @@ Every single step of this workflow is documented on our ReadTheDocs site. A new 
 </div>
 
 <!--
-Beyond our methodological work, our facility supports a wide range of research applications. Cognitive neuroscience studies benefit from MEG's millisecond timing — you can track how attention shifts, how decisions form, and how language is processed in real time.
+Beyond our methodological work, our facility supports a wide range of research applications. Cognitive neuroscience studies benefit from MEG's millisecond timing. You can track how attention shifts, how decisions form, and how language is processed in real time.
 
-Sensory processing research uses evoked fields to study how the brain responds to sounds, images, and touch. Clinical research is a growing area — particularly epilepsy, which I'll discuss in more detail when we get to the Cleveland Clinic collaboration.
+Sensory processing research uses evoked fields to study how the brain responds to sounds, images, and touch. Clinical research is a growing area, particularly epilepsy, which I'll discuss in more detail when we get to the Cleveland Clinic collaboration.
 
 We're also seeing interest in brain-computer interfaces, where MEG's real-time capabilities are valuable for decoding neural signals. Language research is particularly relevant at NYUAD given our multilingual community. And OPM's flexible helmet opens up developmental studies with children, which was difficult with the rigid SQUID dewar.
 
@@ -779,7 +898,7 @@ layout: two-cols
 
 <div class="light-purple-bg text-sm mb-3">
   <strong class="purple">Oyama, D. & Zaatiti, H. (2025)</strong><br/>
-  <em>Phantom-Based Approach for Comparing Conventional and Optically Pumped Magnetometer MEG Systems</em> — Sensors, 25(7), 2063
+  <em>Phantom-Based Approach for Comparing Conventional and Optically Pumped Magnetometer MEG Systems</em>, Sensors, 25(7), 2063
 </div>
 
 <div class="mt-2">
@@ -819,15 +938,15 @@ layout: two-cols
 </div>
 
 <!--
-Now let me share the results from our first publication — this appeared in Sensors in 2025. This was a direct comparison of source localization accuracy between our SQUID and OPM systems.
+Now let me share the results from our first publication. This appeared in Sensors in 2025. This was a direct comparison of source localization accuracy between our SQUID and OPM systems.
 
-We used a dry-type phantom — essentially an artificial head with precisely positioned current dipoles that simulate brain activity. This gave us known ground truth positions to compare against.
+We used a dry-type phantom, essentially an artificial head with precisely positioned current dipoles that simulate brain activity. This gave us known ground truth positions to compare against.
 
-The top figure shows the magnetic field distribution maps for the same dipole source, measured by SQUID on the left and OPM on the right. You can immediately see that OPM shows higher field amplitudes — that's the proximity effect.
+The top figure shows the magnetic field distribution maps for the same dipole source, measured by SQUID on the left and OPM on the right. You can immediately see that OPM shows higher field amplitudes. That's the proximity effect.
 
 But look at the source localization results in the bar chart below. SQUID achieved an average displacement error of just 1.07 millimeters with 202 sensors. OPM, even in its closest on-scalp position with 90 sensors, had an error of 3.48 millimeters.
 
-Here's the striking finding: a subset of just 40 SQUID channels achieved comparable accuracy to 90 OPM channels. This tells us that sensor count, spatial coverage, and the gradiometer design all contribute significantly to localization accuracy — raw signal amplitude alone is not enough.
+Here's the striking finding: a subset of just 40 SQUID channels achieved comparable accuracy to 90 OPM channels. This tells us that sensor count, spatial coverage, and the gradiometer design all contribute significantly to localization accuracy. Raw signal amplitude alone is not enough.
 -->
 
 ---
@@ -876,11 +995,11 @@ layout: two-cols
 </div>
 
 <!--
-Something I want to highlight that often surprises people — we regularly run hands-on demo classes for NYUAD courses. Several professors bring their students to the lab for an immersive experience.
+Something I want to highlight that often surprises people: we regularly run hands-on demo classes for NYUAD courses. Several professors bring their students to the lab for an immersive experience.
 
-We've done sessions for Cognitive Neuroscience, Biopsychology, and Bioengineering classes. Each demo is carefully structured: students get a lab tour, watch a real participant being prepared for MEG, see live demonstrations of sensor sensitivity — things like eye blinks and jaw clenches showing up in real time on the sensors — and then we run actual experiments.
+We've done sessions for Cognitive Neuroscience, Biopsychology, and Bioengineering classes. Each demo is carefully structured: students get a lab tour, watch a real participant being prepared for MEG, see live demonstrations of sensor sensitivity (things like eye blinks and jaw clenches showing up in real time on the sensors), and then we run actual experiments.
 
-The photo on the right shows one of these sessions — students gathered around watching electrode placement inside the shielded room. After the recording, we analyze the data right there with the students. In the resting state demo, they can see the alpha power increase when the participant closes their eyes. In the auditory-visual experiment, they see auditory cortex light up for sounds and visual cortex for flashes. It's one thing to read about it in a textbook, but seeing your classmate's brain activity appear on screen in real time — that's a different level of understanding.
+The photo on the right shows one of these sessions, with students gathered around watching electrode placement inside the shielded room. After the recording, we analyze the data right there with the students. In the resting state demo, they can see the alpha power increase when the participant closes their eyes. In the auditory-visual experiment, they see auditory cortex light up for sounds and visual cortex for flashes. It's one thing to read about it in a textbook, but seeing your classmate's brain activity appear on screen in real time is a different level of understanding.
 
 These demos are open to any faculty. If you know professors who might be interested, we'd love to set up a session tailored to their course.
 -->
@@ -920,11 +1039,11 @@ layout: two-cols
 </div>
 
 <!--
-Here's how we set up the experiment. The photos show the phantom placed inside each system. Configuration A is the SQUID, where the phantom sits inside the fixed dewar with that inherent 20-millimeter gap. Configuration B is the OPM in its closest position — sensors right on the phantom surface. And C is OPM with a 20-millimeter lift-off to match the SQUID's distance, which lets us isolate the effect of sensor technology from the effect of proximity.
+Here's how we set up the experiment. The photos show the phantom placed inside each system. Configuration A is the SQUID, where the phantom sits inside the fixed dewar with that inherent 20-millimeter gap. Configuration B is the OPM in its closest position, with sensors right on the phantom surface. And C is OPM with a 20-millimeter lift-off to match the SQUID's distance, which lets us isolate the effect of sensor technology from the effect of proximity.
 
 The phantom itself has 50 triangular coils that generate equivalent current dipoles at known positions. It was developed by our collaborators at KIT specifically for this kind of validation work.
 
-The key takeaway, highlighted in gold, is that the OPM proximity advantage is real — you do get stronger signals. But for source localization, you need the full package: enough sensors, good spatial coverage, proper calibration, and low noise. This insight is actually what motivated our second paper on OPM calibration.
+The key takeaway, highlighted in gold, is that the OPM proximity advantage is real. You do get stronger signals. But for source localization, you need the full package: enough sensors, good spatial coverage, proper calibration, and low noise. This insight is actually what motivated our second paper on OPM calibration.
 -->
 
 ---
@@ -936,7 +1055,7 @@ layout: two-cols
 
 <div class="light-purple-bg text-sm mb-3">
   <strong class="purple">Adachi, Y., Oyama, D., Uehara, G. & Zaatiti, H. (2025)</strong><br/>
-  <em>Sensor Array Geometry Acquisition by Spherical Coil Array for OPM-Based MEG System</em> — IEEE Sensors Journal, 25(22)
+  <em>Sensor Array Geometry Acquisition by Spherical Coil Array for OPM-Based MEG System</em>, IEEE Sensors Journal, 25(22)
 </div>
 
 <div class="mt-2">
@@ -971,11 +1090,11 @@ layout: two-cols
 </div>
 
 <!--
-Our second publication, in IEEE Sensors Journal, tackled one of the key challenges with OPM systems — knowing exactly where and how each sensor is oriented.
+Our second publication, in IEEE Sensors Journal, tackled one of the key challenges with OPM systems: knowing exactly where and how each sensor is oriented.
 
 Unlike SQUID systems where the sensors are rigidly fixed in a dewar with precisely machined positions, OPM sensors sit in a flexible helmet. Every time you place it on a different head, the sensor positions and orientations shift slightly. If your source localization algorithm thinks a sensor is pointing one direction when it's actually tilted by 7 degrees, your results will suffer.
 
-Our collaborators at KIT had already developed a spherical coil array for calibrating SQUID systems. We validated that the same device works for OPM. The 3D plot on the left shows the difference — blue dots are the original CAD-based positions, orange are the calibrated positions after spherical coil measurement.
+Our collaborators at KIT had already developed a spherical coil array for calibrating SQUID systems. We validated that the same device works for OPM. The 3D plot on the left shows the difference: blue dots are the original CAD-based positions, orange are the calibrated positions after spherical coil measurement.
 
 The results were dramatic: ECD localization variability dropped by about 50%, and the goodness of fit improved from 99.22% to 99.90%. This calibration step is now a standard part of our OPM workflow.
 -->
@@ -1021,19 +1140,19 @@ layout: two-cols
 <div class="space-y-3 text-sm">
     <div class="light-purple-bg">
       <strong class="purple">Dr. Daisuke Oyama</strong><br/>
-      KIT — SQUID-MEG system design, phantom development
+      KIT: SQUID-MEG system design, phantom development
     </div>
     <div class="light-purple-bg">
       <strong class="purple">Dr. Yoshiaki Adachi</strong><br/>
-      KIT — Sensor array geometry, calibration methods
+      KIT: Sensor array geometry, calibration methods
     </div>
     <div class="light-purple-bg">
       <strong class="purple">Dr. Gen Uehara</strong><br/>
-      KIT — Sensor instrumentation and hardware
+      KIT: Sensor instrumentation and hardware
     </div>
     <div class="light-purple-bg">
       <strong class="purple">Dr. Hadi Zaatiti</strong><br/>
-      NYUAD — OPM operation, comparative study design
+      NYUAD: OPM operation, comparative study design
     </div>
   </div>
 </div>
@@ -1041,7 +1160,7 @@ layout: two-cols
 <!--
 Our collaboration with KIT in Japan has been foundational. They're the ones who built our SQUID system and provided the specialized phantom and calibration equipment that made our comparative studies possible.
 
-The partnership has already produced two peer-reviewed publications — the SQUID versus OPM comparison in Sensors, and the OPM calibration paper in IEEE Sensors Journal. Both were truly collaborative efforts where KIT brought decades of sensor expertise and we brought the OPM system and the unique dual-system environment.
+The partnership has already produced two peer-reviewed publications: the SQUID versus OPM comparison in Sensors, and the OPM calibration paper in IEEE Sensors Journal. Both were truly collaborative efforts where KIT brought decades of sensor expertise and we brought the OPM system and the unique dual-system environment.
 
 On the right you can see the team. Dr. Oyama led the SQUID side and phantom development. Dr. Adachi and Dr. Uehara contributed sensor geometry and calibration expertise. And from our side, I handled the OPM operations and designed the comparative study protocols.
 
@@ -1108,11 +1227,11 @@ This kind of international partnership is exactly what makes NYUAD research comp
 </div>
 
 <!--
-Here's the software stack that powers everything. MNE-Python is our primary framework — it's a comprehensive open-source package for MEG and EEG analysis. We also use FieldTrip for certain MATLAB-based analyses, particularly beamforming and connectivity.
+Here's the software stack that powers everything. MNE-Python is our primary framework. It's a comprehensive open-source package for MEG and EEG analysis. We also use FieldTrip for certain MATLAB-based analyses, particularly beamforming and connectivity.
 
-FreeSurfer handles the MRI side — reconstructing cortical surfaces from structural scans so we can project MEG sources onto individual brain anatomy. BIDS Tools ensure all our data is organized according to the Brain Imaging Data Structure standard, which is increasingly required by journals and funding agencies.
+FreeSurfer handles the MRI side, reconstructing cortical surfaces from structural scans so we can project MEG sources onto individual brain anatomy. BIDS Tools ensure all our data is organized according to the Brain Imaging Data Structure standard, which is increasingly required by journals and funding agencies.
 
-Everything runs in Jupyter notebooks for transparency, and it's all version-controlled with Git and GitHub. If you're from a core that uses similar tools — Python, MATLAB, or BIDS — there's likely common ground for sharing methods and best practices.
+Everything runs in Jupyter notebooks for transparency, and it's all version-controlled with Git and GitHub. If you're from a core that uses similar tools (Python, MATLAB, or BIDS), there's likely common ground for sharing methods and best practices.
 -->
 
 ---
@@ -1165,11 +1284,11 @@ layout: two-cols
 </div>
 
 <!--
-This is something I'm particularly proud of. We've built a comprehensive documentation site at neurowaves.readthedocs.io that covers everything — from high-level lab policies down to step-by-step troubleshooting guides.
+This is something I'm particularly proud of. We've built a comprehensive documentation site at neurowaves.readthedocs.io that covers everything, from high-level lab policies down to step-by-step troubleshooting guides.
 
 Why does this matter? Four reasons. Reproducibility: when everything is documented and version-controlled, anyone can replicate our work. Onboarding: a new student or postdoc can get up to speed by reading the docs instead of relying on tribal knowledge. Transparency: our methods are open for anyone to review, critique, and improve. And continuity: when someone leaves the lab, the knowledge doesn't leave with them.
 
-This is actually something I think could benefit every CTP core. Imagine if each core had a ReadTheDocs-style knowledge base. New staff could onboard faster, methods would be preserved, and we could cross-reference each other's documentation. I'd be happy to help any core set this up — the infrastructure is straightforward once you have the workflow in place.
+This is actually something I think could benefit every CTP core. Imagine if each core had a ReadTheDocs-style knowledge base. New staff could onboard faster, methods would be preserved, and we could cross-reference each other's documentation. I'd be happy to help any core set this up. The infrastructure is straightforward once you have the workflow in place.
 -->
 
 ---
@@ -1218,7 +1337,7 @@ This is actually something I think could benefit every CTP core. Imagine if each
 <!--
 This slide summarizes our philosophy in one picture. The entire pipeline from experiment design to publication is traceable and reproducible.
 
-It starts with experiment design in Python using PsychoPy, all version-controlled. Data collection follows our standardized protocols with automatic BIDS conversion and quality control. Analysis uses documented, parametrized pipelines in Jupyter notebooks. Results — figures, statistics — are generated programmatically, not by hand. And when we publish, the code and data go public too.
+It starts with experiment design in Python using PsychoPy, all version-controlled. Data collection follows our standardized protocols with automatic BIDS conversion and quality control. Analysis uses documented, parametrized pipelines in Jupyter notebooks. Results (figures, statistics) are generated programmatically, not by hand. And when we publish, the code and data go public too.
 
 The gold standard we aim for: if you read one of our papers, you should be able to download our code, run it on our shared data, and reproduce every single figure. That level of transparency is increasingly demanded by top journals and funding agencies, and it's something that sets NYUAD's research apart.
 -->
@@ -1258,11 +1377,11 @@ The gold standard we aim for: if you read one of our papers, you should be able 
 <!--
 Now let me talk about where I see opportunities for collaboration across the CTP.
 
-Multi-modal integration is the big one. MEG combined with MRI or fMRI gives you the full picture — spatial precision from MRI and temporal precision from MEG. If your core handles MRI, there's a natural synergy there.
+Multi-modal integration is the big one. MEG combined with MRI or fMRI gives you the full picture: spatial precision from MRI and temporal precision from MEG. If your core handles MRI, there's a natural synergy there.
 
 Methods development is another area. Many of the signal processing, data management, and statistical techniques we use aren't specific to MEG. If your core deals with time-series data, imaging data, or large datasets, we likely have overlapping challenges and could learn from each other.
 
-Joint grants are increasingly powerful when you can show a multi-core, multi-modal approach. And for any researchers who are curious about MEG, we offer pilot studies — a quick, low-commitment way to see if MEG could add value to their research.
+Joint grants are increasingly powerful when you can show a multi-core, multi-modal approach. And for any researchers who are curious about MEG, we offer pilot studies, a quick, low-commitment way to see if MEG could add value to their research.
 -->
 
 ---
@@ -1270,34 +1389,46 @@ Joint grants are increasingly powerful when you can show a multi-core, multi-mod
 # Next steps
 ## Epilepsy Research with Cleveland Clinic
 
-<span class="text-sm text-gray-500">NYUAD + Cleveland Clinic Abu Dhabi — Multi-modal neuroimaging of refractory focal epilepsy</span>
-
-<div class="grid grid-cols-2 gap-4 mt-4 text-sm">
-
-<div class="light-purple-bg border-l-4 border-amber-500">
-  <strong class="gold">Study Overview</strong><br/>
-  Observational study mapping abnormal brain dynamics in adults with medically refractory focal epilepsy referred from CCAD. Multi-modal imaging battery: MEG, EEG, structural MRI, fMRI, diffusion tractography, and simultaneous EEG-fMRI.
+<div class="flex items-center justify-between mb-1">
+  <span class="text-xs text-gray-500">NYUAD and Cleveland Clinic Abu Dhabi: multi modal neuroimaging of refractory focal epilepsy</span>
+  <img src="/images/ccad-logo.svg" class="h-10" alt="Cleveland Clinic Abu Dhabi" />
 </div>
 
-<div class="light-purple-bg border-l-4 border-amber-500">
+<div class="grid grid-cols-5 gap-3 text-xs mt-1">
+
+<div class="col-span-3">
+  <img src="/images/epileptic-spike.svg" class="rounded shadow-md w-full" alt="Epileptic spike on EEG" />
+  <p class="text-[10px] text-gray-500 text-center mt-1">Illustrative interictal spike and slow wave complex, right temporal focus. MEG combined with EEG improves source localization of such discharges.</p>
+</div>
+
+<div class="col-span-2 space-y-2">
+
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+  <strong class="gold">Study Overview</strong><br/>
+  Observational study mapping abnormal brain dynamics in adults with medically refractory focal epilepsy referred from CCAD. Imaging battery: MEG, EEG, structural MRI, fMRI, diffusion tractography, simultaneous EEG and fMRI.
+</div>
+
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
   <strong class="gold">Study Details</strong><br/>
   <strong>PI:</strong> Prof. David Melcher (NYUAD)<br/>
-  <strong>Duration:</strong> 3 years (Oct 2025 – Oct 2028)<br/>
-  <strong>Sites:</strong> NYUAD + Cleveland Clinic Abu Dhabi<br/>
+  <strong>Duration:</strong> 3 years (Oct 2025 to Oct 2028)<br/>
+  <strong>Sites:</strong> NYUAD and Cleveland Clinic Abu Dhabi<br/>
   <strong>IRB:</strong> Abu Dhabi Department of Health approved
 </div>
 
 </div>
 
-<div class="grid grid-cols-2 gap-4 mt-4 text-sm">
+</div>
 
-<div class="light-purple-bg">
+<div class="grid grid-cols-2 gap-3 mt-2 text-xs">
+
+<div class="light-purple-bg" style="padding: 6px 10px;">
   <strong class="purple">Research Team</strong><br/>
   <strong>NYUAD:</strong> Prof. Melcher, Dr. Abdullah, Prof. Sreenivasan, Prof. Rokers, Dr. Zaatiti, Dr. Zhang, H. Paterson<br/>
   <strong>CCAD:</strong> Dr. Roser, Dr. Achi, Dr. Haykal, Dr. Fahoum
 </div>
 
-<div class="light-purple-bg">
+<div class="light-purple-bg" style="padding: 6px 10px;">
   <strong class="purple">Key Objectives</strong><br/>
   Identify spatiotemporal biomarkers of seizure onset · Compare sensitivity of MEG vs EEG vs fMRI · Map epileptic network organization and propagation · Inform future surgical strategies
 </div>
@@ -1305,11 +1436,11 @@ Joint grants are increasingly powerful when you can show a multi-core, multi-mod
 </div>
 
 <!--
-This is our newest and most ambitious collaboration — a three-year clinical study with Cleveland Clinic Abu Dhabi on refractory focal epilepsy.
+This is our newest and most ambitious collaboration, a three-year clinical study with Cleveland Clinic Abu Dhabi on refractory focal epilepsy.
 
-The study focuses on patients whose epilepsy doesn't respond to medication and who are being evaluated for surgical intervention. These patients are referred from CCAD to our facility for a comprehensive multi-modal imaging battery — MEG, EEG, structural MRI, fMRI, diffusion tractography, and simultaneous EEG-fMRI. That combination gives us multiple windows into the epileptic brain.
+The study focuses on patients whose epilepsy doesn't respond to medication and who are being evaluated for surgical intervention. These patients are referred from CCAD to our facility for a comprehensive multi-modal imaging battery: MEG, EEG, structural MRI, fMRI, diffusion tractography, and simultaneous EEG-fMRI. That combination gives us multiple windows into the epileptic brain.
 
-The PI is Professor David Melcher from NYUAD, and the team spans both institutions — neuroscientists and engineers on our side, neurologists and epileptologists from Cleveland Clinic. The study is IRB-approved through the Abu Dhabi Department of Health and runs from October 2025 through 2028.
+The PI is Professor David Melcher from NYUAD, and the team spans both institutions: neuroscientists and engineers on our side, neurologists and epileptologists from Cleveland Clinic. The study is IRB-approved through the Abu Dhabi Department of Health and runs from October 2025 through 2028.
 
 Our key objectives are to identify spatiotemporal biomarkers of seizure onset, directly compare the sensitivity of MEG versus EEG versus fMRI for localizing epileptic foci, map how seizure activity propagates through brain networks, and ultimately inform surgical planning. This is a direct clinical application of our MEG capabilities.
 -->
@@ -1320,7 +1451,85 @@ Our key objectives are to identify spatiotemporal biomarkers of seizure onset, d
 # Next steps
 ## Procurement of a new SQUID system
 
+<div class="text-xs text-gray-500 mb-2">Adding a <strong class="purple">MEGIN TRIUX neo</strong> clinical grade SQUID MEG to complete our triple platform (KIT, OPM, MEGIN) at NYUAD.</div>
 
+<div class="grid grid-cols-3 gap-3 text-xs">
+
+<div class="space-y-2">
+
+<div class="light-purple-bg" style="padding: 6px 10px;">
+  <strong class="purple">Why MEGIN</strong><br/>
+  Industry standard for clinical MEG in North America, Europe and Japan. FDA cleared and CE marked for pre surgical epilepsy mapping. Adds a clinical pathway that KIT and OPM cannot provide alone.
+</div>
+
+<div class="light-purple-bg" style="padding: 6px 10px;">
+  <strong class="purple">Sensor configuration</strong><br/>
+  <strong>306 channels</strong>: 102 magnetometers and 204 planar gradiometers co located at 102 sites. Combining both sensor types improves source localization and artifact rejection.
+</div>
+
+<div class="light-purple-bg" style="padding: 6px 10px;">
+  <strong class="purple">Internal Active Shielding (IAS)</strong><br/>
+  In helmet compensation coils cancel low frequency drifts and allow high quality recordings even in less ideal magnetic environments.
+</div>
+
+</div>
+
+<div class="space-y-2">
+
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+  <strong class="gold">Key specifications</strong>
+  <ul class="mt-1 ml-3 list-disc leading-tight">
+    <li>Sampling up to 5 kHz</li>
+    <li>Noise floor ≈ 3 fT/√Hz (magnetometers)</li>
+    <li>Integrated helium recycler: near zero liquid helium loss</li>
+    <li>Maxwell filter and tSSS supported natively</li>
+    <li>Integrated 128 channel EEG option</li>
+    <li>Clinical reporting software (Elekta Neuromag lineage)</li>
+  </ul>
+</div>
+
+<div class="light-purple-bg" style="padding: 6px 10px;">
+  <strong class="purple">Operational advantages</strong><br/>
+  Helium recycling eliminates the recurring cost of liquid helium refills. Remote diagnostics and a global service network reduce downtime.
+</div>
+
+</div>
+
+<div class="space-y-2">
+
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+  <strong class="gold">Research synergies</strong>
+  <ul class="mt-1 ml-3 list-disc leading-tight">
+    <li><strong>Three way comparison</strong>: KIT axial gradiometers vs MEGIN planar gradiometers plus magnetometers vs OPM on scalp</li>
+    <li>Cross validation of source localization methods</li>
+    <li>Access to the large MEGIN user community and shared datasets</li>
+    <li>Pipeline compatibility with MNE Python out of the box</li>
+  </ul>
+</div>
+
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+  <strong class="gold">Clinical impact</strong><br/>
+  Enables NYUAD to support Cleveland Clinic Abu Dhabi with <strong>clinically validated</strong> pre surgical MEG for refractory epilepsy, strengthening the NYUAD plus CCAD pipeline.
+</div>
+
+<div class="light-purple-bg" style="padding: 6px 10px;">
+  <strong class="purple">Timeline</strong><br/>
+  Procurement dossier under preparation. Target installation window: 2027. Site works leverage the existing MSR with MEGIN compatible upgrades.
+</div>
+
+</div>
+
+</div>
+
+<!--
+Our next major capital step is the procurement of a MEGIN TRIUX neo SQUID MEG system. MEGIN is the dominant clinical MEG platform worldwide, FDA cleared and CE marked for pre surgical epilepsy mapping. Adding a MEGIN system complements our KIT and OPM platforms: KIT gives us 208 axial gradiometers, MEGIN gives us 306 channels with co located magnetometers and planar gradiometers, and OPM gives us on scalp wearability. Together they would make NYUAD one of the only sites in the world with all three sensor families under one roof.
+
+The TRIUX neo has a closed cycle helium recycler that essentially eliminates the operational cost of liquid helium refills, which is one of the biggest long term expenses with traditional SQUID systems. It natively supports Maxwell filtering and the tSSS method for movement compensation, and it integrates seamlessly with MNE Python, which is our primary analysis stack.
+
+Beyond the technology, the key strategic reason is the clinical pathway. Our Cleveland Clinic Abu Dhabi collaboration needs a clinically validated MEG for pre surgical epilepsy evaluation. MEGIN is the platform that most epilepsy centers in North America, Europe and Japan use. Acquiring it positions NYUAD to directly support CCAD's clinical workflow while continuing our methodological research on KIT and OPM.
+
+Target installation window is 2027, using our existing magnetically shielded room with appropriate upgrades.
+-->
 
 ---
 layout: center
@@ -1335,14 +1544,21 @@ class: purple-bg
 
 **NeuroWaves MEG/EEG Laboratory**
 
-BioMedical Imaging Core · Core Technology Platforms · NYUAD Research Institute
+BioMedical Imaging Core · NYUAD Research Institute
 
-**Hadi Zaatiti** · `hz3752@nyu.edu`
+<div class="mt-4 text-sm opacity-90">
 
-Lab: A2-008
+Hadi Zaatiti · <a href="mailto:hz3752@nyu.edu" class="text-white underline">hz3752@nyu.edu</a>
+
+Documentation: <a href="https://neurowaves.readthedocs.io" class="text-white underline">neurowaves.readthedocs.io</a>
+
+GitHub: <a href="https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation" class="text-white underline">BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation</a>
 
 </div>
 
-<div class="abs-br m-6 text-sm opacity-70">
-  Questions? Let's discuss.
 </div>
+
+<!--
+Thank you for your time. Please reach out if you would like to discuss collaborations, bring a class to the lab for a demo, or explore how MEG could contribute to your research. All our documentation, pipelines and protocols are public on ReadTheDocs and GitHub.
+-->
+                                                                                                                  

@@ -1,0 +1,1 @@
+Never use dashes - or long dash in your content-generated text

@@ -4,80 +4,61 @@
       <!-- BRAIN -->
       <svg v-if="step === 'brain'" viewBox="0 0 460 200" preserveAspectRatio="xMidYMid meet" width="500" height="217" style="width: 100% !important; height: 100% !important; max-width: 100% !important; max-height: 100% !important; display: block !important;">
         <!-- Real lateral brain image -->
-        <image href="/images/brain.svg" x="50" y="10" width="220" height="180" preserveAspectRatio="xMidYMid meet"/>
+        <image href="/images/brain.svg" x="0" y="5" width="160" height="180" preserveAspectRatio="xMidYMid meet"/>
         <!-- Active-region highlight (roughly over motor/somatosensory cortex) -->
-        <ellipse cx="148" cy="62" rx="22" ry="14" fill="#E88D00" opacity=".35">
+        <ellipse cx="72" cy="58" rx="16" ry="10" fill="#E88D00" opacity=".35">
           <animate attributeName="opacity" values=".2;.55;.2" dur="2s" repeatCount="indefinite"/>
         </ellipse>
-        <circle cx="148" cy="62" r="26" fill="none" stroke="#E88D00" stroke-width="1.8" stroke-dasharray="4 3"/>
-        <!-- Callout line to zoom box -->
-        <line x1="172" y1="50" x2="295" y2="30" stroke="#E88D00" stroke-width="1.2" stroke-dasharray="4 3"/>
-        <!-- Zoom box showing pyramidal neurons -->
-        <rect x="290" y="10" width="130" height="90" rx="6" fill="white" stroke="#E88D00" stroke-width="1.2"/>
-        <text x="355" y="7" text-anchor="middle" fill="#E88D00" font-size="2" font-weight="700">Cortical Layer</text>
-        <g transform="translate(310,22)">
-          <line x1="18" y1="5" x2="18" y2="24" stroke="#57068c" stroke-width="1.8"/>
-          <polygon points="18,24 11,38 25,38" fill="#F5F0FA" stroke="#57068c" stroke-width="1.8"/>
-          <line x1="18" y1="38" x2="18" y2="60" stroke="#57068c" stroke-width="1.4"/>
-          <line x1="18" y1="5" x2="11" y2="0" stroke="#57068c" stroke-width="1"/>
-          <line x1="18" y1="5" x2="25" y2="0" stroke="#57068c" stroke-width="1"/>
-        </g>
-        <g transform="translate(355,28)" opacity=".5">
-          <line x1="14" y1="4" x2="14" y2="20" stroke="#57068c" stroke-width="1.4"/>
-          <polygon points="14,20 8,32 20,32" fill="#F5F0FA" stroke="#57068c" stroke-width="1.4"/>
-          <line x1="14" y1="32" x2="14" y2="50" stroke="#57068c" stroke-width="1"/>
-          <line x1="14" y1="4" x2="8" y2="0" stroke="#57068c" stroke-width=".8"/>
-          <line x1="14" y1="4" x2="20" y2="0" stroke="#57068c" stroke-width=".8"/>
-        </g>
-        <g transform="translate(390,35)" opacity=".3">
-          <line x1="10" y1="3" x2="10" y2="15" stroke="#57068c" stroke-width="1"/>
-          <polygon points="10,15 5,24 15,24" fill="#F5F0FA" stroke="#57068c" stroke-width="1"/>
-          <line x1="10" y1="24" x2="10" y2="38" stroke="#57068c" stroke-width=".8"/>
-        </g>
-        <text x="355" y="95" text-anchor="middle" fill="#57068c" font-size="2">Pyramidal neurons</text>
-        <text x="230" y="185" text-anchor="middle" fill="#57068c" font-size="2" font-weight="bold">Active cortical region generates magnetic fields</text>
+        <circle cx="72" cy="58" r="19" fill="none" stroke="#E88D00" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <!-- Callout line from brain to gyrus/sulcus zoom -->
+        <line x1="90" y1="50" x2="170" y2="35" stroke="#E88D00" stroke-width="1.2" stroke-dasharray="4 3"/>
+        <!-- First zoom box: gyrus / sulcus cross-section -->
+        <rect x="168" y="20" width="115" height="95" rx="6" fill="white" stroke="#E88D00" stroke-width="1.2"/>
+        <text x="225" y="15" text-anchor="middle" fill="#E88D00" font-size="3.2" font-weight="700">Cortex: gyri &amp; sulci</text>
+        <image href="/images/gyrus_sulcus.svg" x="170" y="22" width="111" height="91" preserveAspectRatio="xMidYMid meet"/>
+        <!-- Callout line from gyrus/sulcus zoom to pyramidal neurons zoom -->
+        <line x1="283" y1="60" x2="298" y2="35" stroke="#E88D00" stroke-width="1.2" stroke-dasharray="4 3"/>
+        <!-- Second zoom box: pyramidal neurons in the cortical layer -->
+        <rect x="295" y="20" width="160" height="108" rx="6" fill="white" stroke="#E88D00" stroke-width="1.2"/>
+        <text x="375" y="15" text-anchor="middle" fill="#E88D00" font-size="3.2" font-weight="700">Cortical Layer</text>
+        <image href="/images/pyramidal_cell.svg" x="298" y="26" width="52" height="82" preserveAspectRatio="xMidYMid meet"/>
+        <image href="/images/pyramidal_cell.svg" x="352" y="32" width="48" height="76" preserveAspectRatio="xMidYMid meet" opacity=".65"/>
+        <image href="/images/pyramidal_cell.svg" x="402" y="38" width="44" height="70" preserveAspectRatio="xMidYMid meet" opacity=".4"/>
+        <text x="375" y="122" text-anchor="middle" fill="#57068c" font-size="3.2" font-weight="600">Pyramidal neurons</text>
+        <text x="230" y="187" text-anchor="middle" fill="#57068c" font-size="3.2" font-weight="bold">Sulci host pyramidal neurons oriented tangentially to the scalp.</text>
+        <text x="230" y="198" text-anchor="middle" fill="#666" font-size="2.8">Tangential currents produce magnetic fields that escape the head.</text>
       </svg>
 
       <!-- NEURONS -->
       <svg v-else-if="step === 'neurons'" viewBox="0 0 460 200" preserveAspectRatio="xMidYMid meet" width="500" height="217" style="width: 100% !important; height: 100% !important; max-width: 100% !important; max-height: 100% !important; display: block !important;">
+        <image href="/images/pyramidal_cell.svg" x="30" y="0" width="85" height="140" preserveAspectRatio="xMidYMid meet" opacity=".35"/>
+        <image href="/images/pyramidal_cell.svg" x="150" y="-10" width="120" height="155" preserveAspectRatio="xMidYMid meet"/>
+        <image href="/images/pyramidal_cell.svg" x="290" y="5" width="75" height="125" preserveAspectRatio="xMidYMid meet" opacity=".3"/>
         <g transform="translate(135,2)">
-          <line x1="65" y1="12" x2="65" y2="42" stroke="#57068c" stroke-width="2.5"/>
-          <line x1="65" y1="12" x2="46" y2="0" stroke="#57068c" stroke-width="1.8"/>
-          <line x1="65" y1="12" x2="84" y2="0" stroke="#57068c" stroke-width="1.8"/>
-          <line x1="65" y1="22" x2="46" y2="16" stroke="#57068c" stroke-width="1"/>
-          <line x1="65" y1="22" x2="84" y2="16" stroke="#57068c" stroke-width="1"/>
-          <line x1="50" y1="70" x2="34" y2="80" stroke="#57068c" stroke-width="1"/>
-          <line x1="80" y1="70" x2="96" y2="80" stroke="#57068c" stroke-width="1"/>
-          <polygon points="65,42 48,70 82,70" fill="#F5F0FA" stroke="#57068c" stroke-width="2.5"/>
-          <text x="65" y="61" text-anchor="middle" fill="#57068c" font-size="2" font-weight="600">soma</text>
-          <line x1="65" y1="70" x2="65" y2="115" stroke="#57068c" stroke-width="1.8"/>
-          <circle cx="57" cy="119" r="3" fill="#57068c"/>
-          <circle cx="73" cy="119" r="3" fill="#57068c"/>
-          <line x1="98" y1="68" x2="98" y2="18" stroke="#E88D00" stroke-width="3" marker-end="url(#aG)">
+          <line x1="98" y1="88" x2="98" y2="2" stroke="#E88D00" stroke-width="3" marker-end="url(#aG)">
             <animate attributeName="opacity" values=".4;1;.4" dur="1.5s" repeatCount="indefinite"/>
           </line>
           <text x="110" y="45" fill="#E88D00" font-size="3" font-weight="bold">I</text>
         </g>
-        <g transform="translate(55,18)" opacity=".35">
-          <line x1="22" y1="8" x2="22" y2="30" stroke="#57068c" stroke-width="1.5"/>
-          <polygon points="22,30 14,48 30,48" fill="#F5F0FA" stroke="#57068c" stroke-width="1.3"/>
-          <line x1="22" y1="48" x2="22" y2="78" stroke="#57068c" stroke-width="1"/>
-        </g>
-        <g transform="translate(295,14)" opacity=".3">
-          <line x1="18" y1="6" x2="18" y2="26" stroke="#57068c" stroke-width="1.3"/>
-          <polygon points="18,26 11,42 25,42" fill="#F5F0FA" stroke="#57068c" stroke-width="1.2"/>
-          <line x1="18" y1="42" x2="18" y2="68" stroke="#57068c" stroke-width=".9"/>
-        </g>
+        <!-- soma label, placed next to the actual cell body of the pyramidal neuron -->
+        <text x="148" y="118" text-anchor="end" fill="#57068c" font-size="3" font-weight="600">soma</text>
+        <line x1="150" y1="116" x2="190" y2="108" stroke="#57068c" stroke-width="0.6" opacity=".7"/>
         <ellipse cx="200" cy="60" rx="58" ry="18" fill="none" stroke="#8C4FBB" stroke-width="1.2" stroke-dasharray="5 3" opacity=".5">
           <animate attributeName="stroke-dashoffset" from="0" to="16" dur="2s" repeatCount="indefinite"/>
         </ellipse>
-        <text x="272" y="56" fill="#8C4FBB" font-size="3" font-weight="600">B field</text>
+        <!-- B field direction arrow along the top of the loop (right-hand rule: current up → B circulates so top of loop points left) -->
+        <polyline points="225,43.5 215,42.3 205,42 195,42.3 185,43.5" fill="none" stroke="#8C4FBB" stroke-width="1.8" opacity=".95"/>
+        <polygon points="185,43.5 192,40 192,47" fill="#8C4FBB" opacity=".95"/>
+        <text x="175" y="37" text-anchor="middle" fill="#8C4FBB" font-size="3" font-weight="600">B field</text>
         <text x="380" y="95" text-anchor="middle" fill="#57068c" font-size="2" font-weight="600">Right-hand rule:</text>
         <text x="380" y="108" text-anchor="middle" fill="#666" font-size="2">Current along dendrite</text>
         <text x="380" y="119" text-anchor="middle" fill="#666" font-size="2">= B wraps around</text>
         <defs>
           <marker id="aG" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
             <polygon points="0,0 8,3 0,6" fill="#E88D00"/>
+          </marker>
+          <marker id="bArrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+            <polygon points="0,0 6,3 0,6" fill="#8C4FBB"/>
           </marker>
         </defs>
         <text x="230" y="155" text-anchor="middle" fill="#57068c" font-size="3" font-weight="bold">~50,000 pyramidal neurons fire synchronously</text>
@@ -86,34 +67,79 @@
 
       <!-- SQUID SENSOR -->
       <svg v-else-if="step === 'sensor' && mode === 'squid'" viewBox="0 0 460 200" preserveAspectRatio="xMidYMid meet" width="500" height="217" style="width: 100% !important; height: 100% !important; max-width: 100% !important; max-height: 100% !important; display: block !important;">
+        <!-- Dewar outline -->
         <rect x="15" y="5" width="430" height="115" rx="8" fill="#EEF4FF" stroke="#6cb4ee" stroke-width="1.2" stroke-dasharray="5 3"/>
-        <text x="435" y="18" text-anchor="end" fill="#6cb4ee" font-size="2" font-weight="600">4 K liquid He dewar</text>
-        <line x1="20" y1="120" x2="20" y2="142" stroke="#999" stroke-width=".8" stroke-dasharray="2 2"/>
-        <text x="30" y="134" fill="#999" font-size="2">~20mm gap</text>
-        <path d="M5 148 Q230 136 455 148" fill="none" stroke="#cba68c" stroke-width="2.5"/>
-        <text x="230" y="162" text-anchor="middle" fill="#cba68c" font-size="2">scalp</text>
-        <ellipse cx="130" cy="35" rx="50" ry="14" fill="none" stroke="#57068c" stroke-width="2.5"/>
-        <text x="130" y="22" text-anchor="middle" fill="#57068c" font-size="2" font-weight="700">Pickup Coil</text>
-        <ellipse cx="130" cy="88" rx="50" ry="14" fill="none" stroke="#8C4FBB" stroke-width="1.8" stroke-dasharray="4 3"/>
-        <text x="130" y="108" text-anchor="middle" fill="#8C4FBB" font-size="2" font-weight="600">Compensation Coil</text>
-        <line x1="80" y1="35" x2="80" y2="88" stroke="#57068c" stroke-width="1.5"/>
-        <line x1="180" y1="35" x2="180" y2="88" stroke="#57068c" stroke-width="1.5"/>
-        <line x1="110" y1="138" x2="110" y2="50" stroke="#E88D00" stroke-width="1.2" stroke-dasharray="3 2" opacity=".7">
-          <animate attributeName="opacity" values=".3;1;.3" dur="1.8s" repeatCount="indefinite"/>
-        </line>
-        <line x1="150" y1="138" x2="150" y2="50" stroke="#E88D00" stroke-width="1.2" stroke-dasharray="3 2" opacity=".7">
-          <animate attributeName="opacity" values=".3;1;.3" dur="1.8s" repeatCount="indefinite" begin=".4s"/>
-        </line>
-        <path d="M180 60 L270 60" fill="none" stroke="#57068c" stroke-width="1.5"/>
-        <rect x="270" y="28" width="160" height="68" rx="8" fill="white" stroke="#57068c" stroke-width="1.8"/>
-        <text x="350" y="48" text-anchor="middle" fill="#57068c" font-size="3" font-weight="700">Josephson Junction</text>
-        <line x1="300" y1="65" x2="400" y2="65" stroke="#57068c" stroke-width="1.2"/>
-        <line x1="350" y1="55" x2="350" y2="75" stroke="#E88D00" stroke-width="2.5"/>
-        <circle cx="350" cy="65" r="6" fill="#E88D00" opacity=".25">
-          <animate attributeName="opacity" values=".1;.5;.1" dur="1.2s" repeatCount="indefinite"/>
+        <text x="441" y="13" text-anchor="end" fill="#6cb4ee" font-size="2" font-weight="600">4 K liquid He dewar</text>
+        <!-- Gap marker and scalp (positioned on the left, under the coils and current source) -->
+        <line x1="20" y1="120" x2="20" y2="146" stroke="#999" stroke-width=".8" stroke-dasharray="2 2"/>
+        <text x="24" y="135" fill="#999" font-size="2">~20 mm gap</text>
+        <path d="M 5 148 Q 115 141 230 148" fill="none" stroke="#cba68c" stroke-width="2.5"/>
+        <text x="198" y="160" fill="#cba68c" font-size="2">scalp</text>
+        <!-- Brain current source (dipole): point source directly under the coils, just below the scalp.
+             Current flows perpendicular to the page at this location. -->
+        <circle cx="115" cy="162" r="2.5" fill="#E88D00"/>
+        <circle cx="115" cy="162" r="0.9" fill="#ffffff"/>
+        <text x="115" y="178" text-anchor="middle" fill="#E88D00" font-size="2" font-weight="700">current source (brain)</text>
+        <!-- B field: concentric circular loops circling the source (right-hand rule).
+             Tight inner loops wrap the source; larger loops extend upward to thread through the coils. -->
+        <circle cx="115" cy="162" r="8" fill="none" stroke="#8C4FBB" stroke-width=".9" stroke-dasharray="3 2" opacity=".85"/>
+        <circle cx="115" cy="162" r="20" fill="none" stroke="#8C4FBB" stroke-width=".8" stroke-dasharray="3 2" opacity=".65"/>
+        <circle cx="115" cy="162" r="42" fill="none" stroke="#8C4FBB" stroke-width=".75" stroke-dasharray="3 2" opacity=".5"/>
+        <circle cx="115" cy="162" r="72" fill="none" stroke="#8C4FBB" stroke-width=".65" stroke-dasharray="3 2" opacity=".4"/>
+        <circle cx="115" cy="162" r="132" fill="none" stroke="#8C4FBB" stroke-width=".55" stroke-dasharray="3 2" opacity=".28"/>
+        <!-- Direction indicators (tangent arrows) showing CCW circulation on a mid loop -->
+        <polygon points="135,156 131,162 139,162" fill="#8C4FBB" opacity=".9"/>
+        <polygon points="95,168 91,162 99,162" fill="#8C4FBB" opacity=".9"/>
+        <text x="192" y="144" fill="#8C4FBB" font-size="2.8" font-weight="700">B field</text>
+        <!-- Compensation coil (top, left side). Single loop only. -->
+        <ellipse cx="115" cy="32" rx="40" ry="8" fill="none" stroke="#57068c" stroke-width="2"/>
+        <text x="70" y="30" text-anchor="end" fill="#57068c" font-size="2.6" font-weight="700">Compensation</text>
+        <text x="70" y="38" text-anchor="end" fill="#57068c" font-size="2.6" font-weight="700">coil</text>
+        <!-- Current direction on compensation coil (one sense) -->
+        <path d="M 100 28 L 130 28" stroke="#E88D00" stroke-width="2" marker-end="url(#sqI)"/>
+        <text x="135" y="30" fill="#E88D00" font-size="2.3" font-weight="700">I</text>
+        <!-- Pickup coil (bottom, left side, wound opposite). Single loop only. -->
+        <ellipse cx="115" cy="92" rx="40" ry="8" fill="none" stroke="#57068c" stroke-width="2"/>
+        <text x="70" y="90" text-anchor="end" fill="#57068c" font-size="2.6" font-weight="700">Pickup</text>
+        <text x="70" y="98" text-anchor="end" fill="#57068c" font-size="2.6" font-weight="700">coil</text>
+        <!-- Opposite current direction on pickup coil -->
+        <path d="M 130 88 L 100 88" stroke="#E88D00" stroke-width="2" marker-end="url(#sqI)"/>
+        <text x="93" y="90" fill="#E88D00" font-size="2.3" font-weight="700">I</text>
+        <!-- Series wire (left side) connecting the two coils in one superconducting loop -->
+        <line x1="75" y1="32" x2="75" y2="92" stroke="#57068c" stroke-width="1.3"/>
+        <!-- Leads from coils to SQUID ring on the right -->
+        <path d="M 155 32 L 313 32 L 313 52" fill="none" stroke="#57068c" stroke-width="1.3"/>
+        <path d="M 155 92 L 313 92 L 313 82" fill="none" stroke="#57068c" stroke-width="1.3"/>
+        <!-- SQUID ring with two Josephson junctions (right side of dewar).
+             Labels are placed below the ring to stay clear of the lead wires and the dewar top. -->
+        <circle cx="335" cy="67" r="22" fill="white" stroke="#57068c" stroke-width="2"/>
+        <g transform="translate(313, 67)">
+          <line x1="-4" y1="-4" x2="4" y2="4" stroke="#E88D00" stroke-width="2"/>
+          <line x1="-4" y1="4" x2="4" y2="-4" stroke="#E88D00" stroke-width="2"/>
+        </g>
+        <g transform="translate(357, 67)">
+          <line x1="-4" y1="-4" x2="4" y2="4" stroke="#E88D00" stroke-width="2"/>
+          <line x1="-4" y1="4" x2="4" y2="-4" stroke="#E88D00" stroke-width="2"/>
+        </g>
+        <circle cx="335" cy="67" r="4" fill="#E88D00" opacity=".3">
+          <animate attributeName="opacity" values=".1;.6;.1" dur="1.5s" repeatCount="indefinite"/>
         </circle>
-        <text x="350" y="90" text-anchor="middle" fill="#666" font-size="2">flux → voltage</text>
-        <text x="230" y="182" text-anchor="middle" fill="#57068c" font-size="3" font-weight="bold">Axial gradiometer — rejects uniform noise, detects field gradient</text>
+        <text x="335" y="105" text-anchor="middle" fill="#57068c" font-size="3" font-weight="700">SQUID ring</text>
+        <text x="335" y="115" text-anchor="middle" fill="#E88D00" font-size="2" font-weight="600">Josephson junctions</text>
+        <!-- Output to voltmeter on the far right, clearly separated from the SQUID ring -->
+        <line x1="357" y1="67" x2="401" y2="67" stroke="#666" stroke-width="1.2"/>
+        <text x="379" y="63" text-anchor="middle" fill="#666" font-size="2">flux → voltage</text>
+        <circle cx="409" cy="67" r="8" fill="none" stroke="#666" stroke-width="1.2"/>
+        <text x="409" y="70" text-anchor="middle" fill="#666" font-size="3" font-weight="700">V</text>
+        <!-- Defs -->
+        <defs>
+          <marker id="sqSrc" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+            <polygon points="0,0 6,3 0,6" fill="#E88D00"/>
+          </marker>
+          <marker id="sqI" markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto">
+            <polygon points="0,0 4,2 0,4" fill="#E88D00"/>
+          </marker>
+        </defs>
       </svg>
 
       <!-- OPM SENSOR -->
@@ -129,30 +155,16 @@
         <polygon points="144,58 156,63 144,68" fill="#ff3333" opacity=".6"/>
         <rect x="158" y="30" width="100" height="68" rx="6" fill="#fff5e6" stroke="#E88D00" stroke-width="2"/>
         <text x="208" y="25" text-anchor="middle" fill="#E88D00" font-size="3" font-weight="700">Rb-87 Vapor Cell</text>
-        <circle cx="182" cy="50" r="5" fill="#E88D00" opacity=".7"/>
-        <line x1="182" y1="44" x2="182" y2="39" stroke="#E88D00" stroke-width="1.5"/>
-        <circle cx="208" cy="50" r="5" fill="#E88D00" opacity=".7"/>
-        <line x1="208" y1="44" x2="208" y2="39" stroke="#E88D00" stroke-width="1.5"/>
-        <circle cx="234" cy="50" r="5" fill="#E88D00" opacity=".7"/>
-        <line x1="234" y1="44" x2="234" y2="39" stroke="#E88D00" stroke-width="1.5"/>
-        <circle cx="182" cy="80" r="5" fill="#E88D00" opacity=".45"/>
-        <line x1="182" y1="74" x2="179" y2="68" stroke="#E88D00" stroke-width="1.5">
-          <animate attributeName="x2" values="179;185;179" dur="1.5s" repeatCount="indefinite"/>
-        </line>
-        <circle cx="208" cy="80" r="5" fill="#E88D00" opacity=".45"/>
-        <line x1="208" y1="74" x2="212" y2="68" stroke="#E88D00" stroke-width="1.5">
-          <animate attributeName="x2" values="212;204;212" dur="1.5s" repeatCount="indefinite"/>
-        </line>
-        <circle cx="234" cy="80" r="5" fill="#E88D00" opacity=".45"/>
-        <line x1="234" y1="74" x2="231" y2="68" stroke="#E88D00" stroke-width="1.5">
-          <animate attributeName="x2" values="231;237;231" dur="1.5s" repeatCount="indefinite"/>
-        </line>
-        <text x="268" y="46" fill="#666" font-size="2">↑ aligned</text>
-        <text x="268" y="82" fill="#666" font-size="2">↕ precessing</text>
-        <line x1="208" y1="122" x2="208" y2="95" stroke="#57068c" stroke-width="1.5" stroke-dasharray="3 2" opacity=".7">
-          <animate attributeName="opacity" values=".3;.9;.3" dur="1.8s" repeatCount="indefinite"/>
-        </line>
-        <text x="225" y="118" fill="#57068c" font-size="2">B field ↑</text>
+        <!-- Rb atoms. Spin arrow tilt scales with the bField slider. At B=0 all atoms point up. -->
+        <g v-for="atom in rbAtoms" :key="atom.id">
+          <circle :cx="atom.x" :cy="atom.y" r="5" fill="#E88D00" :opacity="atom.opacity"/>
+          <line :x1="atom.x" :y1="atom.y" :x2="atom.tipX" :y2="atom.tipY" stroke="#E88D00" stroke-width="1.5"/>
+        </g>
+        <text x="268" y="52" fill="#666" font-size="2" font-weight="600">{{ bField === 0 ? '↑ all aligned' : '↕ spins tilting' }}</text>
+        <text x="268" y="62" fill="#666" font-size="1.8" opacity="0.75">B = {{ bField }}</text>
+        <!-- B field indicator arrow. Length and opacity scale with bField so B=0 shows no field. -->
+        <line x1="208" y1="122" :x2="208" :y2="(122 - (bField / 100) * 27).toFixed(1)" stroke="#57068c" stroke-width="1.5" stroke-dasharray="3 2" :opacity="(0.15 + (bField / 100) * 0.75).toFixed(2)"/>
+        <text x="225" y="118" fill="#57068c" font-size="2" :opacity="(0.35 + (bField / 100) * 0.65).toFixed(2)">B field ↑</text>
         <line x1="258" y1="63" x2="320" y2="63" stroke="#ff3333" stroke-width="2.5" opacity=".35" stroke-dasharray="4 3">
           <animate attributeName="opacity" values=".15;.5;.15" dur="1.5s" repeatCount="indefinite"/>
         </line>
@@ -162,56 +174,168 @@
         <text x="230" y="170" text-anchor="middle" fill="#E88D00" font-size="3" font-weight="bold">Laser aligns Rb spins → brain field tilts spins → light changes</text>
       </svg>
 
-      <!-- SIGNAL (mode-dependent) -->
+      <!-- SIGNAL (mode dependent). Averaged ERP style -->
       <svg v-else-if="step === 'signal'" viewBox="0 0 460 200" preserveAspectRatio="xMidYMid meet" width="500" height="217" style="width: 100% !important; height: 100% !important; max-width: 100% !important; max-height: 100% !important; display: block !important;">
-        <rect x="10" y="3" width="105" height="28" rx="5" :fill="mode==='squid'?'#F5F0FA':'#FFF8EE'" :stroke="mode==='squid'?'#57068c':'#E88D00'" stroke-width="1.2"/>
-        <text x="62" y="21" text-anchor="middle" :fill="mode==='squid'?'#57068c':'#E88D00'" font-size="2" font-weight="700">{{ mode==='squid'?'SQUID Electronics':'Photodetector' }}</text>
-        <line x1="115" y1="17" x2="140" y2="17" stroke="#999" stroke-width="1.5" marker-end="url(#aS)"/>
-        <rect x="140" y="3" width="60" height="28" rx="5" fill="white" stroke="#999" stroke-width="1.2"/>
-        <text x="170" y="21" text-anchor="middle" fill="#666" font-size="2" font-weight="700">ADC</text>
-        <line x1="200" y1="17" x2="225" y2="17" stroke="#999" stroke-width="1.5" marker-end="url(#aS)"/>
-        <rect x="225" y="3" width="155" height="28" rx="5" fill="white" :stroke="mode==='squid'?'#57068c':'#E88D00'" stroke-width="1.2"/>
-        <text x="302" y="21" text-anchor="middle" :fill="mode==='squid'?'#57068c':'#E88D00'" font-size="2" font-weight="700">Digital MEG ({{ mode==='squid'?'2':'5' }} kHz)</text>
+        <!-- Electronics chain -->
+        <rect x="10" y="3" width="105" height="26" rx="5" :fill="mode==='squid'?'#F5F0FA':'#FFF8EE'" :stroke="mode==='squid'?'#57068c':'#E88D00'" stroke-width="1.2"/>
+        <text x="62" y="20" text-anchor="middle" :fill="mode==='squid'?'#57068c':'#E88D00'" font-size="2" font-weight="700">{{ mode==='squid'?'SQUID Electronics':'Photodetector' }}</text>
+        <line x1="115" y1="16" x2="140" y2="16" stroke="#999" stroke-width="1.5" marker-end="url(#aS)"/>
+        <rect x="140" y="3" width="60" height="26" rx="5" fill="white" stroke="#999" stroke-width="1.2"/>
+        <text x="170" y="20" text-anchor="middle" fill="#666" font-size="2" font-weight="700">ADC</text>
+        <line x1="200" y1="16" x2="225" y2="16" stroke="#999" stroke-width="1.5" marker-end="url(#aS)"/>
+        <rect x="225" y="3" width="155" height="26" rx="5" fill="white" :stroke="mode==='squid'?'#57068c':'#E88D00'" stroke-width="1.2"/>
+        <text x="302" y="20" text-anchor="middle" :fill="mode==='squid'?'#57068c':'#E88D00'" font-size="2" font-weight="700">Digital MEG ({{ mode==='squid'?'2':'5' }} kHz)</text>
         <defs>
           <marker id="aS" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
             <polygon points="0,0 7,2.5 0,5" fill="#999"/>
           </marker>
         </defs>
-        <rect x="20" y="40" width="420" height="105" rx="5" fill="white" stroke="#ddd" stroke-width="1"/>
-        <line x1="20" y1="92" x2="440" y2="92" stroke="#f0f0f0" stroke-width=".7"/>
-        <line x1="125" y1="40" x2="125" y2="145" stroke="#f0f0f0" stroke-width=".7"/>
-        <line x1="230" y1="40" x2="230" y2="145" stroke="#f0f0f0" stroke-width=".7"/>
-        <line x1="335" y1="40" x2="335" y2="145" stroke="#f0f0f0" stroke-width=".7"/>
-        <polyline :points="waveformPoints" fill="none" :stroke="mode==='squid'?'#57068c':'#E88D00'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="155" y="55" fill="#666" font-size="2">N100</text>
-        <text x="268" y="135" fill="#666" font-size="2">P200</text>
-        <text x="230" y="156" text-anchor="middle" fill="#999" font-size="2">Time (ms)</text>
-        <text x="14" y="95" fill="#999" font-size="2" transform="rotate(-90,14,95)">fT</text>
-        <text x="230" y="175" text-anchor="middle" :fill="mode==='squid'?'#57068c':'#E88D00'" font-size="3" font-weight="bold">{{ mode==='squid'?'208 ch · noise 4 fT/√Hz · sensor 20mm from scalp':'96 ch · noise 12 fT/√Hz · on-scalp (3-4× signal)' }}</text>
-        <text x="230" y="190" text-anchor="middle" fill="#666" font-size="2">{{ mode==='squid'?'Ultra-low noise, fixed sensor position':'Stronger signal, wearable, room temperature' }}</text>
+
+        <!-- Plot area: t mapped from 100 ms pre to 500 ms post on x = 40 to 440, baseline at y = 95 -->
+        <rect x="40" y="48" width="400" height="92" rx="3" fill="white" stroke="#ccc" stroke-width="0.8"/>
+
+        <!-- Zero baseline (0 fT) -->
+        <line x1="40" y1="95" x2="440" y2="95" stroke="#e8e8e8" stroke-width="0.6"/>
+
+        <!-- Stimulus onset at t = 0 (x = 107) -->
+        <line x1="107" y1="48" x2="107" y2="140" stroke="#ff3333" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.9"/>
+        <polygon points="104,48 110,48 107,53" fill="#ff3333"/>
+        <text x="107" y="45" text-anchor="middle" fill="#ff3333" font-size="2.4" font-weight="700">stimulus onset</text>
+
+        <!-- X axis ticks. Majors at 0, 100, 200. Minors at 50, 150, 250, 300, 400 -->
+        <line x1="40" y1="140" x2="40" y2="142" stroke="#bbb" stroke-width="0.5"/>
+        <line x1="73" y1="140" x2="73" y2="142" stroke="#ddd" stroke-width="0.5"/>
+        <line x1="107" y1="140" x2="107" y2="144" stroke="#333" stroke-width="0.9"/>
+        <text x="107" y="150" text-anchor="middle" fill="#333" font-size="2.4" font-weight="700">0</text>
+        <line x1="140" y1="140" x2="140" y2="142" stroke="#ddd" stroke-width="0.5"/>
+        <line x1="173" y1="140" x2="173" y2="144" stroke="#333" stroke-width="0.9"/>
+        <text x="173" y="150" text-anchor="middle" fill="#333" font-size="2.4" font-weight="700">100</text>
+        <line x1="207" y1="140" x2="207" y2="142" stroke="#ddd" stroke-width="0.5"/>
+        <line x1="240" y1="140" x2="240" y2="144" stroke="#333" stroke-width="0.9"/>
+        <text x="240" y="150" text-anchor="middle" fill="#333" font-size="2.4" font-weight="700">200</text>
+        <line x1="273" y1="140" x2="273" y2="142" stroke="#ddd" stroke-width="0.5"/>
+        <line x1="307" y1="140" x2="307" y2="142" stroke="#bbb" stroke-width="0.5"/>
+        <line x1="340" y1="140" x2="340" y2="142" stroke="#ddd" stroke-width="0.5"/>
+        <line x1="373" y1="140" x2="373" y2="142" stroke="#bbb" stroke-width="0.5"/>
+        <line x1="406" y1="140" x2="406" y2="142" stroke="#ddd" stroke-width="0.5"/>
+
+        <!-- Axis titles -->
+        <text x="240" y="158" text-anchor="middle" fill="#666" font-size="2.6" font-weight="600">Time (ms)</text>
+        <text x="38" y="96" text-anchor="end" fill="#999" font-size="2.2">0</text>
+        <text x="14" y="95" text-anchor="middle" fill="#666" font-size="2.6" font-weight="600" transform="rotate(-90,14,95)">Amplitude (fT)</text>
+
+        <!-- Averaged evoked response -->
+        <polyline :points="waveformPoints" fill="none" :stroke="mode==='squid'?'#57068c':'#E88D00'" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <!-- M100 peak marker and label (deflection near 100 ms). MEG components are labelled M since field polarity depends on source orientation, not on inherent polarity. -->
+        <circle cx="173" cy="117" r="1.6" fill="#57068c"/>
+        <text x="173" y="128" text-anchor="middle" fill="#57068c" font-size="2.8" font-weight="700">M100</text>
+
+        <!-- M200 peak marker and label (deflection near 200 ms) -->
+        <circle cx="240" cy="80" r="1.6" fill="#57068c"/>
+        <text x="240" y="73" text-anchor="middle" fill="#57068c" font-size="2.8" font-weight="700">M200</text>
       </svg>
+
+      <!-- Noise level slider (only on the signal step). Controls the magnitude of noise added on top of the averaged ERP. -->
+      <div v-if="step === 'signal'" class="noise-control"
+           style="position: absolute; top: 6px; right: 8px; background: rgba(255,255,255,0.95); border: 1px solid #ddd; border-radius: 4px; padding: 3px 8px; display: flex; align-items: center; gap: 6px; font-size: 11px; box-shadow: 0 1px 2px rgba(0,0,0,0.08); z-index: 5;">
+        <span style="color: #57068c; font-weight: 700;">Noise</span>
+        <input type="range" v-model.number="noiseLevel" min="0" max="100" step="1"
+               style="width: 90px; accent-color: #57068c; cursor: pointer;" aria-label="Noise level" />
+        <span style="color: #666; font-variant-numeric: tabular-nums; min-width: 24px; text-align: right;">{{ noiseLevel }}</span>
+      </div>
+      <!-- B field slider (only on the OPM sensor step). Controls the magnetic field strength acting on the Rb atoms. -->
+      <div v-if="step === 'sensor' && mode === 'opm'" class="bfield-control"
+           style="position: absolute; top: 6px; right: 8px; background: rgba(255,255,255,0.95); border: 1px solid #ddd; border-radius: 4px; padding: 3px 8px; display: flex; align-items: center; gap: 6px; font-size: 11px; box-shadow: 0 1px 2px rgba(0,0,0,0.08); z-index: 5;">
+        <span style="color: #57068c; font-weight: 700;">B field</span>
+        <input type="range" v-model.number="bField" min="0" max="100" step="1"
+               style="width: 110px; accent-color: #57068c; cursor: pointer;" aria-label="Magnetic field strength" />
+        <span style="color: #666; font-variant-numeric: tabular-nums; min-width: 24px; text-align: right;">{{ bField }}</span>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
 
 const props = defineProps({
   step: { type: String, required: true, validator: v => ['brain','neurons','sensor','signal'].includes(v) },
   mode: { type: String, default: 'squid', validator: v => ['squid','opm'].includes(v) }
 })
 
+// User-controlled noise level (0 = clean averaged trace, 100 = heavy noise)
+const noiseLevel = ref(0)
+
+// User-controlled magnetic field strength for the OPM Rb atoms animation.
+// 0 = no field, every atom's spin points straight up (fully aligned by the laser).
+// 100 = strong field, spins are tilted away from the pumped axis.
+const bField = ref(0)
+
+// Deterministic per-atom tilt seeds. Each atom gets a stable pseudo-random tilt direction
+// so that sliding the B field produces a smooth, reproducible layout change.
+const atomSeeds = [
+  { id: 0,  x: 172, y: 50, seed:  0.35, opacity: 0.70 },
+  { id: 1,  x: 192, y: 50, seed: -0.75, opacity: 0.70 },
+  { id: 2,  x: 212, y: 50, seed:  0.90, opacity: 0.70 },
+  { id: 3,  x: 232, y: 50, seed: -0.25, opacity: 0.70 },
+  { id: 4,  x: 172, y: 70, seed: -0.60, opacity: 0.55 },
+  { id: 5,  x: 192, y: 70, seed:  0.15, opacity: 0.55 },
+  { id: 6,  x: 212, y: 70, seed: -0.95, opacity: 0.55 },
+  { id: 7,  x: 232, y: 70, seed:  0.50, opacity: 0.55 },
+  { id: 8,  x: 172, y: 88, seed:  0.80, opacity: 0.45 },
+  { id: 9,  x: 192, y: 88, seed: -0.40, opacity: 0.45 },
+  { id: 10, x: 212, y: 88, seed:  0.25, opacity: 0.45 },
+  { id: 11, x: 232, y: 88, seed: -0.85, opacity: 0.45 },
+]
+
+// Each atom's spin is drawn as a short line from the atom centre to a tip.
+// Tilt angle from the vertical scales with bField, so at B=0 every arrow points straight up
+// and at B=100 the set shows a spread of directions.
+const rbAtoms = computed(() => {
+  const maxTiltDeg = 85
+  const factor = bField.value / 100
+  const L = 7
+  return atomSeeds.map(a => {
+    const angleDeg = a.seed * maxTiltDeg * factor
+    const rad = angleDeg * Math.PI / 180
+    return {
+      id: a.id,
+      x: a.x,
+      y: a.y,
+      opacity: a.opacity,
+      tipX: (a.x + Math.sin(rad) * L).toFixed(2),
+      tipY: (a.y - Math.cos(rad) * L).toFixed(2),
+    }
+  })
+})
+
 const waveformPoints = computed(() => {
-  const amp = props.mode === 'opm' ? 38 : 24
-  const noise = props.mode === 'opm' ? 3 : 1.2
+  // Signal amplitude per sensor modality (OPM is closer to the scalp, so larger signal)
+  const amp = props.mode === 'opm' ? 30 : 22
+  // Noise ceiling at slider max. OPM has a higher intrinsic noise floor than SQUID.
+  const noiseCeiling = props.mode === 'opm' ? 7 : 5
+  const noiseAmp = (noiseLevel.value / 100) * noiseCeiling
+
   const pts = []
-  for (let x = 25; x <= 435; x += 2) {
-    const t = (x - 25) / 410
-    const n100 = -Math.exp(-((t - .25) ** 2) / .003) * amp
-    const p200 = Math.exp(-((t - .45) ** 2) / .005) * amp * .6
-    const n = Math.sin(t * 120) * noise + Math.sin(t * 67) * noise * .5
-    pts.push(`${x},${(92 - n100 - p200 - n).toFixed(1)}`)
+  // x = 40 maps to t = 100 ms pre-stim, x = 440 maps to t = 500 ms post-stim
+  for (let x = 40; x <= 440; x += 2) {
+    const t_ms = ((x - 40) / 400) * 600 - 100
+    // M100: deflection centered at 100 ms
+    const m100 = -Math.exp(-((t_ms - 100) ** 2) / 700) * amp
+    // M200: smaller opposite deflection centered at 200 ms
+    const m200 = Math.exp(-((t_ms - 200) ** 2) / 1300) * amp * 0.7
+    const signal = m100 + m200
+    // Multi-frequency pseudo-noise. Zero when noiseAmp is zero, so the ERP stays clean at the slider minimum.
+    const n = noiseAmp * (
+      Math.sin(t_ms * 0.37 + 1.2) * 0.35 +
+      Math.sin(t_ms * 1.13 + 3.1) * 0.30 +
+      Math.sin(t_ms * 3.20 + 0.7) * 0.20 +
+      Math.sin(t_ms * 7.50 + 2.4) * 0.15
+    )
+    // Positive signal points up (smaller y in SVG). Baseline at y = 95.
+    const y = 95 - signal - n
+    pts.push(`${x},${y.toFixed(1)}`)
   }
   return pts.join(' ')
 })
