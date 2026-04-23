@@ -9,7 +9,7 @@
           <span class="sub">checkerboard stimulus</span>
         </div>
         <div class="frame">
-          <img :src="`/source-estimates/visual-${pad(visualIdx)}.webp`"
+          <img :src="`${base}source-estimates/visual-${pad(visualIdx)}.webp`"
                alt="Visual source estimate" />
         </div>
         <div class="caption">
@@ -42,7 +42,7 @@
           <span class="sub">tone stimulus</span>
         </div>
         <div class="frame">
-          <img :src="`/source-estimates/auditory-${pad(auditoryIdx)}.webp`"
+          <img :src="`${base}source-estimates/auditory-${pad(auditoryIdx)}.webp`"
                alt="Auditory source estimate" />
         </div>
         <div class="caption">
@@ -73,6 +73,12 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+
+// Base URL injected by Vite at build time. Resolves to "/" locally and to
+// "/neurowaves-lab-documentation/" on the GitHub Pages build (see the
+// --base flag in deploy-ctp-slides.yml). Using it here keeps the runtime
+// template-literal src paths correct on both environments.
+const base = import.meta.env.BASE_URL
 
 // Time points (in seconds) for each carousel frame, extracted from the MNE
 // BIDS pipeline report for ds000248, sub-01. Both series share the same 51
