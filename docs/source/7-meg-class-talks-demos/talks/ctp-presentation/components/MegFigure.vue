@@ -128,7 +128,7 @@
         <text x="335" y="115" text-anchor="middle" fill="#E88D00" font-size="2" font-weight="600">Josephson junctions</text>
         <!-- Output to voltmeter on the far right, clearly separated from the SQUID ring -->
         <line x1="357" y1="67" x2="411" y2="67" stroke="#666" stroke-width="1.2"/>
-        <text x="402" y="60" text-anchor="middle" fill="#666" font-size="2">flux → voltage</text>
+        <text x="402" y="54" text-anchor="middle" fill="#666" font-size="2">flux → voltage</text>
         <circle cx="419" cy="67" r="8" fill="none" stroke="#666" stroke-width="1.2"/>
         <text x="419" y="70" text-anchor="middle" fill="#666" font-size="3" font-weight="700">V</text>
         <!-- Defs -->
