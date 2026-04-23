@@ -1193,7 +1193,7 @@ This is also an offer to the rest of the CTP. The same pattern, a ReadTheDocs si
 ---
 
 # How we work?
-## Automation with GitHub Actions
+## Automated Actions
 
 <div class="text-[11px] text-gray-500 mb-2">Workflows under <span class="font-mono purple">.github/workflows</span> in the <span class="purple">neurowaves lab documentation</span> repository run on every push, every pull request, and on cron schedules. The human writes content and code; automation handles the rest.</div>
 
@@ -1213,7 +1213,7 @@ This is also an offer to the rest of the CTP. The same pattern, a ReadTheDocs si
 
 <div class="light-purple-bg" style="padding: 7px 9px;">
   <strong class="purple">Documentation PDF production</strong><br/>
-  <span class="leading-snug">Dedicated workflows build versioned PDFs from the RST sources: full lab documentation, MEG lab manual, CTP shutdown SOP, and MEG contingency staffing plan.</span><br/>
+  <span class="leading-snug">Dedicated workflows build versioned PDFs from the RST sources: full lab documentation, MEG lab manual, CTP SOP and so on.</span><br/>
   <span class="font-mono text-[9px] text-gray-500">report-generation-*.yml &nbsp;·&nbsp; 4 workflows</span>
 </div>
 
@@ -1238,7 +1238,7 @@ This is also an offer to the rest of the CTP. The same pattern, a ReadTheDocs si
 </div>
 
 <div class="mt-3 light-purple-bg border-l-4 border-amber-500 text-[11px]" style="padding: 6px 10px;">
-  <strong class="gold">Why it matters</strong> &nbsp;·&nbsp; automation enforces BIDS compliance, keeps bookings and dashboards always current, produces signed off PDF SOPs on demand, and catches pipeline regressions early, so researcher effort stays focused on science.
+  <strong class="gold">Why it matters</strong> &nbsp;·&nbsp; automation enforces BIDS compliance, keeps bookings and dashboards always current and catches pipeline regressions early, so researcher effort stays focused on science.
 </div>
 
 <!--
