@@ -68,40 +68,40 @@
       <!-- SQUID SENSOR -->
       <svg v-else-if="step === 'sensor' && mode === 'squid'" viewBox="0 0 460 200" preserveAspectRatio="xMidYMid meet" width="500" height="217" style="width: 100% !important; height: 100% !important; max-width: 100% !important; max-height: 100% !important; display: block !important;">
         <!-- Dewar outline -->
-        <rect x="15" y="5" width="430" height="115" rx="8" fill="#EEF4FF" stroke="#6cb4ee" stroke-width="1.2" stroke-dasharray="5 3"/>
-        <text x="441" y="13" text-anchor="end" fill="#6cb4ee" font-size="2" font-weight="600">4 K liquid He dewar</text>
+        <rect x="6" y="2" width="450" height="124" rx="8" fill="#EEF4FF" stroke="#6cb4ee" stroke-width="1.2" stroke-dasharray="5 3"/>
+        <text x="451" y="10" text-anchor="end" fill="#6cb4ee" font-size="2" font-weight="600">4 K liquid He dewar</text>
         <!-- Gap marker and scalp (positioned on the left, under the coils and current source) -->
         <line x1="20" y1="120" x2="20" y2="146" stroke="#999" stroke-width=".8" stroke-dasharray="2 2"/>
         <text x="24" y="135" fill="#999" font-size="2">~20 mm gap</text>
         <path d="M 5 148 Q 115 141 230 148" fill="none" stroke="#cba68c" stroke-width="2.5"/>
-        <text x="198" y="160" fill="#cba68c" font-size="2">scalp</text>
-        <!-- Brain current source (dipole): point source directly under the coils, just below the scalp.
+        <text x="40" y="160" fill="#cba68c" font-size="2">scalp</text>
+        <!-- Brain current source (dipole): point source shifted to the right of the coils, just below the scalp.
              Current flows perpendicular to the page at this location. -->
-        <circle cx="115" cy="162" r="2.5" fill="#E88D00"/>
-        <circle cx="115" cy="162" r="0.9" fill="#ffffff"/>
-        <text x="115" y="178" text-anchor="middle" fill="#E88D00" font-size="2" font-weight="700">current source (brain)</text>
+        <circle cx="185" cy="162" r="2.5" fill="#E88D00"/>
+        <circle cx="185" cy="162" r="0.9" fill="#ffffff"/>
+        <text x="185" y="178" text-anchor="middle" fill="#E88D00" font-size="2" font-weight="700">current source (brain)</text>
         <!-- B field: concentric circular loops circling the source (right-hand rule).
              Tight inner loops wrap the source; larger loops extend upward to thread through the coils. -->
-        <circle cx="115" cy="162" r="8" fill="none" stroke="#8C4FBB" stroke-width=".9" stroke-dasharray="3 2" opacity=".85"/>
-        <circle cx="115" cy="162" r="20" fill="none" stroke="#8C4FBB" stroke-width=".8" stroke-dasharray="3 2" opacity=".65"/>
-        <circle cx="115" cy="162" r="42" fill="none" stroke="#8C4FBB" stroke-width=".75" stroke-dasharray="3 2" opacity=".5"/>
-        <circle cx="115" cy="162" r="72" fill="none" stroke="#8C4FBB" stroke-width=".65" stroke-dasharray="3 2" opacity=".4"/>
-        <circle cx="115" cy="162" r="132" fill="none" stroke="#8C4FBB" stroke-width=".55" stroke-dasharray="3 2" opacity=".28"/>
+        <circle cx="185" cy="162" r="8" fill="none" stroke="#8C4FBB" stroke-width=".9" stroke-dasharray="3 2" opacity=".85"/>
+        <circle cx="185" cy="162" r="20" fill="none" stroke="#8C4FBB" stroke-width=".8" stroke-dasharray="3 2" opacity=".65"/>
+        <circle cx="185" cy="162" r="42" fill="none" stroke="#8C4FBB" stroke-width=".75" stroke-dasharray="3 2" opacity=".5"/>
+        <circle cx="185" cy="162" r="72" fill="none" stroke="#8C4FBB" stroke-width=".65" stroke-dasharray="3 2" opacity=".4"/>
+        <circle cx="185" cy="162" r="132" fill="none" stroke="#8C4FBB" stroke-width=".55" stroke-dasharray="3 2" opacity=".28"/>
         <!-- Direction indicators (tangent arrows) showing CCW circulation on a mid loop -->
-        <polygon points="135,156 131,162 139,162" fill="#8C4FBB" opacity=".9"/>
-        <polygon points="95,168 91,162 99,162" fill="#8C4FBB" opacity=".9"/>
-        <text x="192" y="144" fill="#8C4FBB" font-size="2.8" font-weight="700">B field</text>
+        <polygon points="205,156 201,162 209,162" fill="#8C4FBB" opacity=".9"/>
+        <polygon points="165,168 161,162 169,162" fill="#8C4FBB" opacity=".9"/>
+        <text x="262" y="144" fill="#8C4FBB" font-size="2.8" font-weight="700">B field</text>
         <!-- Compensation coil (top, left side). Single loop only. -->
         <ellipse cx="115" cy="32" rx="40" ry="8" fill="none" stroke="#57068c" stroke-width="2"/>
-        <text x="70" y="30" text-anchor="end" fill="#57068c" font-size="2.6" font-weight="700">Compensation</text>
-        <text x="70" y="38" text-anchor="end" fill="#57068c" font-size="2.6" font-weight="700">coil</text>
+        <text x="70" y="30" text-anchor="end" fill="#57068c" font-size="2.2" font-weight="700">Compensation</text>
+        <text x="70" y="38" text-anchor="end" fill="#57068c" font-size="2.2" font-weight="700">coil</text>
         <!-- Current direction on compensation coil (one sense) -->
         <path d="M 100 28 L 130 28" stroke="#E88D00" stroke-width="2" marker-end="url(#sqI)"/>
         <text x="135" y="30" fill="#E88D00" font-size="2.3" font-weight="700">I</text>
         <!-- Pickup coil (bottom, left side, wound opposite). Single loop only. -->
         <ellipse cx="115" cy="92" rx="40" ry="8" fill="none" stroke="#57068c" stroke-width="2"/>
-        <text x="70" y="90" text-anchor="end" fill="#57068c" font-size="2.6" font-weight="700">Pickup</text>
-        <text x="70" y="98" text-anchor="end" fill="#57068c" font-size="2.6" font-weight="700">coil</text>
+        <text x="70" y="90" text-anchor="end" fill="#57068c" font-size="2.2" font-weight="700">Pickup</text>
+        <text x="70" y="98" text-anchor="end" fill="#57068c" font-size="2.2" font-weight="700">coil</text>
         <!-- Opposite current direction on pickup coil -->
         <path d="M 130 88 L 100 88" stroke="#E88D00" stroke-width="2" marker-end="url(#sqI)"/>
         <text x="93" y="90" fill="#E88D00" font-size="2.3" font-weight="700">I</text>
@@ -127,10 +127,10 @@
         <text x="335" y="105" text-anchor="middle" fill="#57068c" font-size="3" font-weight="700">SQUID ring</text>
         <text x="335" y="115" text-anchor="middle" fill="#E88D00" font-size="2" font-weight="600">Josephson junctions</text>
         <!-- Output to voltmeter on the far right, clearly separated from the SQUID ring -->
-        <line x1="357" y1="67" x2="401" y2="67" stroke="#666" stroke-width="1.2"/>
-        <text x="379" y="63" text-anchor="middle" fill="#666" font-size="2">flux → voltage</text>
-        <circle cx="409" cy="67" r="8" fill="none" stroke="#666" stroke-width="1.2"/>
-        <text x="409" y="70" text-anchor="middle" fill="#666" font-size="3" font-weight="700">V</text>
+        <line x1="357" y1="67" x2="411" y2="67" stroke="#666" stroke-width="1.2"/>
+        <text x="402" y="54" text-anchor="middle" fill="#666" font-size="2">flux → voltage</text>
+        <circle cx="419" cy="67" r="8" fill="none" stroke="#666" stroke-width="1.2"/>
+        <text x="419" y="70" text-anchor="middle" fill="#666" font-size="3" font-weight="700">V</text>
         <!-- Defs -->
         <defs>
           <marker id="sqSrc" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
@@ -172,6 +172,18 @@
         <text x="360" y="62" text-anchor="middle" fill="#57068c" font-size="2" font-weight="600">Photo-</text>
         <text x="360" y="74" text-anchor="middle" fill="#57068c" font-size="2" font-weight="600">detector</text>
         <text x="230" y="170" text-anchor="middle" fill="#E88D00" font-size="3" font-weight="bold">Laser aligns Rb spins → brain field tilts spins → light changes</text>
+        <!-- B field slider anchored in the bottom-right of the orange sensor box.
+             Orange box spans x=15..445 and y=8..126, so the slider sits safely inside. -->
+        <foreignObject x="300" y="104" width="140" height="18">
+          <div xmlns="http://www.w3.org/1999/xhtml"
+               style="width:100%;height:100%;box-sizing:border-box;display:flex;align-items:center;gap:4px;font-size:7px;line-height:1;background:rgba(255,255,255,0.95);border:0.4px solid #ddd;border-radius:3px;padding:1px 4px;box-shadow:0 0.5px 1px rgba(0,0,0,0.08);font-family:Inter,system-ui,sans-serif;">
+            <span style="color:#57068c;font-weight:700;white-space:nowrap;">B field</span>
+            <input type="range" v-model.number="bField" min="0" max="100" step="1"
+                   style="flex:1;min-width:0;accent-color:#57068c;cursor:pointer;height:6px;"
+                   aria-label="Magnetic field strength" />
+            <span style="color:#666;font-variant-numeric:tabular-nums;min-width:12px;text-align:right;">{{ bField }}</span>
+          </div>
+        </foreignObject>
       </svg>
 
       <!-- SIGNAL (mode dependent). Averaged ERP style -->
@@ -206,13 +218,13 @@
         <line x1="40" y1="140" x2="40" y2="142" stroke="#bbb" stroke-width="0.5"/>
         <line x1="73" y1="140" x2="73" y2="142" stroke="#ddd" stroke-width="0.5"/>
         <line x1="107" y1="140" x2="107" y2="144" stroke="#333" stroke-width="0.9"/>
-        <text x="107" y="150" text-anchor="middle" fill="#333" font-size="2.4" font-weight="700">0</text>
+        <text x="107" y="155" text-anchor="middle" fill="#333" font-size="2.4" font-weight="700">0</text>
         <line x1="140" y1="140" x2="140" y2="142" stroke="#ddd" stroke-width="0.5"/>
         <line x1="173" y1="140" x2="173" y2="144" stroke="#333" stroke-width="0.9"/>
-        <text x="173" y="150" text-anchor="middle" fill="#333" font-size="2.4" font-weight="700">100</text>
+        <text x="173" y="155" text-anchor="middle" fill="#333" font-size="2.4" font-weight="700">100</text>
         <line x1="207" y1="140" x2="207" y2="142" stroke="#ddd" stroke-width="0.5"/>
         <line x1="240" y1="140" x2="240" y2="144" stroke="#333" stroke-width="0.9"/>
-        <text x="240" y="150" text-anchor="middle" fill="#333" font-size="2.4" font-weight="700">200</text>
+        <text x="240" y="155" text-anchor="middle" fill="#333" font-size="2.4" font-weight="700">200</text>
         <line x1="273" y1="140" x2="273" y2="142" stroke="#ddd" stroke-width="0.5"/>
         <line x1="307" y1="140" x2="307" y2="142" stroke="#bbb" stroke-width="0.5"/>
         <line x1="340" y1="140" x2="340" y2="142" stroke="#ddd" stroke-width="0.5"/>
@@ -220,37 +232,29 @@
         <line x1="406" y1="140" x2="406" y2="142" stroke="#ddd" stroke-width="0.5"/>
 
         <!-- Axis titles -->
-        <text x="240" y="158" text-anchor="middle" fill="#666" font-size="2.6" font-weight="600">Time (ms)</text>
+        <text x="240" y="165" text-anchor="middle" fill="#666" font-size="2.6" font-weight="600">Time (ms)</text>
         <text x="38" y="96" text-anchor="end" fill="#999" font-size="2.2">0</text>
         <text x="14" y="95" text-anchor="middle" fill="#666" font-size="2.6" font-weight="600" transform="rotate(-90,14,95)">Amplitude (fT)</text>
 
         <!-- Averaged evoked response -->
         <polyline :points="waveformPoints" fill="none" :stroke="mode==='squid'?'#57068c':'#E88D00'" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
 
-        <!-- M100 peak marker and label (deflection near 100 ms). MEG components are labelled M since field polarity depends on source orientation, not on inherent polarity. -->
-        <circle cx="173" cy="117" r="1.6" fill="#57068c"/>
-        <text x="173" y="128" text-anchor="middle" fill="#57068c" font-size="2.8" font-weight="700">M100</text>
+        <!-- M100 peak marker and label (deflection near 100 ms). MEG components are labelled M since field polarity depends on source orientation, not on inherent polarity. The cy coordinate is derived from the mode's amplitude so the dot lands on the averaged trace. -->
+        <circle cx="173" :cy="m100Y" r="1.6" fill="#57068c"/>
+        <text x="173" :y="m100Y + 12" text-anchor="middle" fill="#57068c" font-size="2.8" font-weight="700">M100</text>
 
         <!-- M200 peak marker and label (deflection near 200 ms) -->
-        <circle cx="240" cy="80" r="1.6" fill="#57068c"/>
-        <text x="240" y="73" text-anchor="middle" fill="#57068c" font-size="2.8" font-weight="700">M200</text>
+        <circle cx="240" :cy="m200Y" r="1.6" fill="#57068c"/>
+        <text x="240" :y="m200Y - 5" text-anchor="middle" fill="#57068c" font-size="2.8" font-weight="700">M200</text>
       </svg>
 
-      <!-- Noise level slider (only on the signal step). Controls the magnitude of noise added on top of the averaged ERP. -->
+      <!-- Noise level slider (only on the signal step). Positioned below the plot, right aligned. Controls the magnitude of noise added on top of the averaged ERP. -->
       <div v-if="step === 'signal'" class="noise-control"
-           style="position: absolute; top: 6px; right: 8px; background: rgba(255,255,255,0.95); border: 1px solid #ddd; border-radius: 4px; padding: 3px 8px; display: flex; align-items: center; gap: 6px; font-size: 11px; box-shadow: 0 1px 2px rgba(0,0,0,0.08); z-index: 5;">
+           style="position: absolute !important; bottom: 16px !important; right: 24px !important; top: auto !important; left: auto !important; background: rgba(255,255,255,0.95); border: 1px solid #ddd; border-radius: 4px; padding: 3px 8px; display: flex; align-items: center; gap: 6px; font-size: 11px; box-shadow: 0 1px 2px rgba(0,0,0,0.08); z-index: 5;">
         <span style="color: #57068c; font-weight: 700;">Noise</span>
         <input type="range" v-model.number="noiseLevel" min="0" max="100" step="1"
                style="width: 90px; accent-color: #57068c; cursor: pointer;" aria-label="Noise level" />
         <span style="color: #666; font-variant-numeric: tabular-nums; min-width: 24px; text-align: right;">{{ noiseLevel }}</span>
-      </div>
-      <!-- B field slider (only on the OPM sensor step). Controls the magnetic field strength acting on the Rb atoms. -->
-      <div v-if="step === 'sensor' && mode === 'opm'" class="bfield-control"
-           style="position: absolute; top: 6px; right: 8px; background: rgba(255,255,255,0.95); border: 1px solid #ddd; border-radius: 4px; padding: 3px 8px; display: flex; align-items: center; gap: 6px; font-size: 11px; box-shadow: 0 1px 2px rgba(0,0,0,0.08); z-index: 5;">
-        <span style="color: #57068c; font-weight: 700;">B field</span>
-        <input type="range" v-model.number="bField" min="0" max="100" step="1"
-               style="width: 110px; accent-color: #57068c; cursor: pointer;" aria-label="Magnetic field strength" />
-        <span style="color: #666; font-variant-numeric: tabular-nums; min-width: 24px; text-align: right;">{{ bField }}</span>
       </div>
     </div>
   </div>
@@ -266,6 +270,13 @@ const props = defineProps({
 
 // User-controlled noise level (0 = clean averaged trace, 100 = heavy noise)
 const noiseLevel = ref(0)
+
+// Peak y coordinates, derived from the mode's signal amplitude, so the dot markers
+// land on the averaged trace regardless of SQUID or OPM scaling.
+// Baseline y = 95. M100 is a negative deflection (y > 95), M200 a positive one (y < 95).
+const signalAmp = computed(() => (props.mode === 'opm' ? 30 : 22))
+const m100Y = computed(() => 95 + signalAmp.value)
+const m200Y = computed(() => 95 - signalAmp.value * 0.7)
 
 // User-controlled magnetic field strength for the OPM Rb atoms animation.
 // 0 = no field, every atom's spin points straight up (fully aligned by the laser).

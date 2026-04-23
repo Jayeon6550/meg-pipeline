@@ -92,9 +92,12 @@ BioMedical Imaging Core · NYUAD Research Institute
 </div>
 
 <!--
-Good morning everyone, and thank you for joining this CTP exchange session. So I am Hadi, and I work at the NeuroWaves MEG/EEG Laboratory, part of the BioMedical Imaging Core here at NYUAD.
+Good morning everyone, and thank you for joining this CTP exchange session. So I am Hadi, and I work at the NeuroWaves MEG/EEG Lab, part of the BioMedical Imaging Core here at NYUAD.
 
-Today I want to take you on a journey, to discover the MEG and EEG technologies, what kind of research we do at the lab, the types of projects we have and how do we operate on a daily basis.
+Today w're gona discover the MEG and EEG technologies that we have at NYUAD, what kind of research we do at the lab, the types of projects we have and how do we operate on a daily basis.
+
+0.5 min
+
 -->
 
 ---
@@ -105,7 +108,7 @@ Today I want to take you on a journey, to discover the MEG and EEG technologies,
 
 <div class="light-purple-bg flex items-center gap-4" style="padding: 8px 16px;">
   <span class="text-3xl font-bold purple">1</span>
-  <div><strong>The NeuroWaves Lab</strong> <br> Who we are, our mission within NYUAD's research ecosystem</div>
+  <div><strong>The NeuroWaves Lab</strong> <br> Who we are, What do we do ? </div>
 </div>
 
 <div class="light-purple-bg flex items-center gap-4" style="padding: 8px 16px;">
@@ -133,9 +136,14 @@ Today I want to take you on a journey, to discover the MEG and EEG technologies,
 <!--
 Here's a quick overview of what we'll cover in the next 30 minutes.
 
-First, I'll introduce the NeuroWaves lab, who we are and what we do. Then I'll walk you through our two MEG systems, because having two different technologies under one roof is actually quite rare and gives us a unique research advantage.
+First, I'll introduce the NeuroWaves lab, who we are and what we do. Then I'll walk you through our two MEG systems,  having two different technologies under one roof is actually quite rare and gives us a unique research advantage.
 
-After that, I'll share some of our recent research results from two publications. Then I'll show you how we've built a fully reproducible, GitHub-driven workflow, from data collection through to publication. And finally, I'll talk about our collaborations and, most importantly, how we might work together across the CTP.
+After that, we will summarise the different projects we support, and some results from my own research on the hardware itself. 
+Then I'll show you how we work at the lab, w've built a collaborative platform to exchange documentation, code, expertise from the users, reproducible pipelines and automated workflows.
+And finally, I'll talk about what's coming next for the lab!
+
+1min
+
 -->
 
 ---
@@ -177,15 +185,22 @@ We provide training, experiment code, processing pipelines, and comprehensive do
 </div>
 
 <!--
-So what is NeuroWaves? We are the MEG and EEG core facility, sitting within the BioMedical Imaging Core of the CTP. Our mission is to provide researchers at NYUAD with everything they need to run brain imaging experiments using magnetoencephalography and electroencephalography.
+So NeuroWaves is the MEG and EEG core facility, within the BioMedical Imaging Core of the CTP. Our mission is to provide researchers at NYUAD with everything they need to run brain imaging experiments using those two technologies.
 
-What makes us special is a few things. First, we have two MEG systems: a conventional SQUID-based system and a next-generation OPM-based system, both housed in the same magnetically shielded room. That's an extremely rare setup worldwide and it lets us do direct head-to-head comparisons.
 
-Second, we're deeply committed to open science. Everything we do, including our protocols, our code, and our documentation, lives on GitHub and is published through ReadTheDocs. And third, we have strong international partnerships, with Kanazawa Institute of Technology in Japan and Cleveland Clinic Abu Dhabi, which have already produced published results.
 
-Below you can see our team. I'm Hadi, MEG Research Scientist. I handle the day-to-day MEG operations, data processing, and the OPM system. Haidee Paterson is our MRI Instrumentation Specialist with 25 years of imaging experience. She manages MRI data acquisition and supports our combined MRI-EEG and MEG workflows. And Osama Abdullah is our MRI Physicist who oversees the entire BioMedical Imaging Core, including the 3T Siemens MRI scanner, the MEG lab, and the Small Animal Imaging facility.
+First, it is special that we have two MEG systems: a conventional SQUID-based system and a next-generation OPM-based system, both housed in the same magnetically shielded room. That's an extremely rare setup worldwide.
 
-On the right you can see one of our OPM recording sessions, showing a participant wearing the flexible OPM helmet inside the shielded room.
+Second, we've fostered an open science approach in the lab, so everything we do, including our protocols, our code, and our documentation are publicly available. 
+
+Below you can see our team. I'm Hadi, MEG Research Scientist, with a background in electrical engineering, computer science, embedded systems design and AI,
+
+Haidee is our MRI Instrumentation Specialist, with 25 years of experience in imaging, she pioneers the MEG and EEG training materials and demos and everytime im stuck I shout at her for help.
+
+ Osama Abdullah is my supervisor, gave me trust to lead the lab and had already procured the second MEG system before my hiring, which was a great opportunity for me.
+
+
+1.5min
 -->
 
 ---
@@ -254,11 +269,18 @@ On the right you can see one of our OPM recording sessions, showing a participan
 </div>
 
 <!--
-For those less familiar with MEG, let me give a quick primer. Magnetoencephalography measures the tiny magnetic fields that are generated when neurons in your brain fire. These fields are incredibly small. We're talking femtoteslas, which is about a billion times weaker than the Earth's magnetic field. To detect something that faint, you need extremely sensitive sensors and a magnetically shielded environment.
+So what is MEG and EEG, MEG Magnetoencephalography measures the tiny magnetic fields that are generated when neurons in your brain fire. These fields are incredibly small. We're talking femtoteslas, which is about hundreds of million times weaker than the Earth's magnetic field. To detect something that faint, you need extremely sensitive sensors and a magnetically shielded environment.
+EEG measures the tiny electric fields in the order of microVolts and requires equally highly sensitive electrodes and proper shielding.
 
-The key advantage of MEG, as you can see in the chart on the right, is that it sits in a sweet spot: it gives you both excellent temporal resolution, under one millisecond, and good spatial resolution of about 2 to 3 millimeters. That combination is unique. fMRI gives you great spatial resolution but poor timing. EEG gives you great timing but poor spatial accuracy. MEG gives you the best of both worlds.
+As you can see in the chart on the right, where we plot the temporal resolution on the x axis, and spatial resolution on the y axis, both MEG and EEG has a great temporal resolution in the order of milliseconds.
 
-It's also completely non-invasive and silent, which makes it ideal for studying populations like children or clinical patients.
+While MEG has a better spatial resolution, because the magnetic field is more focal than the electric field as it propagates from the brain tissue into the sensors.
+
+Now nothing beats fMRI in terms of spatial localization, but it is worth mentioning that w're not measuring the same thing, while fMRI measures the blood oxygenation level, MEG and EEG are measuring fields
+
+MEG and EEG completely non-invasive and silent, which makes it ideal for studying populations like children or clinical patients.
+
+2min
 -->
 
 ---
@@ -268,7 +290,13 @@ It's also completely non-invasive and silent, which makes it ideal for studying 
 <MegSensorDemo />
 
 <!--
-We have two MEG technologies at NYUAD: a conventional SQUID system and a next-generation OPM system. They share the same underlying physics but differ fundamentally in how they sense the brain's field. Click a card to walk through each path step by step.
+So as we mentioned, we have two MEG technologies here at NYUAD: a conventional SQUID system pictured here on the left and a next-generation OPM system on the right. While they measure the same underlying they differ fundamentally in how they sense the brain's field. 
+
+Let's start by exploring the SQUID technology first
+
+0.5min
+
+total = 5.5min
 -->
 
 ---
@@ -329,7 +357,7 @@ The SQUID sensor is built around a superconducting pickup coil. It couples the b
 <MegFigure step="signal" mode="squid" />
 
 <div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
-<strong>208 channels</strong>, digitized at <strong>2 kHz</strong>, noise floor <strong>4 fT/√Hz</strong>. The classic M100/M200 evoked response emerges after averaging. Ultra-low noise, fixed sensor position.
+MEG signal digitized at <strong>2 kHz</strong>, noise floor <strong>4 fT/√Hz</strong>. The classic M100/M200 evoked response emerges after averaging. Ultra-low noise, fixed sensor position.
 </div>
 
 <!--
@@ -405,16 +433,6 @@ The OPM output is digitized at 5 kHz across 96 channels. The intrinsic noise is 
 
 ---
 
-<div class="h-full flex flex-col items-center justify-center">
-  <a href="#/5" class="text-sm purple no-underline hover:underline">← Back to sensor picker</a>
-</div>
-
-<!--
-So that's both paths. Two sensors, one brain, two complementary windows. Now let me show you the lab where this happens.
--->
-
----
-
 # Two MEG technologies at NYUAD
 
 ## Lab space and Magnetically Shielded Room (MSR)
@@ -434,7 +452,7 @@ So that's both paths. Two sensors, one brain, two complementary windows. Now let
 </div>
 
 <div class="mt-2 text-xs text-gray-700 text-center px-6 leading-snug">
-The <strong class="purple">Magnetically Shielded Room</strong> is a room-within-a-room built from multiple layers of <strong>mu-metal</strong> (high-permeability Ni-Fe alloy) and <strong>aluminum</strong>. Together these attenuate external magnetic noise by roughly <strong>six orders of magnitude</strong>, essential because the brain's fields (~100 fT) are a <em>100 million times weaker</em> than Earth's field. Today, both SQUID-MEG and OPM-MEG systems operate inside.
+The <strong class="purple">Magnetically Shielded Room (MSR)</strong> built from multiple layers of <strong>mu-metal</strong> (high-permeability Ni-Fe alloy) and <strong>aluminum</strong>. Together these attenuate external magnetic noise by roughly <strong>six orders of magnitude</strong>, essential because the brain's fields (~100 fT) are a <em>100 million times weaker</em> than Earth's field. Today, both SQUID-MEG and OPM-MEG systems operate inside.
 </div>
 
 <div class="mt-2 grid grid-cols-3 gap-2 text-xs">
@@ -482,7 +500,7 @@ layout: two-cols
 </div>
 
 <div class="light-purple-bg" style="padding: 6px 10px;">
-  <strong class="purple">16 Reference Channels</strong><br/>
+  <strong class="purple">16 Magnetometers </strong><br/>
   SQUID magnetometers for environmental noise suppression
 </div>
 
@@ -498,7 +516,11 @@ layout: two-cols
 
 <div class="light-purple-bg" style="padding: 6px 10px;">
   <strong class="purple">4 fT/√Hz Noise Floor</strong><br/>
-  Ultra-low noise at 180 Hz for precise measurements
+  Ultra-low noise at 180 Hz
+</div>
+
+<div class="light-purple-bg" style="padding: 6px 10px;">
+  <strong class="purple">12 years old system</strong><br/>
 </div>
 
 </div>
@@ -556,6 +578,10 @@ layout: two-cols
   No liquid helium, lower operational costs and complexity
 </div>
 
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+  <strong class="gold">2 years old</strong><br/>
+</div>
+
 </div>
 
 ::right::
@@ -580,100 +606,155 @@ On the right you can see the spherical coil array we use for calibrating the OPM
 ---
 
 # Two MEG technologies at NYUAD
-## Data processing: pre-processing steps
+## Data processing: preprocessing, time and frequency analysis
 
-<div class="text-xs text-gray-600 mb-2">A raw MEG recording is a sum of many magnetic sources. Our goal is to isolate the neural signal of interest.</div>
+<div class="text-[10px] text-gray-700 mb-2 light-purple-bg" style="padding: 5px 10px;">
+  <strong class="purple">Preprocessing</strong>: band pass filter 0.1 to 200 Hz with a 50 Hz notch, bad channel interpolation from spatial neighbours, ICA removes ECG, EOG and eyeblinks, HPI tracking corrects head motion, then epoching around stimulus events.
+</div>
 
-<div class="grid grid-cols-2 gap-3 text-xs">
+<div class="grid grid-cols-2 gap-3">
 
 <div>
-  <div class="light-purple-bg" style="padding: 8px 12px;">
-    <strong class="purple">Sources mixed in the recording</strong>
-    <ul class="mt-1 ml-3 list-disc leading-snug">
-      <li>Brain activity of the phenomenon under study</li>
-      <li>Other brain activity not related to the task</li>
-      <li>Body artifacts: heartbeat, breathing, blinks, muscle activity</li>
-      <li>Residual environmental noise passing through the MSR</li>
-      <li>Equipment inside the MSR: screen, marker box, eyetracker, lighting</li>
-    </ul>
+  <div class="light-purple-bg" style="padding: 4px 8px; margin-bottom: 4px;">
+    <strong class="purple text-[11px]"> Evoked Response Field (ERF)</strong>
+  </div>
+
+  <svg viewBox="0 0 900 320" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block;">
+    <rect x="90" y="40" width="770" height="218" rx="4" fill="white" stroke="#ccc" stroke-width="1.2"/>
+    <line x1="90" y1="145" x2="860" y2="145" stroke="#e8e8e8" stroke-width="1"/>
+    <line x1="220" y1="40" x2="220" y2="258" stroke="#ff3333" stroke-width="1.6" stroke-dasharray="5 3" opacity="0.9"/>
+    <polygon points="214,40 226,40 220,48" fill="#ff3333"/>
+    <text x="220" y="30" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #ff3333;">stimulus</text>
+    <polyline points="90,146.9 120,145.4 150,143.9 180,146.9 210,143.9 220,145.4 246,149.8 276,161.4 306,175.9 336,186.1 352,189.0 368,186.1 398,171.6 428,152.7 458,130.9 488,116.3 512,120.7 538,129.4 568,138.1 598,143.9 628,146.9 658,145.4 688,145.4 732,145.4 772,145.4 812,145.4 852,145.4 860,145.4" fill="none" stroke="#57068c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="352" cy="189" r="3.5" fill="#57068c"/>
+    <text x="352" y="208" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #57068c;">M100</text>
+    <circle cx="488" cy="116" r="3.5" fill="#57068c"/>
+    <text x="488" y="106" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #57068c;">M200</text>
+    <text x="220" y="275" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #333;">0</text>
+    <text x="348" y="275" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #333;">100</text>
+    <text x="476" y="275" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #333;">200</text>
+    <text x="604" y="275" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #333;">300</text>
+    <text x="732" y="275" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #333;">400</text>
+    <text x="860" y="275" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #333;">500</text>
+    <text x="475" y="298" text-anchor="middle" style="font-size: 11px; font-weight: 600; fill: #666;">Time (ms)</text>
+    <text x="28" y="149" text-anchor="middle" style="font-size: 11px; font-weight: 600; fill: #666;" transform="rotate(-90,28,149)">Amplitude (fT)</text>
+  </svg>
+
+  <div class="text-[9px] text-gray-600 mt-1 px-1 leading-snug">
+    Averaging trials time locked to a stimulus reveals <strong>M100</strong>, <strong>M200</strong>, and later components. Captures phase locked activity only.
   </div>
 </div>
 
-<div class="space-y-2">
-  <div class="light-purple-bg" style="padding: 6px 10px;">
-    <strong class="purple">Filtering</strong><br/>
-    High pass (0.1 Hz) removes slow drifts. Low pass (≤ 200 Hz) keeps physiological bands. Notch at 50 Hz suppresses line noise.
+<div class="flex flex-col gap-1">
+  <div class="light-purple-bg" style="padding: 3px 8px;">
+    <strong class="purple text-[11px]">Frequency domain: α example (time then spectrum)</strong>
   </div>
-  <div class="light-purple-bg" style="padding: 6px 10px;">
-    <strong class="purple">Bad channel detection</strong><br/>
-    Flat, noisy, or saturated channels are flagged and interpolated using spatial neighbors.
-  </div>
-  <div class="light-purple-bg" style="padding: 6px 10px;">
-    <strong class="purple">Artifact rejection by ICA</strong><br/>
-    Independent Component Analysis isolates cardiac (ECG), ocular (EOG), and muscle components for removal.
-  </div>
-  <div class="light-purple-bg" style="padding: 6px 10px;">
-    <strong class="purple">Head movement compensation</strong><br/>
-    Continuous HPI coil tracking corrects sensor to head coordinates across the recording.
+
+  <svg viewBox="0 0 920 180" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block;">
+    <rect x="100" y="30" width="780" height="114" rx="4" fill="white" stroke="#ccc" stroke-width="1"/>
+    <line x1="100" y1="87" x2="880" y2="87" stroke="#e8e8e8" stroke-width="1"/>
+    <polyline points="100.0,84.0 107.8,72.1 115.6,61.4 123.4,52.9 131.2,47.5 139.0,45.6 146.8,47.5 154.6,52.9 162.4,61.4 170.2,72.1 178.0,84.0 185.8,95.9 193.6,106.6 201.4,115.1 209.2,120.5 217.0,122.4 224.8,120.5 232.6,115.1 240.4,106.6 248.2,95.9 256.0,84.0 263.8,72.1 271.6,61.4 279.4,52.9 287.2,47.5 295.0,45.6 302.8,47.5 310.6,52.9 318.4,61.4 326.2,72.1 334.0,84.0 341.8,95.9 349.6,106.6 357.4,115.1 365.2,120.5 373.0,122.4 380.8,120.5 388.6,115.1 396.4,106.6 404.2,95.9 412.0,84.0 419.8,72.1 427.6,61.4 435.4,52.9 443.2,47.5 451.0,45.6 458.8,47.5 466.6,52.9 474.4,61.4 482.2,72.1 490.0,84.0 497.8,95.9 505.6,106.6 513.4,115.1 521.2,120.5 529.0,122.4 536.8,120.5 544.6,115.1 552.4,106.6 560.2,95.9 568.0,84.0 575.8,72.1 583.6,61.4 591.4,52.9 599.2,47.5 607.0,45.6 614.8,47.5 622.6,52.9 630.4,61.4 638.2,72.1 646.0,84.0 653.8,95.9 661.6,106.6 669.4,115.1 677.2,120.5 685.0,122.4 692.8,120.5 700.6,115.1 708.4,106.6 716.2,95.9 724.0,84.0 731.8,72.1 739.6,61.4 747.4,52.9 755.2,47.5 763.0,45.6 770.8,47.5 778.6,52.9 786.4,61.4 794.2,72.1 802.0,84.0 809.8,95.9 817.6,106.6 825.4,115.1 833.2,120.5 841.0,122.4 848.8,120.5 856.6,115.1 864.4,106.6 872.2,95.9 880.0,84.0" fill="none" stroke="#22863a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="256" y1="51" x2="256" y2="123" stroke="#22863a" stroke-width="0.8" stroke-dasharray="3 2" opacity="0.55"/>
+    <line x1="412" y1="51" x2="412" y2="123" stroke="#22863a" stroke-width="0.8" stroke-dasharray="3 2" opacity="0.55"/>
+    <path d="M 256,40 L 412,40" stroke="#22863a" stroke-width="1" fill="none"/>
+    <path d="M 256,36 L 256,44" stroke="#22863a" stroke-width="1"/>
+    <path d="M 412,36 L 412,44" stroke="#22863a" stroke-width="1"/>
+    <text x="334" y="22" text-anchor="middle" style="font-size: 10px; font-weight: 700; fill: #22863a;">T = 100 ms (10 Hz α)</text>
+    <text x="100" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">0</text>
+    <text x="256" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">100</text>
+    <text x="412" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">200</text>
+    <text x="568" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">300</text>
+    <text x="724" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">400</text>
+    <text x="880" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">500</text>
+    <text x="490" y="172" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #666;">Time (ms)</text>
+    <text x="32" y="87" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #666;" transform="rotate(-90,32,87)">Amplitude</text>
+  </svg>
+
+  <svg viewBox="0 0 920 180" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block;">
+    <rect x="100" y="30" width="780" height="114" rx="4" fill="white" stroke="#ccc" stroke-width="1"/>
+    <rect x="100" y="30" width="246.8" height="114" fill="#fce4ec" opacity="0.55"/>
+    <rect x="346.8" y="30" width="123.4" height="114" fill="#fff3cd" opacity="0.55"/>
+    <rect x="470.2" y="30" width="86.4" height="114" fill="#d4edda" opacity="0.7"/>
+    <rect x="556.6" y="30" width="148.8" height="114" fill="#cce5ff" opacity="0.55"/>
+    <rect x="705.4" y="30" width="174.6" height="114" fill="#e1d5e7" opacity="0.55"/>
+    <line x1="346.8" y1="30" x2="346.8" y2="144" stroke="#bbb" stroke-width="0.5" stroke-dasharray="3 2"/>
+    <line x1="470.2" y1="30" x2="470.2" y2="144" stroke="#bbb" stroke-width="0.5" stroke-dasharray="3 2"/>
+    <line x1="556.6" y1="30" x2="556.6" y2="144" stroke="#bbb" stroke-width="0.5" stroke-dasharray="3 2"/>
+    <line x1="705.4" y1="30" x2="705.4" y2="144" stroke="#bbb" stroke-width="0.5" stroke-dasharray="3 2"/>
+    <text x="223.4" y="22" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #c62828;">δ</text>
+    <text x="408.4" y="22" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #b7791f;">θ</text>
+    <text x="513.4" y="22" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #22863a;">α</text>
+    <text x="631.0" y="22" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #0366d6;">β</text>
+    <text x="792.8" y="22" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #57068c;">γ</text>
+    <polyline points="100.0,117.5 106.4,117.6 113.0,117.7 119.6,117.7 126.0,117.8 132.4,117.8 139.0,118.0 145.6,118.1 152.0,118.1 158.4,118.2 165.0,118.3 171.6,118.3 178.0,118.4 184.4,118.6 191.0,118.6 197.6,118.7 204.0,118.8 210.4,118.9 217.0,118.9 223.6,119.0 230.0,119.2 236.4,119.2 243.0,119.3 249.6,119.4 256.0,119.5 262.4,119.5 269.0,119.6 275.6,119.8 282.0,119.8 288.4,119.9 295.0,120.0 301.6,120.1 308.0,120.1 314.4,120.2 321.0,120.4 327.6,120.5 334.0,120.5 340.4,120.6 347.0,120.7 353.6,120.7 360.0,120.8 366.6,121.0 373.0,121.1 379.6,121.1 386.0,121.2 392.4,121.2 399.0,121.1 405.6,121.0 412.0,120.7 418.4,120.1 425.0,119.0 431.6,117.5 438.0,115.1 444.4,111.7 451.0,107.2 457.6,101.3 464.0,94.2 470.4,86.0 477.0,77.3 483.6,68.5 490.0,60.5 496.4,54.1 503.0,49.8 509.6,48.2 516.0,49.7 522.4,53.8 529.0,60.1 535.6,68.2 542.0,77.0 548.4,85.9 555.0,94.3 561.6,101.6 568.0,107.9 574.4,112.7 581.0,116.3 587.6,118.9 594.0,120.7 600.4,121.9 607.0,122.8 613.6,123.1 620.0,123.5 626.4,123.6 633.0,123.7 639.6,123.8 646.0,124.0 652.6,124.0 659.0,124.1 665.4,124.1 672.0,124.1 678.4,124.2 685.0,124.2 691.6,124.3 698.0,124.3 704.4,124.3 711.0,124.4 717.6,124.4 724.0,124.4 730.6,124.6 737.0,124.6 743.6,124.6 750.0,124.7 756.4,124.7 763.0,124.7 769.4,124.7 776.0,124.8 782.4,124.8 789.0,124.8 795.6,124.8 802.0,124.9 808.4,124.9 815.0,124.9 821.6,124.9 828.0,125.0 834.6,125.0 841.0,125.0 847.6,125.0 854.0,125.0 860.4,125.2 867.0,125.2 873.6,125.2 880.0,125.2" fill="none" stroke="#57068c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="509.6" cy="48.2" r="3.5" fill="#22863a"/>
+    <text x="570" y="50" text-anchor="start" style="font-size: 10px; font-weight: 700; fill: #22863a;">10 Hz peak</text>
+    <line x1="518" y1="48.2" x2="568" y2="48" stroke="#22863a" stroke-width="0.8" opacity="0.7"/>
+    <text x="100" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">1</text>
+    <text x="346.8" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">4</text>
+    <text x="470.2" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">8</text>
+    <text x="556.6" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">13</text>
+    <text x="705.4" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">30</text>
+    <text x="880" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">80</text>
+    <text x="490" y="172" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #666;">Frequency (Hz, log scale)</text>
+    <text x="32" y="87" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #666;" transform="rotate(-90,32,87)">Power</text>
+  </svg>
+
+  <div class="text-[8px] text-gray-600 px-1 leading-snug">
+    A 10 Hz α sinusoid (top) becomes a sharp peak inside the α band (bottom).
   </div>
 </div>
 
 </div>
 
-<div class="mt-2 text-xs text-gray-500 italic">Characterising noise sources is what makes filters effective. Pipelines in our MNE-Python stack log every parameter so any step can be rerun.</div>
+<div class="grid grid-cols-5 gap-1 mt-2 text-[9px] text-center">
+  <div style="background:#fce4ec; border-radius: 4px; padding: 4px 3px;">
+    <strong style="color:#c62828; font-size: 11px;">δ Delta</strong><br/>
+    <span style="color:#555; font-weight:600;">1 to 4 Hz</span><br/>
+    <span style="color:#777;">deep sleep, unconscious processes</span>
+  </div>
+  <div style="background:#fff3cd; border-radius: 4px; padding: 4px 3px;">
+    <strong style="color:#b7791f; font-size: 11px;">θ Theta</strong><br/>
+    <span style="color:#555; font-weight:600;">4 to 8 Hz</span><br/>
+    <span style="color:#777;">drowsiness, memory encoding, meditation</span>
+  </div>
+  <div style="background:#d4edda; border-radius: 4px; padding: 4px 3px;">
+    <strong style="color:#22863a; font-size: 11px;">α Alpha</strong><br/>
+    <span style="color:#555; font-weight:600;">8 to 13 Hz</span><br/>
+    <span style="color:#777;">relaxed wakefulness, idle visual cortex</span>
+  </div>
+  <div style="background:#cce5ff; border-radius: 4px; padding: 4px 3px;">
+    <strong style="color:#0366d6; font-size: 11px;">β Beta</strong><br/>
+    <span style="color:#555; font-weight:600;">13 to 30 Hz</span><br/>
+    <span style="color:#777;">active thinking, motor control, focus</span>
+  </div>
+  <div style="background:#e1d5e7; border-radius: 4px; padding: 4px 3px;">
+    <strong style="color:#57068c; font-size: 11px;">γ Gamma</strong><br/>
+    <span style="color:#555; font-weight:600;">30 to 80 Hz</span><br/>
+    <span style="color:#777;">perception, attention, neural binding</span>
+  </div>
+</div>
 
 <!--
-A raw MEG recording mixes many magnetic sources. Our goal in preprocessing is to isolate neural activity of interest from everything else. The left panel lists what contaminates the signal: other brain activity, body artifacts like heartbeat and blinks, residual environmental noise, and noise from equipment inside the MSR. The right panel lists our standard preprocessing steps, all implemented in MNE-Python and fully parametrized in our pipeline on GitHub.
--->
+We preprocess the raw signal first: filtering removes drifts and line noise, bad channels are interpolated, ICA removes cardiac, ocular and muscle components, HPI tracking compensates head motion, and we epoch around events.
 
----
+There is typically two spaces to represent the pre-processed MEG signal, the time domain or frequency domain.
 
-# Two MEG technologies at NYUAD
+On the left side we have an ERF, this is the raw pre-processed signal measured after averaging the same event multiple times, averaging reduces the SNR, so that's why we make participants repeat the same event multiple times, then we average over the same participant and then across participants to get a nice results.
 
-## Data processing time vs frequency analysis
+The frequency bands have been studied and have physiological meanings in the literature, 
+So the same MEG signal i just apply a FFt to it, and i can see it in the frequency domain. 
+The brain exhibits an oscillatory behavior, and depending on what the brain is doing those bands appear more or less.
+The first oscillations ever measured by Berger were the alpha waves, you typically ask a person to close their eyes, and that's it, we can see alpha oscillations in the MEG/EEG signal, when translated into the frequency domain it is a peak at the center of the alpha band around 10 Hz. 
 
-<div class="grid grid-cols-2 gap-4 mt-2 text-xs">
+Other bands have been studied and linked to for example:
+- dela to deep sleep
+- theta to drowsiness and memory encoding
+- alpha to relaxed wakefulness and idle visual cortex
+- beta to active thinking and motor control
+- gamma to perception, attention and neural binding
 
-<div class="space-y-2">
-  <div class="light-purple-bg" style="padding: 8px 12px;">
-    <strong class="purple">Time domain: Evoked Responses</strong><br/>
-    Averaging trials time locked to a stimulus reveals <strong>Event Related Fields</strong> (M100, M200, MMF). Amplitude (fT) plotted vs latency (ms) isolates phase locked activity.
-  </div>
-  <div class="light-purple-bg" style="padding: 8px 12px;">
-    <strong class="purple">Frequency domain: Power Spectral Density</strong><br/>
-    Welch's method decomposes the signal into canonical bands: <strong>delta</strong> (1 to 4 Hz), <strong>theta</strong> (4 to 8), <strong>alpha</strong> (8 to 13), <strong>beta</strong> (13 to 30), <strong>gamma</strong> (30 to 80).
-  </div>
-  <div class="light-purple-bg" style="padding: 8px 12px;">
-    <strong class="purple">Time frequency: Wavelets and Multitaper</strong><br/>
-    Morlet wavelets and DPSS multitapers reveal how spectral power evolves over time, capturing <strong>induced</strong> (non phase locked) oscillations that averaging would cancel out.
-  </div>
-</div>
-
-<div>
-  <div class="light-purple-bg" style="padding: 8px 12px;">
-    <strong class="purple">Why both matter</strong><br/>
-    Evoked fields localise fast cortical responses in time. Oscillatory power reveals attentional states, memory, and network rhythms that unfold across hundreds of milliseconds. A complete MEG analysis reports both.
-  </div>
-  <div class="light-purple-bg mt-2" style="padding: 8px 12px;">
-    <strong class="purple">Typical outputs</strong>
-    <ul class="mt-1 ml-3 list-disc leading-snug">
-      <li>Butterfly plots of evoked activity</li>
-      <li>Topographic maps at peak latencies</li>
-      <li>Time frequency spectrograms per sensor or source</li>
-      <li>Event Related Spectral Perturbation (ERSP) maps</li>
-      <li>Inter Trial Coherence (ITC)</li>
-    </ul>
-  </div>
-  <div class="light-purple-bg mt-2 border-l-4 border-amber-500" style="padding: 6px 10px;">
-    <strong class="gold">MNE Python tools</strong><br/>
-    <code>Epochs.average()</code>, <code>tfr_morlet</code>, <code>tfr_multitaper</code>, <code>psd_welch</code>.
-  </div>
-</div>
-
-</div>
-
-<!--
-We analyse MEG data in two complementary domains. In the time domain, averaging trials time locked to a stimulus reveals evoked responses: the M100 around 100 ms, M200 around 200 ms, and late components. In the frequency domain, power spectral density decomposes the continuous signal into canonical bands, from delta to gamma. Time frequency analysis bridges both, letting us see how spectral power evolves across a trial and revealing induced oscillations that averaging would otherwise cancel. Every complete MEG analysis reports both views.
+In the time domain we see how amplitude evolves moment to moment: a 10 Hz rhythm traces a clean sinusoid with a 100 ms period. In the frequency domain, the Welch decomposition converts that trace into a power spectrum, and the same 10 Hz rhythm shows up as a sharp peak inside the alpha band. Each canonical band carries a distinct physiological meaning: delta for deep sleep, theta for drowsiness and memory encoding, alpha for relaxed wakefulness and idle visual cortex, beta for active thinking and motor control, and gamma for perception, attention and neural binding. A complete MEG analysis reports both views.
 -->
 
 ---
@@ -681,327 +762,238 @@ We analyse MEG data in two complementary domains. In the time domain, averaging 
 # Two MEG technologies at NYUAD
 ## Data processing: source localization
 
-<div class="text-xs text-gray-600 mb-2">From sensors outside the head to estimated activity on the cortical surface.</div>
+<div class="grid grid-cols-2 gap-6 mt-2">
 
-<div class="grid grid-cols-4 gap-2 text-xs">
+<div class="text-gray-700">
 
-<div class="light-purple-bg text-center" style="padding: 8px 10px;">
-  <div class="text-white bg-[#57068c] rounded-full w-7 h-7 flex items-center justify-center mx-auto mb-1 font-bold text-xs">1</div>
-  <strong class="purple">MRI and head model</strong><br/>
-  Individual T1 MRI segmented with FreeSurfer. Boundary Element Model (BEM) surfaces: brain, skull, scalp.
+<div class="text-[13px] text-gray-700 mb-3 leading-relaxed">
+  We record magnetic fields at <strong class="purple">208 or 96 sensors</strong>. From those recordings, what brain activity produced them?
 </div>
 
-<div class="light-purple-bg text-center" style="padding: 8px 10px;">
-  <div class="text-white bg-[#6E2A9E] rounded-full w-7 h-7 flex items-center justify-center mx-auto mb-1 font-bold text-xs">2</div>
-  <strong class="purple">Coregistration</strong><br/>
-  Align MEG sensor space to MRI using digitised fiducials (nasion, LPA, RPA) and HPI coils.
+<div class="light-purple-bg mb-3" style="padding: 10px 14px;">
+  <strong class="purple text-[13.5px]">An analogy</strong><br/>
+  <span class="text-[12px] leading-relaxed">Imagine you only see the <strong>shadow</strong> of an object on the ground. Different objects can cast very similar shadows. From the shadow alone, many objects fit.</span>
 </div>
 
-<div class="light-purple-bg text-center" style="padding: 8px 10px;">
-  <div class="text-white bg-[#8C4FBB] rounded-full w-7 h-7 flex items-center justify-center mx-auto mb-1 font-bold text-xs">3</div>
-  <strong class="purple">Forward model</strong><br/>
-  Computes how a dipole anywhere on the cortex would project onto each sensor (the <em>lead field</em>).
+<div class="mb-3" style="padding: 10px 14px; background: #FFF5E6; border-radius: 8px; border-left: 4px solid #E88D00;">
+  <strong class="gold text-[13.5px]">Source localization</strong><br/>
+  <span class="text-[12px] leading-relaxed">The sensor data is the shadow. The cortical activity is the object. We use a head model from the MRI and a few mild assumptions to pick the most plausible source pattern.</span>
 </div>
 
-<div class="light-purple-bg text-center border-l-4 border-amber-500" style="padding: 8px 10px;">
-  <div class="text-white bg-[#E88D00] rounded-full w-7 h-7 flex items-center justify-center mx-auto mb-1 font-bold text-xs">4</div>
-  <strong class="gold">Inverse solution</strong><br/>
-  Given sensor data, estimate the most likely cortical activity.
+<div class="grid grid-cols-3 gap-2 text-[10px] mt-2">
+  <div class="light-purple-bg text-center" style="padding: 6px 6px;"><strong class="purple">Dipole fitting</strong><br/><span class="text-[9px] text-gray-600">focal sources</span></div>
+  <div class="light-purple-bg text-center" style="padding: 6px 6px;"><strong class="purple">MNE, sLORETA</strong><br/><span class="text-[9px] text-gray-600">distributed cortex</span></div>
+  <div class="light-purple-bg text-center" style="padding: 6px 6px;"><strong class="purple">Beamforming</strong><br/><span class="text-[9px] text-gray-600">LCMV, DICS</span></div>
 </div>
 
 </div>
 
-<div class="grid grid-cols-3 gap-3 mt-3 text-xs">
+<div class="flex items-center">
+<svg viewBox="0 0 520 450" style="width:100%;height:auto;display:block;">
+  <defs>
+    <linearGradient id="cylGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E5D6F2"/>
+      <stop offset="100%" stop-color="#9A6FC8"/>
+    </linearGradient>
+    <linearGradient id="cubeFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F2CF7A"/>
+      <stop offset="100%" stop-color="#C08A15"/>
+    </linearGradient>
+  </defs>
 
-<div class="light-purple-bg" style="padding: 8px 12px;">
-  <strong class="purple">Dipole fitting</strong><br/>
-  Fits one or a few equivalent current dipoles. Best for focal, well modelled sources (e.g. evoked auditory response, epileptic spike).
+  <g>
+    <path d="M 50 100 L 50 220 C 50 237, 170 237, 170 220 L 170 100"
+          fill="url(#cylGrad)" stroke="#57068c" stroke-width="1.5"/>
+    <ellipse cx="110" cy="100" rx="60" ry="18"
+             fill="#EEE3F9" stroke="#57068c" stroke-width="1.5"/>
+  </g>
+
+  <g>
+    <path d="M 340 85 L 400 60 L 485 60 L 425 85 Z"
+          fill="#F7E3B0" stroke="#8B5E00" stroke-width="1.5"/>
+    <path d="M 340 85 L 425 85 L 425 220 L 340 220 Z"
+          fill="url(#cubeFront)" stroke="#8B5E00" stroke-width="1.5"/>
+    <path d="M 425 85 L 485 60 L 485 195 L 425 220 Z"
+          fill="#B08220" stroke="#8B5E00" stroke-width="1.5"/>
+  </g>
+
+  <g stroke="#aaa" stroke-width="0.9" stroke-dasharray="3 3" fill="none" opacity="0.65">
+    <line x1="52" y1="228" x2="82" y2="298"/>
+    <line x1="168" y1="228" x2="198" y2="298"/>
+    <line x1="342" y1="222" x2="362" y2="298"/>
+    <line x1="425" y1="222" x2="458" y2="298"/>
+  </g>
+
+  <path d="M 80 300 L 200 300 L 220 340 L 100 340 Z"
+        fill="#F8F8F8" stroke="#555" stroke-width="1.3"/>
+  <path d="M 360 300 L 480 300 L 500 340 L 380 340 Z"
+        fill="#F8F8F8" stroke="#555" stroke-width="1.3"/>
+
+  <text x="260" y="150" text-anchor="middle"
+        style="font-size: 24px; font-weight: 700; fill: #57068c;">Object</text>
+  <text x="260" y="172" text-anchor="middle"
+        style="font-size: 11.5px; fill: #666;">cortical source</text>
+  <text x="260" y="186" text-anchor="middle"
+        style="font-size: 10.5px; font-style: italic; fill: #999;">what we want</text>
+
+  <text x="260" y="320" text-anchor="middle"
+        style="font-size: 24px; font-weight: 700; fill: #c62828;">Shadow</text>
+  <text x="260" y="337" text-anchor="middle"
+        style="font-size: 11.5px; fill: #666;">sensor data</text>
+
+  <g transform="translate(30, 380)">
+    <rect x="0" y="0" width="460" height="56" rx="8"
+          fill="#FFF5E6" stroke="#E88D00" stroke-width="1.2"/>
+    <text x="230" y="22" text-anchor="middle"
+          style="font-size: 13px; font-weight: 700; fill: #E88D00;">Same shadow, different objects</text>
+    <text x="230" y="42" text-anchor="middle"
+          style="font-size: 11px; fill: #444;">From the shadow alone we cannot uniquely recover the object.</text>
+  </g>
+</svg>
 </div>
 
-<div class="light-purple-bg" style="padding: 8px 12px;">
-  <strong class="purple">Distributed: MNE, dSPM, sLORETA</strong><br/>
-  Estimates activity at thousands of cortical vertices under an L2 minimum norm prior. Good for distributed cortical dynamics.
 </div>
-
-<div class="light-purple-bg" style="padding: 8px 12px;">
-  <strong class="purple">Beamforming: LCMV, DICS</strong><br/>
-  Adaptive spatial filter passing activity from one point, suppressing everything else. LCMV for time domain, DICS for frequency domain.
-</div>
-
-</div>
-
-<div class="mt-2 text-xs text-gray-500">Output: source time courses on the individual or fsaverage cortical surface, used for group level statistics with cluster based permutation testing.</div>
 
 <!--
-Source localization answers the question: given the magnetic field recorded at 208 or 96 sensors, what cortical activity most likely produced it? It starts with an individual MRI that FreeSurfer segments into brain, skull, and scalp surfaces. We coregister MEG sensor space to the MRI using fiducial digitisation and HPI coil positions. The forward model computes how a unit dipole anywhere on the cortex would project onto each sensor. Then we solve the inverse problem with one of three approaches: dipole fitting for focal sources like epileptic spikes, distributed estimates like MNE and sLORETA for broader cortical dynamics, or beamforming for adaptive spatial filtering. The output is a source time course on each participant's cortex, which we then map to a common atlas for group statistics.
+Source localization is the step that takes sensor recordings and tries to recover the brain activity that produced them. The easiest way to understand why this is hard is the shadow analogy on the right. Two very different objects, a cylinder and a cube, can cast essentially the same shadow on the ground. If you only see the shadow, you cannot uniquely recover the object. Our sensor data is the shadow, the cortical activity is the object, and many source patterns can explain any given recording. To break the ambiguity we use the individual MRI head model and mild assumptions about where and how brain activity lives on the cortex. Depending on the question we pick one of three families: dipole fitting for focal sources like epileptic spikes, distributed estimates like MNE or sLORETA for broader cortical dynamics, or beamforming when we want to focus on a specific location or frequency.
 -->
 
 ---
 
 # Two MEG technologies at NYUAD
 
-## Analysis Pipelines
+<div class="text-base text-[#57068c] font-medium -mt-2 mb-1">Source estimates: Visual and Auditory</div>
 
-<span class="text-sm text-gray-500">Modular, reproducible pipelines for both SQUID and OPM data</span>
-
-<div class="grid grid-cols-2 gap-3 mt-4 text-sm">
-
-<div class="light-purple-bg">
-  <strong class="purple">Preprocessing</strong><br/>
-  Filtering, ICA artifact rejection, bad channel interpolation, head movement compensation
+<div class="text-[10px] text-gray-600 mb-1">
+  Drag each slider to scrub through time. Left: visual (checkerboard). Right: auditory (tone).
 </div>
 
-<div class="light-purple-bg">
-  <strong class="purple">Source Localization</strong><br/>
-  Beamforming (LCMV/DICS), MNE estimates, dipole fitting for brain region mapping
+<SourceEstimates />
+
+<!--
+Each panel shows estimated cortical activity on the inflated brain surface at a given time point. The sliders scrub the epoch from 200 ms before to 500 ms after stimulus onset. On the left, a checkerboard visual stimulus drives occipital activity that later extends into higher visual areas. On the right, a tone produces bilateral activity around auditory cortex. The same analysis pipeline is used on our SQUID and OPM recordings at NYUAD.
+-->
+
+
+
+
+---
+
+# Projects and Collaborations
+## Current research portfolio on the MEG platform
+
+<div class="text-[10px] text-gray-600 mb-2 leading-snug">
+  <strong class="purple">16</strong> active or planned projects &nbsp;·&nbsp; <strong class="purple">4</strong> principal investigators &nbsp;·&nbsp; <strong class="purple">11</strong> current user researchers &nbsp;·&nbsp; spanning Arabic (Emirati and Egyptian), English, Mandarin, Korean, Italian, and bilingual populations.
 </div>
 
-<div class="light-purple-bg">
-  <strong class="purple">Time-Frequency</strong><br/>
-  Wavelet analysis, multitaper spectral estimation, ERSP for oscillatory dynamics
-</div>
+<div class="grid grid-cols-12 gap-2">
 
-<div class="light-purple-bg">
-  <strong class="purple">Connectivity</strong><br/>
-  PLV, coherence, Granger causality, graph-theoretic functional network measures
-</div>
+  <div class="col-span-5 light-purple-bg" style="padding: 8px 10px;">
+    <div class="flex items-baseline justify-between mb-1">
+      <strong class="purple text-[12.5px]">Cognitive Neuroscience</strong>
+      <span class="text-[9px] text-gray-500">6 projects</span>
+    </div>
+    <div class="text-[9.5px] text-gray-700">
+      <div class="py-1 border-b border-purple-200"><strong>Visual Working Memory</strong><br/><span class="text-[8.5px] text-gray-500">Hamkari &nbsp;·&nbsp; PI Melcher &nbsp;·&nbsp; N=20 &nbsp;·&nbsp; planned</span></div>
+      <div class="py-1 border-b border-purple-200"><strong>Visual Imagery</strong><br/><span class="text-[8.5px] text-gray-500">Zhang &nbsp;·&nbsp; PI Melcher &nbsp;·&nbsp; N=20 &nbsp;·&nbsp; in progress</span></div>
+      <div class="py-1 border-b border-purple-200"><strong>Object Categorization</strong><br/><span class="text-[8.5px] text-gray-500">PI Melcher &nbsp;·&nbsp; N=20 &nbsp;·&nbsp; planned</span></div>
+      <div class="py-1 border-b border-purple-200"><strong>HEAL Project</strong><br/><span class="text-[8.5px] text-gray-500">Al Shaali, Enriquez &nbsp;·&nbsp; PI Melcher &nbsp;·&nbsp; N=35 &nbsp;·&nbsp; in progress</span></div>
+      <div class="py-1 border-b border-purple-200"><strong>Visual Crowd Perception</strong><br/><span class="text-[8.5px] text-gray-500">Al Shaali, Ezzedine &nbsp;·&nbsp; PI Melcher &nbsp;·&nbsp; N=20 &nbsp;·&nbsp; completed</span></div>
+      <div class="py-1"><strong>Working Memory</strong><br/><span class="text-[8.5px] text-gray-500">Satheesh &nbsp;·&nbsp; PI Sreenivasan &nbsp;·&nbsp; N=20 &nbsp;·&nbsp; in progress</span></div>
+    </div>
+  </div>
 
-<div class="light-purple-bg">
-  <strong class="purple">Statistics</strong><br/>
-  Cluster-based permutation testing, Bayesian inference, mixed-effects modeling
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Visualization</strong><br/>
-  Topographic maps, source projections, time-frequency plots, 3D brain renderings
-</div>
+  <div class="col-span-7 light-purple-bg" style="padding: 8px 10px;">
+    <div class="flex items-baseline justify-between mb-1">
+      <strong class="purple text-[12.5px]">Psycholinguistics</strong>
+      <span class="text-[9px] text-gray-500">10 projects &nbsp;·&nbsp; 5 languages</span>
+    </div>
+    <div class="grid grid-cols-2 gap-x-3 text-[9.5px] text-gray-700">
+      <div>
+        <div class="text-[8.5px] purple font-semibold mb-0.5 tracking-wide">SPROUSE LAB</div>
+        <div class="py-0.5 border-b border-purple-200"><strong>Arabic (Emirati)</strong><br/><span class="text-[8.5px] text-gray-500">Elmallah &nbsp;·&nbsp; N=30 &nbsp;·&nbsp; in progress</span></div>
+        <div class="py-0.5 border-b border-purple-200"><strong>Arabic (Egyptian)</strong><br/><span class="text-[8.5px] text-gray-500">Elmallah &nbsp;·&nbsp; N=30 &nbsp;·&nbsp; in progress</span></div>
+        <div class="py-0.5 border-b border-purple-200"><strong>Mandarin</strong><br/><span class="text-[8.5px] text-gray-500">Elmallah &nbsp;·&nbsp; N=30 &nbsp;·&nbsp; in progress</span></div>
+        <div class="py-0.5 border-b border-purple-200"><strong>Korean</strong><br/><span class="text-[8.5px] text-gray-500">Park &nbsp;·&nbsp; N=30 &nbsp;·&nbsp; planned</span></div>
+        <div class="py-0.5"><strong>Italian</strong><br/><span class="text-[8.5px] text-gray-500">Cerrone &nbsp;·&nbsp; N=30 &nbsp;·&nbsp; planned</span></div>
+      </div>
+      <div>
+        <div class="text-[8.5px] purple font-semibold mb-0.5 tracking-wide">ALMEIDA LAB</div>
+        <div class="py-0.5 border-b border-purple-200"><strong>Arabic and English bilingual</strong><br/><span class="text-[8.5px] text-gray-500">N=36 to 48 &nbsp;·&nbsp; planned</span></div>
+        <div class="py-0.5 border-b border-purple-200"><strong>Arabic language</strong><br/><span class="text-[8.5px] text-gray-500">N=36 to 48 &nbsp;·&nbsp; planned</span></div>
+        <div class="py-0.5 border-b border-purple-200"><strong>English language</strong><br/><span class="text-[8.5px] text-gray-500">N=TBD &nbsp;·&nbsp; planned</span></div>
+        <div class="py-0.5 border-b border-purple-200"><strong>Masked Priming (English)</strong><br/><span class="text-[8.5px] text-gray-500">Alobaidalla &nbsp;·&nbsp; planned</span></div>
+        <div class="py-0.5"><strong>Masked Priming (English)</strong><br/><span class="text-[8.5px] text-gray-500">Jemi &nbsp;·&nbsp; planned</span></div>
+      </div>
+    </div>
+  </div>
 
 </div>
 
 <!--
-On the analysis side, we've built modular pipelines that work for both SQUID and OPM data. The pipeline starts with preprocessing: filtering, ICA-based artifact rejection, bad channel interpolation, and head movement compensation.
+This is the current research portfolio on our MEG platform. Sixteen active or planned projects, four principal investigators, eleven current user researchers. The work cuts across two main areas.
 
-From there, researchers can branch into different analysis streams depending on their question. Source localization uses techniques like beamforming and minimum-norm estimation to map sensor-level signals back onto the brain. Time-frequency analysis reveals oscillatory dynamics. Connectivity analysis maps functional networks.
+On the left, cognitive neuroscience is driven primarily by David Melcher's lab, with Kartik Sreenivasan also contributing. Visual working memory, visual imagery, object categorization, the HEAL project, visual crowd perception, and working memory studies. These projects tap MEG's millisecond timing to study attention, memory, and perception.
 
-All of these modules are parametrized and version-controlled. When a researcher runs an analysis, the exact parameters are logged. When they publish, anyone can re-run the same pipeline and get the same results. That's what reproducible neuroscience looks like in practice.
+On the right, psycholinguistics is our densest cluster with ten projects across two labs. Jon Sprouse's group runs language studies across Arabic (both Emirati and Egyptian varieties), Mandarin, Korean, and Italian. Diogo Almeida's group focuses on Arabic and English, bilingual populations, and masked priming paradigms. Together they exploit NYUAD's multilingual community for neural studies of speech and reading.
 -->
 
----
-
-# Two MEG technologies at NYUAD
-## Data Acquisition Workflow
-
-<div class="grid grid-cols-4 gap-3 mt-6 text-sm">
-
-<div class="light-purple-bg text-center">
-  <div class="text-white bg-[#57068c] rounded-t-lg py-2 -mx-4 -mt-4 mb-3 font-bold">Preparation</div>
-  Participant screening<br/>
-  HPI coil placement<br/>
-  Digitization of landmarks<br/>
-  MSR demagnetization
-</div>
-
-<div class="light-purple-bg text-center">
-  <div class="text-white bg-[#6E2A9E] rounded-t-lg py-2 -mx-4 -mt-4 mb-3 font-bold">Recording</div>
-  Resting state or task<br/>
-  208/96-ch acquisition<br/>
-  Continuous HPI tracking<br/>
-  Simultaneous EEG option
-</div>
-
-<div class="light-purple-bg text-center">
-  <div class="text-white bg-[#8C4FBB] rounded-t-lg py-2 -mx-4 -mt-4 mb-3 font-bold">Quality Check</div>
-  Signal-to-noise review<br/>
-  Bad channel identification<br/>
-  Head movement check<br/>
-  Artifact screening
-</div>
-
-<div class="light-purple-bg text-center">
-  <div class="text-white bg-[#57068c] rounded-t-lg py-2 -mx-4 -mt-4 mb-3 font-bold">Archival</div>
-  BIDS-format conversion<br/>
-  Metadata documentation<br/>
-  Secure data storage<br/>
-  Quality metrics logged
-</div>
-
-</div>
-
-<div class="mt-4 text-sm text-gray-500">
-  Full operational protocol documented at <a href="https://neurowaves.readthedocs.io">neurowaves.readthedocs.io</a>
-</div>
-
-<!--
-Now let me shift to how we actually work day-to-day. This is our data acquisition workflow, broken into four stages.
-
-Preparation involves screening participants, placing head position indicator coils, digitizing anatomical landmarks, and demagnetizing the MSR. Recording is the actual measurement. Whether it's resting state or a task paradigm, we're acquiring 208 or 96 channels with continuous head position tracking.
-
-After recording, we immediately do quality checks: reviewing signal-to-noise, identifying bad channels, checking head movement, and screening for artifacts. Only data that passes QC moves to the archival stage, where we convert everything to BIDS format, document all metadata, and store it securely.
-
-Every single step of this workflow is documented on our ReadTheDocs site. A new team member can follow the protocol from start to finish without needing someone looking over their shoulder.
--->
-
----
-
-# Projects and Collaborations: Research Applications
-
-<div class="grid grid-cols-3 gap-4 mt-4 text-sm">
-
-<div class="light-purple-bg">
-  <strong class="purple">Cognitive Neuroscience</strong><br/>
-  Attention, memory, decision-making, language processing with millisecond timing
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Sensory Processing</strong><br/>
-  Auditory, visual, and somatosensory evoked fields and oscillatory responses
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Clinical Research</strong><br/>
-  Epilepsy focus localization, pre-surgical mapping, and neurological disorders
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Brain-Computer Interface</strong><br/>
-  Real-time decoding of neural signals for BCI development
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Language & Speech</strong><br/>
-  Neural dynamics of speech perception, bilingual processing, and reading
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Developmental Studies</strong><br/>
-  Tracking brain maturation and cognitive development across the lifespan
-</div>
-
-</div>
-
-<!--
-Beyond our methodological work, our facility supports a wide range of research applications. Cognitive neuroscience studies benefit from MEG's millisecond timing. You can track how attention shifts, how decisions form, and how language is processed in real time.
-
-Sensory processing research uses evoked fields to study how the brain responds to sounds, images, and touch. Clinical research is a growing area, particularly epilepsy, which I'll discuss in more detail when we get to the Cleveland Clinic collaboration.
-
-We're also seeing interest in brain-computer interfaces, where MEG's real-time capabilities are valuable for decoding neural signals. Language research is particularly relevant at NYUAD given our multilingual community. And OPM's flexible helmet opens up developmental studies with children, which was difficult with the rigid SQUID dewar.
-
-If any of these areas intersect with your work, we'd love to explore how MEG could complement your research.
--->
-
----
-layout: two-cols
 ---
 
 # Projects and Collaborations
 ## SQUID vs OPM comparison project
 
-<div class="light-purple-bg text-sm mb-3">
-  <strong class="purple">Oyama, D. & Zaatiti, H. (2025)</strong><br/>
-  <em>Phantom-Based Approach for Comparing Conventional and Optically Pumped Magnetometer MEG Systems</em>, Sensors, 25(7), 2063
+<div class="grid grid-cols-5 gap-3 mt-1">
+
+<div class="col-span-3 flex flex-col gap-1">
+
+<div>
+  <img src="/images/dry_phantom.png" class="rounded shadow-md mx-auto block" style="max-height: 130px; width: auto;" />
+  <p class="text-[8.5px] text-gray-500 text-center mt-0.5 leading-tight px-2">Photograph and configuration of the dry type MEG phantom: (a) closeup view of the triangular coil; (b) photograph of the dry type MEG phantom; (c) schematic and dimensions of the phantom.</p>
 </div>
 
-<div class="mt-2">
-  <img src="/images/field-topo.jpg" class="rounded shadow-md mb-2" />
-  <p class="text-xs text-gray-400 text-center">Magnetic field distribution: (a) SQUID, (b) OPM</p>
-</div>
-
-<div class="mt-2">
-  <img src="/images/source-loc.jpg" class="rounded shadow-md" />
-  <p class="text-xs text-gray-400 text-center">Source localization error across configurations</p>
-</div>
-
-::right::
-
-<div class="ml-6 mt-16 space-y-3 text-sm">
-
-<div class="light-purple-bg">
-  <strong class="purple">SQUID Accuracy</strong><br/>
-  1.07 ± 0.17 mm displacement with 202 sensors
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">OPM Accuracy</strong><br/>
-  3.48 ± 0.58 mm displacement with 90 sensors (closest position)
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Signal Strength</strong><br/>
-  OPM detected 3-4x higher amplitude due to on-scalp proximity
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">40 vs 90 Sensors</strong><br/>
-  40-channel SQUID achieved comparable accuracy to 90-channel OPM
+<div>
+  <img src="/images/source_error.png" class="rounded shadow-md mx-auto block" style="max-height: 140px; width: auto;" />
+  <p class="text-[8.5px] text-gray-500 text-center mt-0.5 leading-tight px-2">Source localization error defined as the displacement between the effectual and estimated ECD positions: (a) SQUID MEG system; (b) OPM MEG system (closest position); (c) OPM MEG system (lift off position).</p>
 </div>
 
 </div>
 
-<!--
-Now let me share the results from our first publication. This appeared in Sensors in 2025. This was a direct comparison of source localization accuracy between our SQUID and OPM systems.
+<div class="col-span-2 flex flex-col gap-1.5">
 
-We used a dry-type phantom, essentially an artificial head with precisely positioned current dipoles that simulate brain activity. This gave us known ground truth positions to compare against.
-
-The top figure shows the magnetic field distribution maps for the same dipole source, measured by SQUID on the left and OPM on the right. You can immediately see that OPM shows higher field amplitudes. That's the proximity effect.
-
-But look at the source localization results in the bar chart below. SQUID achieved an average displacement error of just 1.07 millimeters with 202 sensors. OPM, even in its closest on-scalp position with 90 sensors, had an error of 3.48 millimeters.
-
-Here's the striking finding: a subset of just 40 SQUID channels achieved comparable accuracy to 90 OPM channels. This tells us that sensor count, spatial coverage, and the gradiometer design all contribute significantly to localization accuracy. Raw signal amplitude alone is not enough.
--->
-
----
-layout: two-cols
----
-
-# Projects and Collaborations
-## MEG Demo Classes
-
-<span class="text-sm text-gray-500">Hands-on lab sessions for NYUAD courses</span>
-
-<div class="mt-4 space-y-3 text-sm">
-
-<div class="light-purple-bg">
-  <strong class="purple">Cognitive Neuroscience</strong><br/>
-  Oct 2024 · 105 min · Resting state + attention paradigm with live source localization demo
+<div class="light-purple-bg" style="padding: 6px 9px;">
+  <strong class="purple text-[10.5px]">Oyama, D. and Zaatiti, H. (2025)</strong><br/>
+  <em class="text-[9.5px] text-gray-700 leading-snug">Phantom Based Approach for Comparing Conventional and Optically Pumped Magnetometer MEG Systems</em><br/>
+  <span class="text-[9.5px] text-gray-600">Sensors, 25(7), 2063</span>
 </div>
 
-<div class="light-purple-bg">
-  <strong class="purple">Biopsychology</strong><br/>
-  Nov 2024 · 85 min · Resting state + auditory vs visual vs motor experiment with real-time analysis
+<div class="light-purple-bg" style="padding: 5px 9px;">
+  <strong class="purple text-[10.5px]">SQUID vs OPM accuracy</strong><br/>
+  <span class="text-[9.5px] text-gray-700 leading-snug">1.07 ± 0.17 mm with 202 SQUID sensors vs 3.48 ± 0.58 mm with 90 OPM sensors at closest position</span>
 </div>
 
-<div class="light-purple-bg">
-  <strong class="purple">Bioengineering</strong><br/>
-  Oct 2025 · 85 min · Full KIT + OPM system tour, resting state + multi-sensory experiment
+<div class="light-purple-bg" style="padding: 5px 9px;">
+  <strong class="purple text-[10.5px]">Signal strength</strong><br/>
+  <span class="text-[9.5px] text-gray-700 leading-snug">OPM detected 3 to 4 times higher amplitude thanks to on scalp proximity</span>
 </div>
 
-<div class="light-purple-bg border-l-4 border-amber-500">
-  <strong class="gold">What Students Experience</strong><br/>
-  Lab tour · Participant preparation & laser scan · Live SQUID sensitivity demo · Real experiments · On-the-spot data analysis & discussion
+<div class="light-purple-bg" style="padding: 5px 9px;">
+  <strong class="purple text-[10.5px]">40 vs 90 sensors</strong><br/>
+  <span class="text-[9.5px] text-gray-700 leading-snug">A 40 channel SQUID subset reached accuracy comparable to 90 channel OPM</span>
 </div>
 
 </div>
 
-::right::
-
-<div class="ml-4 mt-6">
-  <img src="/images/demo_class.jpg" class="rounded-lg shadow-lg" />
-  <p class="text-xs text-gray-400 mt-2 text-center">Students observe EEG electrode placement during a hands-on MEG demo class</p>
-</div>
-
-<div class="ml-4 mt-4 light-purple-bg text-sm">
-  <strong class="purple">Open to All Faculties</strong><br/>
-  We welcome professors from any department to bring their students for a tailored demo. Sessions can be adapted from 60 to 120 minutes depending on course needs. Contact us to schedule.
 </div>
 
 <!--
-Something I want to highlight that often surprises people: we regularly run hands-on demo classes for NYUAD courses. Several professors bring their students to the lab for an immersive experience.
+This slide summarises our first publication in Sensors, 2025: a direct head to head comparison of source localization accuracy between the SQUID and OPM systems at NYUAD.
 
-We've done sessions for Cognitive Neuroscience, Biopsychology, and Bioengineering classes. Each demo is carefully structured: students get a lab tour, watch a real participant being prepared for MEG, see live demonstrations of sensor sensitivity (things like eye blinks and jaw clenches showing up in real time on the sensors), and then we run actual experiments.
+The top figure shows the dry type MEG phantom we used. An artificial head with precisely positioned current dipoles that simulate brain activity, giving us known ground truth for evaluation. Panel (a) zooms into the triangular coil, (b) is the actual phantom, and (c) shows the schematic with dimensions.
 
-The photo on the right shows one of these sessions, with students gathered around watching electrode placement inside the shielded room. After the recording, we analyze the data right there with the students. In the resting state demo, they can see the alpha power increase when the participant closes their eyes. In the auditory-visual experiment, they see auditory cortex light up for sounds and visual cortex for flashes. It's one thing to read about it in a textbook, but seeing your classmate's brain activity appear on screen in real time is a different level of understanding.
+The bottom figure shows the localization error, defined as the displacement between the true dipole position and the estimated equivalent current dipole (ECD) position. Panel (a) is the SQUID system, (b) is OPM at its closest on scalp position, and (c) is OPM with a small lift off from the scalp.
 
-These demos are open to any faculty. If you know professors who might be interested, we'd love to set up a session tailored to their course.
+The numbers on the right tell the story. SQUID achieved about 1 millimetre accuracy with 202 sensors. OPM at closest position landed at 3.5 millimetres with 90 sensors. OPM did detect 3 to 4 times higher amplitude thanks to its on scalp proximity, but that advantage did not translate to better localization. A 40 channel subset of SQUID matched 90 channel OPM, showing that sensor count, spatial coverage, and gradiometer design matter more than raw signal strength.
 -->
 
 ---
@@ -1013,37 +1005,83 @@ layout: two-cols
 ## OPM calibration project
 
 <div class="mt-4">
-  <img src="/images/experimental-setup.jpg" class="rounded-lg shadow-lg" />
-  <p class="text-xs text-gray-400 mt-2 text-center">(a) SQUID-MEG, (b) OPM closest, (c) OPM lift-off</p>
+
+<table class="w-full text-[12px] border-collapse" style="background: white; box-shadow: 0 2px 6px rgba(0,0,0,0.08); border-radius: 6px; overflow: hidden;">
+  <thead>
+    <tr>
+      <th rowspan="2" style="background: #57068c; color: white; padding: 8px 12px; text-align: left; vertical-align: middle; border-bottom: 1px solid #7B2BA8;">Condition</th>
+      <th colspan="2" style="background: #57068c; color: white; padding: 8px 12px; text-align: center; border-bottom: 1px solid #7B2BA8;">GOF (mean ± SD)</th>
+    </tr>
+    <tr>
+      <th style="background: #7B2BA8; color: white; padding: 6px 12px; text-align: center; font-weight: 600;">ORG</th>
+      <th style="background: #7B2BA8; color: white; padding: 6px 12px; text-align: center; font-weight: 600;">SPH</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr style="background: #F5F0FA;">
+      <td style="padding: 7px 12px; color: #333;">Close / 0.01 mA</td>
+      <td style="padding: 7px 12px; text-align: center; color: #555;">99.22 ± 0.40%</td>
+      <td style="padding: 7px 12px; text-align: center; color: #57068c; font-weight: 600;">99.90 ± 0.05%</td>
+    </tr>
+    <tr style="background: white;">
+      <td style="padding: 7px 12px; color: #333;">Close / 0.1 mA</td>
+      <td style="padding: 7px 12px; text-align: center; color: #555;">99.23 ± 0.40%</td>
+      <td style="padding: 7px 12px; text-align: center; color: #57068c; font-weight: 600;">99.92 ± 0.04%</td>
+    </tr>
+    <tr style="background: #F5F0FA;">
+      <td style="padding: 7px 12px; color: #333;">Far / 0.01 mA</td>
+      <td style="padding: 7px 12px; text-align: center; color: #555;">99.21 ± 0.25%</td>
+      <td style="padding: 7px 12px; text-align: center; color: #57068c; font-weight: 600;">99.75 ± 0.12%</td>
+    </tr>
+    <tr style="background: white;">
+      <td style="padding: 7px 12px; color: #333;">Far / 0.1 mA</td>
+      <td style="padding: 7px 12px; text-align: center; color: #555;">99.32 ± 0.24%</td>
+      <td style="padding: 7px 12px; text-align: center; color: #57068c; font-weight: 600;">99.88 ± 0.08%</td>
+    </tr>
+  </tbody>
+</table>
+
+<p class="text-[10px] text-gray-500 text-center mt-2 leading-snug">Goodness of fit of equivalent current dipole estimates. ORG is the sensor localization function originally implemented in the OPM smart helmet; SPH is the spherical coil array calibration. Close and Far refer to sensor placement on the phantom dome; 0.01 and 0.1 mA are the dipole currents. SPH improves GOF across all four conditions.</p>
+
 </div>
 
 ::right::
 
-<div class="ml-6 mt-4 text-sm">
+<div class="ml-6 mt-3 text-sm">
 
-<div class="light-purple-bg mb-3">
-  <strong class="purple">Dry-Type Phantom</strong><br/>
-  50 triangular coils generating equivalent current dipoles (ECDs), simulating brain activity for controlled MEG validation.
+<div class="light-purple-bg mb-2" style="padding: 8px 10px;">
+  <strong class="purple text-[11px]">Adachi, Y., Oyama, D., Uehara, G., and Zaatiti, H. (2025)</strong><br/>
+  <em class="text-[10px] text-gray-700 leading-snug">Sensor Array Geometry Acquisition by Spherical Coil Array for OPM Based MEG System</em><br/>
+  <span class="text-[10px] text-gray-600">IEEE Sensors Journal, 25(22), 41200 to 41208</span>
 </div>
 
-<div class="light-purple-bg mb-3">
-  <strong class="purple">Three Configurations Tested</strong><br/>
-  SQUID fixed position, OPM on-scalp (closest), and OPM with 20 mm lift-off matching SQUID dewar gap.
+<div class="light-purple-bg mb-2" style="padding: 7px 10px;">
+  <strong class="purple text-[11px]">Calibration method</strong><br/>
+  <span class="text-[10.5px]">A 150 mm spherical array of 16 circular coils replaces the built in smart helmet localization and recovers each OPM position, orientation, and sensitivity from a single calibration recording.</span>
 </div>
 
-<div class="light-purple-bg mb-3 border-l-4 border-amber-500">
-  <strong class="gold">Key Insight</strong><br/>
-  OPM sensor proximity advantage is real but must be balanced against sensor count, spatial coverage, and calibration accuracy for source localization.
+<div class="light-purple-bg mb-2" style="padding: 7px 10px;">
+  <strong class="purple text-[11px]">Two modes, two currents</strong><br/>
+  <span class="text-[10.5px]">Close (sensor tips in contact with the phantom dome) and Far (shifted by about 20 mm). Dipole currents of 0.01 and 0.1 mA. 96 OPM sensors in close, 95 in far. 49 ECDs on a dry type phantom.</span>
+</div>
+
+<div class="light-purple-bg mb-2 border-l-4 border-amber-500" style="padding: 7px 10px;">
+  <strong class="gold text-[11px]">Main result</strong><br/>
+  <span class="text-[10.5px]">SPH matches ORG positions within 1 mm but recovers sensor orientations on average 7.2° away from factory values. ECD localization variability drops by about 50% in close mode, confirmed by 95% Bayesian credible intervals.</span>
 </div>
 
 </div>
 
 <!--
-Here's how we set up the experiment. The photos show the phantom placed inside each system. Configuration A is the SQUID, where the phantom sits inside the fixed dewar with that inherent 20-millimeter gap. Configuration B is the OPM in its closest position, with sensors right on the phantom surface. And C is OPM with a 20-millimeter lift-off to match the SQUID's distance, which lets us isolate the effect of sensor technology from the effect of proximity.
+This is our second publication with KIT, published in IEEE Sensors Journal in November 2025. Yoshiaki Adachi and Daisuke Oyama are the lead authors; I am the last author. The paper asks a very specific question: how accurately does the OPM smart helmet actually know where its own sensors are pointing?
 
-The phantom itself has 50 triangular coils that generate equivalent current dipoles at known positions. It was developed by our collaborators at KIT specifically for this kind of validation work.
+The method is a spherical coil array. A 150 mm dome with 16 precisely positioned circular coils. We place this sphere inside the OPM helmet, drive each coil one by one, and invert the field measurements to recover each sensor's position, orientation, and sensitivity. It was originally validated for SQUID MEG and this paper extends it, for the first time, to OPM.
 
-The key takeaway, highlighted in gold, is that the OPM proximity advantage is real. You do get stronger signals. But for source localization, you need the full package: enough sensors, good spatial coverage, proper calibration, and low noise. This insight is actually what motivated our second paper on OPM calibration.
+We tested two sensor placement modes. Close, with the sensor tips touching the phantom, which is the on scalp configuration OPM was designed for. And Far, with a 20 mm gap, which is a useful comparison point. Two dipole currents at 0.01 and 0.1 mA. 96 OPM sensors in close mode, 95 in far (one sensor malfunctioned). 49 equivalent current dipoles on the KIT dry type phantom.
+
+The table shows the goodness of fit of the ECD estimates. Both methods are above 99%, which is expected for a phantom with a known dipolar source, but SPH is consistently higher and tighter. The more interesting result is hidden underneath this table: sensor positions agree within 1 mm between SPH and ORG, but sensor orientations differ by 7.2° on average. That orientation error is what the spherical coil array fixes. In close mode the variability in ECD localization drops by about 50%, which we confirmed with 95% Bayesian credible intervals using Hamiltonian Monte Carlo.
+
+The takeaway: once you put OPM sensors on the scalp, knowing where each sensor points matters as much as knowing where it is. Factory calibration of the smart helmet is good to the millimetre for position but leaves a 7° orientation gap that our spherical coil method closes.
 -->
 
 ---
@@ -1051,386 +1089,217 @@ layout: two-cols
 ---
 
 # Projects and Collaborations
-## OPM calibration project
+## MEG Demo Classes
 
-<div class="light-purple-bg text-sm mb-3">
-  <strong class="purple">Adachi, Y., Oyama, D., Uehara, G. & Zaatiti, H. (2025)</strong><br/>
-  <em>Sensor Array Geometry Acquisition by Spherical Coil Array for OPM-Based MEG System</em>, IEEE Sensors Journal, 25(22)
+<span class="text-[11px] text-gray-500">Hands on lab sessions for NYUAD classes</span>
+
+<div class="mt-2 flex flex-col gap-1.5 text-[11px]">
+
+<div class="light-purple-bg" style="padding: 6px 10px;">
+  <strong class="purple text-[11.5px]">Cognitive Neuroscience</strong><br/>
+  <span class="text-[10.5px]"> Resting state and attention paradigm with live source localization demo</span>
 </div>
 
-<div class="mt-2">
-  <img src="/images/3d-geometry.jpg" class="rounded-lg shadow-md h-64 object-contain" />
-  <p class="text-xs text-gray-400 mt-1 text-center">3D sensor geometry: original (blue) vs calibrated (orange)</p>
+<div class="light-purple-bg" style="padding: 6px 10px;">
+  <strong class="purple text-[11.5px]">Biopsychology</strong><br/>
+  <span class="text-[10.5px]"> Resting state and auditory vs visual vs motor experiment with real time analysis</span>
 </div>
 
-::right::
-
-<div class="ml-6 mt-16 space-y-3 text-sm">
-
-<div class="light-purple-bg">
-  <strong class="purple">Spherical Coil Array</strong><br/>
-  16 concentric circular coils (150 mm diameter), previously used for SQUID, now validated for OPM
+<div class="light-purple-bg" style="padding: 6px 10px;">
+  <strong class="purple text-[11.5px]">Bioengineering</strong><br/>
+  <span class="text-[10.5px]"> Full KIT and OPM system tour, resting state and multi sensory experiment</span>
 </div>
 
-<div class="light-purple-bg">
-  <strong class="purple">50% Variability Reduction</strong><br/>
-  ECD localization variability reduced by ~50% in close (on-scalp) recordings
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Orientation Accuracy</strong><br/>
-  Sensor orientation deviations of 7.2° from CAD-based values were detected and corrected
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Goodness of Fit</strong><br/>
-  Improved from 99.22% (original) to 99.90% (spherical coil calibration) in close mode
-</div>
-
-</div>
-
-<!--
-Our second publication, in IEEE Sensors Journal, tackled one of the key challenges with OPM systems: knowing exactly where and how each sensor is oriented.
-
-Unlike SQUID systems where the sensors are rigidly fixed in a dewar with precisely machined positions, OPM sensors sit in a flexible helmet. Every time you place it on a different head, the sensor positions and orientations shift slightly. If your source localization algorithm thinks a sensor is pointing one direction when it's actually tilted by 7 degrees, your results will suffer.
-
-Our collaborators at KIT had already developed a spherical coil array for calibrating SQUID systems. We validated that the same device works for OPM. The 3D plot on the left shows the difference: blue dots are the original CAD-based positions, orange are the calibrated positions after spherical coil measurement.
-
-The results were dramatic: ECD localization variability dropped by about 50%, and the goodness of fit improved from 99.22% to 99.90%. This calibration step is now a standard part of our OPM workflow.
--->
-
----
-layout: two-cols
----
-
-# Projects and Collaborations
-## KIT Collaboration
-
-<span class="text-sm text-gray-500">Joint research with Kanazawa Institute of Technology, Japan</span>
-
-<div class="mt-4 space-y-3 text-sm">
-
-<div class="light-purple-bg">
-  <strong class="purple">SQUID-MEG System</strong><br/>
-  Eagle Technology / KIT provided and installed the 208-channel SQUID system at NYUAD
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Phantom Development</strong><br/>
-  KIT's dry-type phantom with 50 triangular coils for controlled MEG validation studies
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Spherical Coil Array</strong><br/>
-  16-coil calibration device originally designed for SQUID, now validated for OPM systems
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Joint Publications</strong><br/>
-  Two peer-reviewed papers (Sensors 2025, IEEE Sensors Journal 2025) from this collaboration
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+  <strong class="gold text-[11.5px]">What Students Experience</strong>
+  <ul class="mt-1 ml-4 list-disc text-[10.5px] leading-tight space-y-0.5">
+    <li>Lab tour</li>
+    <li>Participant preparation and laser scan</li>
+    <li>Live SQUID sensitivity demo</li>
+    <li>Real experiments</li>
+    <li>On the spot data analysis and discussion</li>
+  </ul>
 </div>
 
 </div>
 
 ::right::
 
-<div class="ml-6 mt-8">
-  <img src="/images/kit-logo.png" class="h-12 mb-4" />
-
-<div class="space-y-3 text-sm">
-    <div class="light-purple-bg">
-      <strong class="purple">Dr. Daisuke Oyama</strong><br/>
-      KIT: SQUID-MEG system design, phantom development
-    </div>
-    <div class="light-purple-bg">
-      <strong class="purple">Dr. Yoshiaki Adachi</strong><br/>
-      KIT: Sensor array geometry, calibration methods
-    </div>
-    <div class="light-purple-bg">
-      <strong class="purple">Dr. Gen Uehara</strong><br/>
-      KIT: Sensor instrumentation and hardware
-    </div>
-    <div class="light-purple-bg">
-      <strong class="purple">Dr. Hadi Zaatiti</strong><br/>
-      NYUAD: OPM operation, comparative study design
-    </div>
-  </div>
+<div class="ml-4 mt-2">
+  <img src="/images/demo_class.jpg" class="rounded-lg shadow-lg mx-auto block" style="max-height: 240px; width: auto;" />
+  <p class="text-[10px] text-gray-400 mt-1 text-center">Students observe HPI coil placement during a hands on MEG demo class</p>
 </div>
 
+
+
 <!--
-Our collaboration with KIT in Japan has been foundational. They're the ones who built our SQUID system and provided the specialized phantom and calibration equipment that made our comparative studies possible.
+Something I want to highlight that often surprises people: we regularly run hands-on demo classes for NYUAD courses. Several professors bring their students to the lab for an immersive experience.
 
-The partnership has already produced two peer-reviewed publications: the SQUID versus OPM comparison in Sensors, and the OPM calibration paper in IEEE Sensors Journal. Both were truly collaborative efforts where KIT brought decades of sensor expertise and we brought the OPM system and the unique dual-system environment.
+We've done sessions for Cognitive Neuroscience, Biopsychology, and Bioengineering classes. Each demo is carefully structured: students get a lab tour, watch a real participant being prepared for MEG, see live demonstrations of sensor sensitivity (things like eye blinks and jaw clenches showing up in real time on the sensors), and then we run actual experiments.
 
-On the right you can see the team. Dr. Oyama led the SQUID side and phantom development. Dr. Adachi and Dr. Uehara contributed sensor geometry and calibration expertise. And from our side, I handled the OPM operations and designed the comparative study protocols.
+The photo on the right shows one of these sessions, with students gathered around watching electrode placement inside the shielded room. After the recording, we analyze the data right there with the students. In the resting state demo, they can see the alpha power increase when the participant closes their eyes. In the auditory-visual experiment, they see auditory cortex light up for sounds and visual cortex for flashes. It's one thing to read about it in a textbook, but seeing your classmate's brain activity appear on screen in real time is a different level of understanding.
 
-This kind of international partnership is exactly what makes NYUAD research competitive on the world stage.
+These demos are open to any faculty. If you know professors who might be interested, we'd love to set up a session tailored to their course.
 -->
+
+
+
 
 
 
 ---
 
 # How we work?
-## Software Ecosystem
+## Documentation at <span class="purple">neurowaves.readthedocs.io</span>
 
-<div class="grid grid-cols-2 gap-3 mt-4 text-sm">
+<div class="text-[11px] text-gray-500 mb-2">A living, public knowledge base for every protocol, script, and analysis pipeline in the lab.</div>
 
-<div class="light-purple-bg flex gap-3 items-start">
-  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">M</span>
-  <div>
-    <strong class="purple">MNE-Python</strong><br/>
-    Primary analysis framework for MEG/EEG preprocessing, source estimation, visualization
-  </div>
+<div class="grid grid-cols-5 gap-3 mt-1">
+
+<div class="col-span-3">
+  <img src="/images/notebooks.png" class="rounded shadow-md mx-auto block" style="max-height: 310px; width: auto;" alt="NeuroWaves documentation notebooks" />
+  <p class="text-[9.5px] text-gray-500 text-center mt-1 leading-tight px-2">Gallery of published Jupyter notebooks covering preprocessing, time and frequency analysis, source localization, and quality control on both SQUID and OPM data.</p>
 </div>
 
-<div class="light-purple-bg flex gap-3 items-start">
-  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">F</span>
-  <div>
-    <strong class="purple">FieldTrip</strong><br/>
-    MATLAB toolbox for beamforming, connectivity analysis, and advanced methods
-  </div>
+<div class="col-span-2 flex flex-col gap-2 text-[11.5px]">
+
+<div class="light-purple-bg" style="padding: 8px 10px;">
+  <strong class="purple">Collaborative platform</strong><br/>
+  <span class="leading-snug">Researchers, students, and external collaborators contribute directly through pull requests. Review, discussion, and revision happen in the open.</span>
 </div>
 
-<div class="light-purple-bg flex gap-3 items-start">
-  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">F</span>
-  <div>
-    <strong class="purple">FreeSurfer</strong><br/>
-    Cortical surface reconstruction and anatomical parcellation for source space
-  </div>
+<div class="light-purple-bg" style="padding: 8px 10px;">
+  <strong class="purple">Open source documentation</strong><br/>
+  <span class="leading-snug">All content is publicly hosted on Read the Docs and backed by a GitHub repository. Anyone can read, cite, or fork the material.</span>
 </div>
 
-<div class="light-purple-bg flex gap-3 items-start">
-  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">B</span>
-  <div>
-    <strong class="purple">BIDS Tools</strong><br/>
-    Brain Imaging Data Structure for standardized data organization
-  </div>
+<div class="light-purple-bg" style="padding: 8px 10px;">
+  <strong class="purple">Reproducible pipelines</strong><br/>
+  <span class="leading-snug">Each notebook is executable end to end with versioned dependencies, so any analysis in a paper can be rerun from the raw data.</span>
 </div>
 
-<div class="light-purple-bg flex gap-3 items-start">
-  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">J</span>
-  <div>
-    <strong class="purple">Jupyter / Python</strong><br/>
-    Interactive notebooks for exploratory analysis and pipeline prototyping
-  </div>
-</div>
-
-<div class="light-purple-bg flex gap-3 items-start">
-  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">G</span>
-  <div>
-    <strong class="purple">Git / GitHub</strong><br/>
-    Version control for all experiment code, scripts, and documentation
-  </div>
 </div>
 
 </div>
 
 <!--
-Here's the software stack that powers everything. MNE-Python is our primary framework. It's a comprehensive open-source package for MEG and EEG analysis. We also use FieldTrip for certain MATLAB-based analyses, particularly beamforming and connectivity.
+This slide shifts the focus to how we package and share our work. Everything the lab produces — protocols, SOPs, analysis scripts, training materials — lives on neurowaves.readthedocs.io. On the left you can see a snapshot of the notebook gallery, which walks readers through preprocessing, time and frequency analysis, source localization, and quality control on both our SQUID and OPM recordings.
 
-FreeSurfer handles the MRI side, reconstructing cortical surfaces from structural scans so we can project MEG sources onto individual brain anatomy. BIDS Tools ensure all our data is organized according to the Brain Imaging Data Structure standard, which is increasingly required by journals and funding agencies.
+Three things make this platform valuable. First, it is collaborative: anyone in the lab, and external collaborators, contribute through pull requests, so review and revision happen in the open. Second, it is open source: the full site is hosted on Read the Docs and backed by a public GitHub repository, so other groups can read, cite, or fork the material. Third, it makes our pipelines reproducible: every notebook is executable end to end with pinned dependencies, which means any figure or result in a paper can be regenerated from the raw data.
 
-Everything runs in Jupyter notebooks for transparency, and it's all version-controlled with Git and GitHub. If you're from a core that uses similar tools (Python, MATLAB, or BIDS), there's likely common ground for sharing methods and best practices.
--->
-
----
-layout: two-cols
----
-
-# How we work?
-## GitHub-Driven Documentation
-
-<span class="text-sm text-gray-500">Every protocol, script, and pipeline is version-controlled and publicly documented</span>
-
-<div class="mt-4 space-y-1 text-sm">
-
-**neurowaves.readthedocs.io**
-
-- Lab Overview & General Policies
-- MEG KIT System Technical Documentation
-- Training Materials & Certification
-- Operational Protocols & SOPs
-- Analysis Pipeline Gallery
-- MEG Operations & Maintenance
-- Troubleshooting Guides
-
-</div>
-
-::right::
-
-<div class="ml-6 mt-8 space-y-3 text-sm">
-
-<div class="light-purple-bg">
-  <strong class="purple">Reproducibility</strong><br/>
-  Every analysis step tracked and replicable
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Onboarding</strong><br/>
-  New members get up to speed with comprehensive guides
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Transparency</strong><br/>
-  Methods open for review and improvement
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Continuity</strong><br/>
-  Knowledge persists beyond individual researchers
-</div>
-
-</div>
-
-<!--
-This is something I'm particularly proud of. We've built a comprehensive documentation site at neurowaves.readthedocs.io that covers everything, from high-level lab policies down to step-by-step troubleshooting guides.
-
-Why does this matter? Four reasons. Reproducibility: when everything is documented and version-controlled, anyone can replicate our work. Onboarding: a new student or postdoc can get up to speed by reading the docs instead of relying on tribal knowledge. Transparency: our methods are open for anyone to review, critique, and improve. And continuity: when someone leaves the lab, the knowledge doesn't leave with them.
-
-This is actually something I think could benefit every CTP core. Imagine if each core had a ReadTheDocs-style knowledge base. New staff could onboard faster, methods would be preserved, and we could cross-reference each other's documentation. I'd be happy to help any core set this up. The infrastructure is straightforward once you have the workflow in place.
+This is also an offer to the rest of the CTP. The same pattern, a ReadTheDocs site backed by a GitHub repo with executable notebooks, generalizes well and we are happy to help other cores set it up.
 -->
 
 ---
 
 # How we work?
-## From Data to Publication
+## Automation with GitHub Actions
 
-<div class="grid grid-cols-5 gap-2 mt-6 text-center text-sm">
+<div class="text-[11px] text-gray-500 mb-2">Workflows under <span class="font-mono purple">.github/workflows</span> in the <span class="purple">neurowaves lab documentation</span> repository run on every push, every pull request, and on cron schedules. The human writes content and code; automation handles the rest.</div>
 
-<div class="light-purple-bg">
-  <div class="text-white bg-[#57068c] rounded-full w-8 h-8 flex items-center justify-center mx-auto mb-2 font-bold">1</div>
-  <strong class="purple">Experiment Design</strong><br/>
-  <span class="text-xs">Paradigm coding in Python/PsychoPy, version-controlled</span>
+<div class="grid grid-cols-3 gap-2 text-[10.5px]">
+
+<div class="light-purple-bg" style="padding: 7px 9px;">
+  <strong class="purple">BIDS dataset validation</strong><br/>
+  <span class="leading-snug">Every night at 20:00 UTC, datasets on Box are pulled and checked against the BIDS specification. Naming, metadata, and file structure issues are caught before analysis starts.</span><br/>
+  <span class="font-mono text-[9px] text-gray-500">bids-validation-deno.yml</span>
 </div>
 
-<div class="light-purple-bg">
-  <div class="text-white bg-[#6E2A9E] rounded-full w-8 h-8 flex items-center justify-center mx-auto mb-2 font-bold">2</div>
-  <strong class="purple">Data Collection</strong><br/>
-  <span class="text-xs">KIT/OPM recording, BIDS conversion, automated QC</span>
+<div class="light-purple-bg" style="padding: 7px 9px;">
+  <strong class="purple">Booking calendar sync</strong><br/>
+  <span class="leading-snug">Every 5 minutes, the Booked CTPSS scheduler is mirrored to Google Calendar from the MEG workstation, so lab users see one source of truth for reservations.</span><br/>
+  <span class="font-mono text-[9px] text-gray-500">sync-gcal.yml</span>
 </div>
 
-<div class="light-purple-bg">
-  <div class="text-white bg-[#8C4FBB] rounded-full w-8 h-8 flex items-center justify-center mx-auto mb-2 font-bold">3</div>
-  <strong class="purple">Analysis</strong><br/>
-  <span class="text-xs">Documented pipelines, Jupyter notebooks, parametrized scripts</span>
+<div class="light-purple-bg" style="padding: 7px 9px;">
+  <strong class="purple">Documentation PDF production</strong><br/>
+  <span class="leading-snug">Dedicated workflows build versioned PDFs from the RST sources: full lab documentation, MEG lab manual, CTP shutdown SOP, and MEG contingency staffing plan.</span><br/>
+  <span class="font-mono text-[9px] text-gray-500">report-generation-*.yml &nbsp;·&nbsp; 4 workflows</span>
 </div>
 
-<div class="light-purple-bg">
-  <div class="text-white bg-[#57068c] rounded-full w-8 h-8 flex items-center justify-center mx-auto mb-2 font-bold">4</div>
-  <strong class="purple">Results</strong><br/>
-  <span class="text-xs">Automated figures, statistical reports, reproducible outputs</span>
+<div class="light-purple-bg" style="padding: 7px 9px;">
+  <strong class="purple">Read the Docs daily rebuild</strong><br/>
+  <span class="leading-snug">Every day at 10:00 UAE time the neurowaves Read the Docs project is retriggered so dashboards refresh with the latest empty room recordings and sensor diagnostics.</span><br/>
+  <span class="font-mono text-[9px] text-gray-500">readthedocs-daily-build-trigger.yml</span>
 </div>
 
-<div class="light-purple-bg">
-  <div class="text-white bg-[#E88D00] rounded-full w-8 h-8 flex items-center justify-center mx-auto mb-2 font-bold">5</div>
-  <strong class="gold">Publication</strong><br/>
-  <span class="text-xs">Preprints, papers, shared code & data, open datasets</span>
+<div class="light-purple-bg" style="padding: 7px 9px;">
+  <strong class="purple">Pipeline regression tests</strong><br/>
+  <span class="leading-snug">The MNE based pipelines are tested in a matrix on Ubuntu, macOS, and Windows with Python 3.11, so upstream library updates never silently break our analyses.</span><br/>
+  <span class="font-mono text-[9px] text-gray-500">test_pipelines.yml</span>
+</div>
+
+<div class="light-purple-bg" style="padding: 7px 9px;">
+  <strong class="purple">Box dataset inventory and slide deploy</strong><br/>
+  <span class="leading-snug">On demand, the Box data lake is inspected and catalogued, and this CTP presentation itself is built and deployed to GitHub Pages on every commit.</span><br/>
+  <span class="font-mono text-[9px] text-gray-500">box-dataset-info.yml &nbsp;·&nbsp; deploy-ctp-slides.yml</span>
 </div>
 
 </div>
 
-<div class="mt-6 light-purple-bg border-l-4 border-amber-500 text-sm">
-  <strong>Our goal:</strong> every finding should be traceable from raw data to published figure, with every processing step documented and reproducible.
-</div>
-
-<!--
-This slide summarizes our philosophy in one picture. The entire pipeline from experiment design to publication is traceable and reproducible.
-
-It starts with experiment design in Python using PsychoPy, all version-controlled. Data collection follows our standardized protocols with automatic BIDS conversion and quality control. Analysis uses documented, parametrized pipelines in Jupyter notebooks. Results (figures, statistics) are generated programmatically, not by hand. And when we publish, the code and data go public too.
-
-The gold standard we aim for: if you read one of our papers, you should be able to download our code, run it on our shared data, and reproduce every single figure. That level of transparency is increasingly demanded by top journals and funding agencies, and it's something that sets NYUAD's research apart.
--->
-
----
-
-
-# How we work?
-## Collaboration Opportunities
-
-<span class="text-sm text-gray-500">How the MEG core can work with your research and facilities</span>
-
-<div class="grid grid-cols-2 gap-4 mt-4 text-sm">
-
-<div class="light-purple-bg">
-  <strong class="purple">Multi-Modal Integration</strong><br/>
-  Combine MEG with MRI, fMRI, or other imaging modalities from fellow CTP cores for comprehensive brain mapping
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Shared Methods Development</strong><br/>
-  Cross-pollinate analysis techniques, signal processing, and data management best practices across cores
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Joint Grant Applications</strong><br/>
-  Leverage multi-core capabilities for competitive funding proposals demonstrating NYUAD's research infrastructure
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Pilot Studies</strong><br/>
-  Quick-turnaround pilot measurements for researchers exploring whether MEG could complement their work
-</div>
-
+<div class="mt-3 light-purple-bg border-l-4 border-amber-500 text-[11px]" style="padding: 6px 10px;">
+  <strong class="gold">Why it matters</strong> &nbsp;·&nbsp; automation enforces BIDS compliance, keeps bookings and dashboards always current, produces signed off PDF SOPs on demand, and catches pipeline regressions early, so researcher effort stays focused on science.
 </div>
 
 <!--
-Now let me talk about where I see opportunities for collaboration across the CTP.
+This slide is about the automation layer behind the documentation. Under dot github slash workflows in the neurowaves lab documentation repository we run a battery of GitHub Actions workflows on every push, every pull request, and on cron schedules.
 
-Multi-modal integration is the big one. MEG combined with MRI or fMRI gives you the full picture: spatial precision from MRI and temporal precision from MEG. If your core handles MRI, there's a natural synergy there.
+Six themes matter for the lab. First, BIDS dataset validation. Every night at 20:00 UTC the bids-validation-deno workflow pulls datasets from Box and checks them against the BIDS specification, so naming, metadata and file structure issues are caught before analysis begins. Second, booking calendar sync. The sync-gcal workflow runs on the MEG workstation every 5 minutes and mirrors the Booked CTPSS scheduler to a shared Google Calendar, which gives lab users one source of truth for reservations.
 
-Methods development is another area. Many of the signal processing, data management, and statistical techniques we use aren't specific to MEG. If your core deals with time-series data, imaging data, or large datasets, we likely have overlapping challenges and could learn from each other.
+Third, documentation PDF production. Four dedicated workflows build versioned PDFs from the RST sources: the full lab documentation, the MEG lab manual, the CTP shutdown SOP, and the MEG contingency staffing plan. Reviewers always get a signed off PDF that matches the site. Fourth, the Read the Docs daily rebuild retriggers our Read the Docs project at 10 AM UAE time so dashboards refresh with the latest empty room recordings and sensor diagnostics.
 
-Joint grants are increasingly powerful when you can show a multi-core, multi-modal approach. And for any researchers who are curious about MEG, we offer pilot studies, a quick, low-commitment way to see if MEG could add value to their research.
+Fifth, pipeline regression tests. The MNE based pipelines are tested in a matrix on Ubuntu, macOS, and Windows with Python 3.11, so upstream library updates never silently break our analyses. Sixth, supporting utilities. A Box dataset inventory workflow catalogues our data lake on demand, and the CTP presentation itself is built and deployed to GitHub Pages on every commit, which is what you are watching right now.
+
+The orange takeaway: automation enforces BIDS compliance, keeps bookings and dashboards always current, produces signed off PDF SOPs on demand, and catches pipeline regressions early, so researcher effort stays focused on science.
 -->
 
+
+
+
 ---
+
+<div class="absolute top-6 right-8">
+  <img src="/images/CCAD_Logo.png" style="max-height: 40px; width: auto;" alt="Cleveland Clinic Abu Dhabi" />
+</div>
 
 # Next steps
 ## Epilepsy Research with Cleveland Clinic
 
-<div class="flex items-center justify-between mb-1">
-  <span class="text-xs text-gray-500">NYUAD and Cleveland Clinic Abu Dhabi: multi modal neuroimaging of refractory focal epilepsy</span>
-  <img src="/images/ccad-logo.svg" class="h-10" alt="Cleveland Clinic Abu Dhabi" />
-</div>
+<div class="text-[11px] text-gray-500 mb-2">NYUAD and Cleveland Clinic Abu Dhabi &nbsp;·&nbsp; multi modal neuroimaging of medically refractory focal epilepsy</div>
 
-<div class="grid grid-cols-5 gap-3 text-xs mt-1">
+<div class="grid grid-cols-5 gap-3 text-[10.5px]">
 
 <div class="col-span-3">
-  <img src="/images/epileptic-spike.svg" class="rounded shadow-md w-full" alt="Epileptic spike on EEG" />
-  <p class="text-[10px] text-gray-500 text-center mt-1">Illustrative interictal spike and slow wave complex, right temporal focus. MEG combined with EEG improves source localization of such discharges.</p>
+  <img src="/images/epileptic-spike.svg" class="rounded shadow-md w-full" alt="Interictal spike on EEG" />
+  <p class="text-[9px] text-gray-500 text-center mt-1 leading-tight">Illustrative interictal spike, right temporal focus. Patients referred from CCAD for multimodal imaging at NYUAD.</p>
 </div>
 
-<div class="col-span-2 space-y-2">
+<div class="col-span-2 flex flex-col gap-1.5">
 
 <div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
-  <strong class="gold">Study Overview</strong><br/>
-  Observational study mapping abnormal brain dynamics in adults with medically refractory focal epilepsy referred from CCAD. Imaging battery: MEG, EEG, structural MRI, fMRI, diffusion tractography, simultaneous EEG and fMRI.
-</div>
-
-<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
-  <strong class="gold">Study Details</strong><br/>
-  <strong>PI:</strong> Prof. David Melcher (NYUAD)<br/>
-  <strong>Duration:</strong> 3 years (Oct 2025 to Oct 2028)<br/>
-  <strong>Sites:</strong> NYUAD and Cleveland Clinic Abu Dhabi<br/>
-  <strong>IRB:</strong> Abu Dhabi Department of Health approved
-</div>
-
-</div>
-
-</div>
-
-<div class="grid grid-cols-2 gap-3 mt-2 text-xs">
-
-<div class="light-purple-bg" style="padding: 6px 10px;">
-  <strong class="purple">Research Team</strong><br/>
-  <strong>NYUAD:</strong> Prof. Melcher, Dr. Abdullah, Prof. Sreenivasan, Prof. Rokers, Dr. Zaatiti, Dr. Zhang, H. Paterson<br/>
-  <strong>CCAD:</strong> Dr. Roser, Dr. Achi, Dr. Haykal, Dr. Fahoum
+  <strong class="gold">Study</strong>
+  <ul class="mt-1 ml-4 list-disc leading-tight space-y-0.5">
+    <li><strong>PI</strong> Prof. David Melcher (NYUAD)</li>
+    <li><strong>Duration</strong> Oct 2025 to Oct 2028</li>
+    <li><strong>IRB</strong> Abu Dhabi DOH approved</li>
+    <li><strong>Imaging</strong> MEG, EEG, structural MRI, fMRI, simultaneous EEG plus fMRI</li>
+  </ul>
 </div>
 
 <div class="light-purple-bg" style="padding: 6px 10px;">
-  <strong class="purple">Key Objectives</strong><br/>
-  Identify spatiotemporal biomarkers of seizure onset · Compare sensitivity of MEG vs EEG vs fMRI · Map epileptic network organization and propagation · Inform future surgical strategies
+  <strong class="purple">Team</strong><br/>
+  <strong>NYUAD</strong> Melcher, Abdullah, Sreenivasan, Rokers, Zaatiti, Zhang, Paterson<br/>
+  <strong>CCAD</strong> Roser, Achi, Haykal, Fahoum
+</div>
+
+<div class="light-purple-bg" style="padding: 6px 10px;">
+  <strong class="purple">Key Objectives (IRB)</strong>
+  <ol class="mt-0.5 ml-4 list-decimal leading-tight">
+    <li>Spatiotemporal signatures of ictal and interictal activity, if they occurred</li>
+    <li>Research tasks before and after SEEG electrodes</li>
+  </ol>
+</div>
+
 </div>
 
 </div>
@@ -1451,70 +1320,24 @@ Our key objectives are to identify spatiotemporal biomarkers of seizure onset, d
 # Next steps
 ## Procurement of a new SQUID system
 
-<div class="text-xs text-gray-500 mb-2">Adding a <strong class="purple">MEGIN TRIUX neo</strong> clinical grade SQUID MEG to complete our triple platform (KIT, OPM, MEGIN) at NYUAD.</div>
+<div class="text-[11px] text-gray-500 mb-4">Adding a <strong class="purple">MEGIN TRIUX neo</strong> clinical grade SQUID MEG at NYUAD.</div>
 
-<div class="grid grid-cols-3 gap-3 text-xs">
+<div class="grid grid-cols-2 gap-8 items-center mt-2">
 
-<div class="space-y-2">
-
-<div class="light-purple-bg" style="padding: 6px 10px;">
-  <strong class="purple">Why MEGIN</strong><br/>
-  Industry standard for clinical MEG in North America, Europe and Japan. FDA cleared and CE marked for pre surgical epilepsy mapping. Adds a clinical pathway that KIT and OPM cannot provide alone.
+<div>
+  <img src="/images/megin-triux.png" class="rounded-lg shadow-lg mx-auto block" style="max-height: 340px; width: auto;" alt="MEGIN TRIUX neo system" />
 </div>
 
-<div class="light-purple-bg" style="padding: 6px 10px;">
-  <strong class="purple">Sensor configuration</strong><br/>
-  <strong>306 channels</strong>: 102 magnetometers and 204 planar gradiometers co located at 102 sites. Combining both sensor types improves source localization and artifact rejection.
+<div class="flex flex-col gap-4 text-[13px]">
+
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 12px 16px;">
+  <strong class="gold text-[15px]">Simultaneous EEG and MEG</strong><br/>
+  <span class="leading-snug">Integrated 128 channel EEG recorded in the same helmet as the 306 channel MEG array, so evoked activity is captured by both modalities at once.</span>
 </div>
 
-<div class="light-purple-bg" style="padding: 6px 10px;">
-  <strong class="purple">Internal Active Shielding (IAS)</strong><br/>
-  In helmet compensation coils cancel low frequency drifts and allow high quality recordings even in less ideal magnetic environments.
-</div>
-
-</div>
-
-<div class="space-y-2">
-
-<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
-  <strong class="gold">Key specifications</strong>
-  <ul class="mt-1 ml-3 list-disc leading-tight">
-    <li>Sampling up to 5 kHz</li>
-    <li>Noise floor ≈ 3 fT/√Hz (magnetometers)</li>
-    <li>Integrated helium recycler: near zero liquid helium loss</li>
-    <li>Maxwell filter and tSSS supported natively</li>
-    <li>Integrated 128 channel EEG option</li>
-    <li>Clinical reporting software (Elekta Neuromag lineage)</li>
-  </ul>
-</div>
-
-<div class="light-purple-bg" style="padding: 6px 10px;">
-  <strong class="purple">Operational advantages</strong><br/>
-  Helium recycling eliminates the recurring cost of liquid helium refills. Remote diagnostics and a global service network reduce downtime.
-</div>
-
-</div>
-
-<div class="space-y-2">
-
-<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
-  <strong class="gold">Research synergies</strong>
-  <ul class="mt-1 ml-3 list-disc leading-tight">
-    <li><strong>Three way comparison</strong>: KIT axial gradiometers vs MEGIN planar gradiometers plus magnetometers vs OPM on scalp</li>
-    <li>Cross validation of source localization methods</li>
-    <li>Access to the large MEGIN user community and shared datasets</li>
-    <li>Pipeline compatibility with MNE Python out of the box</li>
-  </ul>
-</div>
-
-<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
-  <strong class="gold">Clinical impact</strong><br/>
-  Enables NYUAD to support Cleveland Clinic Abu Dhabi with <strong>clinically validated</strong> pre surgical MEG for refractory epilepsy, strengthening the NYUAD plus CCAD pipeline.
-</div>
-
-<div class="light-purple-bg" style="padding: 6px 10px;">
-  <strong class="purple">Timeline</strong><br/>
-  Procurement dossier under preparation. Target installation window: 2027. Site works leverage the existing MSR with MEGIN compatible upgrades.
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 12px 16px;">
+  <strong class="gold text-[15px]">Clinically validated</strong><br/>
+  <span class="leading-snug">FDA cleared and CE marked for pre surgical epilepsy mapping, enabling NYUAD to support the Cleveland Clinic Abu Dhabi clinical pipeline.</span>
 </div>
 
 </div>
@@ -1522,13 +1345,11 @@ Our key objectives are to identify spatiotemporal biomarkers of seizure onset, d
 </div>
 
 <!--
-Our next major capital step is the procurement of a MEGIN TRIUX neo SQUID MEG system. MEGIN is the dominant clinical MEG platform worldwide, FDA cleared and CE marked for pre surgical epilepsy mapping. Adding a MEGIN system complements our KIT and OPM platforms: KIT gives us 208 axial gradiometers, MEGIN gives us 306 channels with co located magnetometers and planar gradiometers, and OPM gives us on scalp wearability. Together they would make NYUAD one of the only sites in the world with all three sensor families under one roof.
+Our next major capital step is the procurement of a MEGIN TRIUX neo SQUID MEG system. Two reasons matter here.
 
-The TRIUX neo has a closed cycle helium recycler that essentially eliminates the operational cost of liquid helium refills, which is one of the biggest long term expenses with traditional SQUID systems. It natively supports Maxwell filtering and the tSSS method for movement compensation, and it integrates seamlessly with MNE Python, which is our primary analysis stack.
+First, it records simultaneous EEG and MEG. A 128 channel EEG is integrated into the same helmet as the 306 channel MEG array, so we capture evoked activity on both modalities at once, without a second session or a separate cap.
 
-Beyond the technology, the key strategic reason is the clinical pathway. Our Cleveland Clinic Abu Dhabi collaboration needs a clinically validated MEG for pre surgical epilepsy evaluation. MEGIN is the platform that most epilepsy centers in North America, Europe and Japan use. Acquiring it positions NYUAD to directly support CCAD's clinical workflow while continuing our methodological research on KIT and OPM.
-
-Target installation window is 2027, using our existing magnetically shielded room with appropriate upgrades.
+Second, it is clinically validated. MEGIN is FDA cleared and CE marked for pre surgical epilepsy mapping, which is exactly what the Cleveland Clinic Abu Dhabi collaboration needs. Adding this system lets NYUAD directly support the CCAD clinical pipeline while our KIT and OPM platforms continue the methodological research.
 -->
 
 ---
@@ -1536,29 +1357,14 @@ layout: center
 class: purple-bg
 ---
 
-# Thank You
-
-### Let's Build the Future of Brain Research Together
-
-<div class="mt-8 text-left max-w-xl mx-auto">
-
-**NeuroWaves MEG/EEG Laboratory**
-
-BioMedical Imaging Core · NYUAD Research Institute
-
-<div class="mt-4 text-sm opacity-90">
-
-Hadi Zaatiti · <a href="mailto:hz3752@nyu.edu" class="text-white underline">hz3752@nyu.edu</a>
-
-Documentation: <a href="https://neurowaves.readthedocs.io" class="text-white underline">neurowaves.readthedocs.io</a>
-
-GitHub: <a href="https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation" class="text-white underline">BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation</a>
-
-</div>
-
+<div style="text-align: center; color: white;">
+  <div style="font-size: 96px; font-weight: 700; letter-spacing: -2px; line-height: 1; margin-bottom: 16px; color: white;">Thank you</div>
+  <div style="font-size: 17px; font-weight: 600; margin-bottom: 4px; color: white;">NeuroWaves MEG and EEG Laboratory</div>
+  <div style="font-size: 14px; opacity: 0.8; margin-bottom: 40px; color: white;">BioMedical Imaging Core, NYUAD Research Institute</div>
+  <div style="font-size: 14px; opacity: 0.9; color: white;">Hadi Zaatiti &nbsp;&middot;&nbsp; <a href="mailto:hz3752@nyu.edu" style="color: white; text-decoration: underline;">hz3752@nyu.edu</a></div>
+  <div style="font-size: 14px; opacity: 0.9; margin-top: 6px; color: white;"><a href="https://neurowaves.readthedocs.io" style="color: white; text-decoration: underline;">neurowaves.readthedocs.io</a></div>
 </div>
 
 <!--
-Thank you for your time. Please reach out if you would like to discuss collaborations, bring a class to the lab for a demo, or explore how MEG could contribute to your research. All our documentation, pipelines and protocols are public on ReadTheDocs and GitHub.
+Thank you for your time. Please reach out if you would like to discuss collaborations, bring a class to the lab for a demo, or explore how MEG could contribute to your research programme.
 -->
-                                                                                                                  
