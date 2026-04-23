@@ -68,8 +68,8 @@
       <!-- SQUID SENSOR -->
       <svg v-else-if="step === 'sensor' && mode === 'squid'" viewBox="0 0 460 200" preserveAspectRatio="xMidYMid meet" width="500" height="217" style="width: 100% !important; height: 100% !important; max-width: 100% !important; max-height: 100% !important; display: block !important;">
         <!-- Dewar outline -->
-        <rect x="15" y="5" width="430" height="115" rx="8" fill="#EEF4FF" stroke="#6cb4ee" stroke-width="1.2" stroke-dasharray="5 3"/>
-        <text x="441" y="13" text-anchor="end" fill="#6cb4ee" font-size="2" font-weight="600">4 K liquid He dewar</text>
+        <rect x="6" y="2" width="450" height="124" rx="8" fill="#EEF4FF" stroke="#6cb4ee" stroke-width="1.2" stroke-dasharray="5 3"/>
+        <text x="451" y="10" text-anchor="end" fill="#6cb4ee" font-size="2" font-weight="600">4 K liquid He dewar</text>
         <!-- Gap marker and scalp (positioned on the left, under the coils and current source) -->
         <line x1="20" y1="120" x2="20" y2="146" stroke="#999" stroke-width=".8" stroke-dasharray="2 2"/>
         <text x="24" y="135" fill="#999" font-size="2">~20 mm gap</text>
@@ -127,10 +127,10 @@
         <text x="335" y="105" text-anchor="middle" fill="#57068c" font-size="3" font-weight="700">SQUID ring</text>
         <text x="335" y="115" text-anchor="middle" fill="#E88D00" font-size="2" font-weight="600">Josephson junctions</text>
         <!-- Output to voltmeter on the far right, clearly separated from the SQUID ring -->
-        <line x1="357" y1="67" x2="401" y2="67" stroke="#666" stroke-width="1.2"/>
-        <text x="390" y="60" text-anchor="middle" fill="#666" font-size="2">flux → voltage</text>
-        <circle cx="409" cy="67" r="8" fill="none" stroke="#666" stroke-width="1.2"/>
-        <text x="409" y="70" text-anchor="middle" fill="#666" font-size="3" font-weight="700">V</text>
+        <line x1="357" y1="67" x2="411" y2="67" stroke="#666" stroke-width="1.2"/>
+        <text x="402" y="60" text-anchor="middle" fill="#666" font-size="2">flux → voltage</text>
+        <circle cx="419" cy="67" r="8" fill="none" stroke="#666" stroke-width="1.2"/>
+        <text x="419" y="70" text-anchor="middle" fill="#666" font-size="3" font-weight="700">V</text>
         <!-- Defs -->
         <defs>
           <marker id="sqSrc" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
@@ -241,7 +241,7 @@
 
         <!-- M100 peak marker and label (deflection near 100 ms). MEG components are labelled M since field polarity depends on source orientation, not on inherent polarity. The cy coordinate is derived from the mode's amplitude so the dot lands on the averaged trace. -->
         <circle cx="173" :cy="m100Y" r="1.6" fill="#57068c"/>
-        <text x="173" :y="m100Y + 8" text-anchor="middle" fill="#57068c" font-size="2.8" font-weight="700">M100</text>
+        <text x="173" :y="m100Y + 12" text-anchor="middle" fill="#57068c" font-size="2.8" font-weight="700">M100</text>
 
         <!-- M200 peak marker and label (deflection near 200 ms) -->
         <circle cx="240" :cy="m200Y" r="1.6" fill="#57068c"/>

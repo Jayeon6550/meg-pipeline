@@ -357,7 +357,7 @@ The SQUID sensor is built around a superconducting pickup coil. It couples the b
 <MegFigure step="signal" mode="squid" />
 
 <div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
-<strong>208 channels</strong>, digitized at <strong>2 kHz</strong>, noise floor <strong>4 fT/√Hz</strong>. The classic M100/M200 evoked response emerges after averaging. Ultra-low noise, fixed sensor position.
+MEG signal digitized at <strong>2 kHz</strong>, noise floor <strong>4 fT/√Hz</strong>. The classic M100/M200 evoked response emerges after averaging. Ultra-low noise, fixed sensor position.
 </div>
 
 <!--
@@ -865,7 +865,7 @@ Source localization is the step that takes sensor recordings and tries to recove
 <div class="text-base text-[#57068c] font-medium -mt-2 mb-1">Source estimates: Visual and Auditory</div>
 
 <div class="text-[10px] text-gray-600 mb-1">
-  Drag each slider to scrub through time. Left: visual (checkerboard). Right: auditory (tone). Dataset: ds000248, MNE BIDS pipeline, sub-01.
+  Drag each slider to scrub through time. Left: visual (checkerboard). Right: auditory (tone).
 </div>
 
 <SourceEstimates />
@@ -883,12 +883,12 @@ Each panel shows estimated cortical activity on the inflated brain surface at a 
 ## Current research portfolio on the MEG platform
 
 <div class="text-[10px] text-gray-600 mb-2 leading-snug">
-  <strong class="purple">19</strong> active or planned projects &nbsp;·&nbsp; <strong class="purple">10</strong> principal investigators &nbsp;·&nbsp; <strong class="purple">11</strong> current user researchers &nbsp;·&nbsp; spanning Arabic (Emirati and Egyptian), English, Mandarin, Korean, Italian, bilingual populations, pediatric and clinical cohorts.
+  <strong class="purple">16</strong> active or planned projects &nbsp;·&nbsp; <strong class="purple">4</strong> principal investigators &nbsp;·&nbsp; <strong class="purple">11</strong> current user researchers &nbsp;·&nbsp; spanning Arabic (Emirati and Egyptian), English, Mandarin, Korean, Italian, and bilingual populations.
 </div>
 
 <div class="grid grid-cols-12 gap-2">
 
-  <div class="col-span-4 light-purple-bg" style="padding: 8px 10px;">
+  <div class="col-span-5 light-purple-bg" style="padding: 8px 10px;">
     <div class="flex items-baseline justify-between mb-1">
       <strong class="purple text-[12.5px]">Cognitive Neuroscience</strong>
       <span class="text-[9px] text-gray-500">6 projects</span>
@@ -903,7 +903,7 @@ Each panel shows estimated cortical activity on the inflated brain surface at a 
     </div>
   </div>
 
-  <div class="col-span-5 light-purple-bg" style="padding: 8px 10px;">
+  <div class="col-span-7 light-purple-bg" style="padding: 8px 10px;">
     <div class="flex items-baseline justify-between mb-1">
       <strong class="purple text-[12.5px]">Psycholinguistics</strong>
       <span class="text-[9px] text-gray-500">10 projects &nbsp;·&nbsp; 5 languages</span>
@@ -928,38 +928,14 @@ Each panel shows estimated cortical activity on the inflated brain surface at a 
     </div>
   </div>
 
-  <div class="col-span-3 flex flex-col gap-2">
-    <div class="light-purple-bg" style="padding: 8px 10px;">
-      <div class="flex items-baseline justify-between mb-1">
-        <strong class="purple text-[12.5px]">Capstone and Training</strong>
-        <span class="text-[9px] text-gray-500">2</span>
-      </div>
-      <div class="text-[9.5px] text-gray-700">
-        <div class="py-0.5 border-b border-purple-200"><strong>Arabic (Emirati) Capstone</strong><br/><span class="text-[8.5px] text-gray-500">Park &nbsp;·&nbsp; PI Sprouse &nbsp;·&nbsp; N=15 &nbsp;·&nbsp; completed</span></div>
-        <div class="py-0.5"><strong>Mandarin Capstone</strong><br/><span class="text-[8.5px] text-gray-500">Park &nbsp;·&nbsp; PI Sprouse &nbsp;·&nbsp; N=15 &nbsp;·&nbsp; completed</span></div>
-      </div>
-    </div>
-    <div style="padding: 8px 10px; background: #FFF5E6; border-radius: 8px; border-left: 4px solid #E88D00;">
-      <div class="flex items-baseline justify-between mb-1">
-        <strong class="gold text-[12.5px]">Clinical Epilepsy</strong>
-        <span class="text-[9px] text-gray-500">1 &nbsp;·&nbsp; translational</span>
-      </div>
-      <div class="text-[9.5px] text-gray-700">
-        <div class="py-0.5"><strong>NYUAD and CCAD collaboration</strong><br/><span class="text-[8.5px] text-gray-500">Melcher, Abdullah &nbsp;·&nbsp; PI Melcher &nbsp;·&nbsp; N=7 per year &nbsp;·&nbsp; DOH IRB approved</span></div>
-      </div>
-    </div>
-  </div>
-
 </div>
 
 <!--
-This is the current research portfolio on our MEG platform. Nineteen active or planned projects, ten principal investigators, eleven current user researchers. The work cuts across four distinct areas.
+This is the current research portfolio on our MEG platform. Sixteen active or planned projects, four principal investigators, eleven current user researchers. The work cuts across two main areas.
 
 On the left, cognitive neuroscience is driven primarily by David Melcher's lab, with Kartik Sreenivasan also contributing. Visual working memory, visual imagery, object categorization, the HEAL project, visual crowd perception, and working memory studies. These projects tap MEG's millisecond timing to study attention, memory, and perception.
 
-In the middle, psycholinguistics is our densest cluster with ten projects across two labs. Jon Sprouse's group runs language studies across Arabic (both Emirati and Egyptian varieties), Mandarin, Korean, and Italian. Diogo Almeida's group focuses on Arabic and English, bilingual populations, and masked priming paradigms. Together they exploit NYUAD's multilingual community for neural studies of speech and reading.
-
-On the right, two Capstone projects provide training opportunities for undergraduates, and the Clinical Epilepsy collaboration with Cleveland Clinic Abu Dhabi is our first translational project. It is DOH IRB approved and will bring seven participants per year once active. This is a preview of where we want the new MEGIN TRIUX neo system to take us: simultaneous EEG and MEG, pediatric capability, and a robust clinical pipeline.
+On the right, psycholinguistics is our densest cluster with ten projects across two labs. Jon Sprouse's group runs language studies across Arabic (both Emirati and Egyptian varieties), Mandarin, Korean, and Italian. Diogo Almeida's group focuses on Arabic and English, bilingual populations, and masked priming paradigms. Together they exploit NYUAD's multilingual community for neural studies of speech and reading.
 -->
 
 ---
@@ -1121,22 +1097,28 @@ layout: two-cols
 
 <div class="light-purple-bg" style="padding: 6px 10px;">
   <strong class="purple text-[11.5px]">Cognitive Neuroscience</strong><br/>
-  <span class="text-[10.5px]">Oct 2024 &nbsp;·&nbsp; 105 min &nbsp;·&nbsp; Resting state and attention paradigm with live source localization demo</span>
+  <span class="text-[10.5px]"> Resting state and attention paradigm with live source localization demo</span>
 </div>
 
 <div class="light-purple-bg" style="padding: 6px 10px;">
   <strong class="purple text-[11.5px]">Biopsychology</strong><br/>
-  <span class="text-[10.5px]">Nov 2024 &nbsp;·&nbsp; 85 min &nbsp;·&nbsp; Resting state and auditory vs visual vs motor experiment with real time analysis</span>
+  <span class="text-[10.5px]"> Resting state and auditory vs visual vs motor experiment with real time analysis</span>
 </div>
 
 <div class="light-purple-bg" style="padding: 6px 10px;">
   <strong class="purple text-[11.5px]">Bioengineering</strong><br/>
-  <span class="text-[10.5px]">Oct 2025 &nbsp;·&nbsp; 85 min &nbsp;·&nbsp; Full KIT and OPM system tour, resting state and multi sensory experiment</span>
+  <span class="text-[10.5px]"> Full KIT and OPM system tour, resting state and multi sensory experiment</span>
 </div>
 
 <div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
-  <strong class="gold text-[11.5px]">What Students Experience</strong><br/>
-  <span class="text-[10.5px]">Lab tour &nbsp;·&nbsp; participant preparation and laser scan &nbsp;·&nbsp; live SQUID sensitivity demo &nbsp;·&nbsp; real experiments &nbsp;·&nbsp; on the spot data analysis and discussion</span>
+  <strong class="gold text-[11.5px]">What Students Experience</strong>
+  <ul class="mt-1 ml-4 list-disc text-[10.5px] leading-tight space-y-0.5">
+    <li>Lab tour</li>
+    <li>Participant preparation and laser scan</li>
+    <li>Live SQUID sensitivity demo</li>
+    <li>Real experiments</li>
+    <li>On the spot data analysis and discussion</li>
+  </ul>
 </div>
 
 </div>
@@ -1168,227 +1150,156 @@ These demos are open to any faculty. If you know professors who might be interes
 ---
 
 # How we work?
-## Software Ecosystem
+## Documentation at <span class="purple">neurowaves.readthedocs.io</span>
 
-<div class="grid grid-cols-2 gap-3 mt-4 text-sm">
+<div class="text-[11px] text-gray-500 mb-2">A living, public knowledge base for every protocol, script, and analysis pipeline in the lab.</div>
 
-<div class="light-purple-bg flex gap-3 items-start">
-  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">M</span>
-  <div>
-    <strong class="purple">MNE-Python</strong><br/>
-    Primary analysis framework for MEG/EEG preprocessing, source estimation, visualization
-  </div>
+<div class="grid grid-cols-5 gap-3 mt-1">
+
+<div class="col-span-3">
+  <img src="/images/notebooks.png" class="rounded shadow-md mx-auto block" style="max-height: 310px; width: auto;" alt="NeuroWaves documentation notebooks" />
+  <p class="text-[9.5px] text-gray-500 text-center mt-1 leading-tight px-2">Gallery of published Jupyter notebooks covering preprocessing, time and frequency analysis, source localization, and quality control on both SQUID and OPM data.</p>
 </div>
 
-<div class="light-purple-bg flex gap-3 items-start">
-  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">F</span>
-  <div>
-    <strong class="purple">FieldTrip</strong><br/>
-    MATLAB toolbox for beamforming, connectivity analysis, and advanced methods
-  </div>
+<div class="col-span-2 flex flex-col gap-2 text-[11.5px]">
+
+<div class="light-purple-bg" style="padding: 8px 10px;">
+  <strong class="purple">Collaborative platform</strong><br/>
+  <span class="leading-snug">Researchers, students, and external collaborators contribute directly through pull requests. Review, discussion, and revision happen in the open.</span>
 </div>
 
-<div class="light-purple-bg flex gap-3 items-start">
-  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">F</span>
-  <div>
-    <strong class="purple">FreeSurfer</strong><br/>
-    Cortical surface reconstruction and anatomical parcellation for source space
-  </div>
+<div class="light-purple-bg" style="padding: 8px 10px;">
+  <strong class="purple">Open source documentation</strong><br/>
+  <span class="leading-snug">All content is publicly hosted on Read the Docs and backed by a GitHub repository. Anyone can read, cite, or fork the material.</span>
 </div>
 
-<div class="light-purple-bg flex gap-3 items-start">
-  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">B</span>
-  <div>
-    <strong class="purple">BIDS Tools</strong><br/>
-    Brain Imaging Data Structure for standardized data organization
-  </div>
+<div class="light-purple-bg" style="padding: 8px 10px;">
+  <strong class="purple">Reproducible pipelines</strong><br/>
+  <span class="leading-snug">Each notebook is executable end to end with versioned dependencies, so any analysis in a paper can be rerun from the raw data.</span>
 </div>
 
-<div class="light-purple-bg flex gap-3 items-start">
-  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">J</span>
-  <div>
-    <strong class="purple">Jupyter / Python</strong><br/>
-    Interactive notebooks for exploratory analysis and pipeline prototyping
-  </div>
-</div>
-
-<div class="light-purple-bg flex gap-3 items-start">
-  <span class="text-2xl font-bold purple font-serif bg-white rounded-full w-10 h-10 flex items-center justify-center shrink-0">G</span>
-  <div>
-    <strong class="purple">Git / GitHub</strong><br/>
-    Version control for all experiment code, scripts, and documentation
-  </div>
 </div>
 
 </div>
 
 <!--
-Here's the software stack that powers everything. MNE-Python is our primary framework. It's a comprehensive open-source package for MEG and EEG analysis. We also use FieldTrip for certain MATLAB-based analyses, particularly beamforming and connectivity.
+This slide shifts the focus to how we package and share our work. Everything the lab produces — protocols, SOPs, analysis scripts, training materials — lives on neurowaves.readthedocs.io. On the left you can see a snapshot of the notebook gallery, which walks readers through preprocessing, time and frequency analysis, source localization, and quality control on both our SQUID and OPM recordings.
 
-FreeSurfer handles the MRI side, reconstructing cortical surfaces from structural scans so we can project MEG sources onto individual brain anatomy. BIDS Tools ensure all our data is organized according to the Brain Imaging Data Structure standard, which is increasingly required by journals and funding agencies.
+Three things make this platform valuable. First, it is collaborative: anyone in the lab, and external collaborators, contribute through pull requests, so review and revision happen in the open. Second, it is open source: the full site is hosted on Read the Docs and backed by a public GitHub repository, so other groups can read, cite, or fork the material. Third, it makes our pipelines reproducible: every notebook is executable end to end with pinned dependencies, which means any figure or result in a paper can be regenerated from the raw data.
 
-Everything runs in Jupyter notebooks for transparency, and it's all version-controlled with Git and GitHub. If you're from a core that uses similar tools (Python, MATLAB, or BIDS), there's likely common ground for sharing methods and best practices.
--->
-
----
-layout: two-cols
----
-
-# How we work?
-## GitHub-Driven Documentation
-
-<span class="text-sm text-gray-500">Every protocol, script, and pipeline is version-controlled and publicly documented</span>
-
-<div class="mt-4 space-y-1 text-sm">
-
-**neurowaves.readthedocs.io**
-
-- Lab Overview & General Policies
-- MEG KIT System Technical Documentation
-- Training Materials & Certification
-- Operational Protocols & SOPs
-- Analysis Pipeline Gallery
-- MEG Operations & Maintenance
-- Troubleshooting Guides
-
-</div>
-
-::right::
-
-<div class="ml-6 mt-8 space-y-3 text-sm">
-
-<div class="light-purple-bg">
-  <strong class="purple">Reproducibility</strong><br/>
-  Every analysis step tracked and replicable
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Onboarding</strong><br/>
-  New members get up to speed with comprehensive guides
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Transparency</strong><br/>
-  Methods open for review and improvement
-</div>
-
-<div class="light-purple-bg">
-  <strong class="purple">Continuity</strong><br/>
-  Knowledge persists beyond individual researchers
-</div>
-
-</div>
-
-<!--
-This is something I'm particularly proud of. We've built a comprehensive documentation site at neurowaves.readthedocs.io that covers everything, from high-level lab policies down to step-by-step troubleshooting guides.
-
-Why does this matter? Four reasons. Reproducibility: when everything is documented and version-controlled, anyone can replicate our work. Onboarding: a new student or postdoc can get up to speed by reading the docs instead of relying on tribal knowledge. Transparency: our methods are open for anyone to review, critique, and improve. And continuity: when someone leaves the lab, the knowledge doesn't leave with them.
-
-This is actually something I think could benefit every CTP core. Imagine if each core had a ReadTheDocs-style knowledge base. New staff could onboard faster, methods would be preserved, and we could cross-reference each other's documentation. I'd be happy to help any core set this up. The infrastructure is straightforward once you have the workflow in place.
+This is also an offer to the rest of the CTP. The same pattern, a ReadTheDocs site backed by a GitHub repo with executable notebooks, generalizes well and we are happy to help other cores set it up.
 -->
 
 ---
 
 # How we work?
-## From Data to Publication
+## Automation with GitHub Actions
 
-<div class="grid grid-cols-5 gap-2 mt-6 text-center text-sm">
+<div class="text-[11px] text-gray-500 mb-2">Workflows under <span class="font-mono purple">.github/workflows</span> in the <span class="purple">neurowaves lab documentation</span> repository run on every push, every pull request, and on cron schedules. The human writes content and code; automation handles the rest.</div>
 
-<div class="light-purple-bg">
-  <div class="text-white bg-[#57068c] rounded-full w-8 h-8 flex items-center justify-center mx-auto mb-2 font-bold">1</div>
-  <strong class="purple">Experiment Design</strong><br/>
-  <span class="text-xs">Paradigm coding in Python/PsychoPy, version-controlled</span>
+<div class="grid grid-cols-3 gap-2 text-[10.5px]">
+
+<div class="light-purple-bg" style="padding: 7px 9px;">
+  <strong class="purple">BIDS dataset validation</strong><br/>
+  <span class="leading-snug">Every night at 20:00 UTC, datasets on Box are pulled and checked against the BIDS specification. Naming, metadata, and file structure issues are caught before analysis starts.</span><br/>
+  <span class="font-mono text-[9px] text-gray-500">bids-validation-deno.yml</span>
 </div>
 
-<div class="light-purple-bg">
-  <div class="text-white bg-[#6E2A9E] rounded-full w-8 h-8 flex items-center justify-center mx-auto mb-2 font-bold">2</div>
-  <strong class="purple">Data Collection</strong><br/>
-  <span class="text-xs">KIT/OPM recording, BIDS conversion, automated QC</span>
+<div class="light-purple-bg" style="padding: 7px 9px;">
+  <strong class="purple">Booking calendar sync</strong><br/>
+  <span class="leading-snug">Every 5 minutes, the Booked CTPSS scheduler is mirrored to Google Calendar from the MEG workstation, so lab users see one source of truth for reservations.</span><br/>
+  <span class="font-mono text-[9px] text-gray-500">sync-gcal.yml</span>
 </div>
 
-<div class="light-purple-bg">
-  <div class="text-white bg-[#8C4FBB] rounded-full w-8 h-8 flex items-center justify-center mx-auto mb-2 font-bold">3</div>
-  <strong class="purple">Analysis</strong><br/>
-  <span class="text-xs">Documented pipelines, Jupyter notebooks, parametrized scripts</span>
+<div class="light-purple-bg" style="padding: 7px 9px;">
+  <strong class="purple">Documentation PDF production</strong><br/>
+  <span class="leading-snug">Dedicated workflows build versioned PDFs from the RST sources: full lab documentation, MEG lab manual, CTP shutdown SOP, and MEG contingency staffing plan.</span><br/>
+  <span class="font-mono text-[9px] text-gray-500">report-generation-*.yml &nbsp;·&nbsp; 4 workflows</span>
 </div>
 
-<div class="light-purple-bg">
-  <div class="text-white bg-[#57068c] rounded-full w-8 h-8 flex items-center justify-center mx-auto mb-2 font-bold">4</div>
-  <strong class="purple">Results</strong><br/>
-  <span class="text-xs">Automated figures, statistical reports, reproducible outputs</span>
+<div class="light-purple-bg" style="padding: 7px 9px;">
+  <strong class="purple">Read the Docs daily rebuild</strong><br/>
+  <span class="leading-snug">Every day at 10:00 UAE time the neurowaves Read the Docs project is retriggered so dashboards refresh with the latest empty room recordings and sensor diagnostics.</span><br/>
+  <span class="font-mono text-[9px] text-gray-500">readthedocs-daily-build-trigger.yml</span>
 </div>
 
-<div class="light-purple-bg">
-  <div class="text-white bg-[#E88D00] rounded-full w-8 h-8 flex items-center justify-center mx-auto mb-2 font-bold">5</div>
-  <strong class="gold">Publication</strong><br/>
-  <span class="text-xs">Preprints, papers, shared code & data, open datasets</span>
+<div class="light-purple-bg" style="padding: 7px 9px;">
+  <strong class="purple">Pipeline regression tests</strong><br/>
+  <span class="leading-snug">The MNE based pipelines are tested in a matrix on Ubuntu, macOS, and Windows with Python 3.11, so upstream library updates never silently break our analyses.</span><br/>
+  <span class="font-mono text-[9px] text-gray-500">test_pipelines.yml</span>
+</div>
+
+<div class="light-purple-bg" style="padding: 7px 9px;">
+  <strong class="purple">Box dataset inventory and slide deploy</strong><br/>
+  <span class="leading-snug">On demand, the Box data lake is inspected and catalogued, and this CTP presentation itself is built and deployed to GitHub Pages on every commit.</span><br/>
+  <span class="font-mono text-[9px] text-gray-500">box-dataset-info.yml &nbsp;·&nbsp; deploy-ctp-slides.yml</span>
 </div>
 
 </div>
 
-<div class="mt-6 light-purple-bg border-l-4 border-amber-500 text-sm">
-  <strong>Our goal:</strong> every finding should be traceable from raw data to published figure, with every processing step documented and reproducible.
+<div class="mt-3 light-purple-bg border-l-4 border-amber-500 text-[11px]" style="padding: 6px 10px;">
+  <strong class="gold">Why it matters</strong> &nbsp;·&nbsp; automation enforces BIDS compliance, keeps bookings and dashboards always current, produces signed off PDF SOPs on demand, and catches pipeline regressions early, so researcher effort stays focused on science.
 </div>
 
 <!--
-This slide summarizes our philosophy in one picture. The entire pipeline from experiment design to publication is traceable and reproducible.
+This slide is about the automation layer behind the documentation. Under dot github slash workflows in the neurowaves lab documentation repository we run a battery of GitHub Actions workflows on every push, every pull request, and on cron schedules.
 
-It starts with experiment design in Python using PsychoPy, all version-controlled. Data collection follows our standardized protocols with automatic BIDS conversion and quality control. Analysis uses documented, parametrized pipelines in Jupyter notebooks. Results (figures, statistics) are generated programmatically, not by hand. And when we publish, the code and data go public too.
+Six themes matter for the lab. First, BIDS dataset validation. Every night at 20:00 UTC the bids-validation-deno workflow pulls datasets from Box and checks them against the BIDS specification, so naming, metadata and file structure issues are caught before analysis begins. Second, booking calendar sync. The sync-gcal workflow runs on the MEG workstation every 5 minutes and mirrors the Booked CTPSS scheduler to a shared Google Calendar, which gives lab users one source of truth for reservations.
 
-The gold standard we aim for: if you read one of our papers, you should be able to download our code, run it on our shared data, and reproduce every single figure. That level of transparency is increasingly demanded by top journals and funding agencies, and it's something that sets NYUAD's research apart.
+Third, documentation PDF production. Four dedicated workflows build versioned PDFs from the RST sources: the full lab documentation, the MEG lab manual, the CTP shutdown SOP, and the MEG contingency staffing plan. Reviewers always get a signed off PDF that matches the site. Fourth, the Read the Docs daily rebuild retriggers our Read the Docs project at 10 AM UAE time so dashboards refresh with the latest empty room recordings and sensor diagnostics.
+
+Fifth, pipeline regression tests. The MNE based pipelines are tested in a matrix on Ubuntu, macOS, and Windows with Python 3.11, so upstream library updates never silently break our analyses. Sixth, supporting utilities. A Box dataset inventory workflow catalogues our data lake on demand, and the CTP presentation itself is built and deployed to GitHub Pages on every commit, which is what you are watching right now.
+
+The orange takeaway: automation enforces BIDS compliance, keeps bookings and dashboards always current, produces signed off PDF SOPs on demand, and catches pipeline regressions early, so researcher effort stays focused on science.
 -->
 
 
+
+
 ---
+
+<div class="absolute top-6 right-8">
+  <img src="/images/CCAD_Logo.png" style="max-height: 40px; width: auto;" alt="Cleveland Clinic Abu Dhabi" />
+</div>
 
 # Next steps
 ## Epilepsy Research with Cleveland Clinic
 
-<div class="text-[11px] text-gray-500 mb-1">NYUAD and Cleveland Clinic Abu Dhabi: multi modal neuroimaging of medically refractory focal epilepsy</div>
+<div class="text-[11px] text-gray-500 mb-2">NYUAD and Cleveland Clinic Abu Dhabi &nbsp;·&nbsp; multi modal neuroimaging of medically refractory focal epilepsy</div>
 
-<div class="grid grid-cols-5 gap-2 text-[10.5px] mt-0.5">
+<div class="grid grid-cols-5 gap-3 text-[10.5px]">
 
 <div class="col-span-3">
-  <div class="flex items-center justify-center gap-3">
-    <img src="/images/epileptic-spike.svg" class="rounded shadow-md" style="max-height: 125px; width: auto;" alt="Interictal spike on EEG" />
-    <img src="/images/CCAD_Logo.png" style="max-height: 95px; width: auto;" alt="Cleveland Clinic Abu Dhabi" />
-  </div>
-  <p class="text-[9px] text-gray-500 text-center mt-1">Illustrative interictal spike and slow wave complex, right temporal focus. Patients referred from CCAD for multimodal imaging at NYUAD.</p>
+  <img src="/images/epileptic-spike.svg" class="rounded shadow-md w-full" alt="Interictal spike on EEG" />
+  <p class="text-[9px] text-gray-500 text-center mt-1 leading-tight">Illustrative interictal spike, right temporal focus. Patients referred from CCAD for multimodal imaging at NYUAD.</p>
 </div>
 
-<div class="col-span-2 space-y-1.5">
+<div class="col-span-2 flex flex-col gap-1.5">
 
-<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 5px 8px;">
-  <strong class="gold">Study Overview</strong><br/>
-  Observational study mapping abnormal brain dynamics in adults with medically refractory focal epilepsy referred from CCAD. Imaging battery: MEG, EEG, structural MRI, fMRI, and simultaneous EEG plus fMRI.
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+  <strong class="gold">Study</strong>
+  <ul class="mt-1 ml-4 list-disc leading-tight space-y-0.5">
+    <li><strong>PI</strong> Prof. David Melcher (NYUAD)</li>
+    <li><strong>Duration</strong> Oct 2025 to Oct 2028</li>
+    <li><strong>IRB</strong> Abu Dhabi DOH approved</li>
+    <li><strong>Imaging</strong> MEG, EEG, structural MRI, fMRI, simultaneous EEG plus fMRI</li>
+  </ul>
 </div>
 
-<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 5px 8px;">
-  <strong class="gold">Study Details</strong><br/>
-  <strong>PI:</strong> Prof. David Melcher (NYUAD)<br/>
-  <strong>Duration:</strong> 3 years (Oct 2025 to Oct 2028)<br/>
-  <strong>IRB:</strong> Abu Dhabi Department of Health approved
+<div class="light-purple-bg" style="padding: 6px 10px;">
+  <strong class="purple">Team</strong><br/>
+  <strong>NYUAD</strong> Melcher, Abdullah, Sreenivasan, Rokers, Zaatiti, Zhang, Paterson<br/>
+  <strong>CCAD</strong> Roser, Achi, Haykal, Fahoum
 </div>
 
-</div>
-
-</div>
-
-<div class="grid grid-cols-2 gap-2 mt-2 text-[10.5px]">
-
-<div class="light-purple-bg" style="padding: 5px 8px;">
-  <strong class="purple">Research Team</strong><br/>
-  <strong>NYUAD:</strong> Prof. Melcher, Dr. Abdullah, Prof. Sreenivasan, Prof. Rokers, Dr. Zaatiti, Dr. Zhang, H. Paterson<br/>
-  <strong>CCAD:</strong> Dr. Roser, Dr. Achi, Dr. Haykal, Dr. Fahoum
-</div>
-
-<div class="light-purple-bg" style="padding: 5px 8px;">
-  <strong class="purple">Key Objectives (per IRB protocol)</strong>
+<div class="light-purple-bg" style="padding: 6px 10px;">
+  <strong class="purple">Key Objectives (IRB)</strong>
   <ol class="mt-0.5 ml-4 list-decimal leading-tight">
-    <li>Identify spatiotemporal signatures of ictal and interictal activity</li>
-    <li>Compare sensitivity and complementarity of MEG, EEG, fMRI and simultaneous EEG plus fMRI for spontaneous and task evoked signals</li>
-    <li>Elucidate large scale network alterations underlying seizure initiation and propagation</li>
+    <li>Spatiotemporal signatures of ictal and interictal activity, if they occurred</li>
+    <li>Research tasks before and after SEEG electrodes</li>
   </ol>
+</div>
+
 </div>
 
 </div>
@@ -1409,70 +1320,24 @@ Our key objectives are to identify spatiotemporal biomarkers of seizure onset, d
 # Next steps
 ## Procurement of a new SQUID system
 
-<div class="text-xs text-gray-500 mb-2">Adding a <strong class="purple">MEGIN TRIUX neo</strong> clinical grade SQUID MEG to complete our triple platform (KIT, OPM, MEGIN) at NYUAD.</div>
+<div class="text-[11px] text-gray-500 mb-4">Adding a <strong class="purple">MEGIN TRIUX neo</strong> clinical grade SQUID MEG at NYUAD.</div>
 
-<div class="grid grid-cols-3 gap-3 text-xs">
+<div class="grid grid-cols-2 gap-8 items-center mt-2">
 
-<div class="space-y-2">
-
-<div class="light-purple-bg" style="padding: 6px 10px;">
-  <strong class="purple">Why MEGIN</strong><br/>
-  Industry standard for clinical MEG in North America, Europe and Japan. FDA cleared and CE marked for pre surgical epilepsy mapping. Adds a clinical pathway that KIT and OPM cannot provide alone.
+<div>
+  <img src="/images/megin-triux.png" class="rounded-lg shadow-lg mx-auto block" style="max-height: 340px; width: auto;" alt="MEGIN TRIUX neo system" />
 </div>
 
-<div class="light-purple-bg" style="padding: 6px 10px;">
-  <strong class="purple">Sensor configuration</strong><br/>
-  <strong>306 channels</strong>: 102 magnetometers and 204 planar gradiometers co located at 102 sites. Combining both sensor types improves source localization and artifact rejection.
+<div class="flex flex-col gap-4 text-[13px]">
+
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 12px 16px;">
+  <strong class="gold text-[15px]">Simultaneous EEG and MEG</strong><br/>
+  <span class="leading-snug">Integrated 128 channel EEG recorded in the same helmet as the 306 channel MEG array, so evoked activity is captured by both modalities at once.</span>
 </div>
 
-<div class="light-purple-bg" style="padding: 6px 10px;">
-  <strong class="purple">Internal Active Shielding (IAS)</strong><br/>
-  In helmet compensation coils cancel low frequency drifts and allow high quality recordings even in less ideal magnetic environments.
-</div>
-
-</div>
-
-<div class="space-y-2">
-
-<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
-  <strong class="gold">Key specifications</strong>
-  <ul class="mt-1 ml-3 list-disc leading-tight">
-    <li>Sampling up to 5 kHz</li>
-    <li>Noise floor ≈ 3 fT/√Hz (magnetometers)</li>
-    <li>Integrated helium recycler: near zero liquid helium loss</li>
-    <li>Maxwell filter and tSSS supported natively</li>
-    <li>Integrated 128 channel EEG option</li>
-    <li>Clinical reporting software (Elekta Neuromag lineage)</li>
-  </ul>
-</div>
-
-<div class="light-purple-bg" style="padding: 6px 10px;">
-  <strong class="purple">Operational advantages</strong><br/>
-  Helium recycling eliminates the recurring cost of liquid helium refills. Remote diagnostics and a global service network reduce downtime.
-</div>
-
-</div>
-
-<div class="space-y-2">
-
-<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
-  <strong class="gold">Research synergies</strong>
-  <ul class="mt-1 ml-3 list-disc leading-tight">
-    <li><strong>Three way comparison</strong>: KIT axial gradiometers vs MEGIN planar gradiometers plus magnetometers vs OPM on scalp</li>
-    <li>Cross validation of source localization methods</li>
-    <li>Access to the large MEGIN user community and shared datasets</li>
-    <li>Pipeline compatibility with MNE Python out of the box</li>
-  </ul>
-</div>
-
-<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
-  <strong class="gold">Clinical impact</strong><br/>
-  Enables NYUAD to support Cleveland Clinic Abu Dhabi with <strong>clinically validated</strong> pre surgical MEG for refractory epilepsy, strengthening the NYUAD plus CCAD pipeline.
-</div>
-
-<div class="light-purple-bg" style="padding: 6px 10px;">
-  <strong class="purple">Timeline</strong><br/>
-  Procurement dossier under preparation. Target installation window: 2027. Site works leverage the existing MSR with MEGIN compatible upgrades.
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 12px 16px;">
+  <strong class="gold text-[15px]">Clinically validated</strong><br/>
+  <span class="leading-snug">FDA cleared and CE marked for pre surgical epilepsy mapping, enabling NYUAD to support the Cleveland Clinic Abu Dhabi clinical pipeline.</span>
 </div>
 
 </div>
@@ -1480,13 +1345,11 @@ Our key objectives are to identify spatiotemporal biomarkers of seizure onset, d
 </div>
 
 <!--
-Our next major capital step is the procurement of a MEGIN TRIUX neo SQUID MEG system. MEGIN is the dominant clinical MEG platform worldwide, FDA cleared and CE marked for pre surgical epilepsy mapping. Adding a MEGIN system complements our KIT and OPM platforms: KIT gives us 208 axial gradiometers, MEGIN gives us 306 channels with co located magnetometers and planar gradiometers, and OPM gives us on scalp wearability. Together they would make NYUAD one of the only sites in the world with all three sensor families under one roof.
+Our next major capital step is the procurement of a MEGIN TRIUX neo SQUID MEG system. Two reasons matter here.
 
-The TRIUX neo has a closed cycle helium recycler that essentially eliminates the operational cost of liquid helium refills, which is one of the biggest long term expenses with traditional SQUID systems. It natively supports Maxwell filtering and the tSSS method for movement compensation, and it integrates seamlessly with MNE Python, which is our primary analysis stack.
+First, it records simultaneous EEG and MEG. A 128 channel EEG is integrated into the same helmet as the 306 channel MEG array, so we capture evoked activity on both modalities at once, without a second session or a separate cap.
 
-Beyond the technology, the key strategic reason is the clinical pathway. Our Cleveland Clinic Abu Dhabi collaboration needs a clinically validated MEG for pre surgical epilepsy evaluation. MEGIN is the platform that most epilepsy centers in North America, Europe and Japan use. Acquiring it positions NYUAD to directly support CCAD's clinical workflow while continuing our methodological research on KIT and OPM.
-
-Target installation window is 2027, using our existing magnetically shielded room with appropriate upgrades.
+Second, it is clinically validated. MEGIN is FDA cleared and CE marked for pre surgical epilepsy mapping, which is exactly what the Cleveland Clinic Abu Dhabi collaboration needs. Adding this system lets NYUAD directly support the CCAD clinical pipeline while our KIT and OPM platforms continue the methodological research.
 -->
 
 ---
@@ -1494,29 +1357,14 @@ layout: center
 class: purple-bg
 ---
 
-# Thank You
-
-### Let's Build the Future of Brain Research Together
-
-<div class="mt-8 text-left max-w-xl mx-auto">
-
-**NeuroWaves MEG/EEG Laboratory**
-
-BioMedical Imaging Core · NYUAD Research Institute
-
-<div class="mt-4 text-sm opacity-90">
-
-Hadi Zaatiti · <a href="mailto:hz3752@nyu.edu" class="text-white underline">hz3752@nyu.edu</a>
-
-Documentation: <a href="https://neurowaves.readthedocs.io" class="text-white underline">neurowaves.readthedocs.io</a>
-
-GitHub: <a href="https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation" class="text-white underline">BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation</a>
-
-</div>
-
+<div style="text-align: center; color: white;">
+  <div style="font-size: 96px; font-weight: 700; letter-spacing: -2px; line-height: 1; margin-bottom: 16px; color: white;">Thank you</div>
+  <div style="font-size: 17px; font-weight: 600; margin-bottom: 4px; color: white;">NeuroWaves MEG and EEG Laboratory</div>
+  <div style="font-size: 14px; opacity: 0.8; margin-bottom: 40px; color: white;">BioMedical Imaging Core, NYUAD Research Institute</div>
+  <div style="font-size: 14px; opacity: 0.9; color: white;">Hadi Zaatiti &nbsp;&middot;&nbsp; <a href="mailto:hz3752@nyu.edu" style="color: white; text-decoration: underline;">hz3752@nyu.edu</a></div>
+  <div style="font-size: 14px; opacity: 0.9; margin-top: 6px; color: white;"><a href="https://neurowaves.readthedocs.io" style="color: white; text-decoration: underline;">neurowaves.readthedocs.io</a></div>
 </div>
 
 <!--
 Thank you for your time. Please reach out if you would like to discuss collaborations, bring a class to the lab for a demo, or explore how MEG could contribute to your research programme.
--->                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
+-->
