@@ -6,7 +6,7 @@
 # gitignore template for Jupyter Notebooks
 # website: http://jupyter.org/
 
-
+.gemini
 local/
 data/localdata/
 rtd-build-output
@@ -15,6 +15,8 @@ rtd-build-output
 *_local*
 *local*
 *.local*
+*local*
+CLAUDE.md
 
 # IPython
 profile_default/
@@ -170,7 +172,8 @@ cython_debug/
 *.mat
 
 
-
+*.fif
+*.tsv
 
 # Moodle runtime files → keep out of normal Git history
 training/moodledata/
@@ -234,3 +237,8 @@ pipeline/mne_pipelines/kit_general_pipelines/report_generation/_output/report_fi
 pipeline/mne_pipelines/kit_general_pipelines/report_generation/_output/report_files/libs/quarto-html/tabsets/tabsets.js
 experiments/psychtoolbox/general/logs/sub-test_task-visualimagery_desc-console_log.txt
 
+# --- Node & Slidev Presentations ---
+node_modules/
+.slidev/
+dist/
+*-export.pdf

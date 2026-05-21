@@ -1,0 +1,2 @@
+- Never use dashes - or long dash in your content-generated text
+- Always make sure there is no overlap between text and any image part
