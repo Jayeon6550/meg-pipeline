@@ -138,6 +138,15 @@ Spike Marking and Averaging Workflow
 MRI segmentation and processing in BESA and create EEG leadfield
 """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 
+Set target points make sure to select BEM and FEM models
+
+
+During the EEG scan, the nasion, lpa and rpa have already been marked
+Coregistering the EEG electrodes with the MRI
+
+Select coregistration file
+
+
 
 Source Analysis
 ^^^^^^^^^^^^^^^
