@@ -19,6 +19,24 @@
 
 $ErrorActionPreference = "Stop"
 
+# --- Diagnostics (safe: prints booleans only, never secret values) ---
+Write-Host "CONDA_EXE set:        $([bool]$env:CONDA_EXE)"
+Write-Host "CONDA_ENV_PATH set:   $([bool]$env:CONDA_ENV_PATH)"
+
+$condaCmd = $null
+if ($env:CONDA_EXE) {
+    $condaCmd = Get-Command $env:CONDA_EXE -ErrorAction SilentlyContinue
+}
+Write-Host "CONDA_EXE resolves:   $([bool]$condaCmd)"
+
+if (-not $env:CONDA_EXE) {
+    throw "CONDA_EXE is empty. The LOCAL_CONDA_PATH secret is not set for this run, and the 'conda' fallback was not applied. Set the LOCAL_CONDA_PATH repository secret to the full path of conda.exe on the runner."
+}
+if (-not $condaCmd) {
+    throw "CONDA_EXE is set but does not resolve to an executable on this runner. Check that the LOCAL_CONDA_PATH secret points to a valid conda.exe path that exists in this job's context."
+}
+
+# --- Select the conda environment ---
 if ($env:CONDA_ENV_PATH) {
     $envArgs = @("-p", "$env:CONDA_ENV_PATH")
 }
@@ -26,5 +44,6 @@ else {
     $envArgs = @("-n", "neurowaves-lab-documentation")
 }
 
+# --- Run the sync ---
 & $env:CONDA_EXE run @envArgs --no-capture-output python scripts/sync-gcal.py
 exit $LASTEXITCODE
