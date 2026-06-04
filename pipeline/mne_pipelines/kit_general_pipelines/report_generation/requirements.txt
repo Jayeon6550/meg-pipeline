@@ -1,7 +1,6 @@
 mne
 mne-bids
 pandas
-papermill
 tabulate
 pyyaml
 ipykernel

@@ -6,6 +6,7 @@ import yaml
 import mne
 import matplotlib.pyplot as plt
 import pyvista
+from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 
 # Ensure we can import from the pipeline package if needed, 
 # but we'll try to keep this standalone or use relative imports if the package is installed.
@@ -126,16 +127,43 @@ def main():
 
         try:
             raw = mne.io.read_raw_fif(fif_path, preload=False, verbose=False)
-            
+
+            # Audit the device->head transform stored in the FIF.
+            # This is the SAME transform that 2-kit_con_to_fif.py's coreg
+            # optimizer wrote (or, if the optimizer failed, MNE's own
+            # read_raw_kit fit). plot_alignment with trans=None uses this
+            # transform to position the headshape relative to the sensors,
+            # so the alignment shown below reflects the optimized fit.
+            dev_head_t = raw.info.get("dev_head_t")
+            if dev_head_t is not None:
+                import numpy as _np
+                T = dev_head_t["trans"]
+                # Identity = no real transform applied (a red flag).
+                is_identity = _np.allclose(T, _np.eye(4), atol=1e-8)
+                # Translation magnitude in mm gives a quick sanity check
+                # (typical values are 30-150 mm for KIT subjects).
+                tx_mm = _np.linalg.norm(T[:3, 3]) * 1000.0
+                print(
+                    f"  dev_head_t : "
+                    f"{'IDENTITY (no coreg applied!)' if is_identity else 'set'} | "
+                    f"|translation| = {tx_mm:.1f} mm"
+                )
+            else:
+                print("  dev_head_t : MISSING from FIF info")
+
             if raw.info['dig'] is None or len(raw.info['dig']) == 0:
                 print(f"  Warning: No digitization data found for {fif_path.name}. Plotting sensors only.")
                 curr_dig = False
             else:
                 curr_dig = True
-            
-            # Generate plot
-            # Using the user's requested command
-            
+
+            # Render the alignment.
+            # `trans=None` (default) -> plot_alignment uses raw.info['dev_head_t'],
+            # i.e. the coreg-optimized transform written by 2-kit_con_to_fif.py.
+            # `coord_frame='meg'` -> render in the MEG device frame; the headshape
+            # gets pushed into device space via inv(dev_head_t), so any drift
+            # between headshape and sensors here is the residual of the optimized
+            # fit (not a re-computation).
             fig = mne.viz.plot_alignment(
                 raw.info,
                 meg=["helmet", "sensors"],
@@ -143,7 +171,7 @@ def main():
                 show_axes=True,
                 subject=None,
                 surfaces=[],
-                coord_frame='meg', # usually good for raw info without trans
+                coord_frame='meg',
                 interaction='terrain',
             )
             
@@ -169,6 +197,7 @@ def main():
             print(f" Error processing {fif_path.name}: {e}")
             # Continue to next file
 
+    render_pipeline_report(CFG, config_path, Path(__file__).stem)
     print("Done.")
 
 if __name__ == "__main__":

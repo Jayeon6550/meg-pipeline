@@ -8,21 +8,51 @@ jupyter: neurowaves
 
 ```{python}
 #| echo: false
-#| tags: [parameters]
 import yaml
 import pandas as pd
 import os
 import mne_bids
 from IPython.display import display, Markdown
 
-# Path to the config file
-config_path = "../pipeline_config_files/config_template.yml"
+# Path to the config file.
+#
+# When this report is rendered by the pipeline (`render_pipeline_report` in
+# `report_generation/runner.py`), the runner exports the absolute path of the
+# YAML config used for the run as the env var KIT_PIPELINE_CONFIG_PATH. This
+# avoids depending on the `papermill` package (which was previously needed for
+# Quarto's `-P` parameter mechanism).
+#
+# If the env var is not set (e.g. when rendering this qmd manually outside the
+# pipeline), we fall back to the config template that lives next to the qmd in
+# the source tree.
+config_path = os.environ.get(
+    "KIT_PIPELINE_CONFIG_PATH",
+    os.path.join(
+        os.path.dirname(os.path.abspath(__file__))
+            if "__file__" in globals()
+            else os.getcwd(),
+        "..", "pipeline_config_files", "config_template.yml",
+    ),
+)
 
 try:
-    with open(config_path, 'r') as file:
+    with open(config_path, "r") as file:
         config = yaml.safe_load(file)
 except FileNotFoundError:
-    config = {"Error": "Config file not found at " + config_path}
+    config = {"Error": "Config file not found at " + str(config_path)}
+
+def _md_table(df) -> str:
+    """
+    Render a DataFrame as a Pipe-table Markdown string, padded with leading
+    and trailing blank lines so Pandoc treats it as its own block.
+
+    Without these blank lines, a `display(Markdown(df.to_markdown(...)))`
+    call that immediately follows another `display(Markdown(...))` lets the
+    table be absorbed into the previous paragraph, which makes the pipe
+    characters render as literal text (no table rendered).
+    """
+    return "\n\n" + df.to_markdown(index=False) + "\n\n"
+
 
 def dict_to_markdown(d, level=1):
     md = ""
@@ -50,6 +80,81 @@ This report was generated using the **NeuroWaves MEG Pipeline** for the MEG-KIT 
 
 All scripts mentioned in this report are located under `pipeline/mne_pipelines/kit_general_pipelines/` relative to the GitHub repository root.
 
+The pipeline is a sequence of numbered Python scripts. Each script reads a single YAML configuration file, processes one stage of the data, writes its outputs into a step-named folder under `<bids_root>/derivatives/`, and (optionally) re-renders this report. The sections that follow correspond one-to-one with those scripts; each section is gated on the existence of its summary CSV, so steps you haven't run yet are simply absent from this document.
+
+---
+
+# What is MEG, and what is this pipeline doing?
+
+**Magnetoencephalography (MEG)** is a non-invasive technique for measuring the **magnetic fields** produced by electrical currents in the brain. Neurons firing together produce tiny magnetic fields (on the order of femtoteslas — billion-fold weaker than the Earth's magnetic field). MEG sensors, housed in a helmet-shaped "dewar" filled with liquid helium to keep them superconducting, pick up these fields. Unlike EEG (which records electrical activity from the scalp), MEG is largely unaffected by the skull and scalp tissues, so it offers excellent **time resolution (milliseconds)** and good **spatial resolution** when combined with anatomical MRI.
+
+This pipeline takes the raw recordings from the **KIT** (Kanazawa Institute of Technology) MEG system at NYUAD and prepares them for source localization and statistical analysis. The major stages are:
+
+1. **Sanity check** — verify that the number of triggers detected in the raw data matches what the experiment was supposed to deliver.
+2. **KIT→FIF conversion** — translate the KIT-native file format into the MNE-Python-compatible **FIF** format, and compute the **coregistration** (alignment of MEG sensors to the subject's head).
+3. **Headshape/sensor alignment** — visual sanity check that the digitized headshape and the sensors overlap correctly.
+4. **Filtering** — remove powerline noise and limit the data to the frequency band of interest.
+5. **Events** — extract the event timing markers from the trigger channels.
+6. **Epochs and evoked** — cut the continuous data into time windows around each event, average across trials.
+7. **MRI coregistration** — align the subject's structural MRI to the MEG head frame (manual GUI step, not summarized in this report).
+
+# Glossary of terms and abbreviations
+
+This report uses many domain-specific terms. The most important are defined here once and referenced throughout.
+
+**MEG-system terms**
+
+- **KIT** — *Kanazawa Institute of Technology*. The MEG system manufactured by this institute and installed at NYUAD. KIT systems use a particular set of file formats (`.con`, `.mrk`, `.sqd`) and conventions (e.g. "ALS" coordinate axes).
+- **Dewar / Helmet** — the rigid container holding the MEG sensors. The subject's head fits inside it during recording.
+- **SQUID** — *Superconducting QUantum Interference Device*. The physical sensor type that detects magnetic fields in MEG. The KIT system has ~160 of them arranged inside the helmet.
+- **HPI coil** — *Head Position Indicator coil*. A small electromagnetic coil (5 of them) placed on the subject's head before recording. It emits a known signal that the MEG sensors localize, so we know where the head sits inside the dewar.
+- **Polhemus** — a hand-held electromagnetic digitizer wand used to record the 3-D positions of anatomical landmarks and the surface of the subject's head before recording.
+- **Trigger / Stim channel** — an auxiliary recording channel that does not record brain activity but records signal pulses sent by the stimulus computer to mark when stimuli were presented. The KIT system has 8 trigger channels (`MISC 001`..`MISC 008` in MNE; channel indices 224..231 in KIT).
+
+**File formats**
+
+- **`.con`** — raw continuous MEG recording in KIT's native format. Binary, contains the sensor and trigger data.
+- **`.mrk`** — KIT marker file containing the device-space (x, y, z) positions of the 5 HPI coils, as localized by the MEG sensors themselves.
+- **`.sqd`** — alternative KIT raw data format (used in some recording configurations).
+- **`.fif`** — *Functional Image File*. The standard MNE/Neuromag binary format. The conversion step turns each `.con` into a `.fif` so downstream MNE tools can read it.
+- **`.eve`** — MNE events file. A small text file listing `(sample_index, previous_value, current_value)` triples describing trigger pulses found in the data.
+- **ELP file** (`*_acq-points_*.txt`) — 3-D positions in Polhemus space of (a) the three anatomical fiducials and (b) the 5 HPI coils. 8 points total.
+- **HSP file** (`*_acq-head_*.txt`) — 3-D headshape surface scan: hundreds-to-thousands of points from a Polhemus sweep over the scalp/face.
+
+**Anatomical landmarks ("fiducials")**
+
+- **Nasion** — the dent between the eyebrows, just above the bridge of the nose.
+- **LPA** — *Left Pre-Auricular point*. The notch in front of the left ear.
+- **RPA** — *Right Pre-Auricular point*. The notch in front of the right ear.
+
+These three landmarks are used to define the **head coordinate system** (see below).
+
+**Coordinate systems**
+
+- **Device space (ALS)** — KIT's native frame: axes are *Anterior–Left–Superior* (X forward, Y to the subject's left, Z up). Sensors and HPI coils are reported in this frame by the KIT hardware.
+- **Device space (RAS)** — same physical points, re-labelled into MNE's preferred convention: *Right–Anterior–Superior* (X to right, Y forward, Z up). Conversion is a single `als_ras_trans` matrix.
+- **Head space (Neuromag)** — the canonical anatomical frame: origin at the mid-point between LPA and RPA, X-axis pointing through RPA, Y-axis pointing toward the nasion, Z-axis completing a right-handed frame. This is the frame all downstream analyses live in.
+- **Polhemus space** — the digitizer's own arbitrary frame (origin depends on where the transmitter sat). Used only temporarily; we always transform points out of it into head space.
+
+**BIDS terms**
+
+- **BIDS** — *Brain Imaging Data Structure*. A widely-adopted standard for organizing neuroimaging datasets. File names encode metadata as `key-value` pairs, e.g. `sub-Y0312_task-kidlang_split-1_meg.con` means *subject Y0312, task "kidlang", split 1, MEG modality*.
+- **BIDS entities** — the key-value pairs in a BIDS filename: `sub`, `ses` (session), `task`, `run`, `split`, `acq` (acquisition), `proc` (processing), `desc` (description). Not every entity is present in every file.
+- **derivatives/** — a sub-folder of the BIDS root containing outputs derived from the raw data. This pipeline writes one folder per script under `derivatives/<script_name>/`.
+
+**Statistical / fit terms**
+
+- **RMS** — *Root Mean Square*. For residual distances $d_i$ after a fit, $\text{RMS} = \sqrt{\frac{1}{n} \sum_i d_i^2}$. Penalizes outliers more than the simple mean. Reported in millimeters throughout this report.
+- **FRE** — *Fit Registration Error*. The RMS on the points used to compute the transform. Optimistic — does not predict accuracy on other anatomical locations.
+- **TRE** — *Target Registration Error*. The RMS on points NOT used in the fit. The honest measure of registration accuracy but harder to obtain.
+- **Procrustes / Kabsch / Horn fit** — the closed-form least-squares solution for finding the rigid transformation (rotation + translation) between two corresponding point clouds. Used by `mne.coreg.fit_matched_points`.
+
+**Software**
+
+- **MNE-Python** — the open-source library used for MEG/EEG processing. Provides readers, filters, source-localization tools, statistics.
+- **mne-bids** — a companion library that reads BIDS datasets into MNE.
+- **Quarto** — the publishing system that produced this PDF/HTML report from a `.qmd` source file (Markdown with embedded Python).
+
 ---
 
 # Dataset Report
@@ -71,28 +176,237 @@ if project_name:
 #| warning: false
 #| message: false
 
+import json
+import glob
+import re
+import traceback
+
 # Calculate BIDS root
 project_name = config.get('project', {}).get('name')
 root_env = config.get('project', {}).get('root_env')
 root_override = config.get('project', {}).get('root_override')
 
 bids_root = None
+# Same resolution rule the numbered pipeline scripts use:
+#   bids_root = <root_override OR $root_env> / project_name
+# Both branches MUST join with project_name -- otherwise mne_bids points at
+# the parent of the dataset and reports zero subjects.
 if root_override:
-    bids_root = root_override
+    bids_root = os.path.join(root_override, project_name)
 elif root_env:
     env_path = os.environ.get(root_env)
     if env_path:
         bids_root = os.path.join(env_path, project_name)
 
+
+def _manual_bids_summary(root):
+    """Build a BIDS dataset summary by walking the tree directly.
+
+    Used as a fallback when `mne_bids.make_report` raises (e.g. on
+    non-standard datasets missing `participants.tsv`, `*_scans.tsv`,
+    or MEG sidecar JSONs — all of which `make_report` relies on and
+    whose absence has historically surfaced as a cryptic
+    "'NoneType' object has no attribute 'group'" regex failure).
+    """
+    lines = []
+
+    # ---- dataset_description.json ----
+    dd_path = os.path.join(root, "dataset_description.json")
+    dd = {}
+    if os.path.exists(dd_path):
+        try:
+            with open(dd_path, "r", encoding="utf-8") as f:
+                dd = json.load(f)
+        except Exception as exc:
+            lines.append(f"_Could not parse dataset_description.json: {exc}_")
+
+    if dd:
+        lines.append("**Dataset description**")
+        lines.append("")
+        rows = []
+        for key in (
+            "Name", "BIDSVersion", "DatasetType", "License",
+            "Authors", "Acknowledgements", "HowToAcknowledge",
+            "Funding", "EthicsApprovals", "ReferencesAndLinks",
+            "DatasetDOI", "HEDVersion",
+        ):
+            if key in dd:
+                val = dd[key]
+                if isinstance(val, list):
+                    val_str = "; ".join(str(v) for v in val)
+                else:
+                    val_str = str(val)
+                rows.append(f"| **{key}** | {val_str} |")
+        if rows:
+            lines.append("| Field | Value |")
+            lines.append("|---|---|")
+            lines.extend(rows)
+            lines.append("")
+
+    # ---- subjects ----
+    sub_dirs = sorted(
+        d for d in os.listdir(root)
+        if d.startswith("sub-") and os.path.isdir(os.path.join(root, d))
+    )
+    lines.append(f"**Subjects:** {len(sub_dirs)} found.")
+    if sub_dirs:
+        # show as comma-joined list, truncated if very long
+        shown = ", ".join(s.replace("sub-", "") for s in sub_dirs[:25])
+        suffix = "" if len(sub_dirs) <= 25 else f", ... (+{len(sub_dirs) - 25} more)"
+        lines.append("")
+        lines.append(f"_{shown}{suffix}_")
+        lines.append("")
+
+    # ---- per-modality file counts and entity inventory ----
+    modality_counts = {}      # modality -> count of subjects that have it
+    file_ext_counts = {}      # extension -> total file count
+    task_counts = {}          # task -> count of files
+    proc_counts = {}          # proc -> count of files
+
+    entity_re = re.compile(r'(?:^|_)([a-zA-Z]+)-([A-Za-z0-9]+)')
+    for sub in sub_dirs:
+        sub_path = os.path.join(root, sub)
+        for modality in os.listdir(sub_path):
+            mod_path = os.path.join(sub_path, modality)
+            if not os.path.isdir(mod_path):
+                continue
+            modality_counts[modality] = modality_counts.get(modality, 0) + 1
+            for fname in os.listdir(mod_path):
+                fpath = os.path.join(mod_path, fname)
+                if not os.path.isfile(fpath):
+                    continue
+                _, ext = os.path.splitext(fname)
+                if ext:
+                    file_ext_counts[ext] = file_ext_counts.get(ext, 0) + 1
+                for k, v in entity_re.findall(fname):
+                    if k == "task":
+                        task_counts[v] = task_counts.get(v, 0) + 1
+                    elif k == "proc":
+                        proc_counts[v] = proc_counts.get(v, 0) + 1
+
+    if modality_counts:
+        lines.append("**Modalities present (number of subjects with each):**")
+        lines.append("")
+        lines.append("| Modality | # subjects |")
+        lines.append("|---|---|")
+        for mod, n in sorted(modality_counts.items()):
+            lines.append(f"| `{mod}` | {n} |")
+        lines.append("")
+
+    if task_counts:
+        lines.append("**Tasks observed (across all subjects/files):**")
+        lines.append("")
+        lines.append("| Task | # files |")
+        lines.append("|---|---|")
+        for t, n in sorted(task_counts.items(), key=lambda kv: -kv[1]):
+            lines.append(f"| `{t}` | {n} |")
+        lines.append("")
+
+    if proc_counts:
+        lines.append("**Processing labels observed (`proc-...`):**")
+        lines.append("")
+        lines.append("| Proc label | # files |")
+        lines.append("|---|---|")
+        for p, n in sorted(proc_counts.items(), key=lambda kv: -kv[1]):
+            lines.append(f"| `{p}` | {n} |")
+        lines.append("")
+
+    if file_ext_counts:
+        lines.append("**File extensions in the dataset:**")
+        lines.append("")
+        lines.append("| Extension | # files |")
+        lines.append("|---|---|")
+        for e, n in sorted(file_ext_counts.items(), key=lambda kv: -kv[1]):
+            lines.append(f"| `{e}` | {n} |")
+        lines.append("")
+
+    # ---- top-level metadata files ----
+    top_meta = []
+    for name in ("participants.tsv", "participants.json",
+                 "README", "README.md", "CHANGES",
+                 "events.json", "events.tsv",
+                 "bids_validation_report.json"):
+        if os.path.exists(os.path.join(root, name)):
+            top_meta.append(name)
+    if top_meta:
+        lines.append("**Top-level metadata files present:** "
+                     + ", ".join(f"`{m}`" for m in top_meta))
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+def _sanitize_for_latex(text: str) -> str:
+    """
+    Make a markdown string safe for Pandoc's LaTeX writer.
+
+    Pandoc passes inline-code spans through to LaTeX largely verbatim. On
+    Windows, paths emitted by mne_bids / mne contain backslashes (e.g.
+    `D:\\MEG_Data\\kidlang\\participants.tsv`). LaTeX then interprets `\\M`,
+    `\\k`, etc. as undefined control sequences and the PDF render fails.
+
+    We do two safe substitutions before passing the markdown to Pandoc:
+      1) convert backslashes to forward slashes (every script in this
+         pipeline already accepts forward slashes on every OS); and
+      2) collapse runs of '...' to a single Unicode ellipsis so Pandoc's
+         smart-punctuation doesn't insert a literal '\\ldots{}' that
+         happens to land right after a backslash run.
+    """
+    if not isinstance(text, str):
+        return text
+    return text.replace("\\", "/").replace("...", "…")
+
+
+def _safe_bids_root_str(p: str) -> str:
+    """`display`-friendly form of a path (forward slashes only)."""
+    return str(p).replace("\\", "/")
+
+
 if bids_root and os.path.exists(bids_root):
-    display(Markdown(f"**BIDS Root:** `{bids_root}`"))
+    display(Markdown(f"**BIDS Root:** `{_safe_bids_root_str(bids_root)}`"))
+    report_md = None
+    mne_err = None
     try:
         report_md = mne_bids.make_report(bids_root)
-        display(Markdown(report_md))
     except Exception as e:
-        display(Markdown(f"**Error generating BIDS report:** {e}"))
+        mne_err = e
+
+    if report_md:
+        display(Markdown(_sanitize_for_latex(report_md)))
+    else:
+        # `mne_bids.make_report` failed. This is common on datasets that
+        # lack `participants.tsv` / `*_scans.tsv` / MEG sidecar JSONs, or
+        # that use BIDS entities mne_bids doesn't parse with its built-in
+        # regexes. Fall back to a hand-rolled dataset summary so the
+        # report is still useful.
+        if mne_err is not None:
+            # Sanitize the exception message too -- mne_bids' error text often
+            # quotes Windows file paths back at us, which would break LaTeX.
+            err_text = _sanitize_for_latex(str(mne_err))
+            display(Markdown(
+                f"_Note: `mne_bids.make_report` could not summarize this "
+                f"dataset (`{type(mne_err).__name__}: {err_text}`). "
+                f"This typically happens when standard BIDS sidecars "
+                f"(`participants.tsv`, `*_scans.tsv`, `*_meg.json`) are "
+                f"missing, or when filenames contain entities mne_bids's "
+                f"internal regex doesn't recognize. Showing a "
+                f"hand-computed summary below instead._"
+            ))
+            display(Markdown(""))
+        try:
+            display(Markdown(_sanitize_for_latex(_manual_bids_summary(bids_root))))
+        except Exception as e2:
+            display(Markdown(
+                f"**Error generating fallback BIDS summary:** "
+                f"`{type(e2).__name__}: {e2}`\n\n"
+                f"```\n{traceback.format_exc()}\n```"
+            ))
 else:
-    display(Markdown(f"**Warning:** Could not determine valid BIDS root. Env: `{root_env}`, Override: `{root_override}`, Calculated: `{bids_root}`"))
+    display(Markdown(
+        f"**Warning:** Could not determine valid BIDS root. "
+        f"Env: `{root_env}`, Override: `{root_override}`, "
+        f"Calculated: `{bids_root}`"
+    ))
 ```
 
 ```{python}
@@ -107,8 +421,12 @@ root_env = config.get('project', {}).get('root_env')
 root_override = config.get('project', {}).get('root_override')
 
 bids_root = None
+# Same resolution rule the numbered pipeline scripts use:
+#   bids_root = <root_override OR $root_env> / project_name
+# Both branches MUST join with project_name -- otherwise mne_bids points at
+# the parent of the dataset and reports zero subjects.
 if root_override:
-    bids_root = root_override
+    bids_root = os.path.join(root_override, project_name)
 elif root_env:
     env_path = os.environ.get(root_env)
     if env_path:
@@ -199,11 +517,42 @@ if bids_root and os.path.exists(bids_root):
         display(Markdown("# Single Channel Trigger Mode Sanity Check"))
         display(Markdown("*Generated by script: `1-kit_count_sanity_check_single_channel.py`*"))
         display(Markdown(""))
-        display(Markdown("This step of the pipeline ensures that the number of trigger events from the recorded MEG data matches the expected number of events from your `events.csv` file counted using the `channel` column. This step is optional but **highly recommended**."))
+
+        # ---------- What it does ----------
+        display(Markdown(
+            "## What this step does\n\n"
+            "During the recording, the stimulus computer sends voltage pulses to the MEG system every time it presents a stimulus to the subject. These pulses are recorded on the **trigger channels** (`MISC 001`..`MISC 008` in MNE naming, channel indices 224..231 in KIT). At analysis time we need to recover the *timing* and *identity* of every stimulus event — but first we want to verify that the number of pulses recorded by the MEG matches the number of events the experiment was supposed to deliver (typically logged in an `events.csv` written by the stimulus program). This sanity check catches:\n\n"
+            "- A trigger cable disconnected mid-experiment (recorded count is lower than expected).\n"
+            "- Electrical noise on a trigger channel mis-counted as pulses (recorded count is higher).\n"
+            "- A timing-channel misconfiguration where pulses fire on the wrong line.\n\n"
+            "The check is **optional but strongly recommended** — running downstream stages on miscounted events will silently produce garbage epochs."
+        ))
         display(Markdown(""))
-        display(Markdown("The single channel trigger mode is used in your experiment design when each channel is used separately to encode an event via a short pulse signal."))
+
+        # ---------- Single-channel vs binary mode ----------
+        display(Markdown(
+            "## Trigger-encoding conventions\n\n"
+            "There are two ways an experiment can encode events on the 8 trigger lines:\n\n"
+            "- **Single-channel mode** (this script): each event type uses **one dedicated channel**. A pulse on `MISC 001` means \"event of type 1\", a pulse on `MISC 002` means \"event of type 2\", etc. Up to 8 distinct event types can be encoded.\n"
+            "- **Binary-coded mode** (handled separately by `5-a-kit_compute_events_STI014.py`): each event is encoded as a *bit pattern* across the 8 channels — so `00000101` is event 5, `00010000` is event 16, etc. Up to 255 event types.\n\n"
+            "Use whichever your experiment was programmed for. The KidLang experiment uses single-channel mode."
+        ))
         display(Markdown(""))
-        display(Markdown("If the sanity check fails, you should check your experiment design and the `events.csv` file to ensure that the number of trigger events matches the expected number of events."))
+
+        # ---------- How to read the results ----------
+        display(Markdown(
+            "## How to read the results below\n\n"
+            "For each `.con` file, the table reports:\n\n"
+            "- `subject` / `file` — which recording.\n"
+            "- `trigger_mode` — confirms single-channel mode was used.\n"
+            "- `csv_events` — how many events the stimulus program *claims* it delivered (counted from `events.csv`).\n"
+            "- `detected_events` — how many pulses the script actually found in the trigger channels of the raw data.\n"
+            "- `counts_match` — `True` iff `csv_events == detected_events`. **This should be True for every subject.**\n"
+            "- `row_order_match` — `True` iff the *sequence* of event types found matches the CSV row-by-row (i.e. event types are detected in the right order).\n"
+            "- `pass` — overall pass flag (`counts_match AND row_order_match`).\n"
+            "- `log_file` — path to the per-subject sanity-check log with more detail.\n\n"
+            "If `pass` is `False` for a subject, **stop and investigate before running the rest of the pipeline.**"
+        ))
         display(Markdown(""))
         # Display Config Info
         fname, cfg = get_latest_config(san_dir)
@@ -218,7 +567,7 @@ if bids_root and os.path.exists(bids_root):
                 if df_san[col].dtype == object:
                     try: df_san[col] = df_san[col].astype(str).str.replace('\\', '/')
                     except: pass
-            display(Markdown(df_san.to_markdown(index=False)))
+            display(Markdown(_md_table(df_san)))
         except Exception as e:
             display(Markdown(f"Error reading sanity check logs: {e}"))
     
@@ -241,7 +590,93 @@ if bids_root and os.path.exists(bids_root):
         display(Markdown("# Sensor to Digitized Head/Fiducials coregistration"))
         display(Markdown("*Generated by scripts: `2-kit_con_to_fif.py` and `3-kit_fif_plot_headshape_sensor_alignment.py`*"))
         display(Markdown(""))
-        display(Markdown("This step of the pipeline converts the raw MEG data from the KIT system format (.con), marker coil files (.mrk), digitized headshape from laser scan (.txt) and digitized fiducials from laser scan(.txt) into the MNE-compatible format (.fif)"))
+
+        # ---------- Plain-English overview ----------
+        display(Markdown(
+            "## What this step does\n\n"
+            "This step takes the **raw MEG recording** from the KIT system and produces the file format that the rest of the pipeline can read, while also solving the **coregistration** problem (see below). It consumes four kinds of input per subject:\n\n"
+            "- a continuous MEG recording (`.con`) containing the sensor signals,\n"
+            "- one or more **marker files** (`.mrk`) holding the device-space positions of the 5 HPI coils,\n"
+            "- the **ELP file** (`*_acq-points_*.txt`) with the digitized positions of the 3 fiducials and 5 HPI coils in Polhemus space, and\n"
+            "- the **HSP file** (`*_acq-head_*.txt`) with the digitized headshape (a cloud of points on the scalp).\n\n"
+            "The output is a single `.fif` file per `.con`, plus a coregistration transform stored in the FIF's metadata that maps coordinates from the sensor frame into the subject's head frame. All later analyses depend on this transform."
+        ))
+        display(Markdown(""))
+
+        # ---------- Coregistration concept ----------
+        display(Markdown(
+            "## What is coregistration?\n\n"
+            "The MEG sensors are at fixed positions inside the helmet (\"device space\"). The subject's brain is at an unknown position and orientation inside the same helmet (\"head space\"). To localize neural sources or compute group statistics in anatomically meaningful coordinates, we need a **rigid 6-degree-of-freedom transform** (3 rotations + 3 translations, no scaling) that maps points from device space into head space. That transform is what coregistration produces.\n\n"
+            "The geometric trick is that we measure the **same 5 HPI coils twice**:\n\n"
+            "1. The **MEG sensors** localize each coil — these positions are written into the `.mrk` file in the KIT *device* frame.\n"
+            "2. The **Polhemus digitizer** touches each coil with a wand — these positions are written into the ELP file in the *head* frame (after we rotate Polhemus coordinates into the Neuromag head frame defined by Nasion / LPA / RPA).\n\n"
+            "The transform that best maps the 5 device-space points onto the 5 head-space points (the **Procrustes / Kabsch fit**) is the coregistration we're after. With perfect markers the fit is exact; in practice there's residual error which we report as RMS in millimetres."
+        ))
+        display(Markdown(""))
+
+        # ---------- The conservative drop policy ----------
+        display(Markdown(
+            "## Why some subjects have a 'dropped coil'\n\n"
+            "Occasionally one of the 5 HPI coils misbehaves — it shifts on the skin, falls off and is re-stuck, or is digitized in the wrong location. Including that coil in the fit drags the whole transform toward the wrong place. To detect and recover from this, the optimizer tries **6 separate fits** per recording:\n\n"
+            "- one using all 5 coils (the \"all\" attempt), and\n"
+            "- five \"leave-one-out\" attempts (drop coil 0, drop coil 1, …, drop coil 4).\n\n"
+            "Each attempt yields its own RMS residual. We then apply a **conservative drop policy**: a drop-one fit is preferred over the all-coils fit *only when the improvement is meaningfully large*. Specifically, two thresholds must both pass:\n\n"
+            "1. **Absolute improvement** ≥ `min_improvement_abs_mm` (default **2.0 mm**). The dropped coil must contribute at least this many millimetres of residual.\n"
+            "2. **Relative improvement** ≥ `min_improvement_rel` (default **0.5**, i.e. 50%). The drop-fit must be at most half the RMS of the all-coils fit.\n\n"
+            "Why both gates? Because removing any point from a least-squares fit **always** reduces (or leaves unchanged) the residual — picking the lowest-RMS attempt without a threshold would discard a coil even on perfectly clean recordings. The two-threshold gate carves out the real \"bad coil\" regime (one coil clearly contributing ≥ 2 mm of error AND ≥ 50% of the total) while leaving good fits intact.\n\n"
+            "In the summary table below, the `coreg_decision` column tells you whether the optimizer chose **KEEP-ALL** (used all 5 coils) or **DROP** (excluded one); `coreg_dropped` shows which coil index (0..4) was excluded; `coreg_all_rms_mm` and `coreg_chosen_rms_mm` are the two competing residuals; `coreg_improvement_mm` and `coreg_improvement_rel` show the magnitude of the improvement the drop would have produced."
+        ))
+        display(Markdown(""))
+
+        # ---------- How to read RMS ----------
+        display(Markdown(
+            "## How to read the RMS values\n\n"
+            "RMS is the *Root Mean Square* of the per-coil distance between where the MEG sensors localize each HPI coil and where the Polhemus digitizer put it, in millimetres. Practical ranges for the KIT system at NYUAD:\n\n"
+            "- **&lt; 2 mm** — excellent. Clean coil placement and digitization; transform is reliable.\n"
+            "- **2–5 mm** — normal. Polhemus and HPI noise alone get you here. Sources will localize accurately.\n"
+            "- **5–10 mm** — investigate. Usually one coil shifted between the digitization and the marker measurement; the optimizer's \"drop one\" search often rescues this band.\n"
+            "- **&gt; 10 mm** — something is wrong. Likely a mismatched MRK/ELP pair, a swapped fiducial label, or a coil that fell off. Don't trust the source localization for that subject without investigating.\n\n"
+            "**Note:** the RMS reported here is the *Fit Registration Error (FRE)* — error on the points used to compute the transform. Source localization errors elsewhere on the brain (the *Target Registration Error*, TRE) are typically larger than FRE."
+        ))
+        display(Markdown(""))
+
+        # ---------- How to read the coreg PNG ----------
+        display(Markdown(
+            "## How to read the coregistration plots\n\n"
+            "Each `.png` saved below visualizes the result of the coregistration optimizer in the **head frame**:\n\n"
+            "- **White dots** — the headshape (HSP), the Polhemus surface scan of the scalp/face.\n"
+            "- **Blue spheres** — the 5 HPI coil positions as measured by the *digitizer* (ELP points 4–8). These are the targets.\n"
+            "- **Green spheres** — the 5 HPI coil positions as measured by the *MEG sensors* (MRK), transformed by the chosen coregistration. These are what the kept coils landed on after the fit.\n"
+            "- **Red spheres** — any HPI coils that the optimizer **dropped** under the conservative policy. When the decision was KEEP-ALL there are no red spheres.\n\n"
+            "A good fit looks like blue and green spheres overlapping closely, sitting on the white headshape where you'd expect HPI coils to be (forehead/cheeks). Red spheres far from blue mean *\"this particular coil really did move\"* and dropping it improved the fit substantially."
+        ))
+        display(Markdown(""))
+
+        # ---------- Summary-CSV column glossary ----------
+        display(Markdown(
+            "## What the columns in the conversion table mean\n\n"
+            "| Column | Meaning |\n"
+            "|---|---|\n"
+            "| `subject` / `session` / `run` / `split` | BIDS entities identifying the recording |\n"
+            "| `con_path` | The raw KIT `.con` file that was converted |\n"
+            "| `mrk_paths` | The marker file(s) paired with this `.con` (`;`-separated). One or two files; see the MRK-pairing policy below. |\n"
+            "| `hsp_path` | The Polhemus headshape file |\n"
+            "| `elp_points_edited` | The cleaned ELP file produced from the Polhemus points file |\n"
+            "| `fif_out` | The output `.fif` file written for downstream steps |\n"
+            "| `status` | `success`, `skipped`, or `error` |\n"
+            "| `error` | Reason for non-success (empty when `status=success`) |\n"
+            "| `warning` | Non-fatal data-quality warning (e.g. unusual MRK count vs CON count) |\n"
+            "| `coreg_decision` | `KEEP-ALL`, `DROP`, `FAILED`, or empty (when skipped before coreg ran) |\n"
+            "| `coreg_dropped` | The list of dropped coil indices, e.g. `[]` or `[2]` |\n"
+            "| `coreg_all_rms_mm` | RMS in mm using all 5 coils |\n"
+            "| `coreg_chosen_rms_mm` | RMS in mm of the attempt actually chosen |\n"
+            "| `coreg_improvement_mm` | `all − chosen` in mm; 0 when KEEP-ALL |\n"
+            "| `coreg_improvement_rel` | fractional improvement (0..1) |\n"
+            "| `coreg_plot` | path to the PNG showing the **chosen** (after-drop) coreg result |\n"
+            "| `coreg_plot_all` | path to the **all-coils** (before-drop) PNG; only set when a coil was actually dropped, so you can visually compare to `coreg_plot` |\n"
+            "| `coreg_info` | human-readable decision string |\n\n"
+            "**MRK-pairing policy** (governs the contents of `mrk_paths`): For *n* CON files and *m* MRK files, the ideal case is *m = n + 1* (one marker measurement before each run plus a final \"after\" measurement). CON *i* is then paired with markers `[i, i+1]` and the optimizer averages them. When *m* &lt; *n + 1*, the policy falls back to pairing what's available and records a `warning` in the summary."
+        ))
         display(Markdown(""))
         # Display Config Info for conversion
         fname, cfg = get_latest_config(kit2fiff_dir)
@@ -258,7 +693,7 @@ if bids_root and os.path.exists(bids_root):
                 if df_log[col].dtype == object:
                     try: df_log[col] = df_log[col].astype(str).str.replace('\\', '/')
                     except: pass
-            display(Markdown(df_log.to_markdown(index=False)))
+            display(Markdown(_md_table(df_log)))
             
             # Display Config Info for alignment plots before the plots
             fname_plot, cfg_plot = get_latest_config(plot_dir)
@@ -272,7 +707,7 @@ if bids_root and os.path.exists(bids_root):
             for index, row in df_log.iterrows():
                 fif_path = row.get('fif_out')
                 if not fif_path or pd.isna(fif_path): continue
-                
+
                 fif_path = str(fif_path)
                 if kit2fiff_dir in fif_path:
                     rel_path = os.path.relpath(fif_path, kit2fiff_dir)
@@ -284,22 +719,175 @@ if bids_root and os.path.exists(bids_root):
                          rel_path = os.path.join(f"sub-{sub}", fname)
                     else:
                          rel_path = os.path.join(f"sub-{sub}", f"ses-{ses}", fname)
-                
+
                 # Construct plot path
                 # Replace extension with .png
                 base, _ = os.path.splitext(rel_path)
                 plot_rel_path = base + ".png"
                 plot_path = os.path.join(plot_dir, plot_rel_path)
-                
+
                 if os.path.exists(plot_path):
                     display(Markdown(f"### {os.path.basename(fif_path)}"))
                     display(Markdown(f"**Subject:** {row.get('subject')}, **Session:** {row.get('session')}, **Run:** {row.get('run')}"))
-                    
+
                     # Use absolute path for images to avoid issues with PDF generation
                     plot_path_fixed = plot_path.replace('\\', '/')
                     display(Markdown(f"![Alignment Plot]({plot_path_fixed})"))
-                    
+
                     display(Markdown("\n---\n"))
+
+            # ---------------------------------------------------------
+            # Coregistration Optimization Plots (from 2-kit_con_to_fif)
+            # ---------------------------------------------------------
+            # Distinct from the "Alignment Plots" above (which come from script 3
+            # and show generic sensor-headshape overlap): these PNGs come from
+            # coreg_optimization.plot_coregistration and visualize the chosen
+            # transform along with kept (green) vs dropped (red) coils.
+            has_any_coreg_plot = (
+                'coreg_plot' in df_log.columns and
+                df_log['coreg_plot'].astype(str).str.strip().replace({'nan': ''}).ne('').any()
+            )
+            if has_any_coreg_plot:
+                display(Markdown("\n\n### Coregistration Optimization Plots\n\n"))
+                display(Markdown(
+                    "*Each visualization shows the result of the coregistration "
+                    "optimizer for one recording. Blue spheres = digitizer-measured "
+                    "coil targets (ELP). Green spheres = MEG-measured coils kept in "
+                    "the fit. Red spheres = coils dropped by the conservative drop "
+                    "policy (`kit2fiff.coreg.min_improvement_abs_mm` and "
+                    "`kit2fiff.coreg.min_improvement_rel`). White cloud = headshape "
+                    "(HSP).*\n\n"
+                    "*For recordings where the optimizer **dropped** a coil, both "
+                    "the **all-coils** (\"before drop\") and the **chosen** "
+                    "(\"after drop\") fits are shown side-by-side, so you can "
+                    "visually verify that excluding the coil materially improved "
+                    "the alignment.*\n\n"
+                ))
+                for index, row in df_log.iterrows():
+                    coreg_plot = row.get('coreg_plot')
+                    if not coreg_plot or pd.isna(coreg_plot) or str(coreg_plot).strip() == '':
+                        continue
+                    if not os.path.exists(str(coreg_plot)):
+                        continue
+                    fif_base = os.path.basename(str(row.get('fif_out') or '')) or f"row_{index}"
+                    decision  = row.get('coreg_decision', '')
+                    dropped   = row.get('coreg_dropped', '[]')
+                    all_rms   = row.get('coreg_all_rms_mm', '')
+                    chosen_rms = row.get('coreg_chosen_rms_mm', '')
+                    imp_mm    = row.get('coreg_improvement_mm', '')
+                    imp_rel   = row.get('coreg_improvement_rel', '')
+                    try:
+                        imp_rel_pct = f"{float(imp_rel) * 100:.1f}%"
+                    except (TypeError, ValueError):
+                        imp_rel_pct = str(imp_rel)
+                    coreg_plot_fixed = str(coreg_plot).replace('\\', '/')
+
+                    # If a coil was dropped, the script also saves the all-coils
+                    # ("before drop") plot. Display the two side-by-side so the
+                    # reader can compare the fit pre- and post-policy.
+                    coreg_plot_all = row.get('coreg_plot_all')
+                    coreg_plot_all_str = (
+                        str(coreg_plot_all)
+                        if coreg_plot_all and not pd.isna(coreg_plot_all) else ''
+                    ).strip()
+
+                    decision_badge = (
+                        f"`{decision}`" if decision in ("KEEP-ALL", "DROP", "FAILED")
+                        else (f"`{decision}`" if decision else "_(no coreg)_")
+                    )
+
+                    # Emit the whole per-row block as a SINGLE Markdown string
+                    # with explicit blank lines (\n\n) between block-level
+                    # elements. Multiple successive `display(Markdown(...))`
+                    # calls do not reliably preserve blank-line separation
+                    # through the notebook -> .quarto_ipynb -> Pandoc chain,
+                    # which causes downstream blocks (headings, tables) to be
+                    # absorbed into a single paragraph in the rendered output.
+                    parts = []
+                    parts.append(f"#### {fif_base}")
+                    parts.append(
+                        f"**Subject:** {row.get('subject')} | "
+                        f"**Session:** {row.get('session')} | "
+                        f"**Run:** {row.get('run')} | "
+                        f"**Split:** {row.get('split')}"
+                    )
+                    parts.append(
+                        f"**Decision:** {decision_badge} &nbsp; "
+                        f"**Dropped coils:** `{dropped}` &nbsp; "
+                        f"**all RMS:** {all_rms} mm &nbsp; "
+                        f"**chosen RMS:** {chosen_rms} mm &nbsp; "
+                        f"**improvement:** {imp_mm} mm ({imp_rel_pct})"
+                    )
+
+                    if (
+                        decision == 'DROP'
+                        and coreg_plot_all_str
+                        and os.path.exists(coreg_plot_all_str)
+                    ):
+                        coreg_plot_all_fixed = coreg_plot_all_str.replace('\\', '/')
+                        # A Markdown table renders side-by-side in both HTML and
+                        # PDF. The table MUST be separated from surrounding
+                        # paragraphs by blank lines (handled by the "\n\n".join
+                        # below); otherwise Pandoc treats the pipe characters
+                        # as literal text.
+                        parts.append(
+                            "|  |  |\n"
+                            "|:--:|:--:|\n"
+                            f"| **Before drop** — all 5 coils used "
+                            f"(RMS = {all_rms} mm) "
+                            f"| **After drop** — coil(s) {dropped} excluded "
+                            f"(RMS = {chosen_rms} mm) |\n"
+                            f"| ![]({coreg_plot_all_fixed}) "
+                            f"| ![]({coreg_plot_fixed}) |"
+                        )
+                    else:
+                        # KEEP-ALL or no before-drop plot available -> single image.
+                        parts.append(
+                            f"![Coreg Optimization (chosen fit, "
+                            f"RMS = {chosen_rms} mm)]({coreg_plot_fixed})"
+                        )
+                    parts.append("---")
+
+                    # The leading "\n\n" guarantees a blank line BEFORE the
+                    # heading -- otherwise the previous `display(Markdown(...))`
+                    # output (the section intro paragraph) flows into our
+                    # `####` heading and turns it into literal text.
+                    # The trailing "\n\n" guarantees a blank line AFTER the
+                    # whole block, separating it from the next iteration.
+                    display(Markdown("\n\n" + "\n\n".join(parts) + "\n\n"))
+
+                # Quick aggregate audit table: which subjects had coils dropped?
+                drop_mask = df_log.get('coreg_decision', pd.Series([], dtype=object)).eq('DROP')
+                drop_count = int(drop_mask.sum()) if hasattr(drop_mask, 'sum') else 0
+                fail_mask = df_log.get('coreg_decision', pd.Series([], dtype=object)).eq('FAILED')
+                fail_count = int(fail_mask.sum()) if hasattr(fail_mask, 'sum') else 0
+                # Emit the summary line + (optional) audit table as a SINGLE
+                # Markdown chunk with explicit \n\n separators. Two successive
+                # display(Markdown(...)) calls would let Pandoc merge the
+                # paragraph and the table into one block, which causes the
+                # pipe characters in the table to render as literal text.
+                audit_parts = [
+                    f"**Coreg drop summary:** {drop_count} CON file(s) had a "
+                    f"coil dropped; {fail_count} CON file(s) had a failed "
+                    f"coreg optimization."
+                ]
+                if drop_count:
+                    cols = [c for c in [
+                        'subject', 'session', 'run', 'split',
+                        'coreg_dropped', 'coreg_all_rms_mm',
+                        'coreg_chosen_rms_mm', 'coreg_improvement_mm',
+                        'coreg_improvement_rel',
+                    ] if c in df_log.columns]
+                    try:
+                        audit_parts.append(
+                            df_log.loc[drop_mask, cols].to_markdown(index=False)
+                        )
+                    except Exception:
+                        pass
+                # Leading/trailing blank lines isolate this block from
+                # whatever came before (the per-row loop's "---" rule) and
+                # whatever comes after (the next pipeline section).
+                display(Markdown("\n\n" + "\n\n".join(audit_parts) + "\n\n"))
 
         except Exception as e:
             display(Markdown(f"Error reading logs or plots: {e}"))
@@ -316,7 +904,26 @@ if bids_root and os.path.exists(bids_root):
         display(Markdown("# Filtering"))
         display(Markdown("*Generated by script: `4-kit_apply_filters.py`*"))
         display(Markdown(""))
-        
+
+        # ---------- Filtering background ----------
+        display(Markdown(
+            "## What this step does\n\n"
+            "MEG recordings always contain unwanted signals on top of the brain activity we care about. The two big nuisance sources are:\n\n"
+            "1. **Powerline interference** — the building's electrical system radiates a strong magnetic field at the mains frequency (50 Hz in the UAE/Europe, 60 Hz in the US). It also leaks at harmonics (100 Hz, 150 Hz, …) because the waveform isn't a perfect sinusoid. We remove this with a **notch filter** that surgically zeroes out narrow bands around each line-frequency harmonic.\n"
+            "2. **Out-of-band noise** — slow drifts below ~0.5 Hz (sweat, head movement, sensor instability) and high-frequency noise above the band where brain activity lives. We remove these with a **band-pass filter** that keeps only the frequencies of interest.\n\n"
+            "Together: each `.fif` produced in step 2 is read, the notch and band-pass filters are applied, and the cleaned `.fif` is written to `derivatives/4-kit_apply_filters/`. Downstream stages always use these filtered files."
+        ))
+        display(Markdown(""))
+        display(Markdown(
+            "## Terminology\n\n"
+            "- **Notch filter** — a band-stop filter centred on a narrow frequency range. The `freqs:` list in the config controls which frequencies (typically `[50, 100, 150, ...]`).\n"
+            "- **Band-pass filter** — a filter that keeps frequencies between `l_freq` (lower cutoff) and `h_freq` (upper cutoff). Defaults are `1.0`–`100.0` Hz; that range covers all the standard neural bands (delta, theta, alpha, beta, gamma).\n"
+            "- **`sfreq`** — *sampling frequency* in Hz: how many samples per second were recorded. The KIT system at NYUAD records at 1000 Hz.\n"
+            "- **Harmonics** — integer multiples of a base frequency. 50 Hz has harmonics at 100, 150, 200 Hz, … all the way up to the Nyquist limit (half of `sfreq`).\n\n"
+            "**How to read the table below:** each row is one `.fif` file. `notch_freqs` lists the frequencies that were notched. `l_freq` / `h_freq` give the band-pass cutoffs that were applied. `status` should be `success` for every row."
+        ))
+        display(Markdown(""))
+
         # Display Config Info
         fname, cfg = get_latest_config(filt_dir)
         if cfg:
@@ -329,7 +936,7 @@ if bids_root and os.path.exists(bids_root):
                 if df_filt[col].dtype == object:
                     try: df_filt[col] = df_filt[col].astype(str).str.replace('\\', '/')
                     except: pass
-            display(Markdown(df_filt.to_markdown(index=False)))
+            display(Markdown(_md_table(df_filt)))
         except Exception as e:
             display(Markdown(f"Error reading filter logs: {e}"))
 
@@ -349,7 +956,27 @@ if bids_root and os.path.exists(bids_root):
         display(Markdown("# Single Channel Events"))
         display(Markdown("*Generated by script: `5-kit_compute_events_single_channel.py`*"))
         display(Markdown(""))
-        
+
+        # ---------- Events background ----------
+        display(Markdown(
+            "## What this step does\n\n"
+            "After the sanity check has confirmed the trigger pulses look right, this step **extracts the exact onset times** of every event and writes them in two formats:\n\n"
+            "- An **`.eve` file** — the standard MNE events table: `(sample_index, previous_value, current_value)`. Downstream tools (epoching, evoked) consume this.\n"
+            "- A **`_events_detail.tsv` file** — a richer auditable record with sample index, time in seconds, channel name (e.g. `MISC 002`), and the event-type label.\n\n"
+            "The script also generates per-recording **stimulus-channel plots** (saved as PNG) that show the trigger waveforms across the entire recording so you can visually inspect that the pulses look clean."
+        ))
+        display(Markdown(""))
+        display(Markdown(
+            "## Terminology\n\n"
+            "- **Event** — a discrete time-stamped occurrence during the recording (e.g. \"stimulus onset\", \"button press\", \"trial start\").\n"
+            "- **Trigger** — the *signal* (a voltage pulse) used to mark an event in the recording. Generated by the stimulus computer, recorded on the MISC channels.\n"
+            "- **`.eve` (MNE events file)** — a small text file MNE uses to drive epoching.\n"
+            "- **Sample index** — the position in the continuous recording at which the event occurred. Time in seconds = `sample_index / sfreq`.\n"
+            "- **Event code** — a small integer (the *value* on the trigger channel) identifying the event type. The KidLang experiment uses codes like 224, 225, … (the KIT trigger-channel indices).\n\n"
+            "**How to read the table below:** each row is one `.fif` file. `n_events` is the total number of events found; if this disagrees with the sanity-check `csv_events` count for the same recording, something went wrong. `events_eve` and `detail_tsv` point at the two files written. `stim_plot` is the path to the per-recording PNG of the trigger waveforms."
+        ))
+        display(Markdown(""))
+
         # Display Config Info
         fname, cfg = get_latest_config(eve_dir)
         if cfg:
@@ -362,7 +989,7 @@ if bids_root and os.path.exists(bids_root):
                 if df_eve[col].dtype == object:
                     try: df_eve[col] = df_eve[col].astype(str).str.replace('\\', '/')
                     except: pass
-            display(Markdown(df_eve.to_markdown(index=False)))
+            display(Markdown(_md_table(df_eve)))
             
             display(Markdown("### Stimulus Channel Plots"))
             if 'stim_plot' in df_eve.columns:
@@ -391,7 +1018,32 @@ if bids_root and os.path.exists(bids_root):
         display(Markdown("# Epochs and Evoked (Single Channel)"))
         display(Markdown("*Generated by script: `6-kit_evoked_response_single_channel.py`*"))
         display(Markdown(""))
-        
+
+        # ---------- Epoching / evoked background ----------
+        display(Markdown(
+            "## What this step does\n\n"
+            "Up to this point the data has been continuous: one long time series per channel, covering minutes of recording. To analyze responses to a *particular* event type, we need to slice the continuous recording into short fixed-length windows time-locked to each event. Those windows are called **epochs**. Averaging epochs of the same condition cancels out random brain background activity and reveals the **evoked response** — the consistent neural reaction to that stimulus.\n\n"
+            "For each `.fif` file from step 4 (filtered) and its `.eve` file from step 5 (events), this script:\n\n"
+            "1. **Epochs the data**: cuts a window from `tmin` seconds before each event to `tmax` seconds after.\n"
+            "2. **Applies baseline correction**: subtracts the mean of the data in the baseline period (typically `[-0.2, 0]` s) from every sample in each epoch. This removes any slow drift that survived filtering and gives all epochs a common zero.\n"
+            "3. **Rejects bad epochs**: any epoch where the signal exceeds the `reject` thresholds (e.g. > 4 pT for magnetometers — typically meaning an eyeblink or muscle artifact) is dropped.\n"
+            "4. **Averages**: the remaining epochs of each condition are averaged together to produce the **evoked response** (one waveform per channel per condition).\n\n"
+            "Outputs: an `.fif` file containing the epochs (saved per recording, per event type) and an `.fif` containing the evoked. Both are written under `derivatives/6-kit_evoked_response_single_channel/`."
+        ))
+        display(Markdown(""))
+        display(Markdown(
+            "## Terminology\n\n"
+            "- **Epoch** — a fixed-length time window of data centred on an event onset, e.g. -200 ms to +800 ms relative to a stimulus.\n"
+            "- **`tmin` / `tmax`** — the start and end of the epoch, in seconds relative to the event (negative means *before* the event).\n"
+            "- **Baseline** — the part of the epoch *before* the event, used as a reference. Subtracted from every sample to centre each epoch on zero.\n"
+            "- **Evoked response (ERF)** — *Event-Related Field*. The mean signal across many epochs of the same condition. The MEG equivalent of EEG's ERP (Event-Related Potential).\n"
+            "- **Reject threshold** — a per-channel-type amplitude ceiling. Epochs containing any sample above this are dropped. Typical values: `mag=4e-12` (4 pT) for magnetometers.\n"
+            "- **`decim`** — *decimation* factor. If set to N, every Nth sample is kept and the others discarded. Reduces file size and downstream compute when you don't need the full sampling rate.\n"
+            "- **Per-event-type windows** — different event codes can have different `tmin`/`tmax`. The `epoching.windows` block in the config lets you set per-code overrides (e.g. event code `224` uses a tighter window than event code `231`).\n\n"
+            "**How to read the table below:** each row is one (file, event-code) pair. `n_epochs` is how many epochs survived rejection (initially this equals the number of events of that type for that recording, minus any artifact rejections). `tmin` / `tmax` / `baseline` show the windows actually used. `epochs_out` / `evoked_out` point at the saved files."
+        ))
+        display(Markdown(""))
+
         # Display Config Info
         fname, cfg = get_latest_config(epo_dir)
         if cfg:
@@ -404,7 +1056,7 @@ if bids_root and os.path.exists(bids_root):
                 if df_epo[col].dtype == object:
                     try: df_epo[col] = df_epo[col].astype(str).str.replace('\\', '/')
                     except: pass
-            display(Markdown(df_epo.to_markdown(index=False)))
+            display(Markdown(_md_table(df_epo)))
         except Exception as e:
             display(Markdown(f"Error reading epochs logs: {e}"))
 

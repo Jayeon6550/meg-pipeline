@@ -1,2 +1,6 @@
 /.quarto/
+/_output/
+/_freeze/
 **/*.quarto_ipynb
+/render_log_*.txt
+/debug_output*.txt

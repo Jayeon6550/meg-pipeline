@@ -1,39 +1,68 @@
 # Pipeline Configuration Report Generation
 
-This directory contains the tools to generate a PDF and HTML report detailing the pipeline configuration and the associated BIDS dataset.
+This directory contains the Quarto source (`report.qmd`, `_quarto.yml`) and the Python runner (`runner.py`) used to produce the pipeline's PDF + HTML report.
+
+## How it is used by the pipeline
+
+Every numbered pipeline script ends its `main()` with:
+
+```python
+from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner \
+    import render_pipeline_report
+render_pipeline_report(CFG, config_path, Path(__file__).stem)
+```
+
+The runner:
+
+1. Resolves the BIDS root from `project.root_override` / `project.root_env` + `project.name`.
+2. Creates a workspace at `<bids_root>/derivatives/pipeline_report/` (overridable via `reports.output_dir` in the YAML).
+3. Copies `report.qmd` and `_quarto.yml` into the workspace.
+4. Exports `KIT_PIPELINE_CONFIG_PATH=<abs config path>` to the subprocess.
+5. Invokes `quarto render report.qmd` from the workspace.
+
+All Quarto artifacts — the `.quarto/` cache, the `_output/report.html`, the `_output/report.pdf`, and `render_log_<timestamp>.txt` — land **inside the workspace**, never in this source directory. Re-rendering after each pipeline step incrementally fills in the report's sections.
 
 ## Prerequisites
 
-Ensure you have the following installed:
-- **Quarto**: [Download and Install Quarto](https://quarto.org/docs/get-started/)
-- **Python**: with the `neurowaves` environment activated.
+See **[`../SETUP.md`](../SETUP.md)** for the full cross-platform installation walkthrough (Windows / macOS / Linux). The summary:
 
-## Installation
+- **Quarto** on PATH ([install instructions](https://quarto.org/docs/get-started/)). For PDF output, also run `quarto install tinytex` once.
+- The `neurowaves` Python env (conda recipe in [`../environment.yml`](../environment.yml), pip recipe in [`../requirements.txt`](../requirements.txt)). Papermill is **not** required — the qmd reads its config path from the `KIT_PIPELINE_CONFIG_PATH` env var, not from Quarto's `-P` flag.
 
-Install the required Python dependencies:
+The `requirements.txt` *in this folder* is a minimal report-only subset; the parent `../requirements.txt` is the authoritative dependency list for the whole pipeline.
 
-```bash
-pip install -r requirements.txt
-```
+## Manual rendering (outside the pipeline)
 
-## Usage
-
-To generate the report, use the following command. You must specify the path to the configuration file using the `-P config_path:...` argument.
-
-**Note:** It is recommended to run this command within the `neurowaves` conda environment to ensure all dependencies (including `papermill` and `mne`) are correctly resolved.
+If you want to render the report by hand, set the env var and run quarto directly:
 
 ```bash
-# Example command (adjust path as needed)
-conda run -n neurowaves quarto render report.qmd -P config_path:"../pipeline_config_files/config_template.yml"
+# bash / zsh
+export KIT_PIPELINE_CONFIG_PATH="/abs/path/to/pipeline_config_files/kidlang_config_file.yml"
+conda run -n neurowaves quarto render report.qmd
+
+# Windows PowerShell
+$env:KIT_PIPELINE_CONFIG_PATH = "C:\path\to\pipeline_config_files\kidlang_config_file.yml"
+conda run -n neurowaves quarto render report.qmd
 ```
 
-## Output
+Without the env var, the qmd falls back to `../pipeline_config_files/config_template.yml`.
 
-The generated reports will be saved in the `_output` directory:
-- `_output/report.html`
-- `_output/report.pdf`
+## YAML knobs
+
+```yaml
+reports:
+  enabled: true                 # master switch
+  scripts:
+    1-kit_count_sanity_check_single_channel: true
+    2-kit_con_to_fif: true
+    ...
+  formats: ["html", "pdf"]      # any subset
+  fail_on_error: false          # if true, a render failure raises in the pipeline
+  output_dir: null              # null = <bids_root>/derivatives/pipeline_report
+```
 
 ## Features
-- **Dataset Report**: Automatically generates a BIDS dataset summary using `mne_bids`.
-- **Configuration Details**: Displays the pipeline configuration in a readable format.
-- **Raw Configuration**: Shows the full configuration as a flattened table.
+- **Dataset Report**: auto-generated BIDS summary via `mne_bids.make_report`.
+- **Per-step explanations**: every section opens with plain-English background on the abbreviations, file formats, coordinate frames, and metrics used.
+- **Coregistration optimization**: shows kept-vs-dropped coils per recording, with the chosen RMS, the "drop policy" decision, and the visualization PNG.
+- **Incremental**: each section is gated on the existence of its summary CSV. Re-rendering after any pipeline step adds (or refreshes) that section.

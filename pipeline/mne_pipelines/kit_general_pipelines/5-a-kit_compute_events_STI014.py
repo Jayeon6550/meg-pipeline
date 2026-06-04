@@ -13,6 +13,7 @@ import yaml
 import mne
 import re
 from datetime import datetime
+from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 
 # from mne_bids import find_matching_paths, get_entity_vals
 
@@ -246,6 +247,7 @@ def main():
         sum_path = output_root / "events_summary.csv"
         sum_df.to_csv(sum_path, index=False)
         print(f"\nSummary saved to: {sum_path}")
+    render_pipeline_report(CFG, config_path, Path(__file__).stem)
 
 if __name__ == "__main__":
     main()

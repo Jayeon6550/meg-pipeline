@@ -33,20 +33,51 @@ def load_and_average_mrk(mrk_paths):
     avg_mrk = np.mean(all_mrks, axis=0)
     return avg_mrk
 
-def optimize_coregistration(mrk_paths, elp_path, hsp_path=None):
+def optimize_coregistration(
+    mrk_paths,
+    elp_path,
+    hsp_path=None,
+    min_improvement_abs=2e-3,
+    min_improvement_rel=0.5,
+):
     """
     Find the best coregistration transform by testing 'all' and 'drop-one' coil scenarios.
-    
+
+    Selection policy
+    ----------------
+    The "all coils" attempt is the baseline. A "drop-one" attempt is preferred
+    over "all" ONLY when it meaningfully improves the fit, i.e. BOTH:
+
+        improvement_abs = all_rms - drop_rms         >= min_improvement_abs
+        improvement_rel = improvement_abs / all_rms  >= min_improvement_rel
+
+    Rationale: removing a point from a least-squares fit can only reduce
+    (or leave equal) the residual on the remaining points, so naively picking
+    the lowest RMS attempt would almost always discard a coil even on clean
+    recordings. The two-threshold gate ensures we only drop a coil when the
+    "all" fit is genuinely poor AND the dropped coil is clearly an outlier.
+
     Args:
         mrk_paths (list): List of paths to .mrk/.sqd files.
         elp_path (str): Path to ELP (points) file.
         hsp_path (str): Path to HSP (headshape) file (optional, for plotting context only).
-        
+        min_improvement_abs (float): Minimum absolute RMS reduction in METERS
+            required to prefer a drop-one fit over "all". Default 2e-3 (= 2 mm).
+            Set to 0.0 to recover the legacy "always pick lowest RMS" behavior
+            (in combination with min_improvement_rel=0.0).
+        min_improvement_rel (float): Minimum fractional RMS reduction required.
+            Default 0.5 (the dropped fit must be at most 50% of the "all" RMS).
+            Set to 0.0 to disable this gate.
+
     Returns:
         best_trans (ndarray): 4x4 transformation matrix (MEG -> Head).
-        best_bad_coils (list): List of indices of coils dropped to achieve this result.
-        metrics (dict): Details about errors for all tested combinations.
-        points (dict): Dictionary containing processed points for plotting (mrk_dev, elp_head, etc.).
+        best_bad_coils (list): List of indices of coils dropped to achieve this
+            result. Empty list when "all" was retained.
+        metrics (list[dict]): Details about errors for all tested combinations.
+            The chosen attempt has metrics[i]['chosen'] = True and the policy
+            rationale is in metrics[i]['decision'].
+        points (dict): Dictionary containing processed points for plotting
+            (mrk_dev, elp_head, etc.).
     """
     # 1. Load Data
     mrk_dev_raw = load_and_average_mrk(mrk_paths) # Device Space (ALS)
@@ -141,20 +172,64 @@ def optimize_coregistration(mrk_paths, elp_path, hsp_path=None):
             subset = [x for x in coil_indices if x != i]
             attempts.append(fit_and_score(subset, f"drop-{i}"))
 
-    # 4. Select Best
-    # Logic: Pick lowest RMS error.
-    # Note: Dropping a point will ALMOST ALWAYS reduce error (or stay same).
-    # We need a heuristic. If error is already low (< 5mm?), maybe keep all.
-    # If error drops significantly (e.g. from 1cm to 2mm) by dropping one, then drop it.
-    
-    # Sort by error
-    sorted_attempts = sorted(attempts, key=lambda x: x['rms_error'])
-    best = sorted_attempts[0]
-    
-    # Refinement heuristic:
-    # If "all" has error < 5mm, prefer "all" unless "drop-one" is MUCH better?
-    # For now, let's just pick the mathematical best fit to ensure robustness against loose markers.
-    
+    # 4. Select Best (conservative drop policy)
+    # The "all" attempt is always at attempts[0] (we appended it first above).
+    all_attempt = attempts[0]
+    drop_attempts = attempts[1:]
+
+    if drop_attempts:
+        best_drop = min(drop_attempts, key=lambda a: a['rms_error'])
+        all_rms = all_attempt['rms_error']
+        drop_rms = best_drop['rms_error']
+        improvement_abs = all_rms - drop_rms
+        improvement_rel = (improvement_abs / all_rms) if all_rms > 0 else 0.0
+
+        passes_abs = improvement_abs >= min_improvement_abs
+        passes_rel = improvement_rel >= min_improvement_rel
+
+        if passes_abs and passes_rel:
+            best = best_drop
+            decision = (
+                f"DROP {best_drop['dropped']}: "
+                f"all_rms={all_rms*1000:.2f}mm, "
+                f"drop_rms={drop_rms*1000:.2f}mm, "
+                f"improvement={improvement_abs*1000:.2f}mm "
+                f"({improvement_rel*100:.1f}%); "
+                f"thresholds passed "
+                f"(>={min_improvement_abs*1000:.2f}mm and "
+                f">={min_improvement_rel*100:.1f}%)"
+            )
+        else:
+            best = all_attempt
+            reasons = []
+            if not passes_abs:
+                reasons.append(
+                    f"abs improvement {improvement_abs*1000:.2f}mm "
+                    f"< {min_improvement_abs*1000:.2f}mm threshold"
+                )
+            if not passes_rel:
+                reasons.append(
+                    f"rel improvement {improvement_rel*100:.1f}% "
+                    f"< {min_improvement_rel*100:.1f}% threshold"
+                )
+            decision = (
+                f"KEEP-ALL: all_rms={all_rms*1000:.2f}mm, "
+                f"best_drop_rms={drop_rms*1000:.2f}mm "
+                f"(drop-{best_drop['dropped']}); "
+                + "; ".join(reasons)
+            )
+    else:
+        best = all_attempt
+        decision = (
+            f"KEEP-ALL: all_rms={all_attempt['rms_error']*1000:.2f}mm; "
+            f"no drop-one alternative evaluated (n_coils={n_coils} <= 3)"
+        )
+
+    # Annotate attempts for downstream auditing / logging.
+    for a in attempts:
+        a['chosen'] = (a is best)
+    best['decision'] = decision
+
     # Prepare return structure
     points = {
         "mrk_dev": mrk_dev,

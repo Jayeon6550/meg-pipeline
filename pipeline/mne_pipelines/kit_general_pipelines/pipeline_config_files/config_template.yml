@@ -32,11 +32,27 @@ kit2fiff:
   stimthresh: 1.0
   # Value coding: 'binary' = decode as binary code, 'channel' = encode channel number
   stim_code: "binary"
+  # Number of parallel workers (subjects in parallel):
+  #   1   = serial (default; current behavior)
+  #  -1   = all logical CPUs
+  #  -2   = all logical CPUs minus 1 (leave 1 free for OS/GUI)
+  #   N   = exactly N workers
+  # Use `python -c "import joblib; print(joblib.cpu_count())"` to see the available count.
+  n_jobs: 1
+  # Coregistration drop-policy thresholds (used by coreg_optimization).
+  # The 'drop-one coil' attempt is preferred over 'all coils' ONLY when
+  # BOTH thresholds are exceeded -- this prevents discarding good coils
+  # on already-clean fits (since dropping a point ALWAYS lowers RMS).
+  coreg:
+    # Minimum absolute RMS reduction required to drop a coil, in MILLIMETERS.
+    min_improvement_abs_mm: 2.0
+    # Minimum fractional RMS reduction required (0.5 = 50% better fit).
+    min_improvement_rel: 0.5
 
 filters: # Used when executing kit_apply_filters.py
   notch:
     enabled: true # default: true
-     freqs: [50, 100, 150]  # optional explicit list; if omitted we use harmonics of C.LINE_FREQUENCY up to Nyquist
+    freqs: [50, 100, 150]  # optional explicit list; if omitted we use harmonics of C.LINE_FREQUENCY up to Nyquist
     # kwargs:               # optional extra args passed to raw.notch_filter
     #   notch_widths: 2.0
 
@@ -85,3 +101,37 @@ plots:
     - MISC 3
   subdir: figures # saved under derivatives/triggers_to_events/.../figures
 
+
+# ---------------------------------------------------------------------------
+# Report generation
+# ---------------------------------------------------------------------------
+# After a pipeline script finishes successfully it can re-render the Quarto
+# report at pipeline/mne_pipelines/kit_general_pipelines/report_generation/.
+# The report itself is incremental (each section is gated on the presence of
+# its summary CSV under <bids_root>/derivatives/<script_name>/), so running
+# multiple scripts and re-rendering simply adds the new sections.
+#
+# Gating rules:
+#   - reports.enabled: false                  -> never render (master switch)
+#   - reports.scripts.<script_name>: false    -> skip render after that script
+#   - reports.scripts.<script_name> absent    -> default True (render)
+#
+# 'quarto' must be on PATH for rendering. If it isn't, the pipeline script
+# logs a message and continues (unless reports.fail_on_error: true).
+reports:
+  enabled: true
+  scripts:
+    1-kit_count_sanity_check_single_channel: true
+    2-kit_con_to_fif: true
+    3-kit_fif_plot_headshape_sensor_alignment: true
+    4-kit_apply_filters: true
+    5-a-kit_compute_events_STI014: true
+    5-kit_compute_events_single_channel: true
+    6-kit_evoked_response_single_channel: true
+    7-kit_mri_coreg: true
+  formats: ["html", "pdf"]   # any subset of ["html", "pdf"]
+  fail_on_error: false       # if true, a failing quarto raises in the pipeline script
+  # Where the rendered report (and the Quarto cache) gets written.
+  # If null (default), the workspace is <bids_root>/derivatives/pipeline_report/
+  # so the source scripts directory stays clean.
+  output_dir: null
