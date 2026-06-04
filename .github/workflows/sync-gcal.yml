@@ -51,6 +51,5 @@ jobs:
           CONDA_ENV_PATH: ${{ secrets.LOCAL_CONDA_ENV_PATH }}
 
         run: |
-          $envArgs = if ($env:CONDA_ENV_PATH) { "-p", "$env:CONDA_ENV_PATH" } else { "-n", "neurowaves-lab-documentation" }
-          & $env:CONDA_EXE run @envArgs --no-capture-output python scripts/sync-gcal.py
+          & "$env:GITHUB_WORKSPACE/scripts/run-sync.ps1"
         shell: pwsh
