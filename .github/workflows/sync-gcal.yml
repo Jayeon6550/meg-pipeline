@@ -30,11 +30,19 @@ jobs:
           $env:GOOGLE_SA_JSON | Set-Content -Path service_account.json -Encoding UTF8
         shell: pwsh
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r scripts/sync-gcal-requirements.txt
+        shell: pwsh
+
       - name: Run sync
         env:
-          # Use secret for local path if set, otherwise try default 'conda'
-          CONDA_EXE: ${{ secrets.LOCAL_CONDA_PATH || 'conda' }}
-
           # Non-secret configuration
           SYNC_LOCATION_CONTAINS: "Magnetoencephalography  MEG - KIT"
           GOOGLE_SA_FILE: "service_account.json"
@@ -48,8 +56,6 @@ jobs:
           BOOKED_API_ID: ${{ secrets.BOOKED_API_ID }}
           BOOKED_API_KEY: ${{ secrets.BOOKED_API_KEY }}
           GOOGLE_CALENDAR_ID: ${{ secrets.GOOGLE_CALENDAR_ID }}
-          CONDA_ENV_PATH: ${{ secrets.LOCAL_CONDA_ENV_PATH }}
 
-        run: |
-          & "$env:GITHUB_WORKSPACE/scripts/run-sync.ps1"
+        run: python scripts/sync-gcal.py
         shell: pwsh
