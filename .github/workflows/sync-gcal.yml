@@ -37,6 +37,10 @@ jobs:
 
       - name: Run sync
         env:
+          # Force Python UTF-8 mode so emoji/unicode prints do not crash on the
+          # runner's legacy cp1252 console (it runs as NetworkService).
+          PYTHONUTF8: "1"
+
           # Non-secret configuration
           SYNC_LOCATION_CONTAINS: "Magnetoencephalography  MEG - KIT"
           GOOGLE_SA_FILE: "service_account.json"
