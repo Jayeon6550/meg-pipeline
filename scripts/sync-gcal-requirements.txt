@@ -1,0 +1,10 @@
+# Dependencies for scripts/sync-gcal.py (used by .github/workflows/sync-gcal.yml).
+# Kept separate from the repo-wide conda export so CI can install with plain pip,
+# without needing the profile-installed conda on the self-hosted runner.
+requests==2.32.3
+python-dotenv==1.2.1
+icalendar==6.3.2
+python-dateutil==2.9.0.post0
+google-auth==2.47.0
+google-api-python-client==2.188.0
+google-auth-httplib2==0.3.0
