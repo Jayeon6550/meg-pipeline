@@ -6,14 +6,13 @@
 //  .github/workflows/build-samba-poster.yml). No local build required.
 //
 //  To preview locally if you have Typst installed:
-//      typst compile poster.typ
+//      typst compile --root ../../../.. poster.typ
 // =============================================================================
 
 #import "../../../_templates/typst/nyuad-poster.typ": *
 
 #show: nyuad-poster.with(
-  title: "Benchmarking SQUID and OPM Magnetoencephalography with a Dry Phantom",
-  subtitle: "Source localization accuracy and its dependence on sensor count",
+  title: "Benchmarking SQUID and OPM Magnetoencephalography with a Dry Phantom: Source Localization Accuracy and Its Dependence on Sensor Count",
   authors: [
     Hadi Zaatiti#super[1\*]  #h(20pt)
     Daisuke Oyama#super[2]  #h(20pt)
@@ -28,6 +27,39 @@
   contact: [*Presenting author:* hz3752\@nyu.edu],
 )
 
+// ------------------------------------------------------------------ Abstract
+#section("Abstract")[
+  #set text(size: 21pt)
+  #columns(2, gutter: 28pt)[
+    Magnetoencephalography (MEG) noninvasively records the magnetic fields of
+    neuronal activity using either established cryogenic SQUID sensors or emerging
+    optically pumped magnetometers (OPMs), which need no cooling and can sit closer
+    to the scalp. Human comparisons are confounded by physiology, so we benchmarked
+    both technologies on a dry phantom emulating 50 equivalent current dipoles
+    (ECDs), measured by both a SQUID (Kanazawa Institute of Technology) and an OPM
+    sensor system (HEDscan) in the same shielded room at NYU Abu Dhabi. Drive
+    currents of 10 and 100 µA varied signal-to-noise ratio; sources were
+    reconstructed with the Sarvas formula and scored against CT-calibrated ECD
+    positions. Placing OPMs closer to the source gave a peak signal 3–4× larger
+    than SQUID (6.6 vs 2.2 pT), yet OPM localization error was about three times
+    larger: 3.48 ± 0.58 mm versus 1.07 ± 0.17 mm at 10 µA, and 2.77 versus 0.74 mm
+    at 100 µA. Controlled analyses showed this gap was not explained by
+    signal-to-noise ratio, channel count, or spatial coverage; a 90-channel SQUID
+    subset still reached 1.56 mm, and only \~40 SQUID channels were needed to match
+    the 90-channel OPM accuracy (3.13 mm), implicating OPM sensor-array calibration
+    as the dominant factor. A companion study resampling subsets of 30–90 of the 96
+    OPM sensors characterizes how accuracy improves and plateaus with array size,
+    guiding cost-effective, incrementally expandable OPM-MEG. A dry phantom thus
+    offers a reproducible, physiology-free benchmark for cross-technology
+    comparison, identifying calibration, rather than noise or sensor count, as the
+    key lever for improving OPM source localization.
+  ]
+  #v(4pt)
+  #text(size: 19pt)[*Keywords:* magnetoencephalography; SQUID; optically pumped
+    magnetometers; dry phantom; source localization; sensor array scalability]
+]
+
+// ------------------------------------------------------------------ Two columns
 #two-col(
   left: [
     #section("Background")[
@@ -65,6 +97,18 @@
         ),
       )
       *Sensor-to-source distance:* 54.6 mm (SQUID) vs 25.1 mm (OPM, closest).
+    ]
+
+    #section("Headline numbers")[
+      #metrics-row(
+        ([1.07 mm], [SQUID error, 10 µA]),
+        ([3.48 mm], [OPM error, 10 µA]),
+      )
+      #v(12pt)
+      #metrics-row(
+        ([3–4×], [larger OPM peak signal]),
+        ([\~40], [SQUID ch. = 90 OPM ch.]),
+      )
     ]
   ],
 
@@ -120,7 +164,8 @@
   ],
 )
 
-#v(6pt)
+// ------------------------------------------------------------------ Footer note
+#v(4pt)
 #block(
   width: 100%,
   fill: tint,
@@ -131,7 +176,6 @@
   *Reference.* Oyama, D. & Zaatiti, H. Phantom-Based Approach for Comparing
   Conventional and Optically Pumped Magnetometer Magnetoencephalography Systems.
   _Sensors_ *2025*, 25(7), 2063. doi:10.3390/s25072063 (CC BY).
-  #h(1fr)
   #linebreak()
   *Acknowledgment.* NYUAD Bio-Medical Imaging Core & Kanazawa Institute of Technology.
 ]

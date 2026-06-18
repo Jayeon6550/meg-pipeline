@@ -12,18 +12,21 @@
 //
 //     #show: nyuad-poster.with(
 //       title:        "My Poster Title",
-//       subtitle:     "An optional one-line subtitle",
-//       authors:      [Jane Doe#super[1]*, John Roe#super[2]],
+//       authors:      [Jane Doe#super[1]#super[\*], John Roe#super[2]],
 //       affiliations: [#super[1] NYU Abu Dhabi  ·  #super[2] Partner Lab],
 //       conference:   "Conference Name · City · Dates",
-//       contact:      "presenter@nyu.edu",
+//       contact:      [Presenting author: presenter@nyu.edu],
 //     )
 //
 //     // body: build the layout with the provided helpers
+//     #section("Abstract")[ ... ]
 //     #two-col(
 //       left:  [ #section("Background")[ ... ] ],
 //       right: [ #section("Results")[ ... ] ],
 //     )
+//
+//  Helpers exported: section, figure-card, highlight, metric-card,
+//  metrics-row, two-col.
 //
 //  Notes
 //  -----
@@ -46,7 +49,7 @@
   width: 100%,
   breakable: false,
   inset: 0pt,
-  below: 22pt,
+  below: 20pt,
 )[
   #block(
     width: 100%,
@@ -54,7 +57,7 @@
     inset: (x: 16pt, y: 10pt),
     radius: (top: 6pt),
   )[
-    #text(fill: white, weight: "bold", size: 30pt)[#title]
+    #text(fill: white, weight: "bold", size: 29pt)[#title]
   ]
   #block(
     width: 100%,
@@ -63,8 +66,8 @@
     radius: (bottom: 6pt),
     stroke: (paint: nyu-violet-3, thickness: 0.8pt),
   )[
-    #set text(fill: ink, size: 24pt)
-    #set par(justify: true, leading: 0.65em)
+    #set text(fill: ink, size: 22pt)
+    #set par(justify: true, leading: 0.62em)
     #body
   ]
 ]
@@ -73,7 +76,7 @@
 #let figure-card(img, caption: none) = block(
   width: 100%,
   breakable: false,
-  below: 14pt,
+  below: 12pt,
 )[
   #box(
     width: 100%,
@@ -83,7 +86,7 @@
   )[#img]
   #if caption != none {
     v(5pt)
-    text(size: 19pt, style: "italic", fill: muted)[#caption]
+    text(size: 18pt, style: "italic", fill: muted)[#caption]
   }
 ]
 
@@ -95,12 +98,35 @@
   radius: 6pt,
   below: 16pt,
 )[
-  #set text(fill: white, size: 25pt, weight: "medium")
+  #set text(fill: white, size: 23pt, weight: "medium")
   #body
 ]
 
+// ----- A single metric / headline-number card --------------------------------
+#let metric-card(value, label) = block(
+  width: 100%,
+  fill: tint,
+  inset: 14pt,
+  radius: 6pt,
+  stroke: (paint: nyu-violet-3, thickness: 0.8pt),
+)[
+  #text(size: 38pt, weight: "bold", fill: nyu-violet)[#value]
+  #linebreak()
+  #text(size: 16pt, fill: muted)[#label]
+]
+
+// ----- A row of metric cards (pass (value, label) pairs) ---------------------
+#let metrics-row(..items) = {
+  let cards = items.pos()
+  grid(
+    columns: (1fr,) * cards.len(),
+    column-gutter: 12pt,
+    ..cards.map(c => metric-card(c.at(0), c.at(1))),
+  )
+}
+
 // ----- Two-column body region ------------------------------------------------
-#let two-col(left: [], right: [], gutter: 34pt) = grid(
+#let two-col(left: [], right: [], gutter: 30pt) = grid(
   columns: (1fr, 1fr),
   column-gutter: gutter,
   left, right,
@@ -109,82 +135,73 @@
 // ----- Main template ---------------------------------------------------------
 #let nyuad-poster(
   title: "Poster Title",
-  subtitle: none,
   authors: none,
   affiliations: none,
   conference: none,
   contact: none,
   logo: "assets/nyuad-logo.png",
+  logo-width: 380pt,
   paper: "a0",
-  accent: nyu-violet,
   footer-note: none,
   doc,
 ) = {
   set document(title: title, author: "NYU Abu Dhabi")
 
+  // Fully white page; footer rule sits ABOVE the footer text (no overlap).
   set page(
     paper: paper,
-    margin: (x: 26mm, top: 24mm, bottom: 22mm),
-    footer: context [
-      #set text(size: 16pt, fill: muted)
+    fill: white,
+    margin: (x: 26mm, top: 24mm, bottom: 26mm),
+    footer: [
+      #line(length: 100%, stroke: (paint: nyu-violet-3, thickness: 1pt))
+      #v(6pt)
       #grid(
         columns: (1fr, auto),
         align: (left + horizon, right + horizon),
-        [#if footer-note != none { footer-note } else if conference != none { conference }],
-        [New York University Abu Dhabi],
+        text(size: 16pt, fill: muted)[
+          #if footer-note != none { footer-note } else if conference != none { conference }
+        ],
+        text(size: 16pt, fill: muted)[New York University Abu Dhabi],
       )
-      #place(top, line(length: 100%, stroke: (paint: nyu-violet-3, thickness: 1pt)))
     ],
   )
 
   set text(font: ("Libertinus Serif", "Linux Libertine", "DejaVu Serif"), fill: ink, lang: "en")
   set par(leading: 0.6em)
 
-  // ---------------- Header band ----------------
+  // ---------------- Header (white background, large embedded logo) ----------
   block(
     width: 100%,
-    fill: accent,
-    inset: (x: 30pt, y: 26pt),
-    radius: 8pt,
-    below: 26pt,
+    below: 24pt,
+    inset: (bottom: 16pt),
+    stroke: (bottom: (paint: nyu-violet, thickness: 3pt)),
   )[
     #grid(
       columns: (1fr, auto),
-      column-gutter: 28pt,
+      column-gutter: 40pt,
       align: (left + horizon, right + horizon),
       [
         #if conference != none [
-          #text(fill: nyu-violet-3, size: 22pt, weight: "bold", tracking: 1pt)[
+          #text(fill: nyu-violet-2, size: 21pt, weight: "bold", tracking: 1pt)[
             #upper(conference)
           ]
-          #v(8pt)
+          #v(12pt)
         ]
-        #text(fill: white, size: 58pt, weight: "bold")[#title]
-        #if subtitle != none [
-          #v(6pt)
-          #text(fill: rgb("#e9dcf7"), size: 32pt, style: "italic")[#subtitle]
-        ]
+        #text(fill: nyu-violet, size: 46pt, weight: "bold")[#title]
         #if authors != none [
-          #v(16pt)
-          #text(fill: white, size: 28pt, weight: "medium")[#authors]
+          #v(18pt)
+          #text(fill: ink, size: 27pt, weight: "medium")[#authors]
         ]
         #if affiliations != none [
           #v(6pt)
-          #text(fill: rgb("#e9dcf7"), size: 20pt)[#affiliations]
+          #text(fill: muted, size: 20pt)[#affiliations]
         ]
         #if contact != none [
           #v(6pt)
-          #text(fill: rgb("#e9dcf7"), size: 20pt)[#contact]
+          #text(fill: muted, size: 20pt)[#contact]
         ]
       ],
-      // logo box
-      block(
-        fill: white,
-        inset: 14pt,
-        radius: 6pt,
-      )[
-        #image(logo, width: 230pt)
-      ],
+      image(logo, width: logo-width),
     )
   ]
 
