@@ -15,7 +15,7 @@
   title: "Benchmarking SQUID and OPM Magnetoencephalography with a Dry Phantom",
   subtitle: "Source localization accuracy and its dependence on sensor count",
   authors: [
-    Hadi Zaatiti#super[1*]  #h(20pt)
+    Hadi Zaatiti#super[1\*]  #h(20pt)
     Daisuke Oyama#super[2]  #h(20pt)
     Yoshiaki Adachi#super[2]
   ],
