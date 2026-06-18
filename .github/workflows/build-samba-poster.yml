@@ -10,7 +10,6 @@ on:
   push:
     branches:
       - main
-      - add-poster-samba-x-meg
     paths:
       - 'docs/source/7-meg-class-talks-demos/talks/samba-meg-2026-poster/**'
       - 'docs/source/_templates/typst/**'
