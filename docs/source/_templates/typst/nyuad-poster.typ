@@ -49,25 +49,25 @@
   width: 100%,
   breakable: false,
   inset: 0pt,
-  below: 20pt,
+  below: 30pt,
 )[
   #block(
     width: 100%,
     fill: nyu-violet,
-    inset: (x: 16pt, y: 10pt),
+    inset: (x: 18pt, y: 12pt),
     radius: (top: 6pt),
   )[
-    #text(fill: white, weight: "bold", size: 29pt)[#title]
+    #text(fill: white, weight: "bold", size: 33pt)[#title]
   ]
   #block(
     width: 100%,
     fill: tint,
-    inset: 16pt,
+    inset: 18pt,
     radius: (bottom: 6pt),
     stroke: (paint: nyu-violet-3, thickness: 0.8pt),
   )[
-    #set text(fill: ink, size: 22pt)
-    #set par(justify: true, leading: 0.62em)
+    #set text(fill: ink, size: 26pt)
+    #set par(justify: true, leading: 0.65em)
     #body
   ]
 ]
@@ -85,8 +85,8 @@
     stroke: (paint: nyu-violet-3, thickness: 0.8pt),
   )[#img]
   #if caption != none {
-    v(5pt)
-    text(size: 18pt, style: "italic", fill: muted)[#caption]
+    v(6pt)
+    text(size: 21pt, style: "italic", fill: muted)[#caption]
   }
 ]
 
@@ -98,7 +98,7 @@
   radius: 6pt,
   below: 16pt,
 )[
-  #set text(fill: white, size: 23pt, weight: "medium")
+  #set text(fill: white, size: 28pt, weight: "medium")
   #body
 ]
 
@@ -166,7 +166,7 @@
     ],
   )
 
-  set text(font: ("Libertinus Serif", "Linux Libertine", "DejaVu Serif"), fill: ink, lang: "en")
+  set text(font: "Libertinus Serif", fill: ink, lang: "en")
   set par(leading: 0.6em)
 
   // ---------------- Header (white background, large embedded logo) ----------
