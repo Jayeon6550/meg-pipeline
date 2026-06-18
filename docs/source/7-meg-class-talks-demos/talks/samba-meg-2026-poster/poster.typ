@@ -78,7 +78,7 @@
           caption: [Peak signal amplitude (10 µA).],
         ),
         figure-card(
-          image("assets/results-localization-error.png", width: 100%),
+          image("assets/results-source-error.png", width: 100%),
           caption: [Source localization error by drive current.],
         ),
       )
