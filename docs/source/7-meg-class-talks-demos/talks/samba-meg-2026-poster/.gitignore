@@ -1,0 +1,5 @@
+# Locally built poster artifacts (the GitHub Action builds the official PDF).
+# Anchored with a leading slash so figures under assets/ stay tracked.
+/SAMBA_MEG_2026_Poster.pdf
+/poster_view.png
+/poster_view*.png

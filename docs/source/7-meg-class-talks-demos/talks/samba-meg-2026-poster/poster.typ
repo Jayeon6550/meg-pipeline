@@ -185,5 +185,11 @@
   Conventional and Optically Pumped Magnetometer Magnetoencephalography Systems.
   _Sensors_ *2025*, 25(7), 2063. doi:10.3390/s25072063 (CC BY).
   #linebreak()
-  *Acknowledgment.* NYUAD Biomedical Imaging Core & Kanazawa Institute of Technology.
+  *Acknowledgment.* This study utilized resources from the Core Technology
+  Platforms and the Center for Research Computing at NYUAD. We sincerely thank
+  Haidee Paterson and Osama Abdullah from the Core Technology Platforms at NYUAD
+  for their invaluable support during data acquisition. We also appreciate the
+  members of the Applied Electronics Laboratory at Kanazawa Institute of
+  Technology for their contribution to building and maintaining the SQUID-MEG
+  system.
 ]
