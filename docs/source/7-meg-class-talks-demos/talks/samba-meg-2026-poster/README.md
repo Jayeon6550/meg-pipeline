@@ -29,11 +29,36 @@ touches this folder or the template:
 
 ### Optional local preview
 
-If you happen to have [Typst](https://github.com/typst/typst) installed:
+Install [Typst](https://github.com/typst/typst) (`winget install Typst.Typst`),
+then run the commands below **from the repository root**. `--root .` lets Typst
+reach the shared template at `docs/source/_templates/...` that the poster imports
+with `../../../_templates/...`.
 
-```bash
-typst compile --root ../../../.. poster.typ
+Set a short path variable first (PowerShell):
+
+```powershell
+$poster = "docs/source/7-meg-class-talks-demos/talks/samba-meg-2026-poster/poster.typ"
 ```
 
-(`--root` points at the repository root so the `../../../_templates/...` import
-resolves.)
+**Live rendering (recommended).** `typst watch` recompiles on every save, so you
+edit `poster.typ` and the output updates instantly. Open the output file in a
+viewer that auto-reloads (VS Code's PDF preview, or a browser tab for PNG):
+
+```powershell
+# Live PDF (open SAMBA_MEG_2026_Poster.pdf alongside; it refreshes on save)
+typst watch --root . $poster SAMBA_MEG_2026_Poster.pdf
+
+# Live PNG preview (open poster_view.png; --ppi controls resolution)
+typst watch --root . --format png --ppi 120 $poster poster_view.png
+```
+
+Stop watching with `Ctrl+C`.
+
+**One-off build:**
+
+```powershell
+typst compile --root . $poster SAMBA_MEG_2026_Poster.pdf
+```
+
+On macOS/Linux the commands are identical; just use `poster=...` and `$poster`
+shell-variable syntax for your shell.
