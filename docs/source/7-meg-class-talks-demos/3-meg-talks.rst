@@ -50,13 +50,12 @@ dry phantom; source localization; sensor array scalability
 Poster (PDF)
 ------------
 
-The poster is written in `Typst <https://typst.app/>`_ and built automatically by
-GitHub Actions — no local build is required. The latest compiled A0 PDF is
-published as a GitHub Release asset:
+The poster is written in `Typst <https://typst.app/>`_; the compiled A0 PDF is
+committed alongside the source in this repository.
 
 .. admonition:: Download the poster
 
-    `📄 SAMBA × MEG 2026 poster (A0 PDF) <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/samba-meg-2026-poster/SAMBA_MEG_2026_Poster_Zaatiti_A0.pdf>`_
+    :download:`📄 SAMBA × MEG 2026 poster (A0 PDF) <talks/samba-meg-2026-poster/SAMBA_MEG_2026_Poster.pdf>`
 
 Source files (Typst source, figures, and the reusable NYUAD poster template) live
 in the repository under

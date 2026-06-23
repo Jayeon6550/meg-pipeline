@@ -18,21 +18,11 @@ and can be used for future NYUAD posters.
 
 ## Building
 
-You do **not** need a local Typst install. The poster is built automatically by
-GitHub Actions (`.github/workflows/build-samba-poster.yml`) on every push/PR that
-touches this folder or the template:
-
-- the compiled PDF is uploaded as a **workflow artifact** (Actions tab → run →
-  Artifacts → `samba-meg-2026-poster-pdf`);
-- on push to `main`, the PDF is also attached to the **`samba-meg-2026-poster`
-  GitHub Release** for a stable download link.
-
-### Optional local preview
-
-Install [Typst](https://github.com/typst/typst) (`winget install Typst.Typst`),
-then run the commands below **from the repository root**. `--root .` lets Typst
-reach the shared template at `docs/source/_templates/...` that the poster imports
-with `../../../_templates/...`.
+The poster is built locally with [Typst](https://github.com/typst/typst)
+(`winget install Typst.Typst`), and the compiled `SAMBA_MEG_2026_Poster.pdf` is
+committed to this folder alongside the source. Run the commands below **from the
+repository root** — `--root .` lets Typst reach the shared template at
+`docs/source/_templates/...` that the poster imports with `../../../_templates/...`.
 
 Set short path variables first so the PDF is written **into this poster folder**
 (next to `poster.typ`), not at the repo root (PowerShell):
@@ -65,6 +55,6 @@ typst compile --root . $poster "$dir/SAMBA_MEG_2026_Poster.pdf"
 On macOS/Linux the commands are identical; just use `dir=...`, `poster=...` and
 `$dir`/`$poster` shell-variable syntax for your shell.
 
-> Note: the locally built `SAMBA_MEG_2026_Poster.pdf` / `poster_view.png` are
-> generated artifacts — leave them out of commits (the GitHub Action produces the
-> official PDF). They are ignored by this folder's `.gitignore`.
+> Note: commit the built `SAMBA_MEG_2026_Poster.pdf` together with any source
+> changes. The `poster_view.png` / `pg_*.png` previews are scratch files and are
+> ignored by this folder's `.gitignore`.

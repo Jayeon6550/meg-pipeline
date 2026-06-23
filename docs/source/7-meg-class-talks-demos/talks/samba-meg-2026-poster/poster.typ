@@ -12,7 +12,7 @@
 #import "../../../_templates/typst/nyuad-poster.typ": *
 
 #show: nyuad-poster.with(
-  title: "Benchmarking SQUID and OPM Magnetoencephalography with a Dry Phantom: Source Localization Accuracy and Its Dependence on Sensor Count",
+  title: "Benchmarking SQUID and OPM Magnetoencephalography with a Dry Phantom: Source Localization Accuracy and its Dependence on Sensor Count",
   authors: [
     Hadi Zaatiti#super[1\*]  #h(20pt)
     Daisuke Oyama#super[2]  #h(20pt)
@@ -24,13 +24,14 @@
     #super[2] Applied Electronics Laboratory, Kanazawa Institute of Technology, Japan
   ],
   conference: "SAMBA × MEG · University of Salzburg · 2 to 3 July 2026",
-  contact: [*Presenting author:* hz3752\@nyu.edu],
-  logo-width: 460pt,
+  contact: [*Presenting author:* hadi.zaatiti\@nyu.edu],
+  logo-width: 595pt,
+  logo2: move(dx: -34pt, image("assets/kit_logo.png", width: 500pt)),
 )
 
 // ------------------------------------------------------------------ Abstract
 #section("Abstract")[
-  #set text(size: 25pt)
+  #set text(size: 22pt)
   Magnetoencephalography (MEG) noninvasively records the magnetic fields of
   neuronal activity using either established cryogenic SQUID sensors or emerging
   optically pumped magnetometers (OPMs), which need no cooling and can sit closer
@@ -83,35 +84,20 @@
     ]
 
     #section("Experimental setup")[
-      #grid(
+      // equal gaps: outer padding (gutter - 18pt section inset) = inner gutter
+      #box(width: 100%, inset: (x: 44mm - 18pt), grid(
         columns: (1fr, 1fr),
-        column-gutter: 14pt,
+        column-gutter: 44mm,
         figure-card(
           image("assets/fig_msr.jpg", width: 100%),
-          caption: [OPM (left) and SQUID (right) systems in one shielded room.],
+          caption: [OPM (left), SQUID (right) in one MSR.],
         ),
         figure-card(
           image("assets/fig_phantom.png", width: 100%),
           caption: [Dry phantom: 50 triangular coils (KIT).],
         ),
-      )
+      ))
       *Sensor to source distance:* 54.6 mm (SQUID) vs 25.1 mm (OPM, closest).
-    ]
-
-    #section("Significance")[
-      Among the first phantom based, physiology free comparisons of SQUID and OPM
-      MEG on identical sources, published open access in *Sensors* (2025). The dry
-      phantom isolates hardware and reconstruction effects from biological
-      variability, providing a clean and repeatable reference for benchmarking new
-      sensor arrays across laboratories and over time.
-    ]
-
-    #section("Practical guidance")[
-      For laboratories scaling modular OPM arrays, accuracy improves with sensor
-      count but plateaus, so most of the benefit is reached well before the full
-      array. Calibration quality, not channel count, sets the ceiling on OPM
-      localization. Investing in accurate per sensor position, orientation and gain
-      calibration yields larger gains than simply adding more sensors.
     ]
   ],
 
@@ -119,13 +105,13 @@
     #section("Results: phantom comparison")[
       #grid(
         columns: (1fr, 1fr),
-        column-gutter: 14pt,
+        column-gutter: 64pt,
         figure-card(
-          image("assets/chart_signal.png", width: 100%),
+          image("assets/chart_signal_v3.png", width: 100%),
           caption: [Peak signal amplitude (10 µA).],
         ),
         figure-card(
-          image("assets/chart_error.png", width: 100%),
+          image("assets/chart_error_v3.png", width: 100%),
           caption: [Source localization error by drive current.],
         ),
       )
@@ -143,21 +129,38 @@
       Controlled analyses ruled out the obvious suspects. The gap is *not* from
       SNR (it persists at 100 µA), *nor* channel count (a 90 channel SQUID subset
       reached 1.56 mm, and only around 40 SQUID channels matched the 90 channel OPM
-      accuracy, 3.13 vs 3.48 mm), *nor* spatial coverage. The dominant remaining
+      accuracy, 3.13 vs 3.48 mm), *nor* spatial coverage.
+
+      The dominant remaining
       factor is *OPM sensor array calibration*, namely per sensor position,
       orientation and gain.
     ]
 
-    #section("Results: scaling the OPM array")[
-      #figure-card(
-        image("assets/chart_scaling.png", width: 100%),
-        caption: [Companion study: subsets of 30 to 90 of 96 OPM sensors (×8
-          arrangements) characterize how accuracy improves and plateaus with array
-          size, guiding cost effective, incrementally expandable OPM MEG.],
-      )
-    ]
   ],
 )
+
+// --------------------------------------------- Scaling study (full width band)
+#section("Results: scaling the OPM array")[
+  *Sensor selection.* The 90 sensor array was divided into 10 spatial groups
+  (G1 to G10). Equal numbers were drawn from each group to form 30 to 80 sensor
+  subsets, and the analysis was repeated 8 times per sensor count to keep the
+  coverage spatially balanced (Oyama et al., JBBS 2026).
+  #v(8pt)
+  #align(center, box(width: 96%, grid(
+    columns: (1.23fr, 1.76fr),
+    column-gutter: 64pt,
+    align: horizon,
+    figure-card(
+      image("assets/fig_sensor_groups_trim.png", width: 100%),
+      caption: [OPM Sensor groups G1 to G10.],
+    ),
+    figure-card(
+      image("assets/chart_sensor_scaling.png", width: 100%),
+      caption: [Error versus sensor count at 10 and 100 µA; mean ± expanded
+        uncertainty. Accuracy improves and plateaus with array size.],
+    ),
+  )))
+]
 
 // ------------------------------------------------------------- Conclusions (full width)
 #section("Conclusions")[
@@ -170,8 +173,7 @@
   future sensor technologies under identical, physiology free conditions.
 ]
 
-// Push the reference strip to the very bottom of the page.
-#v(1fr)
+#v(10pt)
 
 // ------------------------------------------------------------------ Footer note
 #block(
@@ -185,11 +187,10 @@
   Conventional and Optically Pumped Magnetometer Magnetoencephalography Systems.
   _Sensors_ *2025*, 25(7), 2063. doi:10.3390/s25072063 (CC BY).
   #linebreak()
-  *Acknowledgment.* This study utilized resources from the Core Technology
-  Platforms and the Center for Research Computing at NYUAD. We sincerely thank
-  Haidee Paterson and Osama Abdullah from the Core Technology Platforms at NYUAD
-  for their invaluable support during data acquisition. We also appreciate the
-  members of the Applied Electronics Laboratory at Kanazawa Institute of
-  Technology for their contribution to building and maintaining the SQUID-MEG
-  system.
+  *Acknowledgments.* The authors gratefully acknowledge Haidee Paterson and Osama
+  Abdullah (CTP, NYUAD) for their invaluable assistance during data acquisition.
+  They also thank Prof. Bas Rokers, Prof. David Melcher, and Prof. Kartik
+  Sreenivasan for procuring and granting access to the OPM-MEG system used in this
+  article. This work was supported by the NYUAD Center for Brain and Health,
+  funded by Tamkeen under NYU Abu Dhabi Research Institute grant CG012.
 ]

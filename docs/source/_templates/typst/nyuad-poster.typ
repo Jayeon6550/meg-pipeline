@@ -56,6 +56,7 @@
     fill: nyu-violet,
     inset: (x: 18pt, y: 12pt),
     radius: (top: 6pt),
+    below: 0pt,
   )[
     #text(fill: white, weight: "bold", size: 33pt)[#title]
   ]
@@ -65,6 +66,7 @@
     inset: 18pt,
     radius: (bottom: 6pt),
     stroke: (paint: nyu-violet-3, thickness: 0.8pt),
+    above: 0pt,
   )[
     #set text(fill: ink, size: 26pt)
     #set par(justify: true, leading: 0.65em)
@@ -141,6 +143,7 @@
   contact: none,
   logo: "assets/nyuad-logo.png",
   logo-width: 380pt,
+  logo2: none,
   paper: "a0",
   footer-note: none,
   doc,
@@ -201,7 +204,13 @@
           #text(fill: muted, size: 20pt)[#contact]
         ]
       ],
-      image(logo, width: logo-width),
+      [
+        #image(logo, width: logo-width)
+        #if logo2 != none [
+          #v(18pt)
+          #logo2
+        ]
+      ],
     )
   ]
 
