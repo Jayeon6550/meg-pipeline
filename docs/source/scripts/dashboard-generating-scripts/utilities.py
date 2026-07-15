@@ -1,768 +1,714 @@
-import sys
-import os
+"""
+Utilities for the empty-room data quality dashboard.
+
+Responsibilities
+----------------
+* Authenticate to NYU Box with a single JWT settings JSON.
+* Walk the BIDS empty-room dataset (sub-emptyroom/ses-*/meg) recursively and
+  classify recordings by the BIDS acq entity (acq-kit -> .con, acq-opm -> .fif).
+* Compute per recording and per sensor noise metrics with MNE.
+* Render sensor-topography noise maps and sensor-by-session heatmaps, plus the
+  noise time-series figures consumed by the .rst pages.
+
+The system layer is data driven from config.SYSTEMS, so KIT and OPM share the
+same code path and differ only by reader and thresholds.
+"""
+
+import json
 import logging
+import os
+import re
+import sys
 import traceback
 
-from config import *
-
-from dotenv import load_dotenv
-from boxsdk import JWTAuth, Client
-from boxsdk.exception import BoxAPIException
-import pandas as pd
-from datetime import datetime
 import numpy as np
-import mne
+import pandas as pd
 
+import matplotlib
+matplotlib.use("Agg")  # headless backend for CI / RTD
+import matplotlib.pyplot as plt
+
+import mne
 import plotly.graph_objects as go
 
-
-
-
-
-def get_folder_id_by_path(path, client):
-    folder_id = "0"  # Start with the root folder
-    for folder_name in path.split("/"):
-        items = client.folder(folder_id).get_items()
-        folder_id = None
-        for item in items:
-            if item.type == "folder" and item.name == folder_name:
-                folder_id = item.id
-                break
-        if folder_id is None:
-            raise ValueError(f'Folder "{folder_name}" not found in path.')
-    return folder_id
-
-def compute_fft(data, sfreq):
-    fft_data = np.fft.rfft(data, axis=-1)
-    freqs = np.fft.rfftfreq(data.shape[-1], d=1 / sfreq)
-    return freqs, np.abs(fft_data)
-def remove_zero_channels(raw):
-    data = raw.get_data()
-    non_zero_indices = np.any(data != 0, axis=1)
-    # print(non_zero_indices)
-    raw.pick(
-        [raw.ch_names[i] for i in range(len(non_zero_indices)) if non_zero_indices[i]]
-    )
-    return raw
-def process_con_file(file_path):
-    try:
-        # 3 set to be the Threshold
-        s_avg = 3
-        # add other matrices here
-        s_fft = 10
-
-
-        #metrics = pd.read_csv(file_path)
-
-        logging.info(f"Processing file: {file_path}")
-        # Load the .con file using MNE
-        raw = mne.io.read_raw_kit(file_path, preload=False, verbose=False)
-        raw.pick(picks="meg")
-
-        data_duration = raw.times[-1]
-
-        if TMAX <= data_duration and TMIN <= data_duration:
-            # Crop data:
-            raw = raw.crop(TMIN, TMAX)
-            logging.info(f"Cropped data for: {file_path}")
-
-        raw = remove_zero_channels(raw)
-
-        # Get data for all channels
-        data = raw.get_data()
-
-        #logging.info(f"Processing file: {file_path}, Data shape: {data.shape}")
-        sfreq = raw.info["sfreq"]
-        freqs, fft_data = compute_fft(data, sfreq)
-
-        # Calculate average, variance and find the maximum across all channels
-        avg = (np.mean(data)) * 1e15
-        var = np.var(data)
-        max_val = np.max(data) * 1e15
-        # Status for avg
-        status_avg = [
-            (f"🟢 In the threshold" if avg < s_avg else f"🔴 Above the threshold")
-        ]
-        # Status for fft
-        status_fft = [
-            (f"🟢 In the threshold" if var < s_avg else f"🔴 Above the threshold")
-        ]
-        # status for max
-        status_max = [
-            (f"🟢 In the threshold" if max_val < s_avg else f"🔴 Above the threshold")
-        ]
-
-        return avg, var, max_val, status_avg, freqs, fft_data, status_fft, status_max
-    except Exception as e:
-        tb = traceback.format_exc()
-        failed_function_name = traceback.extract_tb(sys.exc_info()[2])[-1].name
-        logging.info(f"Error in function '{failed_function_name}': {e}")
-        logging.info(f"Traceback: {tb}")
-        return None
-
-def process_all_con_files(base_folder, file_limit=None):
-    """ """
-    results = []
-    file_count = 0  # Initialize a counter
-
-    try:
-
-        kit_csv = pd.read_csv(KIT_CSV_LOCAL_SAVE_PATH)
-
-        kit_csv = kit_csv.dropna(how='all')
-
-        for root, _, files in os.walk(base_folder):
-            for file in files:
-                if file.endswith(".con"):
-
-                    if file in kit_csv['File Name'].values:
-                        logging.info(f"File {file} found in KIT CSV")
-
-                        if kit_csv.loc[kit_csv['File Name'] == file, 'Processing State'].values[0] == 'TO BE PROCESSED':
-
-                            processing_state = "UNPROCESSED"
-                            file_path = os.path.join(root, file)
-
-                            result = process_con_file(file_path)
-
-                            if result is None:
-                                logging.info(f"Processing failed for {file_path}")
-                            else:
-                                # Process the file
-                                (
-                                    avg,
-                                    var,
-                                    max_val,
-                                    status,
-                                    freqs,
-                                    fft_data,
-                                    status_fft,
-                                    status_max,
-                                ) = result
-
-                                # Extract date
-                                #date = extract_date(file)
-                                details = "Nothing added yet"
-                                # date_str = (
-                                #     date.strftime("%d-%m-%y %H:%M:%S")
-                                #     if date
-                                #     else "Unknown Date"
-                                # )
-                                processing_state = "PROCESSED"
-
-                                # Append the result
-                                new_values_dic = {
-                                        "Processing State": processing_state,
-                                        "Status for average values": status,
-                                        "Average": avg,
-                                        "Variance": var,
-                                        "Status for max values": status_max,
-                                        "Maximum": max_val,
-                                        "Details": details,
-                                    }
-
-                                for key in new_values_dic.keys():
-                                    # Cast each column to 'object' dtype
-                                    kit_csv[key] = kit_csv[key].astype('object')
-
-                                kit_csv.loc[kit_csv['File Name'] == file, new_values_dic.keys()] = (
-                                    new_values_dic.values())
-
-
-                                os.makedirs(os.path.dirname(KIT_CSV_LOCAL_SAVE_PATH), exist_ok=True)
-
-                                kit_csv.to_csv(KIT_CSV_LOCAL_SAVE_PATH, index=False)
-
-
-                            file_count += 1  # Increment the counter
-                            if file_limit != None:
-                                if file_count >= file_limit:
-                                    break  # Stop processing after reaching the limit
-                        else:
-                            logging.info(f"File {file} already processed")
-
-                    else:
-                        logging.info(f"File {file} downloaded but not found in KIT CSV")
-
-
-            if file_limit != None:
-                if file_count >= file_limit:
-                    break  # Stop outer loop if limit is reached
-
-
-    except Exception as e:
-        tb = traceback.format_exc()
-        failed_function_name = traceback.extract_tb(sys.exc_info()[2])[-1].name
-        logging.info(f"Error in function '{failed_function_name}': {e}")
-        logging.info(f"Traceback: {tb}")
-
-
-def plot_data_var(csv_file, output_html):
-    # Load data from CSV
-    df = pd.read_csv(csv_file)
-
-    # Ensure 'Date' column is in datetime format
-
-    df = df.sort_values(by="Date")
-
-    # Create figure
-    fig = go.Figure()
-
-    # Add line plot for Variance
-    fig.add_trace(
-        go.Scatter(
-            x=df["Date"],
-            y=df["Variance"],
-            mode="markers",
-            line=dict(color="grey"),
-            marker=dict(color="grey", size=8),
-            name="Variance",
-        )
-    )
-
-    # Update layout
-    fig.update_layout(
-        title="Variance Over Time",
-        xaxis_title="Date",
-        yaxis_title="Value",
-        legend_title="Metrics",
-    )
-
-    # Save plot as HTML
-    fig.write_html(output_html)
-    logging.info(f"Plot saved to {output_html}")
-
-
-def plot_data_max(csv_file, output_html):
-    # Load data from CSV
-    df = pd.read_csv(csv_file)
-
-    # Ensure 'Date' column is in datetime format
-
-    df = df.sort_values(by="Date")
-
-    # Create figure
-    fig = go.Figure()
-
-    # Add line plot for Average
-    fig.add_trace(
-        go.Scatter(
-            x=df["Date"],
-            y=df["Maximum"],
-            mode="markers",
-            line=dict(color="blue"),
-            marker=dict(color="blue", size=8),
-            name="Maximum",
-        )
-    )
-
-    # Update layout
-    fig.update_layout(
-        title="Maximum Over Time",
-        xaxis_title="Date",
-        yaxis_title="Maximum Value(fT)",
-        legend_title="Metrics",
-    )
-
-    # Save plot as HTML
-    fig.write_html(output_html)
-    logging.info(f"Plot saved to {output_html}")
-def plot_data_avg(csv_file, output_html):
-    try:
-        # Load data from CSV
-        df = pd.read_csv(csv_file)
-
-        df = df.sort_values(by="Date")
-
-        # Create figure
-        fig = go.Figure()
-
-        # Add line plot for Average
-        fig.add_trace(
-            go.Scatter(
-                x=df["Date"],
-                y=df["Average"],
-                mode="markers",
-                line=dict(color="blue"),
-                marker=dict(color="blue", size=8),
-                name="Average",
-            )
-        )
-
-        # Update layout
-        fig.update_layout(
-            title="Average Over Time",
-            xaxis_title="Date",
-            yaxis_title="Average Value(fT)",
-            legend_title="Metrics",
-        )
-
-        # Save plot as HTML
-        fig.write_html(output_html)
-        logging.info(f"Plot saved to {output_html}")
-    except Exception as e:
-        logging.info(f"Error processing: {e}")
-def process_kit_empty_room_files(client):
-
-    # KIT .con metric computation
-    if PROCESSKIT:
-
-        # Set the output CSV file path
-
-        # Process all .con files and save the results
-        process_all_con_files(BASE_FOLDER, file_limit=KIT_FILE_LIMIT)
-
-        #save_results_to_csv(results, output_file)
-
-        logging.info(f"Results saved to {KIT_CSV_LOCAL_SAVE_PATH}")
-        # print(results)
-
-        output_avg_html = "_static/2-data-quality-dashboards/kit_average_plot.html"  # Path to save the HTML file
-
-        # Ensure output directory exists
-        os.makedirs(os.path.dirname(output_avg_html), exist_ok=True)
-
-        # Create and save the plot
-        plot_data_avg(KIT_CSV_LOCAL_SAVE_PATH, output_avg_html)
-
-        output_variance_html = "_static/2-data-quality-dashboards/kit_variance_plot.html"  # Path to save the HTML file
-
-        # Ensure output directory exists
-        os.makedirs(os.path.dirname(output_variance_html), exist_ok=True)
-
-        # Create and save the plot
-        plot_data_var(KIT_CSV_LOCAL_SAVE_PATH, output_variance_html)
-        output_variance_html = "_static/2-data-quality-dashboards/kit_max_plot.html"
-        plot_data_max(KIT_CSV_LOCAL_SAVE_PATH, output_variance_html)
-
-def process_opm_empty_room_files(client):
-
-    if PROCESSOPM:
-        # OPM .fif metric computation
-
-        # Process all .fif files and save the results
-        process_all_fif_files(BASE_FOLDER, file_limit=OPM_FILE_LIMIT)
-
-        #save_results_to_csv(results, output_file)
-
-        logging.info(f"Results saved to {OPM_CSV_LOCAL_SAVE_PATH}")
-        # print(results)
-
-        output_avg_html = (
-            "_static/2-data-quality-dashboards/opm_average_plot.html"  # Path to save the HTML file
-        )
-
-        # Ensure output directory exists
-        os.makedirs(os.path.dirname(output_avg_html), exist_ok=True)
-
-        # Create and save the plot
-        plot_data_avg(OPM_CSV_LOCAL_SAVE_PATH, output_avg_html)
-
-        output_variance_html = (
-            "_static/2-data-quality-dashboards/opm_variance_plot.html"  # Path to save the HTML file
-        )
-
-        # Ensure output directory exists
-        os.makedirs(os.path.dirname(output_variance_html), exist_ok=True)
-
-        # Create and save the plot
-        plot_data_var(OPM_CSV_LOCAL_SAVE_PATH, output_variance_html)
-        output_variance_html = "_static/2-data-quality-dashboards/opm_max_plot.html"
-        plot_data_max(OPM_CSV_LOCAL_SAVE_PATH, output_variance_html)
-
-
-def process_fif_file(file_path):
-    s_avg = 3
-    s_max = 10
-    s_fft = 10
-
-    # Load raw MEG/EEG data from a .fif file
-    raw = mne.io.read_raw_fif(file_path, preload=False)
-
-    data_duration = raw.times[-1]
-
-    if TMAX <= data_duration and TMIN <= data_duration:
-        # Crop data:
-        raw = raw.crop(TMIN, TMAX)
-        logging.info(f"Cropped data for: {file_path}")
-
-    # Select channels that start with 'L' or 'R'
-    selected_channels = [
-        ch_name for ch_name in raw.ch_names if ch_name.startswith(("L", "R"))
-    ]
-
-    # Pick only those channels
-    raw.pick(selected_channels)
-
-    # Optional: Remove zero channels (if needed)
-    raw = remove_zero_channels(raw)
-
-    # Get data and calculate statistics
-    data = raw.get_data()  # Get data from the selected channels
-    avg = np.mean(data)  # Average over time (axis=1)
-    var = np.var(data)  # Variance over time (axis=1)
-    max_val = np.max(data)  # Maximum value over time (axis=1)
-
-    # FFT calculation
-    sfreq = raw.info["sfreq"]
-    freqs, fft_data = compute_fft(data, sfreq)
-
-    # Status for avg
-    status_avg = [
-        ("🟢 In the threshold" if np.all(avg < s_avg) else "🔴 Above the threshold")
-    ]
-
-    # Status for fft
-    status_fft = [
-        (
-            "🟢 In the threshold"
-            if np.all(fft_data < s_fft)
-            else "🔴 Above the threshold"
-        )
-    ]
-
-    # Status for max
-    status_max = [
-        ("🟢 In the threshold" if np.all(max_val < s_max) else "🔴 Above the threshold")
-    ]
-
-    # Return the processed values
-    return avg, var, max_val, status_avg, freqs, fft_data, status_fft, status_max
-
-
-def process_all_fif_files(base_folder, file_limit=None):
-    """ """
-    results = []
-    file_count = 0  # Initialize a counter
-
-    try:
-
-        opm_csv = pd.read_csv(OPM_CSV_LOCAL_SAVE_PATH)
-        for root, _, files in os.walk(base_folder):
-            for file in files:
-                if file.endswith(".fif"):
-
-                    if file in opm_csv['File Name'].values:
-                        logging.info(f"File {file} found in OPM CSV")
-
-                        if opm_csv.loc[opm_csv['File Name'] == file, 'Processing State'].values[0] == 'TO BE PROCESSED':
-
-                            processing_state = "UNPROCESSED"
-                            file_path = os.path.join(root, file)
-
-                            result = process_fif_file(file_path)
-
-                            if result is None:
-                                logging.info(f"Processing failed for {file_path}")
-                            else:
-                                # Process the file
-                                (
-                                    avg,
-                                    var,
-                                    max_val,
-                                    status,
-                                    freqs,
-                                    fft_data,
-                                    status_fft,
-                                    status_max,
-                                ) = result
-
-                                # Extract date
-                                #date = extract_date(file)
-                                details = "Nothing added yet"
-                                # date_str = (
-                                #     date.strftime("%d-%m-%y %H:%M:%S")
-                                #     if date
-                                #     else "Unknown Date"
-                                # )
-                                processing_state = "PROCESSED"
-
-                                # Append the result
-                                new_values_dic = {
-                                        "Processing State": processing_state,
-                                        "Status for average values": status,
-                                        "Average": avg,
-                                        "Variance": var,
-                                        "Status for max values": status_max,
-                                        "Maximum": max_val,
-                                        "Details": details,
-                                    }
-
-                                for key in new_values_dic.keys():
-                                    # Cast each column to 'object' dtype
-                                    opm_csv[key] = opm_csv[key].astype('object')
-
-                                opm_csv.loc[opm_csv['File Name'] == file, new_values_dic.keys()] = (
-                                    new_values_dic.values())
-
-
-                                os.makedirs(os.path.dirname(OPM_CSV_LOCAL_SAVE_PATH), exist_ok=True)
-
-                                opm_csv.to_csv(OPM_CSV_LOCAL_SAVE_PATH, index=False)
-
-
-                            file_count += 1  # Increment the counter
-                            if file_limit != None:
-                                if file_count >= file_limit:
-                                    break  # Stop processing after reaching the limit
-                        else:
-                            logging.info(f"File {file} already processed")
-
-                    else:
-                        logging.info(f"File {file} downloaded but not found in OPM CSV")
-
-
-            if file_limit != None:
-                if file_count >= file_limit:
-                    break  # Stop outer loop if limit is reached
-
-
-    except Exception as e:
-        tb = traceback.format_exc()
-        failed_function_name = traceback.extract_tb(sys.exc_info()[2])[-1].name
-        logging.info(f"Error in function '{failed_function_name}': {e}")
-        logging.info(f"Traceback: {tb}")
-
-def download_kit_empty_room_data_from_folder(folder_id, path, client):
-    try:
-        folder = client.folder(folder_id).get()
-        items = folder.get_items(limit=10000, offset=0)
-
-        kit_df = pd.read_csv(KIT_CSV_LOCAL_SAVE_PATH)
-
-        kit_con_files_download_counter = 0
-
-        for item in items:
-            try:
-
-                if item.type == "file" and item.name.endswith((".con")):
-
-                    if kit_con_files_download_counter >= KIT_CON_FILE_DOWNLOAD_LIMIT:
-                        logging.info("Download Limit for KIT reached")
-                        break
-
-                    else:
-
-                        file_id = item.id
-                        file = client.file(file_id).get()
-
-                        # Get the content creation date
-                        # modified_at = datetime.strptime(
-                        #     file.content_modified_at, "%Y-%m-%dT%H:%M:%S%z"
-                        # )
-
-                        modified_at = pd.to_datetime(file.content_modified_at, errors="coerce")
-
-                        #formatted_date = created_at.strftime("%d-%m-%y-%H-%M-%S")
-                        #filename = f"{formatted_date}_{file.name}"
-
-                        filename = file.name
-                        file_path = os.path.join(path, filename)
-
-                        if (filename not in kit_df['File Name'].values):
-
-                            new_row = pd.DataFrame({'File Name': filename,
-                                                    'Date': modified_at,
-                                                    'Processing State': ['TO BE PROCESSED']})
-
-                            kit_df = pd.concat([kit_df, new_row], ignore_index=True)
-
-                            # Open the .csv files
-
-                            # Download the file
-                            with open(file_path, "wb") as open_file:
-                                file.download_to(open_file)
-
-                            kit_df.to_csv(KIT_CSV_LOCAL_SAVE_PATH, index=False)
-
-                            kit_con_files_download_counter +=1
-
-                            logging.info(f"Downloaded KIT File {filename} to {file_path}")
-
-                        else:
-                            logging.info(f"File {filename} already processed")
-
-            except Exception as e:
-                logging.error(
-                    f"Failed to download file or process folder '{item.name}': {str(e)}"
-                )
-                logging.info(f"Error processing item '{item.name}': {str(e)}")
-                traceback.print_exc()
-
-        logging.info(f"Downloaded {kit_con_files_download_counter} KIT files")
-
-    except Exception as e:
-        logging.error(f"Failed to access folder with ID {folder_id}: {str(e)}")
-        print(f"Error accessing folder with ID {folder_id}: {str(e)}")
-        traceback.print_exc()
-
-
-def download_opm_empty_room_data_from_folder(folder_id, path, client):
-    try:
-        folder = client.folder(folder_id).get()
-        items = folder.get_items(limit=10000, offset=0)
-
-        opm_df = pd.read_csv(OPM_CSV_LOCAL_SAVE_PATH)
-
-        opm_fif_files_download_counter = 0
-
-        for item in items:
-            try:
-
-                if item.type == "file" and item.name.endswith((".fif")):
-
-                    if opm_fif_files_download_counter >= OPM_FIF_FILE_DOWNLOAD_LIMIT:
-                        logging.info("Download Limit for OPM reached")
-                        break
-
-                    else:
-
-                        file_id = item.id
-                        file = client.file(file_id).get()
-
-                        # Get the content creation date
-                        # created_at = datetime.strptime(
-                        #     file.content_created_at, "%Y-%m-%dT%H:%M:%S%z"
-                        # )
-
-                        #formatted_date = created_at.strftime("%d-%m-%y-%H-%M-%S")
-                        #filename = f"{formatted_date}_{file.name}"
-
-                        filename = file.name
-                        file_path = os.path.join(path, filename)
-                        modified_at = pd.to_datetime(file.content_modified_at, errors="coerce")
-
-
-                        if (filename not in opm_df['File Name'].values):
-
-                            new_row = pd.DataFrame({'File Name': filename,
-                                                    'Date': modified_at,
-                                                    'Processing State': ['TO BE PROCESSED']})
-
-                            opm_df = pd.concat([opm_df, new_row], ignore_index=True)
-
-                            # Open the .csv files
-
-                            # Download the file
-                            with open(file_path, "wb") as open_file:
-                                file.download_to(open_file)
-
-                            opm_df.to_csv(OPM_CSV_LOCAL_SAVE_PATH, index=False)
-
-                            opm_fif_files_download_counter +=1
-
-                            logging.info(f"Downloaded OPM File {filename} to {file_path}")
-
-                        else:
-                            logging.info(f"File {filename} already processed")
-
-            except Exception as e:
-                logging.error(
-                    f"Failed to download file or process folder '{item.name}': {str(e)}"
-                )
-                logging.info(f"Error processing item '{item.name}': {str(e)}")
-                traceback.print_exc()
-
-        logging.info(f"Downloaded {opm_fif_files_download_counter} OPM files")
-
-    except Exception as e:
-        logging.error(f"Failed to access folder with ID {folder_id}: {str(e)}")
-        print(f"Error accessing folder with ID {folder_id}: {str(e)}")
-        traceback.print_exc()
-
-
-def get_file_id_by_name(client, folder_id, file_name):
-    """
-    Retrieves the file ID by searching for the file in a given folder.
-
-    Parameters:
-        client (boxsdk.Client): The authenticated Box client.
-        folder_id (str): The ID of the folder to search in (0 for root folder).
-        file_name (str): The name of the file to search for.
-
-    Returns:
-        str: The file ID if found, otherwise None.
-    """
-    folder = client.folder(folder_id).get_items(limit=1000)
-
-    for item in folder:
-        if item.name == file_name:
-            return item.id
-
-    return None
-
+from config import (
+    BOX_CONFIG_ENV_VAR,
+    BOX_CONFIG_LOCAL_FILE,
+    BOX_EMPTYROOM_FOLDER_ID,
+    BOX_PARENT_FOLDER_ID,
+    BOX_EMPTYROOM_RELPATH,
+    BIDS_SUBJECT,
+    SYSTEMS,
+    DOWNLOAD_LIMITS,
+    FORCE_REPROCESS,
+    SKIP_DERIVATIVES,
+    LOCAL_DATA_DIR,
+    STATIC_DASHBOARD_DIR,
+    DATA_DASHBOARD_DIR,
+    TMIN,
+    TMAX,
+    PSD_FMIN,
+    PSD_FMAX,
+    NOISE_FLOOR_BAND,
+    LINE_FREQ,
+    N_TOPOMAP_SESSIONS,
+)
+
+mne.set_log_level("ERROR")
+
+GREEN = "\U0001F7E2"  # green circle
+RED = "\U0001F534"    # red circle
+
+# Columns of the per recording metrics CSV.
+METRIC_COLUMNS = [
+    "File Name",
+    "Session",
+    "Date",
+    "Run",
+    "Acq",
+    "Proc",
+    "System",
+    "N Channels",
+    "RMS Median (fT)",
+    "RMS Max (fT)",
+    "Noise Floor Median (fT/sqrtHz)",
+    "Line Noise Median (fT)",
+    "Average (fT)",
+    "Variance",
+    "Maximum (fT)",
+    "Status",
+    "Processing State",
+    "Details",
+]
+
+PER_CHANNEL_COLUMNS = [
+    "File Name",
+    "Session",
+    "Date",
+    "System",
+    "Channel",
+    "RMS (fT)",
+    "Noise Floor (fT/sqrtHz)",
+    "Line Noise (fT)",
+]
+
+
+# ---------------------------------------------------------------------------
+# Setup / logging
+# ---------------------------------------------------------------------------
 def setup_logging():
-    # Set the logging level for the boxsdk to WARNING or ERROR
     logging.getLogger("boxsdk").setLevel(logging.WARNING)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    os.makedirs(LOCAL_DATA_DIR, exist_ok=True)
+    os.makedirs(STATIC_DASHBOARD_DIR, exist_ok=True)
+    os.makedirs(DATA_DASHBOARD_DIR, exist_ok=True)
+    os.makedirs(os.path.join(STATIC_DASHBOARD_DIR, "topomaps"), exist_ok=True)
 
-    logging.basicConfig(level=logging.INFO)
 
-    # Check if the file exists
-    if os.path.exists("box_secrets.env"):
-        load_dotenv("box_secrets.env")
-    else:
-        logging.info("box_secrets.env file not found. Skipping load.")
+# ---------------------------------------------------------------------------
+# Box authentication and navigation
+# ---------------------------------------------------------------------------
+def _load_box_settings():
+    raw = os.environ.get(BOX_CONFIG_ENV_VAR)
+    if raw:
+        logging.info("Loading Box settings from environment variable %s", BOX_CONFIG_ENV_VAR)
+        return json.loads(raw)
+    if os.path.exists(BOX_CONFIG_LOCAL_FILE):
+        logging.info("Loading Box settings from file %s", BOX_CONFIG_LOCAL_FILE)
+        with open(BOX_CONFIG_LOCAL_FILE, "r", encoding="utf-8") as handle:
+            return json.load(handle)
+    return None
 
 
 def authenticate_box():
-    # Load the configuration from environment variables
-    client_id = os.getenv("BOX_CLIENT_ID")
-    # logging.info(f"Client ID {client_id}")
-    client_secret = os.getenv("BOX_CLIENT_SECRET")
-    # print(client_secret)
-    enterprise_id = os.getenv("BOX_ENTERPRISE_ID")
+    """Return an authenticated Box Client, or None if no credentials are found."""
+    settings = _load_box_settings()
+    if settings is None:
+        logging.error(
+            "No Box credentials. Set %s or provide %s.",
+            BOX_CONFIG_ENV_VAR,
+            BOX_CONFIG_LOCAL_FILE,
+        )
+        return None
+    try:
+        from boxsdk import Client, JWTAuth  # imported lazily; only needed for Box runs
 
-    public_key_id = os.getenv("BOX_PUBLIC_KEY_ID")
+        auth = JWTAuth.from_settings_dictionary(settings)
+        client = Client(auth)
+        user = client.user(user_id="me").get()
+        logging.info("Authenticated to Box as %s (id %s)", user.name, user.id)
+        return client
+    except Exception as exc:  # noqa: BLE001
+        logging.error("Box authentication failed: %s", exc)
+        return None
 
-    private_key = os.getenv("BOX_PRIVATE_KEY")
 
-    # Ensure it's correctly formatted (remove extra quotes if they exist) This caused an issue on the RTD scripts
-    if private_key.startswith("'") and private_key.endswith("'"):
-        private_key = private_key[1:-1]
+def get_folder_id_by_path(client, start_id, relpath):
+    """Walk a relative folder path (slash separated) from start_id."""
+    folder_id = start_id
+    for name in [p for p in relpath.split("/") if p]:
+        found = None
+        for item in client.folder(folder_id).get_items(
+            limit=1000, fields=["id", "name", "type"]
+        ):
+            if item.type == "folder" and item.name == name:
+                found = item.id
+                break
+        if found is None:
+            raise ValueError(f'Folder "{name}" not found while walking "{relpath}".')
+        folder_id = found
+    return folder_id
 
-    # Replace escaped newlines with actual newlines
-    private_key = private_key.replace("\\n", "\n").encode()
 
-    passphrase = os.getenv("BOX_PASSPHRASE").encode()
+def resolve_emptyroom_folder_id(client):
+    """Resolve the Box folder ID of the dataset root (contains sub-emptyroom)."""
+    if BOX_EMPTYROOM_FOLDER_ID:
+        logging.info("Using BOX_EMPTYROOM_FOLDER_ID=%s", BOX_EMPTYROOM_FOLDER_ID)
+        return BOX_EMPTYROOM_FOLDER_ID
+    logging.info(
+        "Resolving empty-room folder from parent %s via '%s'",
+        BOX_PARENT_FOLDER_ID,
+        BOX_EMPTYROOM_RELPATH,
+    )
+    return get_folder_id_by_path(client, BOX_PARENT_FOLDER_ID, BOX_EMPTYROOM_RELPATH)
 
-    if all(
-        [
-            client_id,
-            client_secret,
-            enterprise_id,
-            public_key_id,
-            private_key,
-            passphrase,
-        ]
-    ):
-        logging.info("Secrets retrieved successfully.")
+
+# ---------------------------------------------------------------------------
+# BIDS file name parsing
+# ---------------------------------------------------------------------------
+_BIDS_RE = re.compile(
+    r"sub-(?P<sub>[^_]+)_ses-(?P<ses>[^_]+)"
+    r"(?:_task-(?P<task>[^_]+))?"
+    r"(?:_acq-(?P<acq>[^_]+))?"
+    r"(?:_run-(?P<run>[^_]+))?"
+    r"(?:_proc-(?P<proc>[^_]+))?"
+    r"_(?P<suffix>[a-zA-Z0-9]+)\.(?P<ext>[a-zA-Z.]+)$"
+)
+
+
+def parse_bids_filename(name):
+    match = _BIDS_RE.match(name)
+    if not match:
+        return None
+    return match.groupdict()
+
+
+def session_to_date(ses):
+    """Convert a ses label like 20240701 into an ISO date string."""
+    if ses and len(ses) >= 8 and ses[:8].isdigit():
+        return f"{ses[:4]}-{ses[4:6]}-{ses[6:8]}"
+    return ses
+
+
+# ---------------------------------------------------------------------------
+# Recursive listing of empty-room recordings on Box
+# ---------------------------------------------------------------------------
+def list_emptyroom_files(client, system_key):
+    """Return a list of dicts describing every recording for one system.
+
+    Each dict has: id, name, ses, run, acq, proc, date, bids (parsed dict).
+    """
+    cfg = SYSTEMS[system_key]
+    root_id = resolve_emptyroom_folder_id(client)
+
+    # Locate the BIDS subject folder.
+    subject_id = None
+    for item in client.folder(root_id).get_items(limit=1000, fields=["id", "name", "type"]):
+        if item.type == "folder" and item.name == BIDS_SUBJECT:
+            subject_id = item.id
+            break
+    if subject_id is None:
+        raise ValueError(f'"{BIDS_SUBJECT}" folder not found in empty-room root.')
+
+    files = []
+    # ses-* folders
+    for ses_item in client.folder(subject_id).get_items(limit=10000, fields=["id", "name", "type"]):
+        if ses_item.type != "folder" or not ses_item.name.startswith("ses-"):
+            continue
+        # meg/ subfolder
+        for sub_item in client.folder(ses_item.id).get_items(limit=10000, fields=["id", "name", "type"]):
+            if sub_item.type != "folder" or sub_item.name != "meg":
+                continue
+            for f in client.folder(sub_item.id).get_items(
+                limit=10000, fields=["id", "name", "type", "content_modified_at"]
+            ):
+                if f.type != "file" or not f.name.endswith(cfg["extension"]):
+                    continue
+                bids = parse_bids_filename(f.name)
+                if not bids or bids.get("acq") != cfg["acq"]:
+                    continue
+                if SKIP_DERIVATIVES and bids.get("proc"):
+                    continue
+                files.append(
+                    {
+                        "id": f.id,
+                        "name": f.name,
+                        "ses": bids.get("ses"),
+                        "run": bids.get("run"),
+                        "acq": bids.get("acq"),
+                        "proc": bids.get("proc"),
+                        "date": session_to_date(bids.get("ses")),
+                        "modified_at": getattr(f, "content_modified_at", None),
+                    }
+                )
+    files.sort(key=lambda d: (d["ses"] or "", d["run"] or ""))
+    logging.info("Found %d %s recordings on Box.", len(files), cfg["label"])
+    return files
+
+
+def download_file(client, file_id, dest_path):
+    os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+    with open(dest_path, "wb") as handle:
+        client.file(file_id).download_to(handle)
+    logging.info("Downloaded %s", os.path.basename(dest_path))
+
+
+# ---------------------------------------------------------------------------
+# MEG reading and metric computation
+# ---------------------------------------------------------------------------
+def read_raw(file_path, system_key):
+    if system_key == "kit":
+        raw = mne.io.read_raw_kit(file_path, preload=False, verbose="ERROR")
     else:
-        logging.error("Secrets not retrieved.")
+        raw = mne.io.read_raw_fif(file_path, preload=False, verbose="ERROR")
+    try:
+        raw.pick("meg")
+    except ValueError:
+        # OPM fif may not tag channels as meg; fall back to L*/R* names.
+        sel = [ch for ch in raw.ch_names if ch.startswith(("L", "R"))]
+        if sel:
+            raw.pick(sel)
+    return raw
 
-    # Set up JWT authentication
-    auth = JWTAuth(
-        client_id=client_id,
-        client_secret=client_secret,
-        enterprise_id=enterprise_id,
-        jwt_key_id=public_key_id,
-        rsa_private_key_data=private_key,
-        rsa_private_key_passphrase=passphrase,
+
+def crop_window(raw):
+    dur = raw.times[-1]
+    if dur > TMIN + 1.0:
+        raw.crop(TMIN, min(TMAX, dur))
+    raw.load_data(verbose="ERROR")
+    return raw
+
+
+def remove_zero_channels(raw):
+    data = raw.get_data()
+    nonzero = np.any(data != 0, axis=1)
+    keep = [raw.ch_names[i] for i in range(len(nonzero)) if nonzero[i]]
+    if keep and len(keep) < len(raw.ch_names):
+        raw.pick(keep)
+    return raw
+
+
+def compute_metrics(file_path, system_key, meta):
+    """Compute per recording summary metrics and a per channel DataFrame."""
+    raw = read_raw(file_path, system_key)
+    raw = crop_window(raw)
+    raw = remove_zero_channels(raw)
+
+    data = raw.get_data()  # (n_channels, n_times), tesla
+    n_ch = data.shape[0]
+
+    # Per channel RMS in femtotesla.
+    rms = np.sqrt(np.mean(data ** 2, axis=1)) * 1e15
+
+    # PSD based metrics.
+    psd = raw.compute_psd(
+        method="welch", fmin=PSD_FMIN, fmax=min(PSD_FMAX, raw.info["sfreq"] / 2 - 1),
+        verbose="ERROR",
+    )
+    psd_data, freqs = psd.get_data(return_freqs=True)  # (n_channels, n_freqs), T^2/Hz
+    band = (freqs >= NOISE_FLOOR_BAND[0]) & (freqs <= NOISE_FLOOR_BAND[1])
+    if band.any():
+        noise_floor = np.sqrt(np.median(psd_data[:, band], axis=1)) * 1e15  # fT/sqrtHz
+    else:
+        noise_floor = np.full(n_ch, np.nan)
+    line_idx = int(np.argmin(np.abs(freqs - LINE_FREQ)))
+    line_noise = np.sqrt(psd_data[:, line_idx]) * 1e15  # fT/sqrtHz at line freq
+
+    # Median amplitude spectrum across channels (fT/sqrtHz) for the PSD figure.
+    median_amp = np.sqrt(np.median(psd_data, axis=0)) * 1e15
+    psd_spectrum = (freqs, median_amp)
+
+    summary = {
+        "N Channels": n_ch,
+        "RMS Median (fT)": float(np.median(rms)),
+        "RMS Max (fT)": float(np.max(rms)),
+        "Noise Floor Median (fT/sqrtHz)": float(np.nanmedian(noise_floor)),
+        "Line Noise Median (fT)": float(np.median(line_noise)),
+        "Average (fT)": float(np.mean(data) * 1e15),
+        "Variance": float(np.var(data)),
+        "Maximum (fT)": float(np.max(data) * 1e15),
+    }
+
+    per_channel = pd.DataFrame(
+        {
+            "File Name": meta["name"],
+            "Session": meta["ses"],
+            "Date": meta["date"],
+            "System": SYSTEMS[system_key]["label"],
+            "Channel": raw.ch_names,
+            "RMS (fT)": rms,
+            "Noise Floor (fT/sqrtHz)": noise_floor,
+            "Line Noise (fT)": line_noise,
+        }
     )
 
-    # Authenticate and create a client
-    auth.authenticate_instance()
-    client = Client(auth)
+    # Render the sensor-topography map for this recording immediately, while the
+    # sensor positions are available.
+    topo_rel = render_topomap(raw, rms, system_key, meta)
 
-    # Example: Get the details of the current user
+    return summary, per_channel, topo_rel, psd_spectrum
+
+
+def status_from_metrics(system_key, summary):
+    cfg = SYSTEMS[system_key]
+    ok = (
+        summary["Noise Floor Median (fT/sqrtHz)"] <= cfg["noise_floor_threshold"]
+        and summary["RMS Median (fT)"] <= cfg["rms_threshold"]
+    )
+    return f"{GREEN} Within thresholds" if ok else f"{RED} Above thresholds"
+
+
+# ---------------------------------------------------------------------------
+# Plotting
+# ---------------------------------------------------------------------------
+def render_topomap(raw, rms, system_key, meta):
+    """Save a sensor-topography PNG of per channel RMS. Returns relative path."""
+    cfg = SYSTEMS[system_key]
+    fname = os.path.splitext(meta["name"])[0] + ".png"
+    out_dir = os.path.join(STATIC_DASHBOARD_DIR, "topomaps")
+    out_path = os.path.join(out_dir, fname)
     try:
-        user = client.user().get()
-        logging.info(f"User ID: {user.id}")
-        logging.info(f"User Login: {user.login}")
-    except BoxAPIException as e:
-        logging.info(f"Error getting user details: {e}")
+        fig, ax = plt.subplots(figsize=(4, 4))
+        im, _ = mne.viz.plot_topomap(
+            rms, raw.info, axes=ax, show=False, cmap="viridis", contours=4
+        )
+        fig.colorbar(im, ax=ax, label="RMS (fT)", shrink=0.7)
+        ax.set_title(f"{cfg['label']} {meta['date']} run-{meta['run']}", fontsize=9)
+        fig.savefig(out_path, dpi=90, bbox_inches="tight")
+        plt.close(fig)
+        return os.path.join("topomaps", fname)
+    except Exception as exc:  # noqa: BLE001
+        logging.warning("Topomap failed for %s: %s", meta["name"], exc)
+        plt.close("all")
+        return ""
 
-    if client is not None:
-        return client
 
+def build_recent_topomap_grid(system_key, metrics_df):
+    """Composite the most recent topomap PNGs into one stable-named figure."""
+    cfg = SYSTEMS[system_key]
+    df = metrics_df[metrics_df["Processing State"] == "PROCESSED"].copy()
+    if df.empty:
+        return
+    df = df.sort_values(["Date", "Run"]).tail(N_TOPOMAP_SESSIONS)
+    pngs = []
+    for _, row in df.iterrows():
+        rel = str(row.get("Topomap", "") or "")
+        path = os.path.join(STATIC_DASHBOARD_DIR, rel)
+        if rel and os.path.exists(path):
+            pngs.append((path, f"{row['Date']} run-{row['Run']}"))
+    if not pngs:
+        return
+    n = len(pngs)
+    cols = min(3, n)
+    rows = int(np.ceil(n / cols))
+    fig, axes = plt.subplots(rows, cols, figsize=(4 * cols, 4 * rows))
+    axes = np.atleast_1d(axes).ravel()
+    for ax in axes:
+        ax.axis("off")
+    for ax, (path, label) in zip(axes, pngs):
+        ax.imshow(plt.imread(path))
+        ax.set_title(label, fontsize=9)
+    fig.suptitle(f"{cfg['label']} empty-room sensor noise (RMS) - recent sessions", fontsize=12)
+    out_path = os.path.join(STATIC_DASHBOARD_DIR, f"{system_key}_topomap_recent.png")
+    fig.savefig(out_path, dpi=90, bbox_inches="tight")
+    plt.close(fig)
+    logging.info("Wrote %s", out_path)
+
+
+def build_sensor_session_heatmap(system_key):
+    """Interactive sensor-by-session noise heatmap from the per channel CSV."""
+    cfg = SYSTEMS[system_key]
+    csv_path = cfg["per_channel_csv"]
+    if not os.path.exists(csv_path):
+        return
+    df = pd.read_csv(csv_path)
+    if df.empty:
+        return
+    # Average across runs within a session.
+    pivot = df.pivot_table(
+        index="Channel", columns="Date", values="RMS (fT)", aggfunc="mean"
+    )
+    # Keep channel order stable (natural sort by trailing number when present).
+    def chan_key(name):
+        m = re.search(r"(\d+)", str(name))
+        return (re.sub(r"\d+", "", str(name)), int(m.group(1)) if m else 0)
+
+    pivot = pivot.reindex(sorted(pivot.index, key=chan_key))
+
+    fig = go.Figure(
+        go.Heatmap(
+            z=pivot.values,
+            x=[str(c) for c in pivot.columns],
+            y=[str(i) for i in pivot.index],
+            colorscale="Viridis",
+            colorbar=dict(title="RMS (fT)"),
+            hovertemplate="Session %{x}<br>%{y}<br>RMS %{z:.1f} fT<extra></extra>",
+        )
+    )
+    fig.update_layout(
+        title=f"{cfg['label']} empty-room noise per sensor across sessions",
+        xaxis_title="Session",
+        yaxis_title="Sensor",
+        height=800,
+    )
+    out_path = os.path.join(STATIC_DASHBOARD_DIR, f"{system_key}_sensor_heatmap.html")
+    fig.write_html(out_path, include_plotlyjs="cdn")
+    logging.info("Wrote %s", out_path)
+
+
+def build_psd_plot(system_key, freqs, median_amp, label):
+    """Median amplitude spectrum of the most recent recording (fT/sqrtHz)."""
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(x=freqs, y=median_amp, mode="lines", line=dict(color="#561A70"),
+                   name="median across sensors")
+    )
+    fig.update_layout(
+        title=f"{SYSTEMS[system_key]['label']} amplitude spectrum (most recent session: {label})",
+        xaxis_title="Frequency (Hz)",
+        yaxis_title="Amplitude (fT/sqrtHz)",
+        yaxis_type="log",
+    )
+    out_path = os.path.join(STATIC_DASHBOARD_DIR, f"{system_key}_fft_plot.html")
+    fig.write_html(out_path, include_plotlyjs="cdn")
+    logging.info("Wrote %s", out_path)
+
+
+def _scatter_over_time(df, column, title, ytitle, out_name, color):
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=df["Date"],
+            y=df[column],
+            mode="markers",
+            marker=dict(color=color, size=9),
+            text=df["File Name"],
+            name=column,
+        )
+    )
+    fig.update_layout(title=title, xaxis_title="Session", yaxis_title=ytitle)
+    out_path = os.path.join(STATIC_DASHBOARD_DIR, out_name)
+    fig.write_html(out_path, include_plotlyjs="cdn")
+    logging.info("Wrote %s", out_path)
+
+
+def build_timeseries_plots(system_key, metrics_df):
+    df = metrics_df[metrics_df["Processing State"] == "PROCESSED"].copy()
+    if df.empty:
+        return
+    df = df.sort_values("Date")
+    p = system_key
+    # New metric figures.
+    _scatter_over_time(df, "RMS Median (fT)", f"{SYSTEMS[p]['label']} median sensor RMS over time",
+                       "RMS median (fT)", f"{p}_rms_plot.html", "#561A70")
+    _scatter_over_time(df, "Noise Floor Median (fT/sqrtHz)",
+                       f"{SYSTEMS[p]['label']} median noise floor over time",
+                       "Noise floor (fT/sqrtHz)", f"{p}_noisefloor_plot.html", "#1f77b4")
+    _scatter_over_time(df, "Line Noise Median (fT)",
+                       f"{SYSTEMS[p]['label']} {int(LINE_FREQ)} Hz line noise over time",
+                       "Line noise (fT)", f"{p}_linenoise_plot.html", "#d62728")
+    # Backward compatible figure names used by existing .rst pages.
+    _scatter_over_time(df, "Average (fT)", f"{SYSTEMS[p]['label']} average over time",
+                       "Average (fT)", f"{p}_average_plot.html", "#1f77b4")
+    _scatter_over_time(df, "Variance", f"{SYSTEMS[p]['label']} variance over time",
+                       "Variance", f"{p}_variance_plot.html", "grey")
+    _scatter_over_time(df, "Maximum (fT)", f"{SYSTEMS[p]['label']} maximum over time",
+                       "Maximum (fT)", f"{p}_max_plot.html", "#1f77b4")
+
+
+# ---------------------------------------------------------------------------
+# CSV helpers
+# ---------------------------------------------------------------------------
+def load_metrics_csv(system_key):
+    path = SYSTEMS[system_key]["metrics_csv"]
+    if os.path.exists(path):
+        df = pd.read_csv(path).dropna(how="all")
+        for col in METRIC_COLUMNS + ["Topomap"]:
+            if col not in df.columns:
+                df[col] = pd.NA
+        return df
+    return pd.DataFrame(columns=METRIC_COLUMNS + ["Topomap"])
+
+
+def load_per_channel_csv(system_key):
+    path = SYSTEMS[system_key]["per_channel_csv"]
+    if os.path.exists(path):
+        return pd.read_csv(path)
+    return pd.DataFrame(columns=PER_CHANNEL_COLUMNS)
+
+
+def save_metrics_csv(system_key, df):
+    df.to_csv(SYSTEMS[system_key]["metrics_csv"], index=False)
+
+
+# Human readable subset of columns rendered as a table in the .rst pages.
+DISPLAY_COLUMNS = [
+    "Date",
+    "Run",
+    "Status",
+    "RMS Median (fT)",
+    "Noise Floor Median (fT/sqrtHz)",
+    "Line Noise Median (fT)",
+    "N Channels",
+    "Details",
+]
+
+
+def save_display_csv(system_key, df):
+    """Write a trimmed, rounded table for the documentation csv-table directive."""
+    if df.empty:
+        return
+    disp = df[df["Processing State"] == "PROCESSED"].copy()
+    if disp.empty:
+        return
+    for col in ["RMS Median (fT)", "Noise Floor Median (fT/sqrtHz)", "Line Noise Median (fT)"]:
+        disp[col] = pd.to_numeric(disp[col], errors="coerce").round(1)
+    disp = disp[[c for c in DISPLAY_COLUMNS if c in disp.columns]]
+    disp = disp.sort_values("Date", ascending=False)
+    out_path = os.path.join(
+        DATA_DASHBOARD_DIR, f"{system_key}-empty-room-metrics-display.csv"
+    )
+    disp.to_csv(out_path, index=False)
+    logging.info("Wrote %s", out_path)
+
+
+def save_per_channel_csv(system_key, df):
+    df.to_csv(SYSTEMS[system_key]["per_channel_csv"], index=False)
+
+
+# ---------------------------------------------------------------------------
+# Orchestration for one system
+# ---------------------------------------------------------------------------
+def process_system(client, system_key, local_only_dir=None):
+    """Download (or read locally), compute metrics and regenerate figures."""
+    cfg = SYSTEMS[system_key]
+    metrics_df = load_metrics_csv(system_key)
+    per_channel_df = load_per_channel_csv(system_key)
+    processed_names = set(
+        metrics_df.loc[metrics_df["Processing State"] == "PROCESSED", "File Name"]
+    )
+
+    if local_only_dir:
+        recordings = _scan_local_dir(local_only_dir, system_key)
     else:
-        return None
+        recordings = list_emptyroom_files(client, system_key)
+
+    limit = DOWNLOAD_LIMITS.get(system_key)
+    count = 0
+    newest = None  # (date, freqs, median_amp, label) for the PSD figure
+    for rec in recordings:
+        if rec["name"] in processed_names and not FORCE_REPROCESS:
+            logging.info("Already processed: %s", rec["name"])
+            continue
+        if limit is not None and count >= limit:
+            logging.info("Download limit reached for %s.", cfg["label"])
+            break
+
+        # Obtain a local path.
+        if local_only_dir:
+            local_path = rec["local_path"]
+        else:
+            local_path = os.path.join(
+                LOCAL_DATA_DIR, system_key, f"ses-{rec['ses']}", rec["name"]
+            )
+            if not os.path.exists(local_path):
+                try:
+                    download_file(client, rec["id"], local_path)
+                except Exception as exc:  # noqa: BLE001
+                    logging.error("Download failed for %s: %s", rec["name"], exc)
+                    continue
+
+        try:
+            summary, per_channel, topo_rel, psd_spectrum = compute_metrics(
+                local_path, system_key, rec
+            )
+        except Exception as exc:  # noqa: BLE001
+            logging.error("Metric computation failed for %s: %s", rec["name"], exc)
+            logging.error(traceback.format_exc())
+            continue
+
+        label = f"{rec['date']} run-{rec['run']}"
+        if newest is None or (rec["date"] or "") >= newest[0]:
+            newest = (rec["date"] or "", psd_spectrum[0], psd_spectrum[1], label)
+
+        row = {
+            "File Name": rec["name"],
+            "Session": rec["ses"],
+            "Date": rec["date"],
+            "Run": rec["run"],
+            "Acq": rec["acq"],
+            "Proc": rec["proc"],
+            "System": cfg["label"],
+            "Status": status_from_metrics(system_key, summary),
+            "Processing State": "PROCESSED",
+            "Details": "Nothing added yet",
+            "Topomap": topo_rel,
+        }
+        row.update(summary)
+
+        # Update metrics CSV (replace any existing row for this file).
+        metrics_df = metrics_df[metrics_df["File Name"] != rec["name"]]
+        new_row = pd.DataFrame([row])
+        metrics_df = new_row if metrics_df.empty else pd.concat(
+            [metrics_df, new_row], ignore_index=True
+        )
+        save_metrics_csv(system_key, metrics_df)
+
+        # Update per-channel CSV.
+        per_channel_df = per_channel_df[per_channel_df["File Name"] != rec["name"]]
+        per_channel_df = per_channel if per_channel_df.empty else pd.concat(
+            [per_channel_df, per_channel], ignore_index=True
+        )
+        save_per_channel_csv(system_key, per_channel_df)
+
+        count += 1
+        logging.info("Processed %s (%s)", rec["name"], row["Status"])
+
+    # Regenerate all figures and the display table from the accumulated CSVs.
+    metrics_df = load_metrics_csv(system_key)
+    build_timeseries_plots(system_key, metrics_df)
+    build_sensor_session_heatmap(system_key)
+    build_recent_topomap_grid(system_key, metrics_df)
+    if newest is not None:
+        build_psd_plot(system_key, newest[1], newest[2], newest[3])
+    save_display_csv(system_key, metrics_df)
+    return metrics_df
+
+
+def _scan_local_dir(base_dir, system_key):
+    """Build a recordings list from a local BIDS tree (used for testing)."""
+    cfg = SYSTEMS[system_key]
+    recordings = []
+    for root, _, files in os.walk(base_dir):
+        for name in files:
+            if not name.endswith(cfg["extension"]):
+                continue
+            bids = parse_bids_filename(name)
+            if not bids or bids.get("acq") != cfg["acq"]:
+                continue
+            if SKIP_DERIVATIVES and bids.get("proc"):
+                continue
+            recordings.append(
+                {
+                    "id": None,
+                    "name": name,
+                    "ses": bids.get("ses"),
+                    "run": bids.get("run"),
+                    "acq": bids.get("acq"),
+                    "proc": bids.get("proc"),
+                    "date": session_to_date(bids.get("ses")),
+                    "local_path": os.path.join(root, name),
+                }
+            )
+    recordings.sort(key=lambda d: (d["ses"] or "", d["run"] or ""))
+    return recordings

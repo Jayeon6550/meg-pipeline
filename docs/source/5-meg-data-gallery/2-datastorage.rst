@@ -179,10 +179,69 @@ Depending on the experiment, many .con files can be produced by the KIT machine.
 MEG-OPM files
 ~~~~~~~~~~~~~
 
-The OPM system generates a BIDS directory with the .fif files
+The OPM (FieldLine) system writes ``.fif`` files with its own native names (for example
+``20240415_113034_sub-NA_file-emptyRoom-raw.fif``). These must be renamed to a BIDS-valid
+form before storage: drop the ``-raw`` suffix and add a ``task`` label.
 
-#. The generated .fif files are named:
-   * ``sub-[SUB_ID]_ses-[SES_ID]_meg_raw.fif``
+#. The .fif files are named:
+   * ``sub-[SUB_ID]_ses-[SES_ID]_task-[TASK_NAME]_meg.fif``
+   * example: ``sub-001_ses-01_task-restingstate_meg.fif``
+   * all ``.fif`` files and their ``channels.tsv`` and ``meg.json`` sidecars are stored under `meg`
+
+
+Empty-room (noise) recordings
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Empty-room recordings (noise recordings) are acquired with no participant in the
+magnetically shielded room, to characterize system noise and to estimate noise
+covariance. BIDS has a dedicated convention for them, which NYUAD follows.
+
+Store every empty-room recording under a single reserved subject ``sub-emptyroom``,
+with a session label equal to the **recording date** (``ses-YYYYMMDD``) and the task
+``noise``:
+
+.. code-block:: text
+
+   sub-emptyroom/
+       ses-<YYYYMMDD>/
+           sub-emptyroom_ses-<YYYYMMDD>_scans.tsv
+           meg/
+               sub-emptyroom_ses-<YYYYMMDD>_task-noise_acq-<kit|opm>_run-<NN>_meg.<con|fif>
+               sub-emptyroom_ses-<YYYYMMDD>_task-noise_acq-<kit|opm>_run-<NN>_channels.tsv
+               sub-emptyroom_ses-<YYYYMMDD>_task-noise_acq-<kit|opm>_run-<NN>_meg.json
+
+Conventions:
+
+#. ``sub-emptyroom`` (used literally) is the only subject for noise data. Do not assign a numeric subject ID.
+#. ``ses-<YYYYMMDD>`` is the date the empty room was recorded, for example ``ses-20240628``.
+#. ``task-noise`` is always the task for empty-room data.
+#. ``acq-kit`` marks the KIT/Yokogawa SQUID system and ``acq-opm`` marks the FieldLine OPM system. This is how both systems coexist in one dataset, because BIDS has no dedicated system entity.
+#. ``run-<NN>`` numbers multiple recordings taken on the same day with the same system (``run-01``, ``run-02``, and so on).
+#. ``proc-CALMnoisereduction`` is appended when an on-system noise-reduced copy of a run is stored next to the raw run.
+#. Conditions that must not go in the file name (for example "helium heater on", "OPM present or removed", or the original file name) are recorded in the ``comments`` and ``original_filename`` columns of the session ``scans.tsv``, documented by a ``sub-emptyroom_scans.json`` data dictionary.
+
+Examples:
+
+.. code-block:: text
+
+   sub-emptyroom_ses-20240628_task-noise_acq-kit_run-03_meg.con
+   sub-emptyroom_ses-20240415_task-noise_acq-opm_run-01_meg.fif
+   sub-emptyroom_ses-20241023_task-noise_acq-kit_run-01_proc-CALMnoisereduction_meg.con
+
+.. note::
+   Empty-room recordings contain no participant data, so no demographic fields are
+   required beyond the reserved ``sub-emptyroom`` entry in ``participants.tsv``.
+
+.. note::
+   For the KIT system the ``channels.tsv`` typing depends on the recording date: from
+   2018 onward the sensor mapped to ``MEG 092`` is recorded as a reference magnetometer
+   (a known hardware fault), giving 207 ``MEGMAG`` plus 17 ``MEGREFMAG``; recordings before
+   2018 have 208 ``MEGMAG`` plus 16 ``MEGREFMAG``.
+
+.. note::
+   This layout is the one produced for the NYUAD empty-room dataset on NYU Box. See the BIDS
+   empty-room specification at
+   `https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetoencephalography.html <https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetoencephalography.html>`_.
 
 
 Data uploading

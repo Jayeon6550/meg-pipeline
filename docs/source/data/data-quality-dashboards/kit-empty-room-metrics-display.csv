@@ -1,0 +1,4 @@
+Date,Run,Status,RMS Median (fT),Noise Floor Median (fT/sqrtHz),Line Noise Median (fT),N Channels,Details
+2024-10-08,2,🔴 Above thresholds,5566.0,552.4,15.6,207,Nothing added yet
+2024-07-01,2,🟢 Within thresholds,157.9,9.9,9.9,207,Nothing added yet
+2024-07-01,3,🟢 Within thresholds,125.0,7.9,9.0,207,Nothing added yet
