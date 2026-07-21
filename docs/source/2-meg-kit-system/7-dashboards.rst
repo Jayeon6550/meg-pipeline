@@ -48,7 +48,7 @@ Vpixx devices system status dashboard
 
 
 Data Quality Dashboards
-#######################
+=======================
 
 An MEG signal is a measurement of a very small magnetic field, in the order of 100 fT, where
 femtotesla  :math:`1fT = 10^{-15} T` and picotesla :math:`1pT = 10^{-12} T`.
@@ -62,7 +62,7 @@ EEG scalp signals are about 50 to 100 :math:`\mu\text{V}`
 
 
 Data Quality metrics
-====================
+--------------------
 
 The metrics, defined in the table below, will serve as basis to asess the quality of empty-room data acquired from either MEG-KIT or MEG-OPM systems.
 The SNR (Signal to Noise Ratio) is a measure that can be qualitatively evaluated given the measurements of the different  metrics.
@@ -77,7 +77,7 @@ Poor SNR can lead to experiments needing more number of trials, or artifact remo
    :header-rows: 1
 
 KIT Data Quality Dashboard
-==========================
+--------------------------
 
 This dashboard monitors the quality of the data generated from the KIT-MEG system.
 Empty room data is recorded from the KIT system regularly. The dataset on NYU Box is BIDS valid,
@@ -87,14 +87,14 @@ summarised across sensors. The results are refreshed automatically by the empty-
 GitHub Action and displayed below.
 
 Latest recordings
------------------
+~~~~~~~~~~~~~~~~~
 
 .. csv-table:: KIT empty-room metrics per recording (most recent first)
    :file: ../data/data-quality-dashboards/kit-empty-room-metrics-display.csv
    :header-rows: 1
 
 Sensor noise topography
------------------------
+~~~~~~~~~~~~~~~~~~~~~~~
 
 Per sensor RMS noise for the most recent sessions, projected onto the KIT sensor layout.
 A localised bright spot points to a noisy or faulty sensor, while a whole map shifting
@@ -105,7 +105,7 @@ to brighter colours points to a noisy session.
    :alt: KIT per sensor RMS noise topography for recent sessions
 
 Noise per sensor across sessions
---------------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The heatmap below shows the RMS noise of every sensor (rows) across all sessions (columns).
 A bright horizontal band identifies a sensor that is consistently noisy, while a bright
@@ -116,7 +116,7 @@ vertical band identifies a noisy session.
     <iframe src="../_static/2-data-quality-dashboards/kit_sensor_heatmap.html" width="100%" height="820px" frameborder="0"></iframe>
 
 Amplitude spectrum
-------------------
+~~~~~~~~~~~~~~~~~~
 
 .. dropdown:: KIT amplitude spectrum (most recent session)
 
@@ -125,7 +125,7 @@ Amplitude spectrum
         <iframe src="../_static/2-data-quality-dashboards/kit_fft_plot.html" width="100%" height="600px" frameborder="0"></iframe>
 
 Metrics over time
------------------
+~~~~~~~~~~~~~~~~~
 
 .. dropdown:: KIT median sensor RMS over time
 
@@ -159,7 +159,7 @@ Metrics over time
 
 
 Perspectives on Data Quality dashboards
-=======================================
+---------------------------------------
 
 Implemented:
 
@@ -179,7 +179,7 @@ Still open:
 
 
 Documentation for dashboards
-############################
+============================
 
 This section is a documentation guide targeted to users who would like to understand the current dashboards and some technical details regarding their generation.
 The dashboards are meant to monitor the status of the systems and the quality of the data
@@ -238,7 +238,7 @@ whether or not the dataset is within the "good" noise thresholds for each metric
 
 
 Dashboard Generation Developer Guide
-####################################
+====================================
 
 *Overview*
 
