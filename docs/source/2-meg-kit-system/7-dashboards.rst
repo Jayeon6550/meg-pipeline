@@ -48,7 +48,7 @@ Vpixx devices system status dashboard
 
 
 Data Quality Dashboards
-#######################
+=======================
 
 An MEG signal is a measurement of a very small magnetic field, in the order of 100 fT, where
 femtotesla  :math:`1fT = 10^{-15} T` and picotesla :math:`1pT = 10^{-12} T`.
@@ -62,7 +62,7 @@ EEG scalp signals are about 50 to 100 :math:`\mu\text{V}`
 
 
 Data Quality metrics
-====================
+--------------------
 
 The metrics, defined in the table below, will serve as basis to asess the quality of empty-room data acquired from either MEG-KIT or MEG-OPM systems.
 The SNR (Signal to Noise Ratio) is a measure that can be qualitatively evaluated given the measurements of the different  metrics.
@@ -77,44 +77,81 @@ Poor SNR can lead to experiments needing more number of trials, or artifact remo
    :header-rows: 1
 
 KIT Data Quality Dashboard
-==========================
+--------------------------
 
 This dashboard monitors the quality of the data generated from the KIT-MEG system.
-Empty room data is recorded from the KIT system every couple of days, then for each dataset,the metrics are computed.
-The results are displayed automatically in the following dashboards.
+Empty room data is recorded from the KIT system regularly. The dataset on NYU Box is BIDS valid,
+so each recording lives under ``sub-emptyroom/ses-YYYYMMDD/meg/`` and is identified by the BIDS
+``acq-kit`` entity. For every recording the metrics described above are computed per sensor and
+summarised across sensors. The results are refreshed automatically by the empty-room dashboard
+GitHub Action and displayed below.
 
+Latest recordings
+~~~~~~~~~~~~~~~~~
 
-.. dropdown:: Metric computation for KIT empty-room data
-    ..
-        .. csv-table:: Metric computation for KIT empty-room data
-           :file: ../data/kit-con-files-statistics.csv
-           :header-rows: 1
+.. csv-table:: KIT empty-room metrics per recording (most recent first)
+   :file: ../data/data-quality-dashboards/kit-empty-room-metrics-display.csv
+   :header-rows: 1
 
-*Plot of Average and Variance Over Time*
+Sensor noise topography
+~~~~~~~~~~~~~~~~~~~~~~~
 
-.. dropdown:: KIT average metric plot
+Per sensor RMS noise for the most recent sessions, projected onto the KIT sensor layout.
+A localised bright spot points to a noisy or faulty sensor, while a whole map shifting
+to brighter colours points to a noisy session.
 
-    .. raw:: html
+.. image:: ../_static/2-data-quality-dashboards/kit_topomap_recent.png
+   :width: 100%
+   :alt: KIT per sensor RMS noise topography for recent sessions
 
-        <iframe src="../_static/2-data-quality-dashboards/kit_average_plot.html" width="100%" height="600px" frameborder="0"></iframe>
+Noise per sensor across sessions
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-.. dropdown:: KIT variance plot
+The heatmap below shows the RMS noise of every sensor (rows) across all sessions (columns).
+A bright horizontal band identifies a sensor that is consistently noisy, while a bright
+vertical band identifies a noisy session.
 
-    .. raw:: html
+.. raw:: html
 
-        <iframe src="../_static/2-data-quality-dashboards/kit_variance_plot.html" width="100%" height="600px" frameborder="0"></iframe>
+    <iframe src="../_static/2-data-quality-dashboards/kit_sensor_heatmap.html" width="100%" height="820px" frameborder="0"></iframe>
 
-.. dropdown:: KIT max value plot
+Amplitude spectrum
+~~~~~~~~~~~~~~~~~~
 
-    .. raw:: html
-
-        <iframe src="../_static/2-data-quality-dashboards/kit_max_plot.html" width="100%" height="600px" frameborder="0"></iframe>
-
-.. dropdown:: KIT FFT plot
+.. dropdown:: KIT amplitude spectrum (most recent session)
 
     .. raw:: html
 
         <iframe src="../_static/2-data-quality-dashboards/kit_fft_plot.html" width="100%" height="600px" frameborder="0"></iframe>
+
+Metrics over time
+~~~~~~~~~~~~~~~~~
+
+.. dropdown:: KIT median sensor RMS over time
+
+    .. raw:: html
+
+        <iframe src="../_static/2-data-quality-dashboards/kit_rms_plot.html" width="100%" height="600px" frameborder="0"></iframe>
+
+.. dropdown:: KIT median noise floor over time
+
+    .. raw:: html
+
+        <iframe src="../_static/2-data-quality-dashboards/kit_noisefloor_plot.html" width="100%" height="600px" frameborder="0"></iframe>
+
+.. dropdown:: KIT line noise (50 Hz) over time
+
+    .. raw:: html
+
+        <iframe src="../_static/2-data-quality-dashboards/kit_linenoise_plot.html" width="100%" height="600px" frameborder="0"></iframe>
+
+.. dropdown:: KIT average, variance and maximum over time (legacy metrics)
+
+    .. raw:: html
+
+        <iframe src="../_static/2-data-quality-dashboards/kit_average_plot.html" width="100%" height="500px" frameborder="0"></iframe>
+        <iframe src="../_static/2-data-quality-dashboards/kit_variance_plot.html" width="100%" height="500px" frameborder="0"></iframe>
+        <iframe src="../_static/2-data-quality-dashboards/kit_max_plot.html" width="100%" height="500px" frameborder="0"></iframe>
 
 
 
@@ -122,21 +159,27 @@ The results are displayed automatically in the following dashboards.
 
 
 Perspectives on Data Quality dashboards
-=======================================
+---------------------------------------
 
-- checkout the lab manual to define new metrics and threshold
-- Whitening the data  compute a noise vector
-- optimise the memory usage of process_con_files_for_table.py by cropping the data to 10 seconds only
-- migrate the dashboard generation to a dedicated server triggered on file adding
-- track dataset files, if one is already processed, avoid redownloading again, unless metrics have been changed
-- create the .csv statistics table dynamically, everytime a file is processed, the entry in the csv is added (and not after processing all the files)
-- currently metrics are computed over all the channels, it would be ideal to have other views showing a per channel computation, this can help detect faulty sensors and troubleshoot any channel based issue
+Implemented:
+
+- Per sensor metrics with sensor topography maps and a sensor by session heatmap, so faulty sensors and channel based issues are now visible.
+- Incremental tracking: a recording already present in the metrics CSV is skipped, so files are not redownloaded or recomputed unless a force flag is set.
+- The metrics CSV is updated per recording as each file is processed, not only at the end.
+- The analysis window is cropped to bound memory use.
+- Generation runs in a dedicated GitHub Action that commits the artifacts, rather than during the docs build.
+
+Still open:
+
+- Check the lab manual to refine the metrics and thresholds (the current thresholds are provisional starting points).
+- Whiten the data to compute a noise covariance and a whitened noise figure.
+- Trigger the dashboard refresh on dataset changes (a file added on Box) rather than only on a daily schedule.
 
 
 
 
 Documentation for dashboards
-############################
+============================
 
 This section is a documentation guide targeted to users who would like to understand the current dashboards and some technical details regarding their generation.
 The dashboards are meant to monitor the status of the systems and the quality of the data
@@ -195,189 +238,92 @@ whether or not the dataset is within the "good" noise thresholds for each metric
 
 
 Dashboard Generation Developer Guide
-####################################
+====================================
 
 *Overview*
 
-The dashboard is generated from empty room data hosted on the NYU-BOX storage drive.
-The scripts for generating the dashboard are located under `docs/source/scripts/dashboard-generating-scripts`.
-This guide explains how to download empty room data from the NYU-BOX storage using Python scripts.
-It covers setting up the Box SDK, authenticating using JWT, accessing folder data, and downloading `.con` files.
-It also includes information on processing these downloaded files.
+The empty-room data quality dashboards are generated from the BIDS empty-room dataset hosted on
+NYU Box. The scripts live under ``docs/source/scripts/dashboard-generating-scripts`` and are run by
+the ``Empty-room Data Quality Dashboard`` GitHub Action (``.github/workflows/empty-room-dashboard.yml``),
+not during the ReadTheDocs build. The Action downloads the data from Box, computes the metrics,
+regenerates the figures and commits the resulting CSV, HTML and PNG files into the repository.
+ReadTheDocs then simply renders those committed static files, which keeps the docs build fast and
+prevents a Box or network problem from breaking the build.
 
 The stack being used comprises:
 
-- backend: boxsdk, readthedocs
-- frontend: sphinx documentation, plotly
+- data source: NYU Box (BIDS empty-room dataset)
+- compute: MNE, NumPy, SciPy, pandas
+- figures: Plotly (interactive HTML) and Matplotlib (sensor-topography PNG)
+- automation: GitHub Actions
+- rendering: Sphinx on ReadTheDocs
 
-The `conf.py` is a sphinx documentation backend script that executes several operation necessary for building the documentation website,
-we use it to execute the following scripts for dashboard generation:
+The scripts are:
 
-- System dashboard generation: `generate_system_status_dashboards.py`
-    - takes a .csv file as input, that contains the data of the status of a system (timestamp, status, sub-system name)
-    - computes the weekly status activities from the timestamp
-    - generates the .html files for the display of the system status dashboards
+- ``config.py``
+    - all paths, Box folder identifiers, the per system definitions (acq entity, file extension,
+      thresholds, output CSV paths) and the analysis parameters (window, PSD settings, line frequency).
+    - paths are anchored to the file location, so the scripts run the same from the repository root,
+      from ``docs/source`` or from the Action.
 
-- Data quality dashboard generation:
-    - `box_script.py` connects to NYU-BOX using the *BOX-SDK* and downloads empty room data to the build server (Read The Docs)
-        - uses private keys, which can be provided as an `.env` file on your machine or set as environment variables in your build
-        - step will vary depending on your setup, so it's important to include error handling.
-        - an NYU Box app has been approved with the permissions required to access and download the files, the secrets are generated from the approved app
-    - `processing_empty_room_data_files.py`
-        - for each downloaded file, computes the data-quality metrics
-        - produces a .csv with the results `con_file_statistics.csv`
-        - generates the .html files to plot the dashboards
-    - `convert_csv_to_rst.py` converts two .csv
-        - '9-dashboard/data/noise_metrics.csv' containing the definition of the data quality metrics and acceptable thresholds for each
-        - '9-dashboard/data/con_file_statistics.csv' containing the data quality metrics computation for each dataset and whether or not the file is in the thresholds
+- ``utilities.py``
+    - authenticates to Box from a single JWT settings JSON (``BOX_CLIENT_SDK_CONFIG``);
+    - walks the dataset recursively (``sub-emptyroom/ses-*/meg``) and classifies recordings by the
+      BIDS ``acq`` entity (``acq-kit`` gives ``.con``, ``acq-opm`` gives ``.fif``);
+    - computes per sensor RMS, PSD noise floor and line-noise, plus the summary average, variance and
+      maximum, and writes the per recording and per sensor CSVs;
+    - renders the sensor-topography maps, the sensor by session heatmap, the amplitude spectrum and the
+      metric time-series figures.
 
+- ``update_data_quality_dashboards.py``
+    - the entry point. Run it with no arguments for a Box run, or with ``--local-dir`` to process a
+      local BIDS tree for testing (no Box credentials needed). ``--systems kit,opm`` selects systems.
 
-*Installation*
+- ``generate_system_status_dashboards.py``
+    - builds the system status tables (KIT, OPM, QD helium, Vpixx) from the status CSVs under
+      ``docs/source/data/system-status-dashboards``.
 
-First, you need to install the `boxsdk` library. If you are using a `.env` file, you will also need to install `python-dotenv`:
+*Authentication*
+
+Authentication uses a single Box JWT settings JSON, the same secret used by the ``box-dataset-info``
+workflow. In CI it is provided as the ``BOX_CLIENT_SDK_CONFIG`` environment variable; for a manual run
+you can place the same JSON in ``box_config.json`` next to the scripts (this file must not be committed).
+
+.. code-block:: python
+
+   import json, os
+   from boxsdk import Client, JWTAuth
+
+   settings = json.loads(os.environ["BOX_CLIENT_SDK_CONFIG"])
+   client = Client(JWTAuth.from_settings_dictionary(settings))
+
+The folder that contains ``sub-emptyroom`` is resolved either from ``BOX_EMPTYROOM_FOLDER_ID`` (a direct
+folder id) or by walking ``BOX_EMPTYROOM_RELPATH`` from ``BOX_MEG_DATA_PARENT_FOLDER_ID``.
+
+*Running locally*
 
 .. code-block:: bash
 
-   pip install boxsdk
-   pip install python-dotenv
+   pip install "boxsdk[jwt]" mne plotly pandas numpy scipy matplotlib
 
-*Setting Up Authentication*
+   cd docs/source/scripts/dashboard-generating-scripts
 
-Define your private keys, such as `client_id`, `client_secret`, and any other necessary keys. Then, set up JWT authentication:
+   # Offline test against a local BIDS tree (no Box needed):
+   python update_data_quality_dashboards.py --local-dir /path/to/empty-room --systems kit
 
-.. code-block:: python
+   # Full Box run (requires BOX_CLIENT_SDK_CONFIG):
+   python update_data_quality_dashboards.py --systems kit,opm
 
-   from boxsdk import JWTAuth, Client
+*Outputs*
 
-   auth = JWTAuth(
-       client_id=client_id,
-       client_secret=client_secret,
-       jwt_key_id=public_key_id,
-       # Add any additional keys needed
-   )
-   client = Client(auth)
+- ``docs/source/data/data-quality-dashboards/<system>-empty-room-metrics.csv`` : one row per recording.
+- ``docs/source/data/data-quality-dashboards/<system>-per-channel-metrics.csv`` : one row per sensor per recording.
+- ``docs/source/data/data-quality-dashboards/<system>-empty-room-metrics-display.csv`` : trimmed table rendered on this page.
+- ``docs/source/_static/2-data-quality-dashboards/<system>_*.html`` : interactive figures.
+- ``docs/source/_static/2-data-quality-dashboards/<system>_topomap_recent.png`` : sensor-topography maps.
 
+*Adding or changing a metric*
 
-*Accessing Folders*
-
-After accessing the Box data correctly, you need to create a function that retrieves the ID of folders (the unique address for each folder). This function will start at the root directory and traverse the path, which is a list of folder names separated by "/". It begins with the root folder ID and checks each folder name in the path. If it finds a folder with the matching name, it updates the `folder_id` to that folder's ID and continues to the next folder:
-
-.. code-block:: python
-
-   def get_folder_id_by_path(path):
-       # Root folder id is "0"
-       folder_id = "0"
-       for folder_name in path.split("/"):
-           items = client.folder(folder_id).get_items()
-           folder_id = None
-           for item in items:
-               if item.type == "folder" and item.name == folder_name:
-                   folder_id = item.id
-                   break
-           if folder_id is None:
-               raise ValueError(f'Folder "{folder_name}" not found in path.')
-       return folder_id
-
-*Downloading Files*
-
-Next, create a function that downloads files from a specified directory. This function will download all `.con` files, and if it finds a folder, it will call the function again recursively:
-
-.. code-block:: python
-
-   import os
-
-   def download_con_files_from_folder(folder_id, path):
-       folder = client.folder(folder_id).get()
-       items = folder.get_items(limit=100, offset=0)
-
-       for item in items:
-           # Define the type of file you want to download
-           if item.type == "file" and item.name.endswith(".con"):
-               file_id = item.id
-               file = client.file(file_id).get()
-               filename = f"{file.name}"
-               file_path = os.path.join(path, filename)
-               with open(file_path, "wb") as open_file:
-                   file.download_to(open_file)
-           elif item.type == "folder":
-               new_folder_path = os.path.join(path, item.name)
-               os.makedirs(new_folder_path, exist_ok=True)
-               download_con_files_from_folder(item.id, new_folder_path)
-
-To get the date when a file was last modified, you can use `file.modified_at`.
-
-*Data Preparation*
-
-- `processing_con_files_for_table.py` processes the `.con` files, computes metrics, and generates a `.csv` file with the results.
-
-.. code-block:: python
-
-    import os
-    import numpy as np
-    import pandas as pd
-    import mne
-
-    def process_all_con_files(base_folder):
-        results = []
-
-        for root, _, files in os.walk(base_folder):
-            for file in files:
-                if file.endswith(".con"):
-                    file_path = os.path.join(root, file)
-                    # Get the results of the function that calculates the average, variance, and status
-                    avg, var, status = process_con_file(file_path)
-                    # A function that extracts the date
-                    date = extract_date(file)
-                    # Default value for details
-                    details = "Nothing added yet"
-                    # Format the date string to your needs
-                    date_str = (
-                        date.strftime("%d-%m-%y %H:%M:%S") if date else "Unknown Date"
-                    )
-                    results.append(
-                        {
-                            "Status": status,
-                            "File Name": file,
-                            "Average": avg,
-                            "Variance": var,
-                            "Date": date_str,
-                            "Details": details,
-                        }
-                    )
-
-        return results
-
-This script processes all `.con` files, calculating the average and variance of each signal. It also checks the date to see if it falls within a specified threshold.
-
-.. code-block:: python
-
-    def process_con_file(file_path):
-        # Load the .con file using MNE
-        threshold = 3  # Set the threshold
-        raw = mne.io.read_raw_kit(file_path, preload=True)
-        raw.pick_types(meg=True, eeg=False)
-
-        # Get data for all channels
-        data, times = raw.get_data(return_times=True)
-        # Calculate average and variance across all channels
-        avg = (np.mean(data)) * 1e15  # Convert to femtotesla
-        var = np.var(data)
-        status = [
-            f"🟢 In the threshold" if avg < threshold else f"🔴 Above the threshold"
-        ]
-
-        return avg, var, status
-
-The script generates a `.csv` file with the results and creates graphs to display the numerical values.
-
-.. code-block:: python
-
-    def save_results_to_csv(results, output_file):
-        # Ensure the directory exists
-        os.makedirs(os.path.dirname(output_file), exist_ok=True)
-
-        # Save results to CSV
-        df = pd.DataFrame(results)
-        df.to_csv(output_file, index=False)
-
-- `convert_csv_to_rst.py` generates `.rst` pages from the CSV files. It accesses all the `.csv` files in a specific directory, converts them into reStructuredText format, and saves them in the output folder.
+Add the computation in ``compute_metrics`` in ``utilities.py``, add the column to ``METRIC_COLUMNS`` (and
+to ``DISPLAY_COLUMNS`` if it should appear in the table), document it in
+``docs/source/data/data-quality-dashboards/noise_metrics.csv``, and add a figure builder if a plot is wanted.
