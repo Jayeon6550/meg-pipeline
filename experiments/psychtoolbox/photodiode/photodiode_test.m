@@ -1,4 +1,4 @@
-%% Face Working Memory MEG (FWWM) Study
+5%% Face Working Memory MEG (FWWM) Study
 % 05/11/24: written  by Gayathri Satheesh (gayathri.s.satheesh@gmail.com)
 
 
@@ -29,7 +29,7 @@ ds.debug = 1;
 % 1 for coding in laptop (skip synchronization tests)
 % 0 for experiment in MEG (keep synchronization tests)
 
-ds.usedatapixx = 0;
+ds.usedatapixx = 1;
 % 1 for datapixx open for trigger and response
 % 0 for datapixx NOT open (no trigger, no vpixx response)
 
@@ -95,8 +95,8 @@ HideCursor(); %hide cursor
 %initialize photodiode patch
 baseRect_photoDiode = [0 0 250 250];
 % Center the rectangle in the bottom-left corner
-bottomLeftX = 25;  % X position, a bit in from the left edge
-bottomLeftY = ds.height - 25;  % Y position, adjusted from bottom of screen
+bottomLeftX = ds.width-25;  % X position, a bit in from the left edge
+bottomLeftY = 05;  % Y position, adjusted from bottom of screen
 trg.centeredRect_photoDiode = CenterRectOnPointd(baseRect_photoDiode, bottomLeftX, bottomLeftY);
 
 
@@ -180,7 +180,7 @@ end
 %% --------------------------------------------------------------------- %%
 
 WaitSecs(2);
-numTrials=50;
+numTrials=1000;
 ds.vbl2 = GetSecs(); % Unit is seconds
 ds.vbl = GetSecs();
 
