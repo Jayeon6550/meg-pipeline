@@ -75,6 +75,39 @@ extensions = [
 
 exclude_patterns = ['**/template_*.ipynb', 'global_substitutions.rst']
 
+# ---------------------------------------------------------------------------
+# Public / internal split
+# ---------------------------------------------------------------------------
+# The documentation is built twice from this single source tree:
+#
+#   Public build   : sphinx-build -b html docs/source _build/public
+#   Internal build : sphinx-build -b html -t internal docs/source _build/internal
+#
+# 1) In-page sections wrapped in ".. only:: internal" are rendered only in the
+#    internal build. The public HTML physically does not contain that text.
+# 2) Whole files and folders matching the patterns below are excluded from the
+#    public build entirely. Anything excluded here must only be referenced from
+#    toctrees wrapped in ".. only:: internal", otherwise the public build
+#    emits warnings about unreferenced documents.
+#
+# "tags" is injected by Sphinx when it executes conf.py.
+internal_build = tags.has("internal")  # noqa: F821
+
+if not internal_build:
+    exclude_patterns += [
+        "**/internal/**",       # any folder named "internal", anywhere
+        "**/*internal-only*",   # any file whose name contains "internal-only"
+    ]
+    # Do NOT ship the raw .rst sources with the public site: pages containing
+    # ".. only:: internal" blocks would expose the internal text through the
+    # "View page source" links (the _sources/ folder). Leave this disabled.
+    html_copy_source = False
+    html_show_sourcelink = False
+else:
+    # Make it obvious which variant of the site the reader is looking at.
+    project += " (Internal)"
+
+
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3/", None),
     "sphinx": ("https://www.sphinx-doc.org/en/master/", None),
@@ -107,6 +140,14 @@ html_theme_options = {
 suppress_warnings = [
     "epub.unknown_project_files"
 ]  # This allows us to avoid the warning caused by html files in _static directory (regarding mime types)
+
+if not internal_build:
+    # The public build intentionally references excluded internal documents
+    # from toctrees wrapped in ".. only:: internal". Sphinx still emits a
+    # "toctree contains reference to excluded document" warning for those at
+    # parse time, so silence exactly that warning subtype, only in the
+    # public build.
+    suppress_warnings += ["toc.excluded"]
 
 html_static_path = ["_static"]
 html_css_files = ["custom.css",

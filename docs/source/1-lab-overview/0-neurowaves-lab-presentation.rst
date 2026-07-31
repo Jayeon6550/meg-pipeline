@@ -2,7 +2,7 @@
 Lab Overview
 ------------
 
-.. image:: https://raw.githubusercontent.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/main/docs/source/graphic/main.jpg
+.. image:: /graphic/main.jpg
   :width: 600
   :alt: MEG lab at NYUAD
 

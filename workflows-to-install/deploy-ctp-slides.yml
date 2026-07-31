@@ -1,0 +1,87 @@
+name: Deploy CTP Presentation to Cloudflare Pages
+
+# This workflow used to publish the Slidev presentation to GitHub Pages at
+# https://biomedicalimaging-core-nyuad.github.io/neurowaves-lab-documentation/
+# GitHub Pages is NOT available on private repositories on the Free plan, so
+# once the repository goes private that site would be taken down. The
+# presentation now deploys to Cloudflare Pages instead:
+#   https://neurowaves-ctp-slides.pages.dev
+# Uses the same repository secrets as deploy-docs-cloudflare.yml.
+
+on:
+  push:
+    branches:
+      - main
+    # Only run this workflow when the presentation files themselves are changed
+    paths:
+      - 'docs/source/7-meg-class-talks-demos/talks/ctp-presentation/**'
+  pull_request:
+    paths:
+      - 'docs/source/7-meg-class-talks-demos/talks/ctp-presentation/**'
+  workflow_dispatch:    # allows a manual test deploy from any branch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ctp-slides
+  cancel-in-progress: false
+
+env:
+  SLIDES_PROJECT: neurowaves-ctp-slides
+  SLIDES_DIR: docs/source/7-meg-class-talks-demos/talks/ctp-presentation
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build Slidev Presentation
+        working-directory: ${{ env.SLIDES_DIR }}
+        run: |
+          npm install
+          # Base is now the root, because the presentation is served at the
+          # root of its own Cloudflare Pages site instead of under
+          # /neurowaves-lab-documentation/ on github.io.
+          npx slidev build slides.md --base /
+
+      - name: Export Presentation to PDF
+        working-directory: ${{ env.SLIDES_DIR }}
+        run: |
+          # Install headless browser dependency for Slidev PDF generation in CI
+          npm install playwright-chromium
+          npx slidev export slides.md --output ctp-presentation.pdf
+
+      - name: Upload PDF Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ctp-presentation-pdf
+          path: ${{ env.SLIDES_DIR }}/ctp-presentation.pdf
+
+      - name: Upload Zip for PR Previews
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: slidev-pr-preview
+          path: ${{ env.SLIDES_DIR }}/dist
+
+      - name: Create the Cloudflare Pages project if it does not exist yet
+        if: github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler@4 pages project create "$SLIDES_PROJECT" --production-branch=main || echo "Project already exists, continuing."
+
+      - name: Deploy to Cloudflare Pages
+        if: github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler@4 pages deploy "$SLIDES_DIR/dist" --project-name="$SLIDES_PROJECT" --branch="${{ github.ref_name }}"

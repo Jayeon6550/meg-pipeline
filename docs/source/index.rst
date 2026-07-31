@@ -221,3 +221,20 @@ Download the latest lab documentation and lab manual from `Release v-report-docs
 
    glossary
    api
+
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Privatisation Test
+   :hidden:
+
+   privatisation-test/mixed-page
+
+.. only:: internal
+
+   .. toctree::
+      :maxdepth: 1
+      :caption: Internal Only
+      :hidden:
+
+      privatisation-test/internal-only-page
