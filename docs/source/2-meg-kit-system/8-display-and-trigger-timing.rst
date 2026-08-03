@@ -76,7 +76,7 @@ LOW-sensitivity channel gets a look at both screens.
 The two recordings
 ------------------
 
-.. list-table:: Recording 1 — ``sub-photodiode_01``
+.. list-table:: Recording 1 - ``sub-photodiode_01``
    :header-rows: 1
    :widths: 30 35 35
 
@@ -90,10 +90,10 @@ The two recordings
      - stimulus computer
      - 232
    * - trigger (pixel mode)
-     - —
+     - -
      - 224
 
-.. list-table:: Recording 2 — ``sub-photodiode_02``
+.. list-table:: Recording 2 - ``sub-photodiode_02``
    :header-rows: 1
    :widths: 30 35 35
 
@@ -107,7 +107,7 @@ The two recordings
      - projector
      - 232
    * - trigger (pixel mode)
-     - —
+     - -
      - 224
 
 Both recordings used 1000 trials. In recording 2 the **high-sensitivity channel
@@ -140,7 +140,7 @@ recording 1, stimulus monitor in recording 2), 1000 trials each:
      - 1000
    * - Stimulus monitor to projector
      - **+6.31 ms**
-     - —
+     - -
      - 1000
 
 Exactly 1000 trigger rising edges and 1001 screen rising edges were found in each
@@ -164,7 +164,7 @@ to cancel the sensitivity difference. The data show that averaging is the wrong
 move, and why.
 
 The **low-sensitivity channel gives clean, single-sample onsets** for both
-screens. The **high-sensitivity channel does not measure onset** — it resolves
+screens. The **high-sensitivity channel does not measure onset** - it resolves
 sub-frame flicker: on the projector (a DLP) it becomes a dense train of ~1-4 ms
 pulses (~171 per 1 s block), and on the LCD it smears the onset across +8 to
 +28 ms. Proof it is an artefact: the **same stimulus monitor**, same trigger,
@@ -191,7 +191,7 @@ Verification
 The numbers were confirmed four independent ways: three Python detectors
 (50 percent threshold, sub-sample interpolation, derivative-peak) and an
 independent MATLAB / FieldTrip pipeline reading the raw ``.con`` files. All agree,
-and **stimulus-to-projector = 6.31 ms in every method** — it is independent of the
+and **stimulus-to-projector = 6.31 ms in every method** - it is independent of the
 trigger criterion because both onsets share the trigger reference.
 
 .. figure:: figures/display-timing/verification-4method.png
@@ -334,7 +334,7 @@ Other findings worth knowing
 
 **The trigger line rises slowly and falls fast.** Averaged over 1000 trials the
 rising edge fits an exponential RC curve with tau ~1.24 ms (R^2 0.96), while the
-falling edge completes inside one 1 ms sample — the signature of a passive
+falling edge completes inside one 1 ms sample - the signature of a passive
 pull-up with an active pull-down, almost certainly the opto-isolator on the MEG
 trigger input. Harmless if you threshold low on the curve, but "when the trigger
 fired" is ambiguous by 1-2 ms depending on criterion. Because every lag here uses
@@ -348,14 +348,6 @@ block of the script; it is not a trial trigger and is ignored.
 one line with ``scipy.io.loadmat``; there is no open Python reader for
 ``.psdata``. The PicoScope also drops ~1 s between its sequential capture files,
 so those ``.mat`` files must not be concatenated as if continuous.
-
-**EyeLink analog output.** The DT334 card is 8 channels at 16 bit (the 12 bit part
-in that family is the DT332), on a single 68 pin connector with a fixed +/-10 V
-range. The MEG analog inputs are +/-5 V (they clipped at 4.9998 V here), so an
-EyeLink output configured for +/-5 V has no headroom and will clip at gaze
-extremes. Route through an STP68 screw terminal panel rather than mating the card
-straight to a lab breakout box: a connector fitting physically does not mean the
-pinouts match.
 
 Code, data and pipelines
 ========================

@@ -95,7 +95,7 @@ measures both screens (rising-edge lags, 1000 trials each):
      - 1000
    * - stimulus monitor → projector
      - **+6.31 ms**
-     - —
+     - -
      - 1000
 
 The onsets are stable across the session and essentially jitter-free (sub-ms SDs

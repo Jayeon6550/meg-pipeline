@@ -34,7 +34,7 @@ Results
      - 0.48
    * - stimulus monitor → projector
      - **+6.31 ms**
-     - —
+     - -
 
 Identical to the MNE pipeline to the last digit.
 

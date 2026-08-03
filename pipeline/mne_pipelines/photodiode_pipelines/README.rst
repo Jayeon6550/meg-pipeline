@@ -43,7 +43,7 @@ Rising-edge lags, low-sensitivity photodiode channel, 1000 trials each.
      - 1000
    * - stimulus monitor → projector
      - **+6.31 ms**
-     - —
+     - -
      - 1000
 
 Both onsets are stable across the session and essentially jitter-free (the
@@ -72,7 +72,7 @@ Channel map
      - ``sub-photodiode_01``
      - ``sub-photodiode_02``
    * - 224 (``MISC 001``)
-     - — (trigger)
+     - - (trigger)
      - trigger
      - trigger
    * - 232 (``MISC 009``)
