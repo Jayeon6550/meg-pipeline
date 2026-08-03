@@ -74,6 +74,22 @@ Rules:
 4. Do not add truly sensitive content until the internal site is verified to
    be behind Cloudflare Access (checklist below).
 
+## Login switcher between the two sites
+
+The public build loads `_static/variant-public.js`, which adds an
+"NYU internal docs (login)" link in the sidebar; it opens the same page on the
+internal site (the first click per month goes through the NYU Google login).
+The internal build loads `_static/variant-internal.js`, which shows a purple
+banner with a link back to the public version of the same page. The variant
+choice happens in `conf.py` via `html_js_files`, so each site only activates
+its own script (both files ship with both sites, they contain nothing
+sensitive). The scripts derive the other site's host by string replacement,
+which also works on branch preview URLs. If custom domains are introduced
+later, update the mapping in both scripts together.
+
+A page that exists only internally has no public counterpart, so its
+"public version" link lands on a 404 there; that is expected.
+
 ## One-time setup
 
 ### A. Cloudflare account, token, GitHub secrets

@@ -103,9 +103,15 @@ if not internal_build:
     # "View page source" links (the _sources/ folder). Leave this disabled.
     html_copy_source = False
     html_show_sourcelink = False
+    # Adds the "NYU internal docs (login)" sidebar link that jumps to the
+    # same page on the internal site (_static/variant-public.js).
+    html_js_files = ["variant-public.js"]
 else:
     # Make it obvious which variant of the site the reader is looking at.
     project += " (Internal)"
+    # Adds the internal banner and the link back to the public version of
+    # the same page (_static/variant-internal.js).
+    html_js_files = ["variant-internal.js"]
 
 
 intersphinx_mapping = {
