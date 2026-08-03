@@ -1,0 +1,23 @@
+==============================================================
+ PHOTODIODE / TRIGGER TIMING  (MATLAB, rise-only)
+==============================================================
+--- sub-photodiode_01.con : LOW=proj, HIGH=stim  (Fs=1000 Hz) ---
+  trigger rises=1000  low=1001  high=1014  (screens carry +1 start flash)
+  trig->proj  (LOW,clean)   n=1000 mean  +8.358 sd 0.480
+  trig->stim  (HIGH,flicker) n=1000 mean +10.864 sd 3.067
+--- sub-photodiode_02.con : LOW=stim, HIGH=proj  (Fs=1000 Hz) ---
+  trigger rises=1000  low=1001  high=2004  (screens carry +1 start flash)
+  trig->stim  (LOW,clean)   n=1000 mean  +2.046 sd 0.210
+  trig->proj  (HIGH,flicker) n=1000 mean  +9.494 sd 3.558
+==============================================================
+ HEADLINE  (low-sensitivity channel, rise-only)
+==============================================================
+  trigger 224 -> stimulus monitor : +2.046 ms  (sd 0.210)
+  trigger 224 -> projector        : +8.358 ms  (sd 0.480)
+  stimulus monitor -> projector   : +6.312 ms  (0.76 frame @120Hz)
+  --> correct MEG events by +8.36 ms to lock to stimulus visibility.
+--------------------------------------------------------------
+ COMPARISON (high-sensitivity is flicker-contaminated, rejected)
+  trig->proj: LOW +8.36  HIGH +9.49  counterbalance +8.93
+  trig->stim: LOW +2.05  HIGH +10.86  counterbalance +6.46
+  stim->proj: low-sens +6.31  vs counterbalance +2.47

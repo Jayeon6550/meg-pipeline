@@ -1,14 +1,118 @@
-Experiment example : Using Photodiode
--------------------------------------
+==============================================
+Photodiode: measuring trigger to display lag
+==============================================
 
-In this experiment, a photodiode is used to estimate the lag in time between a trigger signal sent from the Vpixx system to
-the KIT DAQ computers. With experiments that requires milliseconds precision with a lag time below 5 ms, it is ideal to use a photodiode to correct
-for the lag.
-The estimated lag measured with the below experiment, that involved 1000 trials, is around 8.5ms on average with a variance of 0.4.
+.. contents::
+   :local:
+   :depth: 2
+
+Purpose
+-------
+
+A trigger sent from the stimulus computer marks when a frame *starts to scan out*,
+not when the participant *sees* it. This experiment uses two photodiodes to
+measure that gap on the KIT system: the delay between the MEG trigger and the
+actual light on (a) the stimulus-computer monitor and (b) the PROPixx projector
+in the MSR. The projector is the ground truth for stimulus visibility, so its lag
+is the constant that should be subtracted from MEG trigger times before epoching
+when millisecond precision matters.
 
 Authors: Gayathri Satheesh <gs2750@nyu.edu>, Hadi Zaatiti <hadi.zaatiti@nyu.edu>
 
-.. dropdown:: Photodiode experiment
+How the experiment works
+------------------------
 
-    .. literalinclude:: ../../../../../experiments/psychtoolbox/attention/meg_attention_task.m
+The PsychToolbox script alternates a 250x250 px patch between white and black at
+the top of the screen, 1 s each, for 1000 trials. Two markers are written into
+the same frame:
+
+- a **1x1 top-left trigger pixel**, read by the VPixx DataPixx in **pixel mode**
+  and converted to the MEG trigger on **channel 224**;
+- the **photodiode patch** at the top of the screen, watched by a photodiode.
+
+The trigger pixel is held to its "on" colour for the whole 1 s white phase, so
+the **rising edge of channel 224 marks white onset**. Because the patch is at the
+top of the screen (scanned first) it is temporally co-located with the trigger
+pixel, and both are drawn in the same ``Screen('flip')`` (no off-by-one-frame
+error).
+
+The signal chain
+^^^^^^^^^^^^^^^^^
+
+The DataPixx is the hub. The stimulus computer's video goes into it; from there
+(a) pixel mode emits the trigger to the MEG DAQ, and (b) the video is forwarded to
+the PROPixx projector in the MSR. A console monitor shows the same frame. The
+trigger is therefore born at the very start of frame scan-out, and every photon
+the photodiodes see happens downstream of that moment.
+
+Results
+-------
+
+Two recordings were taken with the photodiode box's LOW- and HIGH-sensitivity
+channels **swapped** between the two screens, so the clean LOW-sensitivity channel
+measures both screens (rising-edge lags, 1000 trials each):
+
+.. list-table::
+   :header-rows: 1
+   :widths: 46 18 18 18
+
+   * - Lag (rising edge)
+     - Value
+     - SD
+     - n
+   * - trigger 224 → stimulus monitor
+     - **+2.05 ms**
+     - 0.21
+     - 1000
+   * - trigger 224 → projector
+     - **+8.36 ms**
+     - 0.48
+     - 1000
+   * - stimulus monitor → projector
+     - **+6.31 ms**
+     - —
+     - 1000
+
+The onsets are stable across the session and essentially jitter-free (sub-ms SDs
+are 1 kHz quantisation), so a **constant +8.36 ms** correction locks MEG events to
+stimulus visibility. This supersedes the earlier rough estimate of ~8.5 ms.
+
+Why the lag exists
+^^^^^^^^^^^^^^^^^^
+
+The lag is hardware, not code. The ~6 ms projector-minus-monitor gap is the
+PROPixx DLP pipeline latency (frame buffering plus micromirror sequencing); the
+~2 ms trigger-to-monitor gap is the console monitor's pixel response and input
+lag. The trigger is already emitted at the earliest deterministic point and the
+patch is optimally placed at the top of the screen, so no change to the
+PsychToolbox script reduces the true photon-arrival lag; the correct response is
+to measure it and correct for it.
+
+.. note::
+
+   +8.36 ms is the correction for a stimulus at the **top** of the screen, where
+   the photodiode patch sits. A stimulus lower on the screen is seen later by the
+   raster scan time to that row (up to ~8 ms at the bottom). Place the photodiode
+   patch at the height of the stimulus you care about, or record a projector
+   photodiode live for per-trial correction.
+
+Analysis pipelines
+------------------
+
+The full, plotted analysis is provided in two independent implementations that
+agree to the last digit:
+
+- :doc:`MNE / Python pipeline notebook
+  </6-meg-pipeline-gallery/notebooks/mne/mne_kit_photodiode_pipeline>`
+  (code: :github-file:`pipeline/mne_pipelines/photodiode_pipelines`)
+- :doc:`FieldTrip / MATLAB pipeline notebook
+  </6-meg-pipeline-gallery/notebooks/fieldtrip/fieldtrip_kit_photodiode_pipeline>`
+  (code: :github-file:`pipeline/field_trip_pipelines/photodiode`)
+
+Experiment code
+---------------
+
+.. dropdown:: photodiode_test.m
+
+    .. literalinclude:: ../../../../../experiments/psychtoolbox/photodiode/photodiode_test.m
       :language: matlab
