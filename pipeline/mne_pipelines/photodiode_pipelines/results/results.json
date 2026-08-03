@@ -1,0 +1,55 @@
+{
+  "sfreq_hz": 1000.0,
+  "headline_low_sensitivity": {
+    "trig_to_stimulus_ms": {
+      "name": "trig->STIMULUS  (LOW)",
+      "n": 1000,
+      "mean_ms": 2.046,
+      "sd_ms": 0.20958990416508125,
+      "sem_ms": 0.00662781471738068,
+      "median_ms": 2.0,
+      "min_ms": 2.0,
+      "max_ms": 3.0
+    },
+    "trig_to_projector_ms": {
+      "name": "trig->PROJECTOR (LOW)",
+      "n": 1000,
+      "mean_ms": 8.358,
+      "sd_ms": 0.4796520260210167,
+      "sem_ms": 0.015167928865407633,
+      "median_ms": 8.0,
+      "min_ms": 8.0,
+      "max_ms": 9.0
+    },
+    "stimulus_to_projector_ms": 6.312000000000001
+  },
+  "comparison": {
+    "trig_to_projector_high_ms": {
+      "name": "",
+      "n": 1000,
+      "mean_ms": 9.494,
+      "sd_ms": 3.5584584621190425,
+      "sem_ms": 0.11252833699396175,
+      "median_ms": 9.0,
+      "min_ms": 2.0,
+      "max_ms": 25.0
+    },
+    "trig_to_stimulus_high_ms": {
+      "name": "",
+      "n": 1000,
+      "mean_ms": 10.864,
+      "sd_ms": 3.0670687815748297,
+      "sem_ms": 0.09698923090173935,
+      "median_ms": 10.0,
+      "min_ms": 8.0,
+      "max_ms": 28.0
+    },
+    "counterbalance_trig_to_projector_ms": 8.926,
+    "counterbalance_trig_to_stimulus_ms": 6.455
+  },
+  "recommended_corrections_ms": {
+    "trigger_to_projector": 8.358,
+    "trigger_to_stimulus": 2.046,
+    "stimulus_to_projector": 6.312000000000001
+  }
+}

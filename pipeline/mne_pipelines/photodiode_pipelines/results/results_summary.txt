@@ -1,0 +1,43 @@
+==============================================================================
+PHOTODIODE / TRIGGER TIMING  --  two swapped recordings
+==============================================================================
+sampling 1000 Hz  (timing resolution 1 ms)
+LOW-sensitivity channel 233 is the reference instrument (clean onsets).
+HIGH-sensitivity channel 232 resolves sub-frame flicker -> shown for
+comparison only, not used for the headline numbers.
+
+--- recording 01 : LOW=233=proj, HIGH=232=stim ---
+  trigger edges 1000, low 1001, high 1014 (screen channels carry 1 extra: the start-flash)
+  trig->proj (LOW,clean)           n=1000  mean  +8.358  sd 0.480  sem 0.015  median   +8.0
+  trig->stim (HIGH,flicker)        n=1000  mean +10.864  sd 3.067  sem 0.097  median  +10.0
+
+--- recording 02 : LOW=233=stim, HIGH=232=proj ---
+  trigger edges 1000, low 1001, high 1001 (screen channels carry 1 extra: the start-flash)
+  trig->stim (LOW,clean)           n=1000  mean  +2.046  sd 0.210  sem 0.007  median   +2.0
+  trig->proj (HIGH,flicker)        n=1000  mean  +9.494  sd 3.558  sem 0.113  median   +9.0
+
+==============================================================================
+HEADLINE  (low-sensitivity channel, the trustworthy instrument)
+==============================================================================
+  trig->STIMULUS  (LOW)            n=1000  mean  +2.046  sd 0.210  sem 0.007  median   +2.0
+  trig->PROJECTOR (LOW)            n=1000  mean  +8.358  sd 0.480  sem 0.015  median   +8.0
+  stimulus monitor -> projector : +6.312 ms  (projector is +6.31 ms behind the monitor, 0.76 frame at 120 Hz)
+
+  Interpretation: the projector is the ground truth for when the
+  participant sees the stimulus. The MEG trigger (224) precedes that
+  by 8.36 ms. Both onsets are stable across the session
+  and essentially jitter-free, so a CONSTANT correction is sufficient.
+
+------------------------------------------------------------------------------
+COMPARISON  (high-sensitivity channel and the counterbalance average)
+------------------------------------------------------------------------------
+  trig->projector : LOW +8.36  HIGH +9.49  -> counterbalance mean +8.93
+  trig->stimulus  : LOW +2.05  HIGH +10.86  -> counterbalance mean +6.46
+  stim->proj by counterbalance : +2.47 ms   (vs +6.31 ms from low-sens)
+
+  The high-sensitivity numbers are LATER and far noisier because that
+  channel triggers on sub-frame flicker, not on the perceptual onset
+  (e.g. stim monitor HIGH sd = 3.07 ms vs LOW sd = 0.21 ms). Averaging them in would inject
+  that artefact, so the counterbalance average is REJECTED in favour of
+  the clean low-sensitivity channel. The swap's real value was giving
+  the low-sensitivity channel a clean look at BOTH screens.
