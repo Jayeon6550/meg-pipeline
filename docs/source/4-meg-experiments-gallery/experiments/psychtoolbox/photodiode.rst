@@ -45,6 +45,31 @@ the PROPixx projector in the MSR. A console monitor shows the same frame. The
 trigger is therefore born at the very start of frame scan-out, and every photon
 the photodiodes see happens downstream of that moment.
 
+The photodiode box and the two recordings
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The photodiode box has a **LOW-sensitivity** channel (CH1, knob ADJ1) wired to
+MEG **233** and a **HIGH-sensitivity** channel (CH2, knob ADJ2) wired to MEG
+**232**. The activation threshold sat around ``10`` at the ``0`` outer setting;
+both knobs were set a little beyond that for margin. Two recordings were taken
+with the photodiode heads **swapped** between the screens:
+
+- ``sub-photodiode_01``: LOW/233 = projector, HIGH/232 = stimulus computer.
+- ``sub-photodiode_02``: LOW/233 = stimulus computer, HIGH/232 = projector. Here
+  the high-sensitivity channel on the projector indexed the frame flip (a train
+  of peaks within the white window) rather than a boxcar.
+
+Both used 1000 trials. Swapping lets the clean low-sensitivity channel measure
+both screens; see :doc:`Display and trigger timing
+</2-meg-kit-system/8-display-and-trigger-timing>` for the full method and why the
+low-sensitivity channel is the one to trust.
+
+.. figure:: ../../../2-meg-kit-system/figures/display-timing/photodiode-box-test1.jpg
+   :width: 70%
+   :alt: Photodiode box, recording 1
+
+   Photodiode box: CH1 LOW sensitivity (ADJ1) and CH2 HIGH sensitivity (ADJ2).
+
 Results
 -------
 
@@ -99,8 +124,9 @@ to measure it and correct for it.
 Analysis pipelines
 ------------------
 
-The full, plotted analysis is provided in two independent implementations that
-agree to the last digit:
+The system-level reference for these numbers is :doc:`Display and trigger timing
+</2-meg-kit-system/8-display-and-trigger-timing>`. The full, plotted analysis is
+provided in two independent implementations that agree to the last digit:
 
 - :doc:`MNE / Python pipeline notebook
   </6-meg-pipeline-gallery/notebooks/mne/mne_kit_photodiode_pipeline>`

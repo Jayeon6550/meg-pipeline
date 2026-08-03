@@ -107,6 +107,8 @@ Gayathri used 1000 trials with a 1000 Hz sampling frequency her findings summari
 
 Therefore, when processing the MEG data that requires 1 millisecond precision, the user can correct the visual stimulus trigger signals by adding an 8.2 ms shift in the increasing order of time.
 
+This was later confirmed by a counterbalanced two-recording photodiode measurement (trigger to projector +8.36 ms, sd 0.48; trigger to stimulus monitor +2.05 ms; stimulus monitor to projector +6.31 ms). See :doc:`Display and trigger timing </2-meg-kit-system/8-display-and-trigger-timing>` for the full method, correction code and acquisition guidance.
+
 
 MEG-Channels
 ------------

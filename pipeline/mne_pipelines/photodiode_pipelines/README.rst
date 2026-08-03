@@ -131,6 +131,5 @@ Earlier exploratory scripts
 The PicoScope and first-MEG exploration (AC/DC coupling, clipping checks) that
 preceded this definitive measurement is kept here for reference:
 ``analyse_setting1_picoscope.py``, ``analyse_setting2_meg.py``,
-``check_acquisition.py``, ``photodiode_common.py``,
-``apply_photodiode_correction.py``. The canonical result is the
+``check_acquisition.py`` and ``photodiode_common.py``. The canonical result is the
 swapped-sensitivity analysis above.
