@@ -153,12 +153,15 @@ MSR: Magnetically Shielded Room
 
 The KIT-MEG is located in an MSR built by `VacuumShmelze <https://www.vacuumschmelze.com/>`_
 
-.. image:: ../graphic/MagneticShieldedRoom/msr1.png
-  :alt: MEG Racks System
+The detailed MSR schematics are available in the internal documentation.
 
+.. only:: internal
 
-.. image:: ../graphic/MagneticShieldedRoom/msr2.png
-  :alt: MEG Racks System
+   .. image:: ../graphic/MagneticShieldedRoom/msr1.png
+      :alt: MSR schematic 1
+
+   .. image:: ../graphic/MagneticShieldedRoom/msr2.png
+      :alt: MSR schematic 2
 
 
 .. image:: ../graphic/meg-kit-daq.png
@@ -261,9 +264,12 @@ The following is a list of references for further understanding on MEG systems
     * https://github.com/grahamflick/Tools-for-Combined-MEG-and-Eye-tracking
 
 * Kit2fiff and ICA examples:
-    * https://docs.google.com/document/d/1zoxPCngUmyXuKYTNWM8W-_ncTld9okRuYncGXdVUtV0/edit?usp=sharing
-    * https://docs.google.com/document/d/1OrVP9ts1gTGB5fhzx8YcK3JKZQgm0HM4Ic3hKtVzHzA/edit?usp=sharing
-    * https://docs.google.com/document/d/1X9Tj28ekJ93TubJ52TnrebDvIh8zeXHLp2aMURNV40Y/edit?usp=sharing
+
+  .. only:: internal
+
+      * https://docs.google.com/document/d/1zoxPCngUmyXuKYTNWM8W-_ncTld9okRuYncGXdVUtV0/edit?usp=sharing
+      * https://docs.google.com/document/d/1OrVP9ts1gTGB5fhzx8YcK3JKZQgm0HM4Ic3hKtVzHzA/edit?usp=sharing
+      * https://docs.google.com/document/d/1X9Tj28ekJ93TubJ52TnrebDvIh8zeXHLp2aMURNV40Y/edit?usp=sharing
 
 * Books:
     * Hansen, Peter & Kringelbach, Morten & Salmelin, Riitta. (2010). MEG: An introduction to methods. 10.1093/acprof:oso/9780195307238.001.0001.

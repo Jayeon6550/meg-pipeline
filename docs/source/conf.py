@@ -97,6 +97,12 @@ if not internal_build:
     exclude_patterns += [
         "**/internal/**",       # any folder named "internal", anywhere
         "**/*internal-only*",   # any file whose name contains "internal-only"
+        # Whole sections kept off the public site. They are still built for
+        # the internal site, and the standalone PDF workflows (which call
+        # pandoc directly, not Sphinx) are unaffected.
+        "9-meg-standard-operating-procedure/1-standard-operating-procedures.rst",
+        "9-meg-standard-operating-procedure/2-ctp-shutdown-sop.rst",
+        "9-meg-standard-operating-procedure/3-meg-lab-contingency-staffing-plan.rst",
     ]
     # Do NOT ship the raw .rst sources with the public site: pages containing
     # ".. only:: internal" blocks would expose the internal text through the

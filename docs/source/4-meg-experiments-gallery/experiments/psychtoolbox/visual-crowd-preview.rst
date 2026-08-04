@@ -72,7 +72,9 @@ Data access
 
 Acquired datasets are stored safely on NYU Box under `visual_crowding_preview`.
 
-`MEG Data Directory <https://nyu.box.com/v/meg-datafiles>`_
+.. only:: internal
+
+   `MEG Data Directory <https://nyu.box.com/v/meg-datafiles>`_
 
 
 

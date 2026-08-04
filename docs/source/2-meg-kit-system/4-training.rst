@@ -51,11 +51,15 @@ Completion Requirements
 Once all training sessions are completed, please complete the **MEG Quiz** and submit the required forms listed below.
 These requirements are in line with the **Core Technology Platform (CTP)** training guidelines.
 
-**Test your knowledge!**
+The MEG quiz and the required forms are available in the internal version of this page.
 
-- `Quiz Form Access <https://forms.gle/BEFta1UU6mbhcDvk9>`_
+.. only:: internal
 
-**Complete the forms below**
+   **Test your knowledge!**
 
-- `Access the CTP Training Attendance Form <https://docs.google.com/forms/d/e/1FAIpQLScLW1MOvo-9aAwX2_04FcyLGPR9xtDso9hu9SEixUy2VzuAiw/viewform>`_
-- `Access the MEG Training Validation Form <https://docs.google.com/forms/d/e/1FAIpQLSd1njYqrKPcR_2rEsWsQhmnY1Sz7XyXA4k5PYxjqC_XDqcIxw/viewform?usp=dialog>`_
+   - `Quiz Form Access <https://forms.gle/BEFta1UU6mbhcDvk9>`_
+
+   **Complete the forms below**
+
+   - `Access the CTP Training Attendance Form <https://docs.google.com/forms/d/e/1FAIpQLScLW1MOvo-9aAwX2_04FcyLGPR9xtDso9hu9SEixUy2VzuAiw/viewform>`_
+   - `Access the MEG Training Validation Form <https://docs.google.com/forms/d/e/1FAIpQLSd1njYqrKPcR_2rEsWsQhmnY1Sz7XyXA4k5PYxjqC_XDqcIxw/viewform?usp=dialog>`_

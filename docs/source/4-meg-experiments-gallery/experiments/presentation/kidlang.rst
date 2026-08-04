@@ -20,7 +20,9 @@ Data access
 
 Acquired datasets are stored safely on NYU Box under `kidlang`.
 
-`MEG Data Directory <https://nyu.box.com/v/meg-datafiles>`_
+.. only:: internal
+
+   `MEG Data Directory <https://nyu.box.com/v/meg-datafiles>`_
 
 Analysis results
 ^^^^^^^^^^^^^^^^
