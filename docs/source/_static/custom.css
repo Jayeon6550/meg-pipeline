@@ -66,3 +66,16 @@
 }
 
 
+
+
+/* ========================================================
+   Pure white content background on every page
+   (removes the sphinx_rtd_theme default off-white/grey:
+    .wy-nav-content #fcfcfc and the content-wrap grey tint)
+======================================================== */
+.wy-nav-content,
+.wy-nav-content-wrap,
+.wy-body-for-nav {
+    background-color: #ffffff !important;
+    background-image: none !important;
+}
