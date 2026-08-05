@@ -1,22 +1,25 @@
 // Public build only. Adds an "NYU internal docs (login)" link to the sidebar
 // that opens the SAME page on the internal, Cloudflare Access protected site.
-// Host mapping works for production and for branch preview deployments:
-//   neurowaves-docs.pages.dev                    -> neurowaves-docs-internal.pages.dev
-//   add-privatisation.neurowaves-docs.pages.dev  -> add-privatisation.neurowaves-docs-internal.pages.dev
-// If custom domains are added later, update the mapping below in BOTH
-// variant-public.js and variant-internal.js.
+// Works for the custom domains and for pages.dev preview/production URLs:
+//   neurowaves.science                            -> internal.neurowaves.science
+//   neurowaves-docs.pages.dev                     -> neurowaves-docs-internal.pages.dev
+//   add-privatisation.neurowaves-docs.pages.dev   -> add-privatisation.neurowaves-docs-internal.pages.dev
+// If the custom domains change, update the mapping in BOTH variant-public.js
+// and variant-internal.js.
 (function () {
   "use strict";
 
   function internalUrl() {
     var host = window.location.host;
     var target;
-    if (host.indexOf("neurowaves-docs-internal") !== -1) {
-      target = host; // already on the internal host; should not happen here
+    if (host === "neurowaves.science" || host === "www.neurowaves.science") {
+      target = "internal.neurowaves.science";
+    } else if (host.indexOf("neurowaves-docs-internal") !== -1) {
+      target = host; // already internal; should not happen on the public site
     } else if (host.indexOf("neurowaves-docs") !== -1) {
       target = host.replace("neurowaves-docs", "neurowaves-docs-internal");
     } else {
-      target = "neurowaves-docs-internal.pages.dev"; // local build fallback
+      target = "internal.neurowaves.science"; // local build fallback
     }
     return "https://" + target + window.location.pathname + window.location.hash;
   }

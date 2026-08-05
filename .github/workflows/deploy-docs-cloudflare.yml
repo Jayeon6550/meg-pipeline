@@ -1,10 +1,9 @@
 name: Docs build and deploy (Cloudflare Pages)
 
 # Builds the documentation twice from the same source tree:
-#   public   : internal content stripped          -> https://neurowaves-docs.pages.dev
-#   internal : full content, built with -t internal -> https://neurowaves-docs-internal.pages.dev
-#              (the internal project must be placed behind Cloudflare Access,
-#               see PRIVATISATION.md)
+#   public   : internal content stripped          -> https://neurowaves.science
+#   internal : full content, built with -t internal -> https://internal.neurowaves.science
+#              (the internal project is behind Cloudflare Access, NYU Google login)
 #
 # Pushes to "main" create production deployments.
 # Pushes to "add-privatisation" create preview deployments at
@@ -76,8 +75,6 @@ jobs:
           pip install .
 
       - name: Build public HTML (internal content stripped)
-        # Add -W here later to fail on warnings (Read the Docs parity) once the
-        # build is verified warning free on GitHub runners.
         run: python -m sphinx -b html -d _build/doctrees/public docs/source _build/public
 
       - name: Build internal HTML (full content, tag "internal")
@@ -110,6 +107,36 @@ jobs:
           find _build/public _build/internal -type f -size +25M -print -delete
           echo "Done."
 
+      - name: Fetch PDF downloads from the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _build/public/downloads _build/internal/downloads
+          tmp="$(mktemp -d)"
+          # PDFs are produced by the report-generation-*.yml workflows and attached
+          # to the v-report-docs release. Public PDFs are served from both sites;
+          # the SOP PDFs are served only from the internal site.
+          if gh release download v-report-docs -D "$tmp" -p '*.pdf' --clobber; then
+            for f in meg-lab-documentation.pdf meg-lab-manual.pdf; do
+              if [ -f "$tmp/$f" ]; then
+                cp "$tmp/$f" _build/public/downloads/
+                cp "$tmp/$f" _build/internal/downloads/
+              else
+                echo "::warning::missing public PDF $f"
+              fi
+            done
+            for f in meg-ctp-shutdown-sop.pdf meg-contingency-staffing-plan.pdf; do
+              if [ -f "$tmp/$f" ]; then
+                cp "$tmp/$f" _build/internal/downloads/
+              else
+                echo "::warning::missing internal PDF $f"
+              fi
+            done
+          else
+            echo "::warning::No v-report-docs release assets found yet; deploying without PDFs. They appear on the next deploy after the report-generation workflows run on main."
+          fi
+          ls -la _build/public/downloads _build/internal/downloads || true
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -120,8 +147,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          npx wrangler@4 pages project create "$PUBLIC_PROJECT"   --production-branch=main || echo "Project $PUBLIC_PROJECT already exists, continuing."
-          npx wrangler@4 pages project create "$INTERNAL_PROJECT" --production-branch=main || echo "Project $INTERNAL_PROJECT already exists, continuing."
+          npx wrangler@4 pages project create "$PUBLIC_PROJECT"   --production-branch=main 2>/dev/null || echo "Project $PUBLIC_PROJECT already exists, continuing."
+          npx wrangler@4 pages project create "$INTERNAL_PROJECT" --production-branch=main 2>/dev/null || echo "Project $INTERNAL_PROJECT already exists, continuing."
 
       - name: Deploy public docs
         env:
@@ -140,8 +167,8 @@ jobs:
           {
             echo "### Deployed documentation"
             if [ "${{ github.ref_name }}" = "main" ]; then
-              echo "- Public: https://${PUBLIC_PROJECT}.pages.dev"
-              echo "- Internal: https://${INTERNAL_PROJECT}.pages.dev (Cloudflare Access, NYU Google login)"
+              echo "- Public: https://neurowaves.science (also https://${PUBLIC_PROJECT}.pages.dev)"
+              echo "- Internal: https://internal.neurowaves.science (NYU Google login; also https://${INTERNAL_PROJECT}.pages.dev)"
             else
               echo "- Public preview: https://${{ github.ref_name }}.${PUBLIC_PROJECT}.pages.dev"
               echo "- Internal preview: https://${{ github.ref_name }}.${INTERNAL_PROJECT}.pages.dev (behind Access once enabled)"

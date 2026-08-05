@@ -1,17 +1,19 @@
 // Internal build only. Shows a banner making clear this is the internal
 // documentation, with a link back to the public version of the SAME page.
-// Host mapping mirrors variant-public.js; update both together if custom
-// domains are added later.
+// Host mapping mirrors variant-public.js; update both together if the custom
+// domains change.
 (function () {
   "use strict";
 
   function publicUrl() {
     var host = window.location.host;
     var target;
-    if (host.indexOf("neurowaves-docs-internal") !== -1) {
+    if (host === "internal.neurowaves.science") {
+      target = "neurowaves.science";
+    } else if (host.indexOf("neurowaves-docs-internal") !== -1) {
       target = host.replace("neurowaves-docs-internal", "neurowaves-docs");
     } else {
-      target = "neurowaves-docs.pages.dev"; // local build fallback
+      target = "neurowaves.science"; // local build fallback
     }
     return "https://" + target + window.location.pathname + window.location.hash;
   }

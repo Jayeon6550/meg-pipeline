@@ -119,6 +119,9 @@ else:
     # the same page (_static/variant-internal.js).
     html_js_files = ["variant-internal.js"]
 
+# Canonical base URL per variant (custom domains on Cloudflare).
+html_baseurl = "https://internal.neurowaves.science/" if internal_build else "https://neurowaves.science/"
+
 
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3/", None),
