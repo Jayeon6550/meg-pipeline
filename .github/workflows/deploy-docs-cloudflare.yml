@@ -10,12 +10,16 @@ name: Docs build and deploy (Cloudflare Pages)
 #   https://add-privatisation.neurowaves-docs.pages.dev
 #   https://add-privatisation.neurowaves-docs-internal.pages.dev
 #
+# PDFs are NOT served from Pages (the full-site PDF exceeds the 25 MiB Pages
+# per-file limit). They are uploaded to Cloudflare R2 by the report-generation
+# workflows and served publicly at https://downloads.neurowaves.science.
+#
 # The daily schedule rebuilds "main" because the empty-room dashboard workflow
 # commits with the default GITHUB_TOKEN, and such commits do not retrigger
 # push workflows. This replaces the old Read the Docs daily build trigger.
 #
 # Required repository secrets (Settings > Secrets and variables > Actions):
-#   CLOUDFLARE_API_TOKEN   (custom token, permission Account > Cloudflare Pages > Edit)
+#   CLOUDFLARE_API_TOKEN   (Account > Cloudflare Pages: Edit  and  Workers R2 Storage: Edit)
 #   CLOUDFLARE_ACCOUNT_ID  (Cloudflare dashboard, right sidebar of the account home)
 
 on:
@@ -107,36 +111,6 @@ jobs:
           find _build/public _build/internal -type f -size +25M -print -delete
           echo "Done."
 
-      - name: Fetch PDF downloads from the latest release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p _build/public/downloads _build/internal/downloads
-          tmp="$(mktemp -d)"
-          # PDFs are produced by the report-generation-*.yml workflows and attached
-          # to the v-report-docs release. Public PDFs are served from both sites;
-          # the SOP PDFs are served only from the internal site.
-          if gh release download v-report-docs -D "$tmp" -p '*.pdf' --clobber; then
-            for f in meg-lab-documentation.pdf meg-lab-manual.pdf; do
-              if [ -f "$tmp/$f" ]; then
-                cp "$tmp/$f" _build/public/downloads/
-                cp "$tmp/$f" _build/internal/downloads/
-              else
-                echo "::warning::missing public PDF $f"
-              fi
-            done
-            for f in meg-ctp-shutdown-sop.pdf meg-contingency-staffing-plan.pdf; do
-              if [ -f "$tmp/$f" ]; then
-                cp "$tmp/$f" _build/internal/downloads/
-              else
-                echo "::warning::missing internal PDF $f"
-              fi
-            done
-          else
-            echo "::warning::No v-report-docs release assets found yet; deploying without PDFs. They appear on the next deploy after the report-generation workflows run on main."
-          fi
-          ls -la _build/public/downloads _build/internal/downloads || true
-
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -154,13 +128,13 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler@4 pages deploy _build/public --project-name="$PUBLIC_PROJECT" --branch="${{ github.ref_name }}"
+        run: npx wrangler@4 pages deploy _build/public --project-name="$PUBLIC_PROJECT" --branch="${{ github.ref_name }}" --commit-dirty=true
 
       - name: Deploy internal docs
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler@4 pages deploy _build/internal --project-name="$INTERNAL_PROJECT" --branch="${{ github.ref_name }}"
+        run: npx wrangler@4 pages deploy _build/internal --project-name="$INTERNAL_PROJECT" --branch="${{ github.ref_name }}" --commit-dirty=true
 
       - name: Write deployment URLs to the run summary
         run: |

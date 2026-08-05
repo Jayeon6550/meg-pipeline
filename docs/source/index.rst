@@ -109,8 +109,8 @@ Lab Address
 Download the documentation
 ==========================
 
-- `MEG Lab documentation (PDF) </downloads/meg-lab-documentation.pdf>`_
-- `MEG Lab manual (PDF) </downloads/meg-lab-manual.pdf>`_
+- `MEG Lab documentation (PDF) <https://downloads.neurowaves.science/meg-lab-documentation.pdf>`_
+- `MEG Lab manual (PDF) <https://downloads.neurowaves.science/meg-lab-manual.pdf>`_
 
 
 
