@@ -5,7 +5,7 @@ Talks and presentations
 This page collects talks, posters and presentations given by the NeuroWaves MEG
 Laboratory and the Bio-Medical Imaging Core at NYU Abu Dhabi.
 
-SAMBA × MEG 2026 — Conference Poster
+SAMBA × MEG 2026 - Conference Poster
 ====================================
 
 **Benchmarking SQUID and OPM Magnetoencephalography with a Dry Phantom:
@@ -17,9 +17,9 @@ Source Localization Accuracy and Its Dependence on Sensor Count**
 
 .. admonition:: Conference details
 
-    | **Conference:** SAMBA × MEG — Salzburg Mind Brain Annual meeting × MEG
+    | **Conference:** SAMBA × MEG - Salzburg Mind Brain Annual meeting × MEG
     | **Venue:** University of Salzburg, Austria
-    | **Dates:** 2–3 July 2026
+    | **Dates:** 2-3 July 2026
     | **Format:** Poster presentation (A0 portrait)
 
 Abstract
@@ -34,7 +34,7 @@ both technologies on a **dry phantom** emulating 50 equivalent current dipoles
 system (HEDscan) in the same shielded room at NYU Abu Dhabi. Drive currents of
 10 and 100 µA varied signal-to-noise ratio; sources were reconstructed with the
 Sarvas formula and scored against CT-calibrated ECD positions. Placing OPMs
-closer to the source gave a peak signal 3–4× larger than SQUID (6.6 vs 2.2 pT),
+closer to the source gave a peak signal 3-4× larger than SQUID (6.6 vs 2.2 pT),
 yet OPM localization error was about three times larger: 3.48 ± 0.58 mm versus
 1.07 ± 0.17 mm at 10 µA, and 2.77 versus 0.74 mm at 100 µA. Controlled analyses
 showed this gap was not explained by signal-to-noise ratio, channel count, or

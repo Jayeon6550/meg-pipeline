@@ -133,6 +133,10 @@ intersphinx_disabled_domains = ["std"]
 
 templates_path = ["_templates"]
 
+# Do not convert -- and --- into en/em dashes (keeps CLI flags like --config
+# literal and avoids long dashes in the rendered output). Quotes and ellipses stay.
+smartquotes_action = "qe"
+
 # -- Options for HTML output
 
 html_theme = "sphinx_rtd_theme"

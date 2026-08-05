@@ -1,6 +1,6 @@
 # CTP Presentation
 
-NeuroWaves MEG/EEG Core — CTP Knowledge Exchange Presentation, built with [Slidev](https://sli.dev).
+NeuroWaves MEG/EEG Core - CTP Knowledge Exchange Presentation, built with [Slidev](https://sli.dev).
 
 ## Setup
 
@@ -29,6 +29,6 @@ npm run export   # export to PDF (requires: npm i -D playwright-chromium)
 
 ## Files
 
-- `slides.md` — the presentation source
-- `components/` — custom Vue components
-- `public/` — static assets
+- `slides.md` - the presentation source
+- `components/` - custom Vue components
+- `public/` - static assets

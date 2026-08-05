@@ -78,7 +78,7 @@ Booking a session for testing/debugging your stimulus code
 
 **If you DO need MEG Scientist assistance:**
 
-- Sessions are restricted to **9:00 AM – 5:00 PM**
+- Sessions are restricted to **9:00 AM - 5:00 PM**
 - Check the MEG Scientist's availability on his `calendar <https://calendar.google.com/calendar/u/0/r?cid=aHozNzUyQG55dS5lZHU>`_ or `email him <mailto:hadi.zaatiti@nyu.edu>`_
 - Once availability is confirmed, book your lab slot via the `MEG Booking Portal <https://corelabs.abudhabi.nyu.edu/dashboard.php>`_
 - Select **MEG System - KIT**
