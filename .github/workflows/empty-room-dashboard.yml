@@ -30,12 +30,16 @@ jobs:
       BOX_CLIENT_SDK_CONFIG: ${{ secrets.BOX_CLIENT_SDK_CONFIG }}
       BOX_MEG_DATA_PARENT_FOLDER_ID: ${{ secrets.BOX_MEG_DATA_PARENT_FOLDER_ID }}
       BOX_EMPTYROOM_FOLDER_ID: ${{ secrets.BOX_EMPTYROOM_FOLDER_ID }}
-      EMPTYROOM_DOWNLOAD_DIR: ${{ runner.temp }}/empty-room-cache
       EMPTYROOM_FORCE_REPROCESS: ${{ github.event.inputs.force_reprocess || '0' }}
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      # The runner context is not available in a job-level env block, so the
+      # download cache path is exported here instead.
+      - name: Set the empty-room download cache path
+        run: echo "EMPTYROOM_DOWNLOAD_DIR=$RUNNER_TEMP/empty-room-cache" >> "$GITHUB_ENV"
 
       - name: Set up Python
         uses: actions/setup-python@v5
