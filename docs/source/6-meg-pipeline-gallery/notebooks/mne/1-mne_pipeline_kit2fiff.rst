@@ -165,13 +165,13 @@ Root-level summary CSV
 
 - ``timestamp``
 - ``subject`` / ``session`` / ``run`` / ``split``
-- ``con_path`` — input KIT file
-- ``mrk_paths`` — semicolon-joined MRKs used for the run-group
-- ``hsp_path`` — headshape file
-- ``elp_points_edited`` — edited points used
-- ``fif_out`` — output FIFF path (if success)
-- ``status`` — ``success`` | ``error``
-- ``error`` — error message if any
+- ``con_path`` - input KIT file
+- ``mrk_paths`` - semicolon-joined MRKs used for the run-group
+- ``hsp_path`` - headshape file
+- ``elp_points_edited`` - edited points used
+- ``fif_out`` - output FIFF path (if success)
+- ``status`` - ``success`` | ``error``
+- ``error`` - error message if any
 
 Per-subject log file
 ^^^^^^^^^^^^^^^^^^^^

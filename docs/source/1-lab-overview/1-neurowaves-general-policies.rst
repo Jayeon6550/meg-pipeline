@@ -40,7 +40,12 @@ Processing Workstation
 Standard Operating Procedures (SOPs)
 """"""""""""""""""""""""""""""""""""
 
-Full SOPs can be requested from the MEG core (link: `<https://drive.google.com/drive/folders/1WqNWThZBK39S_x9LHxdXmvyDHM7wj5gs?usp=drive_link>`_).
+Full SOPs can be requested from the MEG core.
+
+.. only:: internal
+
+   SOP folder: `NeuroWaves SOP drive folder <https://drive.google.com/drive/folders/1WqNWThZBK39S_x9LHxdXmvyDHM7wj5gs?usp=drive_link>`_.
+
 Key documents include:
 
 - General MEG facility policies

@@ -1183,7 +1183,7 @@ These demos are open to any faculty. If you know professors who might be interes
 </div>
 
 <!--
-This slide shifts the focus to how we package and share our work. Everything the lab produces — protocols, SOPs, analysis scripts, training materials — lives on neurowaves.readthedocs.io. On the left you can see a snapshot of the notebook gallery, which walks readers through preprocessing, time and frequency analysis, source localization, and quality control on both our SQUID and OPM recordings.
+This slide shifts the focus to how we package and share our work. Everything the lab produces - protocols, SOPs, analysis scripts, training materials - lives on neurowaves.readthedocs.io. On the left you can see a snapshot of the notebook gallery, which walks readers through preprocessing, time and frequency analysis, source localization, and quality control on both our SQUID and OPM recordings.
 
 Three things make this platform valuable. First, it is collaborative: anyone in the lab, and external collaborators, contribute through pull requests, so review and revision happen in the open. Second, it is open source: the full site is hosted on Read the Docs and backed by a public GitHub repository, so other groups can read, cite, or fork the material. Third, it makes our pipelines reproducible: every notebook is executable end to end with pinned dependencies, which means any figure or result in a paper can be regenerated from the raw data.
 

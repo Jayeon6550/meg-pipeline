@@ -1,0 +1,4 @@
+{% extends "!layout.html" %}
+{%- block htmltitle -%}
+<title>{{ [title|striptags|e, docstitle|striptags|e] | select | join(" - ") }}</title>
+{%- endblock -%}

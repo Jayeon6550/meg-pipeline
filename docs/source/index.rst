@@ -3,7 +3,12 @@ NeuroWaves: MEG/EEG Lab at NYUAD
 ================================
 
 
-.. include:: ../../README.rst
+.. image:: graphic/main.jpg
+   :width: 600
+   :alt: MEG lab at NYUAD
+
+**NeuroWaves MEG/EEG NYUAD lab** provides documentation, experiment code and processing pipelines for the Magnetoencephalography (MEG) and
+ElectroEncephaloGraphy (EEG) users at NYUAD. The lab is a core within the BioMedical Imaging Core.
 
 
 
@@ -100,20 +105,12 @@ Lab Address
 
 
 
-=================================
-Status of the documentation build
-=================================
+==========================
+Download the documentation
+==========================
 
-.. image:: https://readthedocs.org/projects/neurowaves/badge/?version=latest
-  :target: https://example-sphinx-basic.readthedocs.io/en/latest/?badge=latest
-  :alt: Documentation Status
-
-Download latest documentation from : `Download PDF <https://neurowaves.readthedocs.io/_/downloads/en/latest/pdf/>`_
-
-Download the latest lab documentation and lab manual from `Release v-report-docs <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/tag/v-report-docs/>`_
-
-- `MEG Lab documentation PDF download <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/v-report-docs/meg-lab-documentation.pdf>`_
-- `MEG Lab manual PDF download <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/v-report-docs/meg-lab-manual.pdf>`_
+- `MEG Lab documentation (PDF) <https://downloads.neurowaves.science/meg-lab-documentation.pdf>`_
+- `MEG Lab manual (PDF) <https://downloads.neurowaves.science/meg-lab-manual.pdf>`_
 
 
 
@@ -205,13 +202,15 @@ Download the latest lab documentation and lab manual from `Release v-report-docs
    8-meg-operations/1-meg-maintenance
    8-meg-operations/2-meg-emergency
 
-.. toctree::
-   :maxdepth: 1
-   :caption: MEG Standard Operating Procedure
+.. only:: internal
 
-   9-meg-standard-operating-procedure/1-standard-operating-procedures
-   9-meg-standard-operating-procedure/2-ctp-shutdown-sop
-   9-meg-standard-operating-procedure/3-meg-lab-contingency-staffing-plan
+   .. toctree::
+      :maxdepth: 1
+      :caption: MEG Standard Operating Procedure
+
+      9-meg-standard-operating-procedure/1-standard-operating-procedures
+      9-meg-standard-operating-procedure/2-ctp-shutdown-sop
+      9-meg-standard-operating-procedure/3-meg-lab-contingency-staffing-plan
 
 
 .. toctree::
@@ -221,3 +220,20 @@ Download the latest lab documentation and lab manual from `Release v-report-docs
 
    glossary
    api
+
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Privatisation Test
+   :hidden:
+
+   privatisation-test/mixed-page
+
+.. only:: internal
+
+   .. toctree::
+      :maxdepth: 1
+      :caption: Internal Only
+      :hidden:
+
+      privatisation-test/internal-only-page
