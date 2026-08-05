@@ -84,23 +84,31 @@ jobs:
       - name: Verify no internal content leaked into the public build
         run: |
           set -e
+          # Never ship the build cache or raw sources publicly.
           if [ -d _build/public/.doctrees ] || [ -d _build/public/_sources ]; then
-            echo "::error::Build cache (.doctrees) or raw sources (_sources) found inside the public output; these expose internal content."
+            echo "::error::Build cache (.doctrees) or raw sources (_sources) found in the public output; these expose internal content."
             exit 1
           fi
-          if [ -e _build/public/privatisation-test/internal-only-page.html ]; then
-            echo "::error::The internal-only page is present in the PUBLIC build."
+          # Exclude mechanism: internal-only pages (the SOP section) must be absent
+          # from the public build and present in the internal build.
+          if find _build/public -path '*9-meg-standard-operating-procedure*' -name '*.html' | grep -q .; then
+            echo "::error::An internal-only SOP page is present in the PUBLIC build."
             exit 1
           fi
-          if grep -Rq "NEURO-INTERNAL-CANARY" _build/public; then
-            echo "::error::Internal canary text found in the PUBLIC build."
+          if ! find _build/internal -path '*9-meg-standard-operating-procedure*' -name '*.html' | grep -q .; then
+            echo "::error::SOP pages are missing from the INTERNAL build; the exclude setup is broken."
             exit 1
           fi
-          if ! grep -Rq "NEURO-INTERNAL-CANARY" _build/internal; then
-            echo "::error::Internal canary text missing from the INTERNAL build; tagging seems broken."
+          # only:: internal tag mechanism: the MSR schematics are tagged internal-only.
+          if find _build/public -name 'msr1*' | grep -q .; then
+            echo "::error::An internal-only image (MSR schematic) leaked into the PUBLIC build."
             exit 1
           fi
-          echo "Leak check passed: public build is clean, internal build contains the internal content."
+          if ! find _build/internal -name 'msr1*' | grep -q .; then
+            echo "::error::MSR schematic is missing from the INTERNAL build; only:: internal tagging is broken."
+            exit 1
+          fi
+          echo "Leak check passed: internal-only pages and images are absent from public and present in internal."
 
       - name: Remove files above the 25 MiB Cloudflare Pages per-file limit
         run: |

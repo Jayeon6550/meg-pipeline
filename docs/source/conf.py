@@ -141,6 +141,7 @@ smartquotes_action = "qe"
 
 html_theme = "sphinx_rtd_theme"
 html_logo = "graphic/NYU_Logo.png"
+html_favicon = "_static/favicon.ico"
 html_theme_options = {
     "logo_only": False,
     "display_version": True,
