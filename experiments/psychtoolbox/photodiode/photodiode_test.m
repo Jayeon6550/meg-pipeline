@@ -1,6 +1,6 @@
-5%% Face Working Memory MEG (FWWM) Study
+%% Face Working Memory MEG (FWWM) Study
 % 05/11/24: written  by Gayathri Satheesh (gayathri.s.satheesh@gmail.com)
-
+% 30/07/26: edited by Gayathri Satheesh (gayathri.s.satheesh@gmail.com)
 
 % The goal of this script is to do a sanity check on the time that it takes for a frame sent from the stimulus computer
 % to be seen by the participant in the KIT machine
@@ -153,9 +153,6 @@ stim.fixSize_pix = ceil(Deg2Pix(stim.fixSize_deg,ds.viewDist,ds.res));
 % ds.vbl = Screen(ds.w,'flip');
 %draw grey background to the screen
 
-
-
-
 while ~key5down
     Screen('FillRect', ds.w, ds.grey, ds.centeredRect);
     DrawFormattedText2('Experiment will start shortly...','win',ds.w, 'sx','center','sy','center','baseColor', ds.black,'xlayout','center','xalign','center','yalign','center');
@@ -184,10 +181,11 @@ numTrials=1000;
 ds.vbl2 = GetSecs(); % Unit is seconds
 ds.vbl = GetSecs();
 
+
 for trial = 1:numTrials
 
         while ds.vbl2<ds.vbl+1
-            tic
+            
             Screen('DrawDots',ds.w,[ds.xCenter, ds.yCenter], stim.fixSize_pix, ds.black,[],1);
             % Channel 224 triggering
             Screen('FillRect', ds.w, [4 0 0], trg.centeredRect_trigger);
@@ -198,6 +196,7 @@ for trial = 1:numTrials
 
         while ds.vbl<ds.vbl2+1
             % trigger off
+
             Screen('DrawDots',ds.w,[ds.xCenter, ds.yCenter], stim.fixSize_pix, ds.black,[],1);
             Screen('FillRect', ds.w,[0 0 0], trg.centeredRect_trigger);
             % Square photodiode to black
