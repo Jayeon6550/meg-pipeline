@@ -47,15 +47,13 @@ Then reference such pages ONLY from a toctree wrapped in `.. only:: internal`
 from the public build but referenced from an unwrapped toctree cause build
 warnings.
 
-Two test pages exist for verification and as copy-paste templates:
-
-* `docs/source/privatisation-test/mixed-page.rst` (in both builds, with an
-  internal section in the middle)
-* `docs/source/privatisation-test/internal-only-page.rst` (internal build only)
-
-They contain the canary string `NEURO-INTERNAL-CANARY`, which the workflow
-greps for: the build fails if the canary ever appears in the public output.
-Keep these two pages, they are the permanent regression test of the split.
+The CI leak check does not rely on a dedicated test page. It uses real
+internal-only content as its control: the build fails if an SOP page (the
+`9-meg-standard-operating-procedure` section, excluded from the public build)
+or the MSR schematic image `msr1.png` (wrapped in `.. only:: internal`) ever
+appears in the public output, or if either is missing from the internal
+output. Both the exclude mechanism and the `.. only:: internal` tag mechanism
+are therefore verified continuously against actual private content.
 
 Rules:
 
@@ -73,22 +71,6 @@ Rules:
    is readable on GitHub regardless of the website split.
 4. Do not add truly sensitive content until the internal site is verified to
    be behind Cloudflare Access (checklist below).
-
-## Login switcher between the two sites
-
-The public build loads `_static/variant-public.js`, which adds an
-"NYU internal docs (login)" link in the sidebar; it opens the same page on the
-internal site (the first click per month goes through the NYU Google login).
-The internal build loads `_static/variant-internal.js`, which shows a purple
-banner with a link back to the public version of the same page. The variant
-choice happens in `conf.py` via `html_js_files`, so each site only activates
-its own script (both files ship with both sites, they contain nothing
-sensitive). The scripts derive the other site's host by string replacement,
-which also works on branch preview URLs. If custom domains are introduced
-later, update the mapping in both scripts together.
-
-A page that exists only internally has no public counterpart, so its
-"public version" link lands on a 404 there; that is expected.
 
 ## One-time setup
 
@@ -116,8 +98,8 @@ A page that exists only internally has no public counterpart, so its
 2. Check the run summary for the URLs:
    * https://add-privatisation.neurowaves-docs.pages.dev
    * https://add-privatisation.neurowaves-docs-internal.pages.dev
-3. At this point BOTH are still publicly reachable. That is expected; the
-   test pages contain no secrets. Access protection comes next.
+3. At this point BOTH are still publicly reachable. That is expected; add
+   real secrets only after Access protection is in place. It comes next.
 
 ### C. Zero Trust: protect the internal project
 
@@ -173,15 +155,13 @@ A page that exists only internally has no public counterpart, so its
 ### E. Verification checklist (all on the branch, before merging)
 
 * [ ] Public preview loads with no login.
-* [ ] Public preview: page "Privatisation Test: Mixed Page" shows only the
-      public paragraphs, no warning box, and searching the site for
-      "NEURO-INTERNAL-CANARY" finds nothing.
-* [ ] Public preview: `.../privatisation-test/internal-only-page.html`
-      returns 404 and no "Internal Only" section exists in the sidebar.
+* [ ] Public preview: the "MEG Standard Operating Procedure" section is not
+      in the sidebar, and opening an SOP page URL directly returns 404.
+* [ ] Public preview: the MSR schematics on the KIT system-specification page
+      are not shown (they are internal only).
 * [ ] Internal preview redirects to `<team>.cloudflareaccess.com`, offers
       Google, and an @nyu.edu account gets in.
-* [ ] Internal preview: mixed page shows the warning box, internal-only page
-      exists in the sidebar under "Internal Only".
+* [ ] Internal preview: the SOP section and the MSR schematics are visible.
 * [ ] A personal (non @nyu.edu) Google account is rejected.
 * [ ] The GitHub Actions leak check step passed in the workflow run.
 
