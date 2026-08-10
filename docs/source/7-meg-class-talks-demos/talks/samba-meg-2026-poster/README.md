@@ -1,8 +1,8 @@
-# SAMBA × MEG 2026 — Conference Poster
+# SAMBA × MEG 2026 - Conference Poster
 
-A0 portrait poster for **SAMBA × MEG**, University of Salzburg, 2–3 July 2026.
+A0 portrait poster for **SAMBA × MEG**, University of Salzburg, 2-3 July 2026.
 
-**Benchmarking SQUID and OPM Magnetoencephalography with a Dry Phantom —
+**Benchmarking SQUID and OPM Magnetoencephalography with a Dry Phantom -
 source localization accuracy and its dependence on sensor count.**
 Hadi Zaatiti, Daisuke Oyama, Yoshiaki Adachi.
 
@@ -21,7 +21,7 @@ and can be used for future NYUAD posters.
 The poster is built locally with [Typst](https://github.com/typst/typst)
 (`winget install Typst.Typst`), and the compiled `SAMBA_MEG_2026_Poster.pdf` is
 committed to this folder alongside the source. Run the commands below **from the
-repository root** — `--root .` lets Typst reach the shared template at
+repository root** - `--root .` lets Typst reach the shared template at
 `docs/source/_templates/...` that the poster imports with `../../../_templates/...`.
 
 Set short path variables first so the PDF is written **into this poster folder**

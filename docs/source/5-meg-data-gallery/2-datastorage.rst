@@ -20,20 +20,21 @@ The MEG data is securely stored on NYU BOX, access is given through invitations.
 The *Data* folder is structured in the **BIDS** standardized format.
 Please raise an issue on *github* repository if you think the structure does not conform to **BIDS**.
 
-Sign in on NYU Box in the below link
+MEG data is stored on NYU Box (invitation only). If you are unable to access the datasets it means you do not have the permission. Kindly send an email to `nyuad.meg@nyu.edu`
 
-.. admonition:: Link to MEG data (Box Invitation Only)
+.. only:: internal
 
-    `https://nyu.box.com/v/meg-datafiles <https://nyu.box.com/v/meg-datafiles>`_
+   Sign in on NYU Box in the below link
 
+   .. admonition:: Link to MEG data (Box Invitation Only)
 
-Or directly from the below widget
+       `https://nyu.box.com/v/meg-datafiles <https://nyu.box.com/v/meg-datafiles>`_
 
-.. raw:: html
+   Or directly from the below widget
 
-    <iframe src="https://nyu.app.box.com/embed/s/wefkhu5yn7tzzhw2gcr45zvnsqqnbyuf?sortColumn=name&expandSidebars=true" width="650" height="550" frameborder="0" allowfullscreen webkitallowfullscreen msallowfullscreen></iframe>
+   .. raw:: html
 
-If you are unable to access the datasets it means you do not have the permission to. Kindly send an email to `nyuad.meg@nyu.edu`
+       <iframe src="https://nyu.app.box.com/embed/s/wefkhu5yn7tzzhw2gcr45zvnsqqnbyuf?sortColumn=name&expandSidebars=true" width="650" height="550" frameborder="0" allowfullscreen webkitallowfullscreen msallowfullscreen></iframe>
 
 
 
@@ -247,11 +248,13 @@ Examples:
 Data uploading
 """"""""""""""
 
-Data will be uploaded to NYU BOX, to the following link
+.. only:: internal
 
-.. admonition:: Link to MEG data (Box Invitation Only)
+   Data will be uploaded to NYU BOX, to the following link
 
-    `https://nyu.box.com/v/meg-datafiles <https://nyu.box.com/v/meg-datafiles>`_
+   .. admonition:: Link to MEG data (Box Invitation Only)
+
+       `https://nyu.box.com/v/meg-datafiles <https://nyu.box.com/v/meg-datafiles>`_
 
 Steps
 

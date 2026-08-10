@@ -32,7 +32,9 @@ Data access
 
 Acquired datasets are stored safely on NYU Box under `resting-state`.
 
-`MEG Data Directory <https://nyu.box.com/v/meg-datafiles>`_
+.. only:: internal
+
+   `MEG Data Directory <https://nyu.box.com/v/meg-datafiles>`_
 
 
 Analysis results

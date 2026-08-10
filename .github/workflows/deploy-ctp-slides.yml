@@ -1,4 +1,12 @@
-name: Deploy CTP Presentation to GitHub Pages
+name: Deploy CTP Presentation to Cloudflare Pages
+
+# This workflow used to publish the Slidev presentation to GitHub Pages at
+# https://biomedicalimaging-core-nyuad.github.io/neurowaves-lab-documentation/
+# GitHub Pages is NOT available on private repositories on the Free plan, so
+# once the repository goes private that site would be taken down. The
+# presentation now deploys to Cloudflare Pages instead:
+#   https://neurowaves-ctp-slides.pages.dev
+# Uses the same repository secrets as deploy-docs-cloudflare.yml.
 
 on:
   push:
@@ -10,19 +18,21 @@ on:
   pull_request:
     paths:
       - 'docs/source/7-meg-class-talks-demos/talks/ctp-presentation/**'
+  workflow_dispatch:    # allows a manual test deploy from any branch
 
-# Grants permissions to push to GitHub Pages
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
+  group: ctp-slides
   cancel-in-progress: false
 
+env:
+  SLIDES_PROJECT: neurowaves-ctp-slides
+  SLIDES_DIR: docs/source/7-meg-class-talks-demos/talks/ctp-presentation
+
 jobs:
-  build:
+  build-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -34,14 +44,16 @@ jobs:
           node-version: 22
 
       - name: Build Slidev Presentation
-        working-directory: docs/source/7-meg-class-talks-demos/talks/ctp-presentation
+        working-directory: ${{ env.SLIDES_DIR }}
         run: |
           npm install
-          # The --base flag ensures assets load correctly when hosted on GitHub pages under a repo name
-          npx slidev build slides.md --base /neurowaves-lab-documentation/
+          # Base is now the root, because the presentation is served at the
+          # root of its own Cloudflare Pages site instead of under
+          # /neurowaves-lab-documentation/ on github.io.
+          npx slidev build slides.md --base /
 
       - name: Export Presentation to PDF
-        working-directory: docs/source/7-meg-class-talks-demos/talks/ctp-presentation
+        working-directory: ${{ env.SLIDES_DIR }}
         run: |
           # Install headless browser dependency for Slidev PDF generation in CI
           npm install playwright-chromium
@@ -51,30 +63,25 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ctp-presentation-pdf
-          path: docs/source/7-meg-class-talks-demos/talks/ctp-presentation/ctp-presentation.pdf
-          
+          path: ${{ env.SLIDES_DIR }}/ctp-presentation.pdf
+
       - name: Upload Zip for PR Previews
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: slidev-pr-preview
-          path: docs/source/7-meg-class-talks-demos/talks/ctp-presentation/dist
+          path: ${{ env.SLIDES_DIR }}/dist
 
-      - name: Upload Pages Artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          # Point the uploader at the generated Slidev 'dist' folder
-          path: docs/source/7-meg-class-talks-demos/talks/ctp-presentation/dist
+      - name: Create the Cloudflare Pages project if it does not exist yet
+        if: github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler@4 pages project create "$SLIDES_PROJECT" --production-branch=main || echo "Project already exists, continuing."
 
-  deploy:
-    # Only deploy the final pages site when we merge into main (pushes), not on the PR itself
-    if: github.event_name == 'push'
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Deploy to Cloudflare Pages
+        if: github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler@4 pages deploy "$SLIDES_DIR/dist" --project-name="$SLIDES_PROJECT" --branch="${{ github.ref_name }}"

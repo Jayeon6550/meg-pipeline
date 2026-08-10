@@ -45,8 +45,8 @@ This Standard Operating Procedure documents the planned, controlled shutdown (di
 
 It covers two execution Cases:
 
-* **Case A – With Vendor Support:** Controlled shutdown carried out with the equipment vendor present on-site or providing direct remote guidance.
-* **Case B – Without Vendor Support:** Controlled shutdown performed independently by trained CTP technical staff when vendor support is unavailable within the required timeframe.
+* **Case A - With Vendor Support:** Controlled shutdown carried out with the equipment vendor present on-site or providing direct remote guidance.
+* **Case B - Without Vendor Support:** Controlled shutdown performed independently by trained CTP technical staff when vendor support is unavailable within the required timeframe.
 
 This SOP does not cover emergency quench procedures. For unplanned or emergency quench events, refer to the system-specific emergency SOP.
 
@@ -80,9 +80,9 @@ The decision to initiate a controlled shutdown must be deliberate and formally a
 
 * **He supply disruption confirmed:** Begin shutdown planning (He level <= 60% or vendor recommendation).
 * **He level drops below operational minimum:** Initiate shutdown (He level <= 30%).
-* **Controlled shutdown not feasible — immediate safety risk:** See emergency SOP for this system.
+* **Controlled shutdown not feasible - immediate safety risk:** See emergency SOP for this system.
 
-**A controlled discharge from the SQUIDs prevents hardware damage. Recommissioning requires a complete He refill (at least 200 liters) — which may not be feasible during a supply disruption. This decision requires Director-level written authorisation and must not be taken unilaterally.**
+**A controlled discharge from the SQUIDs prevents hardware damage. Recommissioning requires a complete He refill (at least 200 liters) - which may not be feasible during a supply disruption. This decision requires Director-level written authorisation and must not be taken unilaterally.**
 
 6. SAFETY SYSTEMS CHECKLIST
 ---------------------------
@@ -91,7 +91,7 @@ Complete this checklist before initiating shutdown. All applicable items must be
 
 * [ ] O\ :sub:`2` deficiency monitor(s) confirmed operational and calibrated.
 * [ ] Ventilation in equipment room confirmed active.
-* [ ] Room access restricted — warning signage posted, adjacent labs notified.
+* [ ] Room access restricted - warning signage posted, adjacent labs notified.
 * [ ] PPE available: cryogenic gloves, safety glasses, lab coat.
 * [ ] Emergency contacts on standby (Section 1).
 * [ ] Written authorisation obtained from Director, CTP.
@@ -127,13 +127,13 @@ Phase 2: Initial Cooling (Day 1)
 
 1. **Safety Check:** Unplug the cables for the liquid helium level meter and the heater (connectors are around the Dewar inside the MSR).
 2. **Preparation:** Insert the transfer tube into the 100L helium cylinder along with the heater wand. Connect to the MEG transfer tube as usual.
-3. **Slow Transfer:** Transfer must be much slower than a weekly refill (approx. 2–3 hours). This minimizes thermal stress on the room-temperature Dewar.
+3. **Slow Transfer:** Transfer must be much slower than a weekly refill (approx. 2-3 hours). This minimizes thermal stress on the room-temperature Dewar.
 4. **Pressure Control:**
    - Set initial pressure to **2 kPa**.
    - Maintain 2 kPa for the first hour.
    - Increase pressure from 2 kPa to **7 kPa** over the second hour (e.g., +1 kPa every 10 minutes).
    - Continue transferring at 7 kPa until the cylinder is empty.
-5. **Completion:** Replug the liquid helium level meter and heater cables. The level meter should indicate 20–30% capacity.
+5. **Completion:** Replug the liquid helium level meter and heater cables. The level meter should indicate 20-30% capacity.
 
 .. figure:: ../graphic/meg-pressure-gauge-setting.png
    :alt: Pressure gauge setting for initial cooling
@@ -148,7 +148,7 @@ Phase 3: Second Transfer (Day 2)
 
 1. **Morning Level Check:** The helium level will likely have dropped below 10% overnight due to cooling the mass of the Dewar.
 2. **Standard Refill:** Perform a second 100L transfer following the standard weekly refill procedure.
-3. **Target Level:** Final level should reach approximately 60–70%.
+3. **Target Level:** Final level should reach approximately 60-70%.
 
 Phase 4: Electronics & Sensor Check
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -193,7 +193,7 @@ Warning signs requiring immediate stop:
 * Restrict access to the equipment room until the system has fully stabilised.
 * Verify and log O\ :sub:`2` levels before any personnel enter the room.
 * Do not resume operation until: the system has been professionally inspected and recommissioned; and liquid helium supply has been restored and confirmed stable.
-* Keep equipment room locked with notice: ‘OUT OF SERVICE — DO NOT ENTER WITHOUT AUTHORISATION’.
+* Keep equipment room locked with notice: ‘OUT OF SERVICE - DO NOT ENTER WITHOUT AUTHORISATION’.
 * Notify all current and prospective users of the system status and estimated downtime.
 
 12. ESCALATION

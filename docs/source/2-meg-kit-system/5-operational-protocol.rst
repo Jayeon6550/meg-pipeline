@@ -463,7 +463,7 @@ Perform the MEG Experiment (Participant is present)
     - Remove the cap from the participant's head and toss into the washing bin
     - Remove the neck brace
     - Files must be saved amd stored according to BIDS protocol format
-    - Please refer to `Data Naming and Storing: MEG <https://neurowaves.readthedocs.io/en/latest/6-meg-data-gallery/2-datanaming-and-storing-meg.html>`_
+    - Please refer to `Data Naming and Storing: MEG <../5-meg-data-gallery/2-datastorage.html>`_
 
 
 #. Participant goes into the MSR
@@ -601,21 +601,21 @@ After the MEG session
             - Transfer both files to NYU BOX as detailed in the data uploading section.
     - FastScan Instructions
         - Open FastScanII software (icon on desktop)
-        - Please refer to `MEG-Laserscan files <https://neurowaves.readthedocs.io/en/latest/5-meg-data-gallery/2-datastorage.html#meg-laserscan-files>`_
+        - Please refer to `MEG-Laserscan files <../5-meg-data-gallery/2-datastorage.html#meg-laserscan-files>`_
         - To delete points you’ve selected, simply click on the backspace key on your keyboard
         - Then go to Edit > Generate Surface
             - Smoothing = 5mm
             - Decimation = 3mm
     - In the pop-up, click on Apply Basic Surface, then close it
-    - To save your head scan, please refer to `MEG-Laserscan files <https://neurowaves.readthedocs.io/en/latest/5-meg-data-gallery/2-datastorage.html#meg-laserscan-files>`_
+    - To save your head scan, please refer to `MEG-Laserscan files <../5-meg-data-gallery/2-datastorage.html#meg-laserscan-files>`_
     - Edit > Generate surface > Apply basic surface
         - Basic surface has fewer than 10,000 points
         - If not, decimate: Generate > Surface Simplification = 0.10 > Apply (Basic Surface)
     - File > Export > save as
-        Please refer to `MEG-Laserscan files <https://neurowaves.readthedocs.io/en/latest/5-meg-data-gallery/2-datastorage.html#meg-laserscan-files>`_
+        Please refer to `MEG-Laserscan files <../5-meg-data-gallery/2-datastorage.html#meg-laserscan-files>`_
 #. Uploading to NYU BOX
     - You should have your own folder on `NYU BOX` named after your project
-    - Refer to the `Data Uploading <https://neurowaves.readthedocs.io/en/latest/5-meg-data-gallery/2-datastorage.html#data-uploading>`_ section to upload your data
+    - Refer to the `Data Uploading <../5-meg-data-gallery/2-datastorage.html#data-uploading>`_ section to upload your data
 
 
 Appendix. A: Stylus location and markers
