@@ -35,6 +35,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: docs-deploy-${{ github.ref }}
@@ -75,6 +76,12 @@ jobs:
 
       # -W --keep-going makes warnings fail the build (Read the Docs parity),
       # while still reporting every warning in the log.
+      - name: Generate the build-status table
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python scripts/generate_build_status.py || echo "::warning::build-status generation failed; keeping the committed placeholder"
+
       - name: Build public HTML (internal content stripped)
         run: python -m sphinx -b html -W --keep-going -d _build/doctrees/public docs/source _build/public
 
