@@ -113,6 +113,14 @@ Download the documentation
 - `MEG Lab manual (PDF) <https://downloads.neurowaves.science/meg-lab-manual.pdf>`_
 
 
+============
+Build status
+============
+
+.. raw:: html
+   :file: _generated/build-status.html
+
+
 
 
 .. toctree::
