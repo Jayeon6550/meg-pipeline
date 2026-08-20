@@ -30,7 +30,8 @@ jobs:
       BOX_CLIENT_SDK_CONFIG: ${{ secrets.BOX_CLIENT_SDK_CONFIG }}
       BOX_MEG_DATA_PARENT_FOLDER_ID: ${{ secrets.BOX_MEG_DATA_PARENT_FOLDER_ID }}
       BOX_EMPTYROOM_FOLDER_ID: ${{ secrets.BOX_EMPTYROOM_FOLDER_ID }}
-      EMPTYROOM_DOWNLOAD_DIR: ${{ runner.temp }}/empty-room-cache
+      # EMPTYROOM_DOWNLOAD_DIR is set at runtime below: the runner context is
+      # not available in job-level env (it used to silently resolve empty).
       EMPTYROOM_FORCE_REPROCESS: ${{ github.event.inputs.force_reprocess || '0' }}
 
     steps:
@@ -43,6 +44,9 @@ jobs:
           # an admin-authenticated push lands. Falls back to the default token
           # if the secret is not configured.
           token: ${{ secrets.DASHBOARD_PUSH_TOKEN || github.token }}
+
+      - name: Set the empty-room download cache directory
+        run: echo "EMPTYROOM_DOWNLOAD_DIR=$RUNNER_TEMP/empty-room-cache" >> "$GITHUB_ENV"
 
       - name: Set up Python
         uses: actions/setup-python@v5
