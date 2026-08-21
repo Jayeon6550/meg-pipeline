@@ -12,7 +12,7 @@ metrics used for the KIT system are computed per sensor and summarised across se
 refreshed automatically by the empty-room dashboard GitHub Action.
 
 The metric definitions and thresholds are listed in the Noise Metrics Table on the
-:ref:`KIT dashboards page <systems_dashboard>`.
+:ref:`KIT data quality page <data_quality_metrics>`.
 
 Latest recordings
 -----------------

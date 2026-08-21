@@ -148,7 +148,7 @@ Build status
    2-meg-kit-system/5-operational-protocol
    2-meg-kit-system/5-operational-protocol-meg-session-checklist
    2-meg-kit-system/6-experiment-design
-   2-meg-kit-system/7-dashboards
+   2-meg-kit-system/7-dashboards/index
    2-meg-kit-system/8-display-and-trigger-timing
 
 .. toctree::
