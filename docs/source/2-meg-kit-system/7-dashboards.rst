@@ -4,73 +4,84 @@
 Dashboards
 ----------
 
-The following dashboards provide the status of the MEG systems mainly
+The dashboards on this page monitor two different things:
 
-- the QD Helium recovery system
-- the MEG-KIT system
-- the MEG-OPM system
-- the Vpixx devices system
+- the **operational status** of the MEG systems (QD Helium recovery, MEG-KIT,
+  MEG-OPM and the Vpixx devices), maintained by the lab team;
+- the **data quality** of the empty-room recordings, computed automatically
+  from the raw data.
 
-The dashboard are updated weekly to show any incident or problem.
+The data quality dashboards refresh automatically every day at 09:00 UAE time
+(05:00 UTC), and the website itself rebuilds at 10:00 UAE time, so new results
+appear at most one hour after they are computed. The system status tables are
+updated by the team as incidents happen, typically weekly.
+
+System status dashboards
+========================
+
+**How to read these tables:** each row is one subsystem. A green pill with a
+check mark means the subsystem was operational that week; a red pill with a
+cross means it was not (an incident, a fault or scheduled downtime). The
+summary line counts the active subsystems, and the week selector on the right
+lets you look back at previous weeks to locate when an incident started.
 
 QD Helium Recovery Dashboard
-============================
-
+----------------------------
 
 .. raw:: html
 
-    <iframe src="../_static/1-systems-dashboard/plotly_dashboard_qd_helium_system_status.html" style="border:none; width:100%; height:500px;"></iframe>
-
-
+    <iframe src="../_static/1-systems-dashboard/plotly_dashboard_qd_helium_system_status.html" style="border:none; width:100%; height:360px; overflow:hidden;" scrolling="no" onload="try{this.style.height=(this.contentDocument.body.scrollHeight+8)+'px';}catch(e){}"></iframe>
 
 MEG-KIT system status dashboard
-===============================
+-------------------------------
 
 .. raw:: html
 
-    <iframe src="../_static/1-systems-dashboard/plotly_dashboard_kit_system_status.html" style="border:none; width:100%; height:500px;"></iframe>
+    <iframe src="../_static/1-systems-dashboard/plotly_dashboard_kit_system_status.html" style="border:none; width:100%; height:360px; overflow:hidden;" scrolling="no" onload="try{this.style.height=(this.contentDocument.body.scrollHeight+8)+'px';}catch(e){}"></iframe>
 
 MEG-OPM system status dashboard
-===============================
+-------------------------------
 
 .. raw:: html
 
-    <iframe src="../_static/1-systems-dashboard/plotly_dashboard_opm_system_status.html" style="border:none; width:100%; height:500px;"></iframe>
+    <iframe src="../_static/1-systems-dashboard/plotly_dashboard_opm_system_status.html" style="border:none; width:100%; height:360px; overflow:hidden;" scrolling="no" onload="try{this.style.height=(this.contentDocument.body.scrollHeight+8)+'px';}catch(e){}"></iframe>
 
 Vpixx devices system status dashboard
-=====================================
+-------------------------------------
 
 .. raw:: html
 
-    <iframe src="../_static/1-systems-dashboard/plotly_dashboard_vpixx_system_status.html" style="border:none; width:100%; height:500px;"></iframe>
-
-
+    <iframe src="../_static/1-systems-dashboard/plotly_dashboard_vpixx_system_status.html" style="border:none; width:100%; height:360px; overflow:hidden;" scrolling="no" onload="try{this.style.height=(this.contentDocument.body.scrollHeight+8)+'px';}catch(e){}"></iframe>
 
 
 Data Quality Dashboards
 =======================
 
-An MEG signal is a measurement of a very small magnetic field, in the order of 100 fT, where
-femtotesla  :math:`1fT = 10^{-15} T` and picotesla :math:`1pT = 10^{-12} T`.
-
-EEG scalp signals are about 50 to 100 :math:`\mu\text{V}`
-
+An MEG signal is a measurement of a very small magnetic field, in the order of
+100 fT, where femtotesla :math:`1fT = 10^{-15} T` and picotesla
+:math:`1pT = 10^{-12} T`. EEG scalp signals are about 50 to 100
+:math:`\mu\text{V}`. Because the signals of interest are this small, the noise
+level of the empty magnetically shielded room is the baseline that decides how
+well brain activity can be measured. These dashboards track that baseline over
+time.
 
 .. note::
 
-   The dashboards are automatically updated every day at 10:00 am UAE time check the `github actions` for more information
-
+   The empty-room recordings are processed automatically every day at 09:00 UAE
+   time by the ``Empty-room Data Quality Dashboard`` GitHub Action; the website
+   rebuilds one hour later. If a plot looks stale, check that workflow's last
+   run in the repository's Actions tab.
 
 Data Quality metrics
 --------------------
 
-The metrics, defined in the table below, will serve as basis to asess the quality of empty-room data acquired from either MEG-KIT or MEG-OPM systems.
-The SNR (Signal to Noise Ratio) is a measure that can be qualitatively evaluated given the measurements of the different  metrics.
-Poor SNR, can have multiple reasons: new unindentified recurrent noise source, defect in the equipment, specific event causing noise that is usually absent.
-Poor SNR can lead to experiments needing more number of trials, or artifact removal analysis.
-
-
-
+The metrics, defined in the table below, serve as the basis to assess the
+quality of empty-room data acquired from either the MEG-KIT or MEG-OPM system.
+The SNR (Signal to Noise Ratio) of an experiment can be qualitatively
+evaluated from these metrics: poor values can point to a new unidentified
+recurrent noise source, a defect in the equipment, or a one-off event. Poor
+noise conditions translate into experiments needing more trials, or heavier
+artifact removal during analysis.
 
 .. csv-table:: Noise Metrics Table
    :file: ../data/data-quality-dashboards/noise_metrics.csv
@@ -79,15 +90,34 @@ Poor SNR can lead to experiments needing more number of trials, or artifact remo
 KIT Data Quality Dashboard
 --------------------------
 
-This dashboard monitors the quality of the data generated from the KIT-MEG system.
-Empty room data is recorded from the KIT system regularly. The dataset on NYU Box is BIDS valid,
-so each recording lives under ``sub-emptyroom/ses-YYYYMMDD/meg/`` and is identified by the BIDS
-``acq-kit`` entity. For every recording the metrics described above are computed per sensor and
-summarised across sensors. The results are refreshed automatically by the empty-room dashboard
-GitHub Action and displayed below.
+This dashboard monitors the quality of the data generated from the KIT-MEG
+system. Empty room data is recorded from the KIT system regularly. The dataset
+on NYU Box is BIDS valid, so each recording lives under
+``sub-emptyroom/ses-YYYYMMDD/meg/`` and is identified by the BIDS ``acq-kit``
+entity. For every recording the metrics described above are computed per
+sensor and summarised across sensors.
 
 Latest recordings
 ~~~~~~~~~~~~~~~~~
+
+**How to read this table:** one row per recording, most recent first.
+
+- **Status** compares the recording against the provisional thresholds: it is
+  green (within thresholds) when the median sensor RMS is at or below 1000 fT
+  **and** the median noise floor is at or below 30 fT per sqrt(Hz); it is red
+  (above thresholds) otherwise. A red row means the room was noisier than the
+  acceptance level at that time, so check the topography and spectrum below to
+  find out why.
+- **RMS Median (fT)** is the median over sensors of each sensor's root mean
+  square amplitude in the analysis window: the overall noise magnitude.
+- **Noise Floor Median (fT/sqrtHz)** is the median over sensors of the power
+  spectral density in the 5 to 7 Hz band: the broadband floor, away from mains
+  and drift.
+- **Line Noise Median (fT)** is the median amplitude at 50 Hz, the UAE mains
+  frequency: how much electrical interference leaks into the room.
+- **Run** distinguishes multiple recordings made in the same session.
+- **Details** is a free text field the team can fill to explain a result (for
+  example, construction work that day).
 
 .. csv-table:: KIT empty-room metrics per recording (most recent first)
    :file: ../data/data-quality-dashboards/kit-empty-room-metrics-display.csv
@@ -96,20 +126,41 @@ Latest recordings
 Sensor noise topography
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-Per sensor RMS noise for the most recent sessions, projected onto the KIT sensor layout.
-A localised bright spot points to a noisy or faulty sensor, while a whole map shifting
-to brighter colours points to a noisy session.
+**How to read these maps:** each disc shows the per sensor RMS noise of one
+recording, projected onto the KIT sensor layout viewed from above (nose at the
+top). A localised bright spot points to a noisy or faulty individual sensor; a
+whole map shifting to brighter colours points to a noisy session.
+
+.. warning::
+
+   Each map has its **own colour scale**. Always read the colourbar maximum
+   before comparing two maps: a map that looks uniformly dark but whose scale
+   tops at 30000 fT is far noisier than a bright-looking map whose scale tops
+   at 1500 fT.
 
 .. image:: ../_static/2-data-quality-dashboards/kit_topomap_recent.png
    :width: 100%
    :alt: KIT per sensor RMS noise topography for recent sessions
 
+The map below is the interactive version of the same recent recordings. Pick a
+recording in the dropdown, then hover any sensor dot to read the sensor name
+(for example ``MEG 041``) together with its RMS, noise floor and 50 Hz line
+noise. Use it to identify exactly which sensor causes a hotspot seen in the
+static maps above.
+
+.. raw:: html
+
+    <iframe src="../_static/2-data-quality-dashboards/kit_topomap_interactive.html" width="100%" height="620px" frameborder="0"></iframe>
+
 Noise per sensor across sessions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The heatmap below shows the RMS noise of every sensor (rows) across all sessions (columns).
-A bright horizontal band identifies a sensor that is consistently noisy, while a bright
-vertical band identifies a noisy session.
+**How to read this heatmap:** rows are sensors, columns are sessions, colour is
+RMS noise. A bright **horizontal** band identifies a sensor that is
+consistently noisy across sessions (a sensor problem: it should be flagged to
+the MEG team). A bright **vertical** band identifies a single noisy session
+(an environment problem that day). Hover any cell for the exact sensor,
+session and value.
 
 .. raw:: html
 
@@ -117,6 +168,13 @@ vertical band identifies a noisy session.
 
 Amplitude spectrum
 ~~~~~~~~~~~~~~~~~~
+
+**How to read the spectrum:** the median amplitude across sensors of the most
+recent recording, per frequency. Expect a smooth floor with a rise at low
+frequencies (slow drifts, breathing of the building) and a sharp peak at 50 Hz
+with harmonics at 100 and 150 Hz (mains interference). New peaks at other
+frequencies usually identify a specific device switched on near the MSR;
+noting the frequency is the fastest way to track down the culprit.
 
 .. dropdown:: KIT amplitude spectrum (most recent session)
 
@@ -126,6 +184,12 @@ Amplitude spectrum
 
 Metrics over time
 ~~~~~~~~~~~~~~~~~
+
+**How to read the time series:** each point is one recording, so these plots
+show the trend of the room's noise across months. A single outlier usually has
+a one-off explanation (check the Details column of the table above); a
+sustained upward drift is the signal to investigate the room, the electronics
+or the helium system before experiments degrade.
 
 .. dropdown:: KIT median sensor RMS over time
 
@@ -147,15 +211,15 @@ Metrics over time
 
 .. dropdown:: KIT average, variance and maximum over time (legacy metrics)
 
+    These three raw statistics of the signal are kept for continuity with the
+    original dashboards; the RMS, noise floor and line noise metrics above are
+    the ones used for the acceptance thresholds.
+
     .. raw:: html
 
         <iframe src="../_static/2-data-quality-dashboards/kit_average_plot.html" width="100%" height="500px" frameborder="0"></iframe>
         <iframe src="../_static/2-data-quality-dashboards/kit_variance_plot.html" width="100%" height="500px" frameborder="0"></iframe>
         <iframe src="../_static/2-data-quality-dashboards/kit_max_plot.html" width="100%" height="500px" frameborder="0"></iframe>
-
-
-
-
 
 
 Perspectives on Data Quality dashboards
@@ -174,67 +238,8 @@ Still open:
 - Check the lab manual to refine the metrics and thresholds (the current thresholds are provisional starting points).
 - Whiten the data to compute a noise covariance and a whitened noise figure.
 - Trigger the dashboard refresh on dataset changes (a file added on Box) rather than only on a daily schedule.
-
-
-
-
-Documentation for dashboards
-============================
-
-This section is a documentation guide targeted to users who would like to understand the current dashboards and some technical details regarding their generation.
-The dashboards are meant to monitor the status of the systems and the quality of the data
-by measuring noise levels in empty-room data while providing informative labels,
-for quick access and over all numerical values in a simple format.
-It has graphs showing the computation of different metrics (e.g., average and variance) of each empty-room data file,
-as well as a table listing the current state of each empty-room data dataset. The state indicates
-whether or not the dataset is within the "good" noise thresholds for each metric.
-
-*1.* The following use cases are enabled by the dashboards:
-
-   - Easily monitor the status of the systems using the table and track periods of time where incidents had happened
-   - Get a summary of several measurements of metrics that evaluates the quality of data
-   - Track down in history any data-quality issues when an experiment has been performed on a specific day
-
-
-*1.* The source of this data is empty-room data hosted on the NYU-BOX data drive.
-
-
-*1.* Overview of the table: the used data quality metrics are present in `docs/source/data/noise_metrics.csv`
-
-
-  .. list-table:: File Details
-   :header-rows: 1
-   :widths: 15 50 35
-
-   * - Column Name
-     - Description
-     - Obtained
-   * - Status
-     - Gives the status of the given file's average if it's above or within the threshold. The status is indicated by a color: green for safe, red for above the threshold. The threshold is defined as below 3 fT.
-     - Calculates the average of the signal over time and compares it to the threshold.
-   * - File Name
-     - It is a combination of the time and the name of the file, separated by a '_'.
-     - Obtained from the metadata available in the NYU-DATA box.
-   * - Average
-     - Calculates the average of the signal over time.
-     - Calculated by the simple functions defining the average function in Python.
-   * - Variance
-     - Calculates the variance of the signal over time.
-     - Calculated by the simple functions defining the variance function in Python.
-   * - Date
-     - The date is defined as: format="%d-%m-%y %H:%M:%S".
-     - Obtained from the metadata of the 'last-modified' field.
-   * - Details
-     - Describes the details of the day and/or experiment that might explain the results obtained in the file.
-     - Added by the user, default is "Nothing added yet".
-
-
-
-
-*1.* Future directions and perspectives:
-    - build a database to host the data instead of having them as files
-    - identify other metrics to be added to the existing list
-    - get system status values by executing automated system tests
+- Populate the OPM data quality dashboard (a single OPM empty-room recording exists on Box so far).
+- The OPM interactive topomap appears automatically once the next OPM recording is processed (it needs the stored sensor positions file; KIT already works today through its builtin layout).
 
 
 Dashboard Generation Developer Guide
@@ -242,13 +247,17 @@ Dashboard Generation Developer Guide
 
 *Overview*
 
-The empty-room data quality dashboards are generated from the BIDS empty-room dataset hosted on
-NYU Box. The scripts live under ``docs/source/scripts/dashboard-generating-scripts`` and are run by
-the ``Empty-room Data Quality Dashboard`` GitHub Action (``.github/workflows/empty-room-dashboard.yml``),
-not during the ReadTheDocs build. The Action downloads the data from Box, computes the metrics,
-regenerates the figures and commits the resulting CSV, HTML and PNG files into the repository.
-ReadTheDocs then simply renders those committed static files, which keeps the docs build fast and
-prevents a Box or network problem from breaking the build.
+The empty-room data quality dashboards are generated from the BIDS empty-room
+dataset hosted on NYU Box. The scripts live under
+``docs/source/scripts/dashboard-generating-scripts`` and are run by the
+``Empty-room Data Quality Dashboard`` GitHub Action
+(``.github/workflows/empty-room-dashboard.yml``) every day at 05:00 UTC. The
+Action downloads any recording not yet present in the metrics CSV, computes
+the metrics, regenerates the figures and commits the resulting CSV, HTML and
+PNG files back to ``main`` (the commit carries ``[skip ci]``; the daily docs
+deploy at 06:00 UTC publishes the refreshed files to the website). The docs
+build itself never talks to Box, so a Box or network problem can never break
+the website build.
 
 The stack being used comprises:
 
@@ -256,7 +265,7 @@ The stack being used comprises:
 - compute: MNE, NumPy, SciPy, pandas
 - figures: Plotly (interactive HTML) and Matplotlib (sensor-topography PNG)
 - automation: GitHub Actions
-- rendering: Sphinx on ReadTheDocs
+- rendering: Sphinx, deployed to Cloudflare Pages (public and internal sites)
 
 The scripts are:
 
@@ -268,26 +277,47 @@ The scripts are:
 
 - ``utilities.py``
     - authenticates to Box from a single JWT settings JSON (``BOX_CLIENT_SDK_CONFIG``);
-    - walks the dataset recursively (``sub-emptyroom/ses-*/meg``) and classifies recordings by the
-      BIDS ``acq`` entity (``acq-kit`` gives ``.con``, ``acq-opm`` gives ``.fif``);
+    - resolves the empty-room dataset folder (see Authentication below), walks it recursively
+      (``sub-emptyroom/ses-*/meg``) and classifies recordings by the BIDS ``acq`` entity
+      (``acq-kit`` gives ``.con``, ``acq-opm`` gives ``.fif``); derivatives carrying a
+      ``proc-`` entity are skipped so raw room noise is tracked consistently;
     - computes per sensor RMS, PSD noise floor and line-noise, plus the summary average, variance and
       maximum, and writes the per recording and per sensor CSVs;
-    - renders the sensor-topography maps, the sensor by session heatmap, the amplitude spectrum and the
-      metric time-series figures.
+    - renders the sensor-topography maps (the per recording PNGs, the recent-sessions grid and an
+      interactive hover version with a session dropdown, built from the per channel CSV plus the
+      stored sensor positions), the sensor by session heatmap, the amplitude spectrum and the
+      metric time-series figures. Sensor positions are written to ``<system>-sensor-positions.csv``
+      whenever a recording is processed, so the interactive map can also be rebuilt by runs that
+      download nothing new; for KIT the builtin ``KIT-AD`` layout serves as fallback until that
+      file exists.
 
 - ``update_data_quality_dashboards.py``
     - the entry point. Run it with no arguments for a Box run, or with ``--local-dir`` to process a
       local BIDS tree for testing (no Box credentials needed). ``--systems kit,opm`` selects systems.
 
 - ``generate_system_status_dashboards.py``
-    - builds the system status tables (KIT, OPM, QD helium, Vpixx) from the status CSVs under
-      ``docs/source/data/system-status-dashboards``.
+    - builds the system status cards (KIT, OPM, QD helium, Vpixx) from the status CSVs under
+      ``docs/source/data/system-status-dashboards``. The output is small self-contained HTML
+      with no Plotly dependency; edit the CSVs to record a new week.
 
-*Authentication*
+*Authentication and configuration*
 
-Authentication uses a single Box JWT settings JSON, the same secret used by the ``box-dataset-info``
-workflow. In CI it is provided as the ``BOX_CLIENT_SDK_CONFIG`` environment variable; for a manual run
-you can place the same JSON in ``box_config.json`` next to the scripts (this file must not be committed).
+In CI the credentials come from repository Actions secrets:
+
+- ``BOX_CLIENT_SDK_CONFIG``: the complete Box JWT app settings JSON, including the
+  ``appAuth`` private key block (a JSON downloaded at keypair generation time; a
+  later re-download from the Box console has an empty ``appAuth`` and will not work).
+- ``BOX_EMPTYROOM_FOLDER_ID`` (recommended): the folder ID of the dataset root that
+  contains ``sub-emptyroom``, taken from the folder's URL in the Box web app.
+- ``BOX_MEG_DATA_PARENT_FOLDER_ID``: fallback starting point. When the direct ID is
+  not set, the resolver walks ``Data/empty-room`` from this parent, then tries
+  ``empty-room`` directly, then ``MEG/Data/empty-room``, and finally accepts the
+  parent itself if it already contains the BIDS subject folders.
+- ``DASHBOARD_PUSH_TOKEN``: an administrator personal access token used by the
+  workflow to push the refreshed artifacts to the protected ``main`` branch.
+
+For a manual run, place the same JWT JSON in ``box_config.json`` next to the
+scripts (this file is git-ignored and must never be committed).
 
 .. code-block:: python
 
@@ -296,9 +326,6 @@ you can place the same JSON in ``box_config.json`` next to the scripts (this fil
 
    settings = json.loads(os.environ["BOX_CLIENT_SDK_CONFIG"])
    client = Client(JWTAuth.from_settings_dictionary(settings))
-
-The folder that contains ``sub-emptyroom`` is resolved either from ``BOX_EMPTYROOM_FOLDER_ID`` (a direct
-folder id) or by walking ``BOX_EMPTYROOM_RELPATH`` from ``BOX_MEG_DATA_PARENT_FOLDER_ID``.
 
 *Running locally*
 

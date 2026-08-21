@@ -7,8 +7,9 @@ Responsibilities
 * Walk the BIDS empty-room dataset (sub-emptyroom/ses-*/meg) recursively and
   classify recordings by the BIDS acq entity (acq-kit -> .con, acq-opm -> .fif).
 * Compute per recording and per sensor noise metrics with MNE.
-* Render sensor-topography noise maps and sensor-by-session heatmaps, plus the
-  noise time-series figures consumed by the .rst pages.
+* Render sensor-topography noise maps (static PNGs and an interactive hover
+  version) and sensor-by-session heatmaps, plus the noise time-series figures
+  consumed by the .rst pages.
 
 The system layer is data driven from config.SYSTEMS, so KIT and OPM share the
 same code path and differ only by reader and thresholds.
@@ -388,7 +389,9 @@ def compute_metrics(file_path, system_key, meta):
     )
 
     # Render the sensor-topography map for this recording immediately, while the
-    # sensor positions are available.
+    # sensor positions are available, and store the 2D layout so interactive
+    # topomaps can be rebuilt later without the raw files.
+    _dump_sensor_positions(raw, system_key)
     topo_rel = render_topomap(raw, rms, system_key, meta)
 
     return summary, per_channel, topo_rel, psd_spectrum
@@ -419,7 +422,7 @@ def render_topomap(raw, rms, system_key, meta):
         )
         fig.colorbar(im, ax=ax, label="RMS (fT)", shrink=0.7)
         ax.set_title(f"{cfg['label']} {meta['date']} run-{meta['run']}", fontsize=9)
-        fig.savefig(out_path, dpi=90, bbox_inches="tight")
+        fig.savefig(out_path, dpi=130, bbox_inches="tight")
         plt.close(fig)
         return os.path.join("topomaps", fname)
     except Exception as exc:  # noqa: BLE001
@@ -429,34 +432,246 @@ def render_topomap(raw, rms, system_key, meta):
 
 
 def build_recent_topomap_grid(system_key, metrics_df):
-    """Composite the most recent topomap PNGs into one stable-named figure."""
-    cfg = SYSTEMS[system_key]
+    """Composite the most recent topomap PNGs into one stable-named figure.
+
+    The per recording PNGs already carry their own title and colorbar, so the
+    grid only tiles them: no extra titles (they used to duplicate and collide)
+    and no tight-bbox cropping. Topomap paths recorded on Windows contain
+    backslashes; they are normalised so the grid also builds on Linux CI.
+    """
     df = metrics_df[metrics_df["Processing State"] == "PROCESSED"].copy()
     if df.empty:
         return
     df = df.sort_values(["Date", "Run"]).tail(N_TOPOMAP_SESSIONS)
     pngs = []
     for _, row in df.iterrows():
-        rel = str(row.get("Topomap", "") or "")
-        path = os.path.join(STATIC_DASHBOARD_DIR, rel)
+        rel = str(row.get("Topomap", "") or "").replace("\\", "/")
+        path = os.path.join(STATIC_DASHBOARD_DIR, *rel.split("/")) if rel else ""
         if rel and os.path.exists(path):
-            pngs.append((path, f"{row['Date']} run-{row['Run']}"))
+            pngs.append(path)
     if not pngs:
+        logging.warning("No topomap PNGs found for %s; grid not rebuilt.", system_key)
         return
     n = len(pngs)
     cols = min(3, n)
     rows = int(np.ceil(n / cols))
-    fig, axes = plt.subplots(rows, cols, figsize=(4 * cols, 4 * rows))
+    first = plt.imread(pngs[0])
+    aspect = first.shape[0] / first.shape[1]  # height / width
+    cell_w = 4.6
+    fig, axes = plt.subplots(
+        rows, cols,
+        figsize=(cell_w * cols, cell_w * aspect * rows),
+        constrained_layout=True,
+    )
     axes = np.atleast_1d(axes).ravel()
     for ax in axes:
         ax.axis("off")
-    for ax, (path, label) in zip(axes, pngs):
+    for ax, path in zip(axes, pngs):
         ax.imshow(plt.imread(path))
-        ax.set_title(label, fontsize=9)
-    fig.suptitle(f"{cfg['label']} empty-room sensor noise (RMS) - recent sessions", fontsize=12)
     out_path = os.path.join(STATIC_DASHBOARD_DIR, f"{system_key}_topomap_recent.png")
-    fig.savefig(out_path, dpi=90, bbox_inches="tight")
+    fig.savefig(out_path, dpi=100, facecolor="white")
     plt.close(fig)
+    logging.info("Wrote %s", out_path)
+
+
+# ---------------------------------------------------------------------------
+# Interactive (hoverable) sensor topomap
+# ---------------------------------------------------------------------------
+def _positions_csv_path(system_key):
+    return os.path.join(DATA_DASHBOARD_DIR, f"{system_key}-sensor-positions.csv")
+
+
+def _dump_sensor_positions(raw, system_key):
+    """Persist the 2D sensor layout (Channel, x, y) next to the metrics CSVs.
+
+    Written on every processed recording so regeneration-only CI runs (which
+    have no raw files) can still rebuild the interactive topomap.
+    """
+    try:
+        lay = mne.channels.find_layout(raw.info)
+        centres = lay.pos[:, :2] + lay.pos[:, 2:4] / 2.0
+        pd.DataFrame(
+            {"Channel": lay.names, "x": centres[:, 0], "y": centres[:, 1]}
+        ).to_csv(_positions_csv_path(system_key), index=False)
+    except Exception as exc:  # noqa: BLE001
+        logging.warning("Could not store sensor positions for %s: %s", system_key, exc)
+
+
+def _load_sensor_positions(system_key):
+    """Sensor positions DataFrame (Channel, x, y), or None if unavailable.
+
+    Prefers the committed positions CSV written during processing; for KIT it
+    falls back to MNE's builtin KIT-AD layout, whose 208 channel names match
+    the per channel CSV ("MEG 001" ... "MEG 208").
+    """
+    path = _positions_csv_path(system_key)
+    if os.path.exists(path):
+        df = pd.read_csv(path)
+        if {"Channel", "x", "y"}.issubset(df.columns) and not df.empty:
+            return df
+    if system_key == "kit":
+        lay = mne.channels.read_layout("KIT-AD")
+        centres = lay.pos[:, :2] + lay.pos[:, 2:4] / 2.0
+        return pd.DataFrame(
+            {"Channel": lay.names, "x": centres[:, 0], "y": centres[:, 1]}
+        )
+    return None
+
+
+def build_interactive_topomap(system_key):
+    """Hoverable sensor-noise topomap with a session dropdown (plotly HTML).
+
+    Built entirely from the committed per channel CSV plus stored sensor
+    positions, so it refreshes even on runs that download nothing new.
+    Hovering a sensor dot shows the sensor name with its RMS, noise floor and
+    line noise; the dropdown switches between the recent recordings.
+    """
+    from scipy.interpolate import CloughTocher2DInterpolator
+
+    cfg = SYSTEMS[system_key]
+    per_channel = load_per_channel_csv(system_key)
+    if per_channel.empty:
+        return
+    positions = _load_sensor_positions(system_key)
+    if positions is None:
+        logging.info(
+            "No sensor positions stored for %s yet; the interactive topomap "
+            "will appear after the next recording is processed.", cfg["label"],
+        )
+        return
+
+    # Normalise sensor coordinates to a centred cloud of unit radius.
+    px = positions["x"].to_numpy(dtype=float)
+    py = positions["y"].to_numpy(dtype=float)
+    px = px - px.mean()
+    py = py - py.mean()
+    scale = float(np.max(np.hypot(px, py))) or 1.0
+    pos = pd.DataFrame(
+        {"Channel": positions["Channel"], "x": px / scale, "y": py / scale}
+    )
+
+    # Most recent recordings, newest first (same count as the static grid).
+    recs = per_channel[["File Name", "Date"]].drop_duplicates()
+
+    def _run_of(name):
+        bids = parse_bids_filename(str(name))
+        return (bids or {}).get("run") or ""
+
+    recs = recs.assign(Run=recs["File Name"].map(_run_of))
+    recs = recs.sort_values(["Date", "Run"]).tail(N_TOPOMAP_SESSIONS).iloc[::-1]
+
+    grid = np.linspace(-1.08, 1.08, 101)
+    gx, gy = np.meshgrid(grid, grid)
+
+    sessions = []  # (label, contour_z, zmax, scatter DataFrame)
+    for rec in recs.itertuples(index=False):
+        sel = per_channel[per_channel["File Name"] == rec[0]]
+        merged = pos.merge(sel, on="Channel", how="inner")
+        if len(merged) < 4:
+            continue
+        vals = merged["RMS (fT)"].to_numpy(dtype=float)
+        interp = CloughTocher2DInterpolator(
+            np.column_stack([merged["x"].to_numpy(), merged["y"].to_numpy()]), vals
+        )
+        z = interp(gx, gy)
+        label = f"{rec[1]} run-{rec[2] or '?'}"
+        sessions.append((label, z, float(np.nanmax(vals)), merged))
+    if not sessions:
+        logging.warning("No per channel data for the %s interactive topomap.", cfg["label"])
+        return
+
+    fig = go.Figure()
+    for i, (label, z, zmax, merged) in enumerate(sessions):
+        visible = i == 0
+        fig.add_trace(
+            go.Contour(
+                x=grid, y=grid, z=z,
+                colorscale="Viridis",
+                zmin=0.0, zmax=zmax,
+                contours=dict(coloring="heatmap"),
+                line=dict(width=0.5, color="rgba(0,0,0,0.25)"),
+                ncontours=12,
+                colorbar=dict(title="RMS (fT)", thickness=14, len=0.8),
+                hoverinfo="skip",
+                connectgaps=False,
+                visible=visible,
+                name=label,
+            )
+        )
+        custom = np.column_stack(
+            [
+                merged["Channel"].astype(str),
+                [f"{v:.1f}" for v in merged["RMS (fT)"]],
+                [f"{v:.2f}" for v in merged["Noise Floor (fT/sqrtHz)"]],
+                [f"{v:.1f}" for v in merged["Line Noise (fT)"]],
+            ]
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=merged["x"], y=merged["y"], mode="markers",
+                marker=dict(
+                    size=7, color="rgba(255,255,255,0.85)",
+                    line=dict(color="#111111", width=1),
+                ),
+                customdata=custom,
+                hovertemplate=(
+                    "<b>%{customdata[0]}</b><br>"
+                    "RMS %{customdata[1]} fT<br>"
+                    "Noise floor %{customdata[2]} fT/sqrtHz<br>"
+                    "Line noise %{customdata[3]} fT<extra></extra>"
+                ),
+                visible=visible,
+                showlegend=False,
+                name=label,
+            )
+        )
+
+    buttons = []
+    for i, (label, _, _, _) in enumerate(sessions):
+        mask = [j // 2 == i for j in range(2 * len(sessions))]
+        buttons.append(
+            dict(
+                label=label, method="update",
+                args=[{"visible": mask},
+                      {"title.text": f"{cfg['label']} sensor RMS - {label}"}],
+            )
+        )
+
+    fig.update_layout(
+        title=dict(
+            text=f"{cfg['label']} sensor RMS - {sessions[0][0]}",
+            x=0.5, xanchor="center",
+        ),
+        xaxis=dict(visible=False, range=[-1.18, 1.18]),
+        yaxis=dict(visible=False, range=[-1.18, 1.18], scaleanchor="x", scaleratio=1),
+        height=560,
+        margin=dict(l=10, r=10, t=80, b=10),
+        plot_bgcolor="white",
+        paper_bgcolor="white",
+        updatemenus=[
+            dict(
+                buttons=buttons, direction="down",
+                x=0.0, xanchor="left", y=1.18, yanchor="top",
+            )
+        ],
+        shapes=[
+            dict(
+                type="circle", x0=-0.72, y0=-0.72, x1=0.72, y1=0.72,
+                line=dict(color="#333333", width=1.5),
+            ),
+            dict(
+                type="path", path="M -0.09,0.715 L 0,0.83 L 0.09,0.715",
+                line=dict(color="#333333", width=1.5),
+            ),
+        ],
+    )
+    out_path = os.path.join(
+        STATIC_DASHBOARD_DIR, f"{system_key}_topomap_interactive.html"
+    )
+    # A fixed div_id keeps the file byte-identical between runs with unchanged
+    # data, so the daily CI commit does not rewrite it needlessly.
+    fig.write_html(out_path, include_plotlyjs="cdn",
+                   div_id=f"{system_key}-topomap-interactive")
     logging.info("Wrote %s", out_path)
 
 
@@ -497,7 +712,8 @@ def build_sensor_session_heatmap(system_key):
         height=800,
     )
     out_path = os.path.join(STATIC_DASHBOARD_DIR, f"{system_key}_sensor_heatmap.html")
-    fig.write_html(out_path, include_plotlyjs="cdn")
+    fig.write_html(out_path, include_plotlyjs="cdn",
+                   div_id=f"{system_key}-sensor-heatmap")
     logging.info("Wrote %s", out_path)
 
 
@@ -515,7 +731,8 @@ def build_psd_plot(system_key, freqs, median_amp, label):
         yaxis_type="log",
     )
     out_path = os.path.join(STATIC_DASHBOARD_DIR, f"{system_key}_fft_plot.html")
-    fig.write_html(out_path, include_plotlyjs="cdn")
+    fig.write_html(out_path, include_plotlyjs="cdn",
+                   div_id=f"{system_key}-fft-plot")
     logging.info("Wrote %s", out_path)
 
 
@@ -533,7 +750,8 @@ def _scatter_over_time(df, column, title, ytitle, out_name, color):
     )
     fig.update_layout(title=title, xaxis_title="Session", yaxis_title=ytitle)
     out_path = os.path.join(STATIC_DASHBOARD_DIR, out_name)
-    fig.write_html(out_path, include_plotlyjs="cdn")
+    fig.write_html(out_path, include_plotlyjs="cdn",
+                   div_id=os.path.splitext(out_name)[0])
     logging.info("Wrote %s", out_path)
 
 
@@ -714,6 +932,7 @@ def process_system(client, system_key, local_only_dir=None):
     build_timeseries_plots(system_key, metrics_df)
     build_sensor_session_heatmap(system_key)
     build_recent_topomap_grid(system_key, metrics_df)
+    build_interactive_topomap(system_key)
     if newest is not None:
         build_psd_plot(system_key, newest[1], newest[2], newest[3])
     save_display_csv(system_key, metrics_df)
