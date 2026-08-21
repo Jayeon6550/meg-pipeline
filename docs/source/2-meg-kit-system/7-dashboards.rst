@@ -101,6 +101,8 @@ Latest recordings
 ~~~~~~~~~~~~~~~~~
 
 **How to read this table:** one row per recording, most recent first.
+The table shows the latest recordings; expand the dropdown below it for the
+complete history.
 
 - **Status** compares the recording against the provisional thresholds: it is
   green (within thresholds) when the median sensor RMS is at or below 1000 fT
@@ -119,9 +121,15 @@ Latest recordings
 - **Details** is a free text field the team can fill to explain a result (for
   example, construction work that day).
 
-.. csv-table:: KIT empty-room metrics per recording (most recent first)
-   :file: ../data/data-quality-dashboards/kit-empty-room-metrics-display.csv
+.. csv-table:: Most recent KIT recordings
+   :file: ../data/data-quality-dashboards/kit-empty-room-metrics-recent.csv
    :header-rows: 1
+
+.. dropdown:: Full recording history (most recent first)
+
+    .. csv-table:: KIT empty-room metrics per recording
+       :file: ../data/data-quality-dashboards/kit-empty-room-metrics-display.csv
+       :header-rows: 1
 
 Sensor noise topography
 ~~~~~~~~~~~~~~~~~~~~~~~

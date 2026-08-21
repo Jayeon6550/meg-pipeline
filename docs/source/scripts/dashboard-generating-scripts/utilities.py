@@ -816,9 +816,17 @@ DISPLAY_COLUMNS = [
     "Details",
 ]
 
+# Rows of the always-visible "most recent recordings" table; the complete
+# history is rendered in a collapsed dropdown below it.
+RECENT_DISPLAY_ROWS = 8
+
 
 def save_display_csv(system_key, df):
-    """Write a trimmed, rounded table for the documentation csv-table directive."""
+    """Write the tables for the documentation csv-table directives.
+
+    Two files: the full history (…-display.csv, shown collapsed on the page)
+    and its first RECENT_DISPLAY_ROWS rows (…-recent.csv, always visible).
+    """
     if df.empty:
         return
     disp = df[df["Processing State"] == "PROCESSED"].copy()
@@ -827,12 +835,21 @@ def save_display_csv(system_key, df):
     for col in ["RMS Median (fT)", "Noise Floor Median (fT/sqrtHz)", "Line Noise Median (fT)"]:
         disp[col] = pd.to_numeric(disp[col], errors="coerce").round(1)
     disp = disp[[c for c in DISPLAY_COLUMNS if c in disp.columns]]
-    disp = disp.sort_values("Date", ascending=False)
+    # Newest first; mergesort keeps the order deterministic between runs.
+    disp = disp.sort_values(["Date", "Run"], ascending=False, kind="mergesort")
+    # The placeholder text adds noise to every row; show it as an empty cell.
+    if "Details" in disp.columns:
+        disp["Details"] = disp["Details"].replace("Nothing added yet", "")
     out_path = os.path.join(
         DATA_DASHBOARD_DIR, f"{system_key}-empty-room-metrics-display.csv"
     )
     disp.to_csv(out_path, index=False)
     logging.info("Wrote %s", out_path)
+    recent_path = os.path.join(
+        DATA_DASHBOARD_DIR, f"{system_key}-empty-room-metrics-recent.csv"
+    )
+    disp.head(RECENT_DISPLAY_ROWS).to_csv(recent_path, index=False)
+    logging.info("Wrote %s", recent_path)
 
 
 def save_per_channel_csv(system_key, df):
