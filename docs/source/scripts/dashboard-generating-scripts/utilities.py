@@ -161,16 +161,51 @@ def get_folder_id_by_path(client, start_id, relpath):
 
 
 def resolve_emptyroom_folder_id(client):
-    """Resolve the Box folder ID of the dataset root (contains sub-emptyroom)."""
+    """Resolve the Box folder ID of the dataset root (contains sub-emptyroom).
+
+    Order: the explicit BOX_EMPTYROOM_FOLDER_ID env var wins; otherwise walk a
+    list of candidate relative paths from BOX_PARENT_FOLDER_ID, because that
+    secret has pointed at different levels of the tree over time (the MEG
+    folder, or the Data folder directly); finally, accept the parent itself if
+    it already contains the BIDS subject folders.
+    """
     if BOX_EMPTYROOM_FOLDER_ID:
         logging.info("Using BOX_EMPTYROOM_FOLDER_ID=%s", BOX_EMPTYROOM_FOLDER_ID)
         return BOX_EMPTYROOM_FOLDER_ID
-    logging.info(
-        "Resolving empty-room folder from parent %s via '%s'",
-        BOX_PARENT_FOLDER_ID,
-        BOX_EMPTYROOM_RELPATH,
+
+    candidates = [BOX_EMPTYROOM_RELPATH, "empty-room", "MEG/Data/empty-room"]
+    seen = set()
+    for relpath in [c for c in candidates if c and not (c in seen or seen.add(c))]:
+        try:
+            folder_id = get_folder_id_by_path(client, BOX_PARENT_FOLDER_ID, relpath)
+            logging.info(
+                "Resolved empty-room folder %s from parent %s via '%s'",
+                folder_id, BOX_PARENT_FOLDER_ID, relpath,
+            )
+            return folder_id
+        except ValueError:
+            logging.info(
+                "Parent %s has no '%s'; trying next candidate.",
+                BOX_PARENT_FOLDER_ID, relpath,
+            )
+
+    # Maybe the parent IS the empty-room root already.
+    for item in client.folder(BOX_PARENT_FOLDER_ID).get_items(
+        limit=1000, fields=["id", "name", "type"]
+    ):
+        if item.type == "folder" and item.name.startswith("sub-"):
+            logging.info(
+                "Parent %s already contains BIDS subject folders; using it directly.",
+                BOX_PARENT_FOLDER_ID,
+            )
+            return BOX_PARENT_FOLDER_ID
+
+    raise ValueError(
+        "Could not locate the empty-room folder from parent "
+        f"{BOX_PARENT_FOLDER_ID}: tried {candidates} and the parent itself. "
+        "Set the BOX_EMPTYROOM_FOLDER_ID secret to the folder ID shown in the "
+        "Box web URL of MEG/Data/empty-room."
     )
-    return get_folder_id_by_path(client, BOX_PARENT_FOLDER_ID, BOX_EMPTYROOM_RELPATH)
 
 
 # ---------------------------------------------------------------------------

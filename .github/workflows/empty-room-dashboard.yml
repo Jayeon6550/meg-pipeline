@@ -8,7 +8,7 @@ name: Empty-room Data Quality Dashboard
 
 on:
   schedule:
-    - cron: '0 5 * * *'   # 05:00 UTC daily (09:00 UAE), before the RTD build trigger
+    - cron: "0 5 * * *" # 05:00 UTC daily (09:00 UAE), before the RTD build trigger
   workflow_dispatch:
     inputs:
       systems:
@@ -28,8 +28,8 @@ jobs:
     runs-on: ubuntu-22.04
     env:
       BOX_CLIENT_SDK_CONFIG: ${{ secrets.BOX_CLIENT_SDK_CONFIG }}
-      BOX_MEG_DATA_PARENT_FOLDER_ID: ${{ secrets.BOX_MEG_DATA_PARENT_FOLDER_ID }}
-      BOX_EMPTYROOM_FOLDER_ID: ${{ secrets.BOX_EMPTYROOM_FOLDER_ID }}
+      BOX_MEG_DATA_PARENT_FOLDER_ID: 258911132863
+      BOX_EMPTYROOM_FOLDER_ID: 259291991258
       # EMPTYROOM_DOWNLOAD_DIR is set at runtime below: the runner context is
       # not available in job-level env (it used to silently resolve empty).
       EMPTYROOM_FORCE_REPROCESS: ${{ github.event.inputs.force_reprocess || '0' }}
@@ -79,4 +79,3 @@ jobs:
             git commit -m "chore(dashboard): refresh empty-room data quality dashboards [skip ci]"
             git push
           fi
-
