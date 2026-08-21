@@ -1,1 +1,2 @@
-File Name,Session,Date,Run,Acq,Proc,System,N Channels,RMS Median (fT),RMS Max (fT),Noise Floor Median (fT/sqrtHz),Line Noise Median (fT),Average (fT),Variance,Maximum (fT),Status,Processing State,Details,Topomap
+File Name,Session,Date,Run,Acq,Proc,System,Status,Processing State,Details,Topomap,N Channels,RMS Median (fT),RMS Max (fT),Noise Floor Median (fT/sqrtHz),Line Noise Median (fT),Average (fT),Variance,Maximum (fT)
+sub-emptyroom_ses-20240415_task-noise_acq-opm_run-01_meg.fif,20240415,2024-04-15,01,opm,,OPM,🔴 Above thresholds,PROCESSED,Nothing added yet,topomaps/sub-emptyroom_ses-20240415_task-noise_acq-opm_run-01_meg.png,96,69383.76773440337,1216364.881821663,,47.79117085367257,52575.34799796348,5.714694940413664e-20,1326634.942479735
