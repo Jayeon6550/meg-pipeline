@@ -63,8 +63,13 @@ def cp(src, dst, sub="root", item=None):
         log(sub, item, "SOURCE_MISSING")
         return False
     dst.parent.mkdir(parents=True, exist_ok=True)
-    if dst.exists() and dst.stat().st_size == src.stat().st_size:
-        return True
+    if dst.exists():
+        ds, ss = dst.stat(), src.stat()
+        # skip only when size matches AND the copy is not older than the
+        # source (copy2 preserves mtime; recomputed derivatives with equal
+        # sizes still propagate)
+        if ds.st_size == ss.st_size and ds.st_mtime >= ss.st_mtime - 2:
+            return True
     shutil.copy2(src, dst)
     log(sub, item, "copied")
     return True
