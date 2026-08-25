@@ -37,7 +37,7 @@ The present study combined whole-head MEG, high-speed eye tracking, and a gaze-c
 
 ### 2.2 Stimuli
 
-Stimuli were images of Arabic words rendered in [font TBD], generated with the project's stimulus generator (arabic_stimuli_generator). The factorial design crossed four levels of letter connectedness (con1-con4: from fully connected/ligatured to fully disconnected letter forms) with four levels of visual crowding of the preview (crwd1-crwd4: parametric degradation of inter-letter spacing) over 20 word items, yielding 320 unique preview images (Img_{item}_con{1-4}_crwd{1-4}). For each item and connectedness level a clean version (crwd0, standard spacing) served as the post-saccadic target. Word length and frequency were balanced across conditions. Probe words for the memory task were drawn from a matched set of 300 foil images. At the ~0.85 m viewing distance (see 2.4), words subtended approximately {{WORD_SIZE_DVA}}° and were centered at 10.0° eccentricity (600 px) left or right of fixation. Expressed in Bouma units, the whole word fell well within the ~5° integration zone at 10° eccentricity, so all crowding levels operate within a single crowding zone.
+Stimuli were images of Arabic words rendered in [font TBD], generated with the project's stimulus generator (arabic_stimuli_generator). The factorial design crossed four levels of letter connectedness (con1-con4: from fully connected/ligatured to fully disconnected letter forms) with four levels of visual crowding of the preview (crwd1-crwd4: parametric degradation of inter-letter spacing) over 20 word items, yielding 320 unique preview images (Figure 1). For each item and connectedness level a clean version (crwd0, standard spacing) served as the post-saccadic target. Word length and frequency were balanced across conditions. Probe words for the memory task were drawn from a matched set of 300 foil images. At the ~0.85 m viewing distance (see 2.4), words subtended approximately {{WORD_SIZE_DVA}}° and were centered at 10.0° eccentricity (600 px) left or right of fixation. Expressed in Bouma units, the whole word fell well within the ~5° integration zone at 10° eccentricity, so all crowding levels operate within a single crowding zone.
 
 ### 2.3 Procedure
 
@@ -69,19 +69,19 @@ Accuracy, log-linear-corrected d′ (same-probe trials as signal, different-prob
 
 ### 3.1 Behavior
 
-{{RESULTS_BEHAVIOR}}
+Accuracy, discrimination sensitivity (d′), and correct response times per crowding × connectedness cell are shown in Figure 2. {{RESULTS_BEHAVIOR}}
 
 ### 3.2 Preview-locked evoked responses
 
-{{RESULTS_PREVIEW}}
+Grand-average preview-locked fields by preview crowding level, together with representative topographies, are shown in Figure 3. {{RESULTS_PREVIEW}}
 
 ### 3.3 Target-locked (post-saccadic) responses
 
-{{RESULTS_TARGET}}
+Grand-average target-locked responses by preview crowding level are shown in Figure 4; note that the physical stimulus was identical across conditions in this epoch, so any modulation indexes the trans-saccadic preview trace. {{RESULTS_TARGET}} The form of the crowding × connectedness interaction is unpacked in Figure 5, which plots the cluster-mean field per design cell for each of the three significant cluster windows: preview crowding modulated the post-saccadic field with opposite signs for fully connected (conn 1) versus fully disconnected (conn 4) words, and this crossover reversed polarity between the earliest window (0–48 ms) and the M170-range window (148–200 ms).
 
 ### 3.4 Source-level results
 
-{{RESULTS_SOURCE}}
+Group-mean dSPM time courses in reading-relevant cortical regions, split by preview crowding level, are shown for the preview-locked epoch in Figure 6 and for the target-locked epoch in Figure 7. {{RESULTS_SOURCE}}
 
 ### 3.5 Hemifield asymmetries
 

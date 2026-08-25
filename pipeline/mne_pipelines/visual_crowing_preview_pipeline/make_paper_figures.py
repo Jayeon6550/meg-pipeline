@@ -131,11 +131,12 @@ def fig_sensor(lock, name):
     save(fig, name)
 
 
-# ------------------------------------------------------- Fig 5: ROI source
-def fig5():
+# -------------------------------------------- Figs 6/7: ROI source panels
+# (numbering: Fig 5 is the interaction figure from analyze_interaction.py)
+def fig_source():
     f = cfg.deriv_root / "stats_source" / "roi_timecourses_all.tsv"
     if not f.exists():
-        print("fig5: ROI time courses missing; skipped")
+        print("fig6/7: ROI time courses missing; skipped")
         return
     df = pd.read_csv(f, sep="\t")
     rois = ["fusiform-lh", "fusiform-rh", "lateraloccipital-lh",
@@ -144,6 +145,7 @@ def fig5():
     conds = [f"crwd{i}" for i in range(1, 5)]
     ga = df[df.cond.isin(conds)].groupby(
         ["lock", "cond", "roi", "time"])["value"].mean().reset_index()
+    fignum = {"preview": 6, "target": 7}
     for lock in ("preview", "target"):
         sub = ga[ga.lock == lock]
         fig, axes = plt.subplots(2, 3, figsize=(10.5, 5.2), sharex=True)
@@ -162,7 +164,7 @@ def fig5():
             ax.set_ylabel("dSPM")
         fig.suptitle(f"{lock}-locked ROI source activity by crowding")
         fig.tight_layout()
-        save(fig, f"fig5_source_{lock}")
+        save(fig, f"fig{fignum[lock]}_source_{lock}")
 
 
 if __name__ == "__main__":
@@ -170,5 +172,5 @@ if __name__ == "__main__":
     fig2()
     fig_sensor("preview", "fig3_preview_sensor")
     fig_sensor("target", "fig4_target_sensor")
-    fig5()
+    fig_source()
     print("done")

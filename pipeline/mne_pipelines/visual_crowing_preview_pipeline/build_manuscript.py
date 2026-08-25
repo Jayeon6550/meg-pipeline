@@ -183,7 +183,7 @@ PROSE = {
         "signature from its first milliseconds, with preview crowding "
         "modulating the field in opposite directions for fully connected "
         "and fully disconnected words, and this signature recurred in the "
-        "M100 and M170 windows",
+        "M100 and M170 windows (Figure 5)",
     "BEH_DISCUSSION_SENTENCE":
         "probe responses were faster after more crowded previews (a ~35 ms "
         "gain from spacing level 1 to 4) while discrimination sensitivity "
