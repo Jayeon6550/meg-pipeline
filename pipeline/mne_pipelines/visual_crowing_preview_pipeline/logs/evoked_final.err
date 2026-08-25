@@ -1,0 +1,36 @@
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\run_pipeline.py", line 107, in <module>
+    main()
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\run_pipeline.py", line 103, in main
+    run(args.stage)
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\run_pipeline.py", line 77, in run
+    s05_evoked.main(args.config, subs)
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s05_evoked.py", line 125, in main
+    # grand averages always span the full configured cohort (subjects whose
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s05_evoked.py", line 73, in grand_average
+    for ev in mne.read_evokeds(f, verbose="ERROR"):
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-203>", line 10, in read_evokeds
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\evoked.py", line 1740, in read_evokeds
+    evoked = Evoked(
+             ^^^^^^^
+  File "<decorator-gen-193>", line 10, in __init__
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\evoked.py", line 188, in __init__
+    ) = _read_evoked(fname, condition, kind, allow_maxshield)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\evoked.py", line 1769, in _read_evoked
+    f, tree, _ = fiff_open(fname)
+                 ^^^^^^^^^^^^^^^^
+  File "<decorator-gen-11>", line 12, in fiff_open
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\_fiff\open.py", line 133, in fiff_open
+    return _fiff_open(fname, fid, preload)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\_fiff\open.py", line 194, in _fiff_open
+    tree, _ = make_dir_tree(fid, directory, indent=1)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-8>", line 12, in make_dir_tree
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\_fiff\tree.py", line 87, in make_dir_tree
+    tree["id"] = tag.data
+                 ^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'data'

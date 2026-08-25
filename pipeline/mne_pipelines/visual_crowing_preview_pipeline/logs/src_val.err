@@ -1,0 +1,24 @@
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s07_source_setup.py", line 134, in main
+    rows.append(run_subject(cfg, sub, man, subjects_dir))
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s07_source_setup.py", line 116, in run_subject
+    forward_for(cfg, sub, info, subjects_dir, used_subject, trans_f, qc)
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s07_source_setup.py", line 88, in forward_for
+    model = mne.make_bem_model(fs_subject, ico=4, conductivity=(0.3,),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-108>", line 10, in make_bem_model
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\bem.py", line 702, in make_bem_model
+    surfaces = _surfaces_to_bem(surfaces, ids, conductivity, ico)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\bem.py", line 607, in _surfaces_to_bem
+    surfs[si] = surf = read_surface(surf, return_dict=True)[-1]
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-61>", line 12, in read_surface
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\surface.py", line 934, in read_surface
+    fname = _check_fname(fname, "read", True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-0>", line 12, in _check_fname
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\utils\check.py", line 302, in _check_fname
+    raise FileNotFoundError(f'{name} does not exist: "{fname}"')
+FileNotFoundError: File does not exist: "C:\Users\hz3752\vcp-derivatives\fs_subjects\fsaverage\bem\inner_skull.surf"

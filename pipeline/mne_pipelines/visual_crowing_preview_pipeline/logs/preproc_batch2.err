@@ -1,0 +1,110 @@
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 196, in main
+    results.append(run_subject(cfg, sub, man))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 99, in run_subject
+    events = np.load(ev_dir / f"sub-{sub}_events.npy")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\numpy\lib\npyio.py", line 427, in load
+    fid = stack.enter_context(open(os_fspath(file), "rb"))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\hz3752\\vcp-derivatives\\events\\sub-012\\sub-012_events.npy'
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 196, in main
+    results.append(run_subject(cfg, sub, man))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 99, in run_subject
+    events = np.load(ev_dir / f"sub-{sub}_events.npy")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\numpy\lib\npyio.py", line 427, in load
+    fid = stack.enter_context(open(os_fspath(file), "rb"))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\hz3752\\vcp-derivatives\\events\\sub-013\\sub-013_events.npy'
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 196, in main
+    results.append(run_subject(cfg, sub, man))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 99, in run_subject
+    events = np.load(ev_dir / f"sub-{sub}_events.npy")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\numpy\lib\npyio.py", line 427, in load
+    fid = stack.enter_context(open(os_fspath(file), "rb"))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\hz3752\\vcp-derivatives\\events\\sub-014\\sub-014_events.npy'
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 196, in main
+    results.append(run_subject(cfg, sub, man))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 99, in run_subject
+    events = np.load(ev_dir / f"sub-{sub}_events.npy")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\numpy\lib\npyio.py", line 427, in load
+    fid = stack.enter_context(open(os_fspath(file), "rb"))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\hz3752\\vcp-derivatives\\events\\sub-015\\sub-015_events.npy'
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 196, in main
+    results.append(run_subject(cfg, sub, man))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 99, in run_subject
+    events = np.load(ev_dir / f"sub-{sub}_events.npy")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\numpy\lib\npyio.py", line 427, in load
+    fid = stack.enter_context(open(os_fspath(file), "rb"))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\hz3752\\vcp-derivatives\\events\\sub-016\\sub-016_events.npy'
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 196, in main
+    results.append(run_subject(cfg, sub, man))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 99, in run_subject
+    events = np.load(ev_dir / f"sub-{sub}_events.npy")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\numpy\lib\npyio.py", line 427, in load
+    fid = stack.enter_context(open(os_fspath(file), "rb"))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\hz3752\\vcp-derivatives\\events\\sub-017\\sub-017_events.npy'
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 196, in main
+    results.append(run_subject(cfg, sub, man))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 99, in run_subject
+    events = np.load(ev_dir / f"sub-{sub}_events.npy")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\numpy\lib\npyio.py", line 427, in load
+    fid = stack.enter_context(open(os_fspath(file), "rb"))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\hz3752\\vcp-derivatives\\events\\sub-018\\sub-018_events.npy'
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 196, in main
+    results.append(run_subject(cfg, sub, man))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 99, in run_subject
+    events = np.load(ev_dir / f"sub-{sub}_events.npy")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\numpy\lib\npyio.py", line 427, in load
+    fid = stack.enter_context(open(os_fspath(file), "rb"))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\hz3752\\vcp-derivatives\\events\\sub-019\\sub-019_events.npy'
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 196, in main
+    results.append(run_subject(cfg, sub, man))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 99, in run_subject
+    events = np.load(ev_dir / f"sub-{sub}_events.npy")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\numpy\lib\npyio.py", line 427, in load
+    fid = stack.enter_context(open(os_fspath(file), "rb"))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\hz3752\\vcp-derivatives\\events\\sub-020\\sub-020_events.npy'
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 196, in main
+    results.append(run_subject(cfg, sub, man))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 99, in run_subject
+    events = np.load(ev_dir / f"sub-{sub}_events.npy")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\numpy\lib\npyio.py", line 427, in load
+    fid = stack.enter_context(open(os_fspath(file), "rb"))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\hz3752\\vcp-derivatives\\events\\sub-021\\sub-021_events.npy'

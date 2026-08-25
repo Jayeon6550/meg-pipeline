@@ -1,0 +1,197 @@
+# =====================================================================
+# Visual Crowding Preview (VCP) MEG pipeline - configuration
+# NYU Abu Dhabi NeuroWaves / PAC Lab  |  MNE-Python implementation
+# =====================================================================
+# All stages read this file. Override any per-subject file resolution in
+# `manifest_overrides` below; stage 00 writes the resolved manifest to
+# <derivatives>/manifest/manifest.csv which later stages consume.
+
+project:
+  name: visual_crowding_preview
+  task: visualcrowdpreview
+  # Root of the BIDS-ish dataset on Box
+  bids_root: "C:/Users/hz3752/Box/MEG/Data/visual_crowding_preview"
+  # Where all pipeline outputs go (kept OFF Box Drive to avoid sync churn;
+  # set to a Box path if you want results synced).
+  derivatives_root: "C:/Users/hz3752/vcp-derivatives"
+  # Repo folder holding this pipeline (docs, manuscript, final figures)
+  pipeline_root: "C:/Users/hz3752/neurowaves-lab-documentation/pipeline/mne_pipelines/visual_crowing_preview_pipeline"
+
+execution:
+  python: "C:/ProgramData/mne-python/1.9.0_0/python.exe"
+  matlab: "C:/Program Files/MATLAB/R2025b/bin/matlab.exe"
+  n_jobs: 4
+
+subjects:
+  # Primary cohort (decision 2026-08-24 with H. Zaatiti):
+  #  - sub-001 EXCLUDED from primary analyses (pilot: ran pre-refactor task
+  #    version of 2025-05-12; old log format; possible flipped-preview trials).
+  #  - sub-016 included for MEG (button mapping swapped -> response recoded;
+  #    no .mat/.edf found: connectedness recovered from trigger log).
+  #  - sub-020 included MEG-only (no .mat/.edf found; crowding from triggers,
+  #    connectedness from trigger log if present).
+  include: []            # empty => all detected sub-0XX in meg-computer-data
+  exclude: ["001"]
+  pilot_subjects: ["001"]
+  response_swapped: ["016"]   # yes/no buttons pressed swapped; recode
+
+triggers:
+  # KIT trigger channels (single-channel mode, ProPixx PixelMode)
+  # MNE name    KIT ch   meaning
+  # MISC 001    224      experiment start (1 pulse)
+  # MISC 002    225      fixation confirmed (trial start)
+  # MISC 003    226      preview onset, crowding level 1
+  # MISC 004    227      preview onset, crowding level 2
+  # MISC 005    228      preview onset, crowding level 3
+  # MISC 006    229      preview onset, crowding level 4
+  # MISC 007    230      target onset (post-saccadic, clean word)
+  # MISC 008    231      probe/question onset
+  kit_channels: [224, 225, 226, 227, 228, 229, 230, 231]
+  meaning:
+    224: exp_start
+    225: fixation
+    226: preview/crwd1
+    227: preview/crwd2
+    228: preview/crwd3
+    229: preview/crwd4
+    230: target
+    231: question
+  # Composite event codes written to events files
+  event_id:
+    fixation: 30
+    preview/crwd1: 1
+    preview/crwd2: 2
+    preview/crwd3: 3
+    preview/crwd4: 4
+    target: 10
+    question: 20
+  n_trials_expected: 320   # 4 crowding x 4 connectedness x 20 items
+
+preprocessing:
+  l_freq: 0.1
+  h_freq: 40.0
+  ica_l_freq: 1.0
+  ica_n_components: 30
+  ica_method: picard          # falls back to fastica if picard unavailable
+  ica_decim_sfreq: 200.0
+  ecg_detection: true
+  eog_proxy: true             # use 2 most-anterior MEG sensors as EOG proxies
+  resample_sfreq: 250.0       # applied at epoching (decim), keeps 40 Hz content
+
+epochs:
+  preview:
+    tmin: -0.3
+    tmax: 0.8
+    baseline: [-0.2, 0.0]
+  target:
+    tmin: -0.3
+    tmax: 0.6
+    baseline: null            # per-trial pre-PREVIEW baseline applied instead
+  reject_mad_mult: 6.0        # P2P threshold = median + mult*MAD across epochs
+  flat_uv: 1.0e-14
+
+source:
+  method: dSPM
+  snr: 3.0
+  spacing: ico4
+  template: fsaverage
+  coreg_mode: rigid           # rigid | uniform (uniform scales template MRI)
+  cov_window: [-0.2, 0.0]     # baseline covariance from preview-locked epochs
+  rois:                       # aparc labels (both hemispheres analysed)
+    - lateraloccipital
+    - fusiform
+    - inferiortemporal
+    - middletemporal
+    - superiortemporal
+    - parsopercularis
+    - parstriangularis
+
+stats:
+  tail_window_preview: [0.0, 0.6]
+  tail_window_target: [0.0, 0.5]
+  n_permutations: 1000
+  cluster_alpha: 0.05
+  p_threshold: 0.05
+
+display:
+  # Geometry used for deg/px conversions. NOTE: code comments say
+  # 600 px = 10 dva which implies ~85 cm eye-screen distance with the
+  # ProPixx 1920x1200 @ 0.472 m panel width. events.json lists 1.8 m
+  # (likely template value). CONFIRM with lab; both reported in audit.
+  screen_width_m: 0.472
+  screen_width_px: 1920
+  distance_m: 0.85
+  saccade_offset_px: 600
+  refresh_hz: 120
+
+# --------------------------------------------------------------------
+# MRI facility IDs per subject (from the recruitment tracker). T1s live in
+# <bids_root>/anat/rawdata/sub-<ID 4-digit>/ses-*/anat/*_T1w.nii.gz ; when a
+# subject has several sessions/runs, stage 00 picks the T1 whose sidecar
+# AcquisitionDateTime is closest to the MEG session date.
+mri_id_map:
+  "001": 802
+  "003": 689
+  "004": 507
+  "005": 900
+  "006": 457
+  "007": 815
+  "009": 840
+  "010": 592
+  "011": 505
+  "013": 842
+  "015": 902
+  "016": 576
+  "018": 800
+  "019": 608
+  "022": 378
+  "026": 904
+  "028": 458
+  "029": 938
+  "031": 812
+  "032": 928
+  "033": 518
+
+# --------------------------------------------------------------------
+# Per-subject file overrides (any key from the manifest columns).
+# Stage 00 heuristics handle the known naming quirks already; add rows
+# here only when the audit flags a wrong resolution.
+manifest_overrides:
+  # ADJUDICATED 2026-08-24: the files labeled 017 dated 2025-10-23 belong to
+  # sub-016's session (operator typed subject number 17). Verified by exact
+  # 320/320 positional match of the .mat crowding sequence against sub-016's
+  # MEG preview triggers (chance ~64% LCS). sub-017's true session
+  # (2025-10-30) left only a trigger log; its .mat/.edf were not recovered.
+  "016":
+    mat: "C:/Users/hz3752/Box/MEG/Data/visual_crowding_preview/meg-computer-data/sub-017/Sub-017-vcp.mat"
+    edf: "C:/Users/hz3752/Box/MEG/Data/visual_crowding_preview/stimulus-computer-data/Subj017.edf"
+    trigger_log: "C:/Users/hz3752/Box/MEG/Data/visual_crowding_preview/stimulus-computer-data/trigger_log_s017_20251023_124038.txt"
+    note: "behavioral files recorded under wrong ID 017 on 2025-10-23; reassigned (verified 320/320 sequence match); responses recoded for button swap"
+  "017":
+    mat: ""
+    edf: ""
+    trigger_log: "C:/Users/hz3752/Box/MEG/Data/visual_crowding_preview/stimulus-computer-data/trigger_log_s017_20251030_165741.txt"
+    note: "laser scan shared with sub-018; true .mat/.edf missing (017-labeled files of 2025-10-23 belong to sub-016)"
+  "018":
+    note: "laser scan shared with sub-017 (file sub-017-018_*)"
+  "005":
+    note: "digitization internally inconsistent (sensors project inside scalp even with fiducials-only fit; probable stylus-point order error). Sensor-level only until manual coregistration (mne coreg GUI)."
+  "015":
+    trigger_recovery: true
+    note: "trigger lines merged/miswired on 2025-10-08 (pulses on 4 lines only, counts 81/400/480/400). Events recovered by regressing log times onto pooled pulse times; crowding/connection taken from log (validated against .mat)."
+  "003":
+    trigger_recovery: true
+    note: "trigger channels corrupted (556 spurious preview pulses, only 84 targets detected; session had environmental noise). Recovered via log-time regression."
+  "023":
+    trigger_recovery: true
+    note: "trigger channels corrupted (581 preview pulses, 59 targets). Recovered via log-time regression."
+  "028":
+    trigger_recovery: true
+    note: "trigger channels corrupted (doubled preview pulses 640, zero targets detected). Recovered via log-time regression."
+  "004":
+    # first marker measurement file is empty/corrupt (hence 3 mrk files)
+    mrk1: "C:/Users/hz3752/Box/MEG/Data/visual_crowding_preview/meg-computer-data/sub-004/meg/250526-2.mrk"
+    mrk2: "C:/Users/hz3752/Box/MEG/Data/visual_crowding_preview/meg-computer-data/sub-004/meg/250526-3.mrk"
+    note: "250526-1.mrk is empty (shape 0); using -2 and -3"
+  "032":
+    mrk_exclude: ["260206-OLD.mrk"]

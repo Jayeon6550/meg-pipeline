@@ -1,0 +1,29 @@
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\run_pipeline.py", line 107, in <module>
+    main()
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\run_pipeline.py", line 103, in main
+    run(args.stage)
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\run_pipeline.py", line 80, in run
+    s06_sensor_stats.main(args.config, subs)
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s06_sensor_stats.py", line 176, in main
+    rows += run_lock(cfg, subs, lock, out_dir)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s06_sensor_stats.py", line 135, in run_lock
+    T, clusters, pvals, _ = spatio_temporal_cluster_1samp_test(
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-304>", line 10, in spatio_temporal_cluster_1samp_test
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\stats\cluster_level.py", line 1455, in spatio_temporal_cluster_1samp_test
+    return permutation_cluster_1samp_test(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-303>", line 12, in permutation_cluster_1samp_test
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\stats\cluster_level.py", line 1358, in permutation_cluster_1samp_test
+    return _permutation_cluster_test(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\stats\cluster_level.py", line 944, in _permutation_cluster_test
+    adjacency = _setup_adjacency(adjacency, n_tests, n_times)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\stats\cluster_level.py", line 625, in _setup_adjacency
+    raise ValueError(
+ValueError: adjacency (len 208) must be of the correct size, i.e. be equal to or evenly divide the number of tests ({n_tests}).
+
+If adjacency was computed for a source space, try using the fwd["src"] or inv["src"] as some original source space vertices can be excluded during forward computation
