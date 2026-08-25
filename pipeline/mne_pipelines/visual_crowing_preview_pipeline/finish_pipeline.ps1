@@ -21,5 +21,5 @@ RunStage "source-stats" @("--stage","source-stats")
 RunStage "behavior"     @("--stage","behavior")
 RunStage "report"       @("--stage","report")
 & $py -u make_paper_figures.py 2>&1 | Tee-Object -Append -FilePath $logf | Select-Object -Last 3
-& $py -u inject_results.py 2>&1 | Tee-Object -Append -FilePath $logf | Select-Object -Last 3
+& $py -u build_manuscript.py 2>&1 | Tee-Object -Append -FilePath $logf | Select-Object -Last 3
 Write-Output "FINISH SEQUENCE COMPLETE"

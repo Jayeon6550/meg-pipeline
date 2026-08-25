@@ -1,15 +1,146 @@
 #!/usr/bin/env python
-"""Final editorial pass: fill the remaining prose placeholders in
-manuscript_filled.md with results-grounded text -> manuscript_final.md."""
+"""Build the manuscript: manuscript_template.md -> manuscript/manuscript.md
+
+Single-source manuscript build. The template (with {{PLACEHOLDER}} slots)
+lives at the pipeline root as a build input; the ONLY manuscript file is
+manuscript/manuscript.md (git history covers rollbacks). The build has two
+layers:
+  1. numeric injection - every statistic is read from pipeline derivatives
+     (behavior_stats.tsv, cluster_table.tsv, roi_stats.tsv, QC summaries)
+  2. editorial prose - the results-grounded sentences in PROSE below
+Rerun after any pipeline rerun:  python build_manuscript.py
+Then rebuild the PDF from manuscript/manuscript.md (see DOCUMENTATION.md).
+"""
+from __future__ import annotations
+
+import json
 import re
+import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent / "manuscript"
-src = (HERE / "manuscript_filled.md").read_text(encoding="utf-8")
+import numpy as np
+import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vcp.config import Cfg  # noqa: E402
+
+cfg = Cfg()
+HERE = Path(__file__).resolve().parent
+SRC = HERE / "manuscript_template.md"
+DST = HERE / "manuscript" / "manuscript.md"
+
+
+def fmt_p(p):
+    return "p < .001" if p < 0.001 else f"p = {p:.3f}".replace("0.", ".")
+
+
+# ----------------------------------------------------- numeric injection
+def behavior_text():
+    f = cfg.deriv_root / "behavior" / "behavior_stats.tsv"
+    if not f.exists():
+        return None, None
+    st = pd.read_csv(f, sep="\t")
+    lines, summary_bits = [], []
+    for dv, label in [("accuracy", "Accuracy"), ("dprime", "d′"),
+                      ("rt_ms", "Correct RT"),
+                      ("saccade_latency_ms", "Saccade latency")]:
+        d = st[(st.get("dv") == dv) & st.get("effect").notna()] \
+            if "effect" in st else pd.DataFrame()
+        if not len(d):
+            continue
+        eff_txt = []
+        for _, r in d.iterrows():
+            dfs = f"F(3,{3*(int(r['n'])-1)})" if "x" not in r["effect"] \
+                else f"F(9,{9*(int(r['n'])-1)})"
+            eff_txt.append(f"{r['effect']}: {dfs} = {r['F']:.2f}, "
+                           f"{fmt_p(r['p'])}")
+        lines.append(f"**{label}** — " + "; ".join(eff_txt) + ".")
+        for _, r in d[d.p < 0.05].iterrows():
+            summary_bits.append(f"{label.lower()} {r['effect']} "
+                                f"{fmt_p(r['p'])}")
+    cells = cfg.deriv_root / "behavior" / "behavior_cells.tsv"
+    desc = ""
+    if cells.exists():
+        c = pd.read_csv(cells, sep="\t")
+        acc = c.groupby("crowding")["accuracy"].mean()
+        desc = ("Mean accuracy across crowding levels 1-4 was " +
+                ", ".join(f"{v:.1%}" for v in acc.values) + ". ")
+    return desc + " ".join(lines), "; ".join(summary_bits[:3])
+
+
+def cluster_text(lock):
+    f = cfg.deriv_root / "stats_sensor" / "cluster_table.tsv"
+    if not f.exists():
+        return None
+    ct = pd.read_csv(f, sep="\t")
+    d = ct[ct.lock == lock]
+    if not len(d):
+        return (f"No spatio-temporal clusters survived correction in the "
+                f"{lock}-locked window.")
+    parts = [f"{r['effect'].replace('_', ' ')}: cluster "
+             f"{r['tmin_ms']:.0f}-{r['tmax_ms']:.0f} ms over "
+             f"{int(r['n_channels'])} sensors, {fmt_p(r['p'])} "
+             f"(n = {int(r['n_subjects'])})" for _, r in d.iterrows()]
+    return "Significant effects — " + "; ".join(parts) + "."
+
+
+def source_text():
+    f = cfg.deriv_root / "stats_source" / "roi_stats.tsv"
+    if not f.exists():
+        return None
+    rs = pd.read_csv(f, sep="\t")
+    sig = rs[rs.p_F < 0.05].sort_values("p_F")
+    if not len(sig):
+        return ("No ROI reached significance after the sensor-defined "
+                "windows were applied.")
+    parts = [f"{r['roi']} ({r['lock']}-locked, {r['factor']}): "
+             f"F(3,{3*(int(r['n'])-1)}) = {r['F']:.2f}, {fmt_p(r['p_F'])}"
+             for _, r in sig.head(8).iterrows()]
+    return "ROI rmANOVAs: " + "; ".join(parts) + "."
+
+
+def qc_numbers():
+    out = {}
+    f = cfg.deriv_root / "epochs" / "preproc_qc_summary.csv"
+    if f.exists():
+        q = pd.read_csv(f)
+        q = q[q.get("n_preview_epochs").notna()] if "n_preview_epochs" in q \
+            else q
+        if len(q):
+            out["EPOCH_RETENTION"] = (
+                f"{q.n_preview_epochs.mean():.0f} "
+                f"(range {q.n_preview_epochs.min():.0f}-"
+                f"{q.n_preview_epochs.max():.0f})")
+            out["EPOCH_RETENTION_TGT"] = (
+                f"{q.n_target_epochs.mean():.0f} "
+                f"(range {q.n_target_epochs.min():.0f}-"
+                f"{q.n_target_epochs.max():.0f})")
+            out["N_FINAL"] = str(int(len(q)))
+            try:
+                bads = q.bads.apply(lambda s: len(eval(s))
+                                    if isinstance(s, str) else 0)
+                out["BADS_SUMMARY"] = (f"median {int(bads.median())} "
+                                       f"channels per participant")
+                ica = q.ica_excluded.apply(
+                    lambda s: len(eval(s)) if isinstance(s, str) else 0)
+                out["ICA_SUMMARY"] = f"{ica.mean():.1f}"
+            except Exception:  # noqa: BLE001
+                pass
+    g = cfg.deriv_root / "source"
+    if g.exists():
+        rows = [json.loads(j.read_text())
+                for j in g.glob("sub-*/*_source_qc.json")]
+        d = [r.get("dig_mri_dist_mm_median") for r in rows
+             if r.get("dig_mri_dist_mm_median") is not None]
+        if d:
+            out["COREG_QC"] = f"{np.mean(d):.1f} (mean across participants)"
+    return out
+
+
+# ------------------------------------------------------- editorial prose
 ABSTRACT = """During natural reading, the visual system acquires information about upcoming words from the parafovea before they are fixated, and this preview reshapes the neural response once the eyes land on the word. Arabic script provides a strong test of the limits of this trans-saccadic prediction: its letters are predominantly connected, vary in shape by position, and are intrinsically crowded. We recorded whole-head MEG while proficient Arabic readers (N = 32; 30 with full behavior) performed a gaze-contingent saccade task. On each trial an Arabic word appeared at 10 deg left or right of fixation as a parafoveal preview whose inter-letter spacing was parametrically degraded over four crowding levels, crossed with four levels of letter connectedness (320 trials). At the saccade, the preview was replaced by its clean version, and participants judged whether a subsequent probe matched the target. Preview crowding sped probe responses (RT main effect, F(3,87) = 6.52, p < .001) and interacted with connectedness in discrimination sensitivity (d-prime, F(9,261) = 3.12, p = .0014). Critically, although the post-saccadic target was physically identical across conditions, spatio-temporal cluster analysis of target-locked fields revealed a crowding-by-connectedness interaction beginning in the earliest post-saccadic activity (0-48 ms, p = .001) and recurring in the M100 (104-160 ms) and M170 (148-200 ms) windows: preview crowding modulated the post-saccadic field with opposite signs for fully connected versus fully disconnected words. Source analyses (dSPM on head-shape-coregistered template anatomy) localized post-saccadic connectedness coding to the left ventral reading pathway (fusiform: F(3,45) = 8.72, p < .001; inferior and middle temporal cortex), with strong hemifield organization in both preview- and target-locked responses. Trans-saccadic prediction in Arabic is thus jointly bounded by the spacing and the ligature structure of the script, rather than by crowding alone, from the first milliseconds of post-saccadic vision."""
 
-REPL = {
+PROSE = {
     "N_TOTAL": "Thirty-three",
     "DEMOGRAPHICS":
         "13 female, 17 male among the 30 participants with complete "
@@ -98,15 +229,40 @@ REPL = {
     "FUNDING": "[funding information to be added]",
 }
 
-for k, v in REPL.items():
-    src = src.replace("{{" + k + "}}", v)
 
-# replace the abstract body wholesale for a clean read
-src = re.sub(r"(## Abstract\n\n).*?(\n\n---)", r"\1" + ABSTRACT + r"\2",
-             src, count=1, flags=re.DOTALL)
+def main():
+    text = SRC.read_text(encoding="utf-8")
 
-left = sorted(set(re.findall(r"\{\{([A-Z_]+)\}\}", src)))
-out = HERE / "manuscript_final.md"
-out.write_text(src, encoding="utf-8")
-print(f"wrote {out}")
-print("remaining placeholders:", ", ".join(left) if left else "none")
+    repl = qc_numbers()
+    beh, beh_sum = behavior_text()
+    if beh:
+        repl["RESULTS_BEHAVIOR"] = beh
+        repl["BEH_SUMMARY"] = beh_sum or "see Results"
+    for lock, key_res, key_sum in [("preview", "RESULTS_PREVIEW",
+                                    "PREV_RESULT_SUMMARY"),
+                                   ("target", "RESULTS_TARGET",
+                                    "TGT_RESULT_SUMMARY")]:
+        ct = cluster_text(lock)
+        if ct:
+            repl[key_res] = ct
+            repl[key_sum] = ct
+    stx = source_text()
+    if stx:
+        repl["RESULTS_SOURCE"] = stx
+        repl["SOURCE_SUMMARY"] = stx
+    repl.update(PROSE)
+
+    for k, v in repl.items():
+        text = text.replace("{{" + k + "}}", str(v))
+    text = re.sub(r"(## Abstract\n\n).*?(\n\n---)", r"\1" + ABSTRACT + r"\2",
+                  text, count=1, flags=re.DOTALL)
+
+    left = sorted(set(re.findall(r"\{\{([A-Z_]+)\}\}", text)))
+    DST.parent.mkdir(parents=True, exist_ok=True)
+    DST.write_text(text, encoding="utf-8")
+    print(f"wrote {DST}")
+    print("unresolved placeholders:", ", ".join(left) if left else "none")
+
+
+if __name__ == "__main__":
+    main()

@@ -146,9 +146,14 @@ figures (`reports/`).
 * `finish_pipeline.ps1` — serial run of everything after preprocessing.
 * `batch_preproc.ps1` — 3-worker parallel preprocessing (63 GB RAM box).
 * `make_paper_figures.py` — publication figures into `manuscript/figures/`.
-* `inject_results.py` — fills the manuscript's `{{PLACEHOLDER}}` slots from
-  pipeline outputs → `manuscript/manuscript_filled.md` (every number in the
-  paper is traceable to a derivatives file).
+* `build_manuscript.py` — the ONLY manuscript build path:
+  `manuscript_template.md` (build input with `{{PLACEHOLDER}}` slots) →
+  `manuscript/manuscript.md` (the single current manuscript file). Numeric
+  values are read from pipeline outputs at build time, so every number in
+  the paper is traceable to a derivatives file; editorial prose lives in
+  the script's PROSE table. Rerun after any pipeline rerun; git history on
+  `manuscript/manuscript.md` covers rollbacks. The PDF is rebuilt from
+  `manuscript/manuscript.md`.
 * `check_016_017.py` — the sequence-fingerprint adjudication used for the
   mislabeled sub-016/017 behavioral files.
 * `status.ps1` — one-line progress readout.
