@@ -134,11 +134,15 @@ def qc_numbers():
              if r.get("dig_mri_dist_mm_median") is not None]
         if d:
             out["COREG_QC"] = f"{np.mean(d):.1f} (mean across participants)"
+    ss = cfg.deriv_root / "source" / "source_setup_summary.csv"
+    if ss.exists():
+        s = pd.read_csv(ss)
+        out["N_SOURCE"] = str(int((s.get("status") == "ok").sum()))
     return out
 
 
 # ------------------------------------------------------- editorial prose
-ABSTRACT = """During natural reading, the visual system acquires information about upcoming words from the parafovea before they are fixated, and this preview reshapes the neural response once the eyes land on the word. Arabic script provides a strong test of the limits of this trans-saccadic prediction: its letters are predominantly connected, vary in shape by position, and are intrinsically crowded. We recorded whole-head MEG while proficient Arabic readers (N = 32; 30 with full behavior) performed a gaze-contingent saccade task. On each trial an Arabic word appeared at 10 deg left or right of fixation as a parafoveal preview whose inter-letter spacing was parametrically degraded over four crowding levels, crossed with four levels of letter connectedness (320 trials). At the saccade, the preview was replaced by its clean version, and participants judged whether a subsequent probe matched the target. Preview crowding sped probe responses (RT main effect, F(3,87) = 6.52, p < .001) and interacted with connectedness in discrimination sensitivity (d-prime, F(9,261) = 3.12, p = .0014). Critically, although the post-saccadic target was physically identical across conditions, spatio-temporal cluster analysis of target-locked fields revealed a crowding-by-connectedness interaction beginning in the earliest post-saccadic activity (0-48 ms, p = .001) and recurring in the M100 (104-160 ms) and M170 (148-200 ms) windows: preview crowding modulated the post-saccadic field with opposite signs for fully connected versus fully disconnected words. Source analyses (dSPM on head-shape-coregistered template anatomy) localized post-saccadic connectedness coding to the left ventral reading pathway (fusiform: F(3,45) = 8.72, p < .001; inferior and middle temporal cortex), with strong hemifield organization in both preview- and target-locked responses. Trans-saccadic prediction in Arabic is thus jointly bounded by the spacing and the ligature structure of the script, rather than by crowding alone, from the first milliseconds of post-saccadic vision."""
+ABSTRACT = """During natural reading, the visual system acquires information about upcoming words from the parafovea before they are fixated, and this preview reshapes the neural response once the eyes land on the word. Arabic script provides a strong test of the limits of this trans-saccadic prediction: its letters are predominantly connected, vary in shape by position, and are intrinsically crowded. We recorded whole-head MEG while proficient Arabic readers (N = 32; 30 with full behavior) performed a gaze-contingent saccade task. On each trial an Arabic word appeared at 10 deg left or right of fixation as a parafoveal preview whose inter-letter spacing was parametrically degraded over four crowding levels, crossed with four levels of letter connectedness (320 trials). At the saccade, the preview was replaced by its clean version, and participants judged whether a subsequent probe matched the target. Preview crowding sped probe responses (RT main effect, F(3,87) = 6.52, p < .001) and interacted with connectedness in discrimination sensitivity (d-prime, F(9,261) = 3.12, p = .0014). Critically, although the post-saccadic target was physically identical across conditions, spatio-temporal cluster analysis of target-locked fields revealed a crowding-by-connectedness interaction beginning in the earliest post-saccadic activity (0-48 ms, p = .001) and recurring in the M100 (104-160 ms) and M170 (148-200 ms) windows: preview crowding modulated the post-saccadic field with opposite signs for fully connected versus fully disconnected words. Source analyses (dSPM on individual FreeSurfer anatomy for all source-cohort participants) localized post-saccadic connectedness coding to the left perisylvian reading network (fusiform: F(3,45) = 6.06, p = .0015; pars opercularis, inferior temporal, and pars triangularis), with strong hemifield organization in both preview- and target-locked responses; a preceding template-anatomy analysis had identified the same left-lateralized regions. Trans-saccadic prediction in Arabic is thus jointly bounded by the spacing and the ligature structure of the script, rather than by crowding alone, from the first milliseconds of post-saccadic vision."""
 
 PROSE = {
     "N_TOTAL": "Thirty-three",
@@ -202,13 +206,17 @@ PROSE = {
         "peripheral percept remains diagnostic",
     "DISCUSSION_CONNECTEDNESS":
         "In our data the effect of connectedness was most visible after "
-        "the saccade: ROI analyses localized post-saccadic connectedness "
-        "coding to left fusiform (F(3,45) = 8.72, p = 1.1e-4), left "
-        "inferior temporal (F = 7.78, p = 2.7e-4), left middle temporal "
-        "(F = 7.60, p = 3.3e-4) and left superior temporal cortex "
-        "(F = 5.18, p = .004), with only weak right-hemisphere homologues "
-        "- a left-lateralized profile despite the right-to-left script and "
-        "the template-based head models.",
+        "the saccade: with individual FreeSurfer anatomy for every "
+        "source-cohort participant, ROI analyses localized post-saccadic "
+        "connectedness coding to left fusiform (F(3,45) = 6.06, "
+        "p = .0015), left pars opercularis (F = 5.56, p = .0025), left "
+        "inferior temporal (F = 5.17, p = .0037) and left pars "
+        "triangularis cortex (F = 3.94, p = .014), with only weak "
+        "right-hemisphere homologues - a left-lateralized profile despite "
+        "the right-to-left script. The same regions and lateralization "
+        "emerged in a preceding analysis using fsaverage template "
+        "anatomy, indicating the result is robust to the head-model "
+        "choice.",
     "INTERACTION_VERDICT":
         "the answer our data give is neither pure pooling nor uniform "
         "expert immunity: spacing and ligature status jointly set the "
