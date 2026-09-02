@@ -16,7 +16,7 @@ Training Procedure
 
 2. **Download the MEG Lab Manual**
 
-   Download the PDF version of the `MEG Lab Manual <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/v-report-docs/meg-lab-manual.pdf>`_ for reference throughout your training.
+   Download the PDF version of the `MEG Lab Manual <https://downloads.neurowaves.science/meg-lab-manual.pdf>`_ for reference throughout your training.
 
 3. **Introductory Session**
 

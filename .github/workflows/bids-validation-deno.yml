@@ -12,7 +12,7 @@ on:
         required: true
         default: "true"
   schedule:
-    - cron: "0 20 * * *"  # 20:00 UTC
+    - cron: "0 20 * * 0"  # Sundays 20:00 UTC (weekly: daily 4h runs exhausted the free Actions minutes)
   pull_request:
     branches:
       - main
