@@ -2,7 +2,7 @@ SOP: MEG Contingency Plan
 =========================
 
 :Subtitle: Emergency Operations
-:Author: Hadi Zaatiti
+:Author: Hadi Zaatiti (hadi.zaatiti@nyu.edu)
 :DocID: CTP_MEG_002
 :Issue: 1.0
 :po_number: 

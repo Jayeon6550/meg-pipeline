@@ -189,16 +189,24 @@ latex_elements = {
 ''',
 }
 
+# Branding stamped on the PDF title pages (lab manual and full documentation).
+latex_logo = "graphic/collaboration/nyuad_purple.png"
+latex_pdf_author = (
+    r'Hadi Zaatiti (hadi.zaatiti@nyu.edu)'
+    r'\\Core Technology Platforms'
+    r'\\NYU Abu Dhabi'
+)
+
 latex_documents = []
 if PDF_GENERATION_INDEX == 'LABMANUAL':
     latex_documents = [
         (master_doc, 'meg-lab-manual.tex', 'MEG Lab Manual',
-         'NeuroWaves', 'manual'),
+         latex_pdf_author, 'manual'),
     ]
 elif PDF_GENERATION_INDEX == 'ALL_WEBSITE':
     latex_documents = [
         (master_doc, 'neurowaves-documentation.tex', 'NeuroWaves Documentation',
-         'NeuroWaves', 'manual'),
+         latex_pdf_author, 'manual'),
     ]
 
 

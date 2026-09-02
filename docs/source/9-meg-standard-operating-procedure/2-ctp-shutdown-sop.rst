@@ -2,7 +2,7 @@ SOP: Shutdown Procedures
 ========================
 
 :Subtitle: (MEG-KIT Shutdown procedures)
-:Author: Hadi Zaatiti
+:Author: Hadi Zaatiti (hadi.zaatiti@nyu.edu)
 :DocID: CTP_MEG_001
 :Issue: 1.0
 :po_number: 
