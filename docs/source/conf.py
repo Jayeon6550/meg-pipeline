@@ -181,21 +181,77 @@ epub_show_urls = "footnote"
 # -- Options for LaTeX output
 latex_engine = 'lualatex'
 
+# Branding for the generated PDFs (lab manual and full documentation):
+# custom title page with the NYUAD logo and affiliation block, and running
+# headers/footers carrying the lab identity on every page.
+latex_logo = "graphic/collaboration/nyuad_purple.png"
+latex_pdf_author = 'Hadi Zaatiti (hadi.zaatiti@nyu.edu)'
+
 latex_elements = {
     'fontpkg': r'''
 \setmainfont{Latin Modern Roman}
 \setsansfont{Latin Modern Sans}
 \setmonofont{Latin Modern Mono}
 ''',
+    # One-sided layout without forced blank pages: these PDFs are read on
+    # screen, and it keeps headers/footers identical on every page.
+    'extraclassoptions': 'oneside,openany',
+    'preamble': r'''
+\usepackage{fancyhdr}
+\definecolor{NYUPurple}{HTML}{57068C}
+\setlength{\headheight}{14pt}
+\newcommand{\nwbrandline}{\footnotesize\textcolor{black!60}{NeuroWaves \textbar{} Bio-Medical Imaging Core \textbar{} Core Technology Platforms \textbar{} New York University Abu Dhabi}}
+\fancypagestyle{normal}{
+  \fancyhf{}
+  \fancyhead[L]{\small\nouppercase{\leftmark}}
+  \fancyhead[R]{\small\thepage}
+  \renewcommand{\headrule}{{\color{NYUPurple}\hrule height 0.6pt width\headwidth}}
+  \renewcommand{\footrule}{{\color{NYUPurple}\hrule height 0.4pt width\headwidth}}
+  \renewcommand{\footrulewidth}{0.4pt}
+  \fancyfoot[C]{\nwbrandline}
 }
-
-# Branding stamped on the PDF title pages (lab manual and full documentation).
-latex_logo = "graphic/collaboration/nyuad_purple.png"
-latex_pdf_author = (
-    r'Hadi Zaatiti (hadi.zaatiti@nyu.edu)'
-    r'\\Core Technology Platforms'
-    r'\\NYU Abu Dhabi'
-)
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyhead[R]{\small\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrule}{{\color{NYUPurple}\hrule height 0.4pt width\headwidth}}
+  \renewcommand{\footrulewidth}{0.4pt}
+  \fancyfoot[C]{\nwbrandline}
+}
+''',
+    'maketitle': r'''
+\begin{titlepage}
+  \centering
+  \vspace*{8mm}
+  \includegraphics[width=80mm]{nyuad_purple.png}\par
+  \vspace{6mm}
+  {\color{NYUPurple}\rule{\textwidth}{1.2pt}}\par
+  \vfill
+  \makeatletter
+  {\Huge\sffamily\bfseries\color{NYUPurple}\@title\par}
+  \vspace{5mm}
+  {\Large\sffamily\color{black!70}\py@release\par}
+  \vfill
+  {\large\sffamily\bfseries Hadi Zaatiti\par}
+  \vspace{1mm}
+  {\normalsize\sffamily hadi.zaatiti@nyu.edu\par}
+  \vspace{6mm}
+  {\normalsize\sffamily NeuroWaves\par}
+  \vspace{1mm}
+  {\normalsize\sffamily Bio-Medical Imaging Core\par}
+  \vspace{1mm}
+  {\normalsize\sffamily Core Technology Platforms\par}
+  \vspace{1mm}
+  {\normalsize\sffamily New York University Abu Dhabi\par}
+  \vfill
+  {\color{NYUPurple}\rule{\textwidth}{1.2pt}}\par
+  \vspace{4mm}
+  {\sffamily\@date\par}
+  \makeatother
+  \vspace*{4mm}
+\end{titlepage}
+''',
+}
 
 latex_documents = []
 if PDF_GENERATION_INDEX == 'LABMANUAL':

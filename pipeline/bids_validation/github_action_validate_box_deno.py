@@ -144,10 +144,12 @@ def mirror_validate_upload_one_dataset(
     with open(per_ds_json, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
     LOG.info("Wrote report: %s (ok=%s)", per_ds_json, ok)
+    per_ds_md = write_markdown_report(report, local_ds)
 
-    # upload JSON to Box/<dataset> immediately
+    # upload JSON + Markdown to Box/<dataset> immediately
     ds_box_id = get_or_create_child_folder(dest_folder_id, box_dataset_name)
     _upload_or_update_file(client, ds_box_id, per_ds_json, per_ds_json.name)
+    _upload_or_update_file(client, ds_box_id, per_ds_md, per_ds_md.name)
 
     # append & upload summary immediately
     row = {
@@ -159,6 +161,9 @@ def mirror_validate_upload_one_dataset(
     }
     _append_summary_row(summary_csv, row, ["dataset","is_valid","n_errors","n_warnings","report_path"])
     _upload_or_update_file(client, dest_folder_id, summary_csv, summary_csv.name)
+    summary_md = write_summary_markdown(summary_csv)
+    if summary_md:
+        _upload_or_update_file(client, dest_folder_id, summary_md, summary_md.name)
 
 
 
@@ -205,10 +210,12 @@ def validate_and_upload_streaming(
         with open(per_ds_json, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2)
         LOG.info("Wrote: %s (ok=%s)", per_ds_json, ok)
+        per_ds_md = write_markdown_report(report, ds)
 
-        # 4) upload JSON to Box/<dataset>/
+        # 4) upload JSON + Markdown to Box/<dataset>/
         ds_box_id = get_or_create(dest_folder_id, ds.name)
         _upload_or_update_file(client, ds_box_id, per_ds_json, per_ds_json.name)
+        _upload_or_update_file(client, ds_box_id, per_ds_md, per_ds_md.name)
 
         # 5) append one row locally
         row = {
@@ -312,6 +319,148 @@ def run_validator(ds: Path) -> Tuple[bool, dict]:
     return proc.returncode == 0, normalized
 
 
+
+
+# ----------------------- Human readable (Markdown) reports -----------------------
+
+def _iter_issue_records(issues, fallback_severity=None, code_messages=None):
+    """Flatten validator issues of any known shape into uniform records.
+
+    Yields dicts: {severity, code, message, path, line, evidence}. Handles the
+    legacy shape (key/reason + files list), the schema-validator shape
+    (code/severity/location/issueMessage), and unknown shapes as raw text.
+    """
+    code_messages = code_messages or {}
+    for it in issues or []:
+        if not isinstance(it, dict):
+            yield {"severity": fallback_severity or "error", "code": "UNKNOWN",
+                   "message": str(it), "path": None, "line": None, "evidence": None}
+            continue
+        severity = it.get("severity") or fallback_severity or "error"
+        code = it.get("code") or it.get("key") or "UNKNOWN"
+        if it.get("subCode"):
+            code = f"{code}.{it['subCode']}"
+        message = (it.get("issueMessage") or it.get("reason") or it.get("message")
+                   or code_messages.get(str(it.get("code")), "") or "")
+        files = it.get("files")
+        if isinstance(files, list) and files:
+            for f in files:
+                f = f or {}
+                fobj = f.get("file") or {}
+                yield {
+                    "severity": severity, "code": str(code), "message": message,
+                    "path": fobj.get("relativePath") or fobj.get("name") or f.get("path"),
+                    "line": f.get("line"), "evidence": f.get("evidence"),
+                }
+        else:
+            yield {
+                "severity": severity, "code": str(code), "message": message,
+                "path": it.get("location"), "line": it.get("line"),
+                "evidence": it.get("evidence"),
+            }
+
+
+def _markdown_issue_section(title, records, max_files_per_code=30):
+    lines = [f"## {title} ({len(records)})", ""]
+    by_code = {}
+    for r in records:
+        by_code.setdefault(r["code"], []).append(r)
+    for code in sorted(by_code):
+        recs = by_code[code]
+        message = next((r["message"] for r in recs if r["message"]), "")
+        lines.append(f"### `{code}` ({len(recs)} occurrence{'s' if len(recs) != 1 else ''})")
+        lines.append("")
+        if message:
+            lines.append(message.strip())
+            lines.append("")
+        listed = [r for r in recs if r["path"]]
+        for r in listed[:max_files_per_code]:
+            loc = f" (line {r['line']})" if r.get("line") else ""
+            ev = f" - `{str(r['evidence'])[:120]}`" if r.get("evidence") else ""
+            lines.append(f"- `{r['path']}`{loc}{ev}")
+        if len(listed) > max_files_per_code:
+            lines.append(f"- ... and {len(listed) - max_files_per_code} more files")
+        if not listed:
+            lines.append("- (dataset level, no specific file)")
+        lines.append("")
+    return lines
+
+
+def write_markdown_report(report: dict, ds: Path) -> Path:
+    """Write a human readable Markdown twin of the JSON report into the dataset.
+
+    The Deno validator only offers console text or JSON, so this renders the
+    parsed JSON into Markdown: grouped by severity and issue code, with the
+    rule message and the affected files, so dataset owners can see directly
+    what needs fixing to become BIDS valid.
+    """
+    import datetime as _dt
+    summary = report.get("summary", {})
+    parsed = (report.get("validator_raw") or {}).get("parsed", {})
+    errors, warnings = _split_issues(parsed)
+    code_messages = {}
+    if isinstance(parsed, dict):
+        iss = parsed.get("issues")
+        if isinstance(iss, dict) and isinstance(iss.get("codeMessages"), dict):
+            code_messages = iss["codeMessages"]
+    err_records = list(_iter_issue_records(errors, "error", code_messages))
+    warn_records = list(_iter_issue_records(warnings, "warning", code_messages))
+
+    ok = summary.get("is_valid")
+    verdict = "VALID" if ok else "NOT BIDS VALID"
+    icon = "✅" if ok else "❌"
+    lines = [
+        f"# BIDS validation report: {ds.name}",
+        "",
+        f"{icon} **{verdict}** - {summary.get('n_errors', len(err_records))} error(s), "
+        f"{summary.get('n_warnings', len(warn_records))} warning(s)",
+        "",
+        f"- Validator: bids-validator {summary.get('bids_validator_version') or 'unknown version'}",
+        f"- Generated: {_dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
+        "- Machine readable twin: `bids_validation_report.json` (same folder)",
+        "",
+        "**Errors** must be fixed for the dataset to be BIDS valid; "
+        "**warnings** are advisories that are worth reviewing but do not "
+        "invalidate the dataset. Fix the files listed under each code, then "
+        "the next validation run will pick the changes up automatically.",
+        "",
+    ]
+    if err_records:
+        lines += _markdown_issue_section("Errors", err_records)
+    if warn_records:
+        lines += _markdown_issue_section("Warnings", warn_records)
+    if not err_records and not warn_records:
+        lines += ["## No issues found", "", "The dataset passed every check.", ""]
+
+    out = ds / "bids_validation_report.md"
+    out.write_text("\n".join(lines), encoding="utf-8")
+    LOG.info("Wrote Markdown report: %s", out)
+    return out
+
+
+def write_summary_markdown(summary_csv: Path) -> Optional[Path]:
+    """Render the root summary CSV as a Markdown table next to it."""
+    if not summary_csv.exists():
+        return None
+    with open(summary_csv, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    lines = [
+        "# BIDS validation summary",
+        "",
+        "| Dataset | Valid | Errors | Warnings |",
+        "|---|---|---|---|",
+    ]
+    for r in rows:
+        ok = str(r.get("is_valid", "")).strip().lower() == "true"
+        lines.append(
+            f"| {r.get('dataset','')} | {'✅' if ok else '❌'} "
+            f"| {r.get('n_errors','')} | {r.get('n_warnings','')} |"
+        )
+    lines += ["", "Per dataset details: `bids_validation_report.md` inside each dataset folder.", ""]
+    out = summary_csv.with_suffix(".md")
+    out.write_text("\n".join(lines), encoding="utf-8")
+    LOG.info("Wrote summary Markdown: %s", out)
+    return out
 
 
 def _read_nonempty_lines(p: Path) -> list[str]:
@@ -537,6 +686,7 @@ def validate_local_root(root: Path, exclude: list[str] | None = None, bidsignore
         with open(per_ds_json, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2)
         LOG.info("Wrote: %s (ok=%s)", per_ds_json, ok)
+        write_markdown_report(report, ds)
         rows.append({
             "dataset": ds.name,
             "is_valid": ok,
@@ -551,6 +701,7 @@ def validate_local_root(root: Path, exclude: list[str] | None = None, bidsignore
         w.writeheader()
         w.writerows(rows)
     LOG.info("Summary CSV: %s (datasets=%d)", summary_csv, len(rows))
+    write_summary_markdown(summary_csv)
     return summary_csv
 
 
