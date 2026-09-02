@@ -1,5 +1,18 @@
 name: Automated BIDS validation
 
+# The full validation downloads the dataset tree from Box and takes about
+# four hours, so it only runs when the dataset actually changed. A cheap
+# fingerprint pass (Box metadata walk: paths, sizes, server-side SHA1s;
+# nothing downloaded, a couple of minutes) runs first and compares against
+# the manifest recorded on the last successful validation
+# (pipeline/bids_validation/box-dataset-fingerprint.json). Any upload,
+# deletion, rename, move or content change alters the fingerprint and
+# triggers a full validation; otherwise the run ends after the check.
+#
+# Manual runs (workflow_dispatch) validate unconditionally unless the
+# "force" input is set to false. Pull requests touching these files run the
+# fingerprint pass only, as a fast machinery check.
+
 on:
   workflow_dispatch:
     inputs:
@@ -11,8 +24,12 @@ on:
         description: "Create zero-byte large file placeholders (true/false)"
         required: true
         default: "true"
+      force:
+        description: "Run the full validation even if the dataset is unchanged (true/false)"
+        required: false
+        default: "true"
   schedule:
-    - cron: "0 20 * * 0"  # Sundays 20:00 UTC (weekly: daily 4h runs exhausted the free Actions minutes)
+    - cron: "0 20 * * *"  # daily 20:00 UTC; unchanged days cost ~2 minutes
   pull_request:
     branches:
       - main
@@ -20,6 +37,7 @@ on:
     paths:
       - ".github/workflows/bids-validation-deno.yml"
       - "pipeline/bids_validation/github_action_validate_box_deno.py"
+      - "pipeline/bids_validation/box_dataset_fingerprint.py"
       - "pipeline/bids_validation/.bidsignore_template"
 
 
@@ -27,10 +45,15 @@ jobs:
   validate:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 330
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # The push token lets the job record the validated fingerprint on
+          # the protected main branch after a successful full validation.
+          token: ${{ secrets.DASHBOARD_PUSH_TOKEN || github.token }}
 
       - name: Compute effective config
         id: cfg
@@ -42,13 +65,15 @@ jobs:
               BOX_ID="${{ secrets.BOX_MEG_DATA_PARENT_FOLDER_ID }}"
             fi
             PLACEHOLDERS="${{ github.event.inputs.create_placeholders }}"
+            FORCE="${{ github.event.inputs.force }}"
           else
             BOX_ID="${{ secrets.BOX_MEG_DATA_PARENT_FOLDER_ID }}"
             PLACEHOLDERS="true"
+            FORCE="false"
           fi
           echo "box_folder_id=$BOX_ID" >> "$GITHUB_OUTPUT"
           echo "create_placeholders=$PLACEHOLDERS" >> "$GITHUB_OUTPUT"
-
+          echo "force=$FORCE" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -60,16 +85,36 @@ jobs:
           python -m pip install --upgrade pip
           pip install "boxsdk[jwt]==3.14.0" pandas
 
+      - name: Check whether the dataset changed (metadata only, no downloads)
+        id: fp
+        env:
+          BOX_CLIENT_SDK_CONFIG: ${{ secrets.BOX_CLIENT_SDK_CONFIG }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          ARGS=""
+          if [ "${{ steps.cfg.outputs.force }}" = "true" ]; then
+            ARGS="--force"
+          fi
+          python pipeline/bids_validation/box_dataset_fingerprint.py \
+            --box-folder-id "${{ steps.cfg.outputs.box_folder_id }}" \
+            --state-file pipeline/bids_validation/box-dataset-fingerprint.json \
+            --out-file /tmp/box-dataset-manifest.json \
+            $ARGS
+
       - name: Install Deno
+        if: ${{ steps.fp.outputs.changed == 'true' && github.event_name != 'pull_request' }}
         uses: denoland/setup-deno@v1
         with:
           deno-version: v1.x
+
       - name: Pre-cache validator
+        if: ${{ steps.fp.outputs.changed == 'true' && github.event_name != 'pull_request' }}
         env:
           DENO_DIR: .deno_cache
         run: deno cache jsr:@bids/validator
 
       - name: Show effective config
+        if: ${{ steps.fp.outputs.changed == 'true' && github.event_name != 'pull_request' }}
         run: |
           echo "Event: ${{ github.event_name }}"
           echo "BOX_FOLDER_ID: ${{ steps.cfg.outputs.box_folder_id }}"
@@ -78,6 +123,7 @@ jobs:
           deno run -ERWN jsr:@bids/validator --version
 
       - name: Run validation script (Deno-based validator)
+        if: ${{ steps.fp.outputs.changed == 'true' && github.event_name != 'pull_request' }}
         env:
           BOX_CLIENT_SDK_CONFIG: ${{ secrets.BOX_CLIENT_SDK_CONFIG }}
           PYTHONUNBUFFERED: "1"
@@ -98,3 +144,21 @@ jobs:
             --skip-ext .nii \
             --skip-ext .nii.gz \
             --bidsignore-template "pipeline/bids_validation/.bidsignore_template"
+
+      # Only after a SUCCESSFUL full validation, and only for the canonical
+      # dataset folder (scheduled runs, or manual runs without a custom
+      # folder id), record the validated manifest so the next run can skip.
+      - name: Record the validated dataset fingerprint
+        if: ${{ steps.fp.outputs.changed == 'true' && github.event_name != 'pull_request' && (github.event_name == 'schedule' || github.event.inputs.box_folder_id == '') }}
+        run: |
+          cp /tmp/box-dataset-manifest.json pipeline/bids_validation/box-dataset-fingerprint.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pipeline/bids_validation/box-dataset-fingerprint.json
+          if git diff --cached --quiet; then
+            echo "Fingerprint unchanged; nothing to record."
+            exit 0
+          fi
+          git commit -m "chore(bids): record validated dataset fingerprint [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
