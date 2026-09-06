@@ -43,31 +43,48 @@ def save(fig, name):
 
 
 # ----------------------------------------------------------- Fig 1: stimuli
+def _load_stim(path):
+    """Load a stimulus jpg crisply: grayscale, level-stretch to remove JPEG
+    ringing around the glyphs, 3x lanczos upsample."""
+    from PIL import Image
+    import numpy as np
+    im = Image.open(path).convert("L")
+    im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
+    a = np.asarray(im, float) / 255.0
+    a = np.clip((a - 0.12) / (0.82 - 0.12), 0.0, 1.0)   # levels: kill halos
+    return a
+
+
 def fig1():
+    # NOTE (2026-09-06): word items are NESTED within crowding level (each
+    # crwdN folder holds its own 20-word set; verified: clean_crwd1 and
+    # clean_crwd2 share zero words). A single item therefore cannot span the
+    # full 4x4; instead each COLUMN shows one example word of that crowding
+    # level across all four connectedness levels (index consistent within a
+    # folder, so the word is constant down a column).
     stim_root = Path("C:/Users/hz3752/neurowaves-lab-documentation/"
                      "experiments/psychtoolbox/visual_crowding_preview/"
                      "stimuli_images")
-    item = "Img_001"
-    fig, axes = plt.subplots(4, 4, figsize=(8, 5.4))
+    item = 1                                     # example item per column
+    fig, axes = plt.subplots(4, 4, figsize=(10, 5.6))
     found_any = False
     for i, con in enumerate((1, 2, 3, 4)):
         for j, crwd in enumerate((1, 2, 3, 4)):
             ax = axes[i, j]
             ax.axis("off")
-            for cand in [stim_root / f"{item}_con{con}_crwd{crwd}.jpg",
-                         stim_root / f"crwd{crwd}" /
-                         f"{item}_con{con}_crwd{crwd}.jpg"]:
-                if cand.exists():
-                    ax.imshow(mpimg.imread(cand), cmap="gray")
-                    found_any = True
-                    break
+            cand = (stim_root / f"crwd{crwd}" /
+                    f"Img_{item:03d}_con{con}_crwd{crwd}.jpg")
+            if cand.exists():
+                ax.imshow(_load_stim(cand), cmap="gray", vmin=0, vmax=1,
+                          interpolation="lanczos")
+                found_any = True
             if i == 0:
-                ax.set_title(f"crowding {crwd}", fontsize=8)
+                ax.set_title(f"crowding {crwd}", fontsize=10, pad=8)
             if j == 0:
-                ax.text(-0.15, 0.5, f"conn {con}", rotation=90,
-                        transform=ax.transAxes, va="center", fontsize=8)
-    fig.suptitle("Preview stimuli: one item across the 4 x 4 design",
-                 fontsize=10)
+                ax.text(-0.10, 0.5, f"conn {con}", rotation=90,
+                        transform=ax.transAxes, va="center", fontsize=10)
+    fig.subplots_adjust(wspace=0.06, hspace=0.02,
+                        left=0.05, right=0.98, top=0.90, bottom=0.02)
     if found_any:
         save(fig, "fig1_stimuli")
     else:
