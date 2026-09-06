@@ -114,13 +114,15 @@ stats:
   p_threshold: 0.05
 
 display:
-  # Geometry used for deg/px conversions. NOTE: code comments say
-  # 600 px = 10 dva which implies ~85 cm eye-screen distance with the
-  # ProPixx 1920x1200 @ 0.472 m panel width. events.json lists 1.8 m
-  # (likely template value). CONFIRM with lab; both reported in audit.
-  screen_width_m: 0.472
+  # Geometry MEASURED at the apparatus 2026-09-06 (H. Zaatiti):
+  # projected image 65 x 37 cm at 1920 x 1200 px; eye-to-screen 0.60 m
+  # (hypotenuse to screen center). 600 px offset = 20.3 cm = 18.7 deg
+  # horizontal eccentricity. The experiment code's internal calibration
+  # (600 px = 10 deg) was incorrect by ~1.9x; do not use it.
+  screen_width_m: 0.65
+  screen_height_m: 0.37
   screen_width_px: 1920
-  distance_m: 0.85
+  distance_m: 0.60
   saccade_offset_px: 600
   refresh_hz: 120
 

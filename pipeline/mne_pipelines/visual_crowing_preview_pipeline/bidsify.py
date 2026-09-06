@@ -104,8 +104,10 @@ def write_root(man):
 
     readme = """# Visual Crowding Preview (Arabic reading, MEG)
 
-Gaze-contingent single-saccade preview paradigm in Arabic: parafoveal word
-previews at +/-10 deg with 4 crowding (inter-letter spacing) x 4 letter
+Gaze-contingent single-saccade preview paradigm in Arabic: peripheral word
+previews at +/-600 px (18.7 deg at the measured display geometry: 0.60 m
+distance, 65 x 37 cm projected image) with 4 crowding (inter-letter
+spacing) x 4 letter
 connectedness levels, swapped to the clean word during the saccade
 (320 trials/subject). KIT/Yokogawa 208-channel MEG at 1000 Hz + EyeLink
 1000 Plus. Data 2025-05 .. 2026-02, sub-001..sub-033 (sub-001 = pilot task
@@ -156,8 +158,8 @@ reconstructions.
     meg_json = {
         "TaskName": TASK,
         "TaskDescription":
-            "Gaze-contingent saccade task: Arabic word preview at +/-10 "
-            "deg (crowding 1-4 x connectedness 1-4), swap to clean word "
+            "Gaze-contingent saccade task: Arabic word preview at +/-600 "
+            "px = 18.7 deg (crowding 1-4 x connectedness 1-4), swap to clean word "
             "during saccade, 500 ms target, then probe match judgment "
             "(yes/no buttons).",
         "Instructions":
@@ -219,9 +221,9 @@ reconstructions.
             "SoftwareName": "Psychtoolbox 3 / MATLAB, Datapixx PixelMode",
             "ScreenRefreshRate": 120,
             "ScreenResolution": [1920, 1200],
-            "ScreenSize": [0.472, 0.295],
-            "ScreenDistance": "~0.85 m per experiment calibration "
-                              "(600 px = 10 deg); pending confirmation",
+            "ScreenSize": [0.65, 0.37],
+            "ScreenDistance": "0.60 m (measured at apparatus 2026-09-06; "
+                              "600 px = 18.7 deg)",
             "HeadStabilization": "none"},
     }
     (BIDS / f"task-{TASK}_events.json").write_text(
