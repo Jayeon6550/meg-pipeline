@@ -591,8 +591,8 @@ After the MEG session
 
 #. Settings MEG
    - Do not shut down any of the computers. They can all be locked or logged off.
-   - Turn on the heater cable [THIS IS VERY IMPORTANT] - see picture above
-   - Turn off the MSR lights.
+   - Turn on the heater, by pressing the heater button again [THIS IS VERY IMPORTANT] - see picture above
+   - Turn off the MSR lights, by pressing the switch off button and putting the light dimmer to minimum
    - Double-check that you turned the heater back on.
 #. Clean room
    - Remove linen and place in bin
@@ -601,14 +601,13 @@ After the MEG session
 #. Postprocessing
     - Apply Noise Reduction filter using the reference magnetometers
         - The KIT system is equipped with reference magnetometers on channels 208 till 223, that measures the external magnetic field
-        - [Optional] you can noise reduce your SQUID data (channel 0-207) by applying a filter that uses the data from channels 208 to 223
+        - [Optional] you can noise reduce your SQUID data (channel 0-207) by applying a filter that uses the data from channels 208 to 223 (We only use the 208, 209, 210 channels, these measure the ambian magnetic field under three orthogonal axis, x, y and z)
             - Open the produced `.con` file in the default app `MEG160` then apply a Noise Reduction filter using Edit -> Noise Reduction
             - Make sure the Magnetometers on channels 208, 209, 210 are used.
             - Execute the noise reduction, then File -> Save As -> add `_NR` at the end of the file name.
             - Transfer both files to NYU BOX as detailed in the data uploading section.
 #. FastScan Instructions
      - Open your .fsn file if it is not already open, the FastScanII software should launch
-     - To delete points you’ve selected, simply uncheck them from the stylus list
      - File -> Save As, save the .fsn file under desktop `Laser Scan Data\\[Your project name\]`
      - Then go to Edit > Generate Surface
       - Smoothing = 5mm
@@ -626,11 +625,11 @@ Appendix. A: Stylus location and markers
 
 .. image:: ../graphic/markers1.jpeg
   :width: 400
-  :alt: AI generated MEG-system image
+  :alt: Makers MEG-system image
 
 .. image:: ../graphic/markers2.jpeg
   :width: 400
-  :alt: AI generated MEG-system image
+  :alt: Markers MEG-system image
 
 
 The following table is a summary of the position of each registered stylus location and whether or not a KIT coil will be placed on that position.
