@@ -23,6 +23,7 @@ Lab booking and schedule
 .. warning::
 
    Bookings should not take place on a Monday morning, as this is when Helium refills are scheduled and it is not possible to acquire data during this period.
+   Bookings are also discouraged on friday noon, as during prayer times alot of movement happens on campus and in the parking area, degrading further the quality of your data.
 
 
 Checks Completed by MEG Scientist Prior to Experiment
