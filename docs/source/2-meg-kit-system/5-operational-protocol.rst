@@ -51,8 +51,13 @@ The MEG lab is provided to the project owner after the following checks and test
     - Laser scanner computer works correctly
     - Laser pointer/surface scanner is operational
 
-#. Eyetracking system is operational and fully connected to the stimulus computer and the MEG-KIT system
-#. Photodiode is available in the LAB on the project screen and operational
+#. Eyetracking system is:
+   - operational
+   - fully connected to the stimulus computer and the MEG-KIT system
+
+#. Photodiode is:
+   - available in the LAB on the project screen
+   - operational
 
 #. Personal Protective Equipment/Clinical Consumables are available including:
     - clean foam earplugs
