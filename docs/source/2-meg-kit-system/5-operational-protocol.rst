@@ -33,19 +33,19 @@ The MEG lab is provided to the project owner after the following checks and test
 
 #. KIT system is in an operational status when:
     - Helium levels are sufficient to conduct an experiment
-    - Quality of the data from SQUIDs sensor has been verified
+    - SQUID sensors are operational
     - Empty-room data has been acquired and noise levels have been computed and assessed
 
 #. Vpixx system is operational when:
     - Trigger events are tested
     - Projector is in a running state
-    - Response boxes must be tested for correct button responses
+    - Response boxes are tested for correct button responses
 
 #. Communication system with participant are operational when:
-    - Microphone outside the MSR, to communicate to the participant works correctly
+    - Microphone outside the MSR, for the project owner to communicate with the participant works correctly
     - Microphone inside the MSR for participant to communicate with project owner works correctly
     - Earphones with disposable single use foam earplugs for participant to hear the project owner outside the MSR works correctly
-    - Camera inside MSR for visualising the participant
+    - Camera inside MSR for visualising the participant is operational
 
 #. Laser scanner system is operational when:
     - Laser scanner computer works correctly
