@@ -163,22 +163,33 @@ def fig_source():
     ga = df[df.cond.isin(conds)].groupby(
         ["lock", "cond", "roi", "time"])["value"].mean().reset_index()
     fignum = {"preview": 6, "target": 7}
+    # Layout: one column per ROI; left hemisphere on TOP, right hemisphere
+    # directly BELOW it, same time axis and same per-column amplitude scale,
+    # so lh/rh compare one-to-one.
+    bases = ["fusiform", "lateraloccipital", "superiortemporal"]
     for lock in ("preview", "target"):
         sub = ga[ga.lock == lock]
         fig, axes = plt.subplots(2, 3, figsize=(10.5, 5.2), sharex=True)
         colors = plt.cm.viridis(np.linspace(0.1, 0.9, 4))
-        for ax, roi in zip(axes.flat, rois):
-            for ci, c in enumerate(conds):
-                g = sub[(sub.roi == roi) & (sub.cond == c)]
-                ax.plot(g.time * 1000, g.value, color=colors[ci],
-                        lw=1.1, label=f"crwd {ci+1}")
-            ax.set_title(roi, fontsize=8)
-            ax.axvline(0, color="k", lw=0.5)
-        axes.flat[0].legend(fontsize=6)
+        for j, base in enumerate(bases):
+            for i, hemi in enumerate(("lh", "rh")):
+                ax = axes[i, j]
+                roi = f"{base}-{hemi}"
+                for ci, c in enumerate(conds):
+                    g = sub[(sub.roi == roi) & (sub.cond == c)]
+                    ax.plot(g.time * 1000, g.value, color=colors[ci],
+                            lw=1.1, label=f"crwd {ci+1}")
+                ax.set_title(roi, fontsize=8)
+                ax.axvline(0, color="k", lw=0.5)
+            lo = min(axes[0, j].get_ylim()[0], axes[1, j].get_ylim()[0])
+            hi = max(axes[0, j].get_ylim()[1], axes[1, j].get_ylim()[1])
+            axes[0, j].set_ylim(lo, hi)
+            axes[1, j].set_ylim(lo, hi)
+        axes[0, 0].legend(fontsize=6)
         for ax in axes[-1]:
             ax.set_xlabel("Time (ms)")
-        for ax in axes[:, 0]:
-            ax.set_ylabel("dSPM")
+        axes[0, 0].set_ylabel("dSPM (left hemisphere)")
+        axes[1, 0].set_ylabel("dSPM (right hemisphere)")
         fig.suptitle(f"{lock}-locked ROI source activity by crowding")
         fig.tight_layout()
         save(fig, f"fig{fignum[lock]}_source_{lock}")
