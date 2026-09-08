@@ -137,9 +137,9 @@ These procedures take an estimated time of 20 mins.
             - LPF to `1 KHz`
             - BEF to `THRU`
         - Click on 'Sensor Check'
-        - Let the Sensor Check run for around 30 seconds
+        - Let the Sensor Check run for around 15 seconds
         - Uncheck 'Sensor Check'
-        - Make sure that the sensor display identical sinusoidal wave
+        - Make sure that the sensor display identical sinusoidal wave from channels 0 to 207
         - Remember that `Sensor 91` is broken and will not display a sine wave
 
     - In the ‘Data Acquisition’ window enter the following:
@@ -150,7 +150,7 @@ These procedures take an estimated time of 20 mins.
         - The sensor measurements will oscillate rapidly, wait until the values are stable, i.e., no upward or downward trend is observed
     - Continuous Mode -> Start
         - Set Sampling Rate to 2000 Hz
-        - Set Time to `180 seconds`
+        - Set Time to `180 seconds` or project-dependent value for how much time you require the empty-room data for
         - then, `Start Acquisition`
     - When recording is done, press `Unlock`
     - Close the `MEG Measurement` window
@@ -471,9 +471,7 @@ Perform the MEG Experiment (Participant is present)
 
     - Remove the cap from the participant's head and toss into the washing bin
     - Remove the neck brace
-    - Files must be saved amd stored according to BIDS protocol format
-    - Please refer to `Data Naming and Storing: MEG <../5-meg-data-gallery/2-datastorage.html>`_
-
+    - Files must be saved and stored according to BIDS protocol format either at this point or after the session is done, refer to the next sections for saving instructions
 
 #. Participant goes into the MSR
     - Participant should remove shoes
@@ -608,23 +606,19 @@ After the MEG session
             - Make sure the Magnetometers on channels 208, 209, 210 are used.
             - Execute the noise reduction, then File -> Save As -> add `_NR` at the end of the file name.
             - Transfer both files to NYU BOX as detailed in the data uploading section.
-    - FastScan Instructions
-        - Open FastScanII software (icon on desktop)
-        - Please refer to `MEG-Laserscan files <../5-meg-data-gallery/2-datastorage.html#meg-laserscan-files>`_
-        - To delete points you’ve selected, simply click on the backspace key on your keyboard
-        - Then go to Edit > Generate Surface
-            - Smoothing = 5mm
-            - Decimation = 3mm
-    - In the pop-up, click on Apply Basic Surface, then close it
-    - To save your head scan, please refer to `MEG-Laserscan files <../5-meg-data-gallery/2-datastorage.html#meg-laserscan-files>`_
-    - Edit > Generate surface > Apply basic surface
-        - Basic surface has fewer than 10,000 points
-        - If not, decimate: Generate > Surface Simplification = 0.10 > Apply (Basic Surface)
-    - File > Export > save as
-        Please refer to `MEG-Laserscan files <../5-meg-data-gallery/2-datastorage.html#meg-laserscan-files>`_
+#. FastScan Instructions
+     - Open your .fsn file if it is not already open, the FastScanII software should launch
+     - To delete points you’ve selected, simply uncheck them from the stylus list
+     - File -> Save As, save the .fsn file under desktop `Laser Scan Data\\[Your project name\]`
+     - Then go to Edit > Generate Surface
+      - Smoothing = 5mm
+      - Decimation = 3mm
+      - Surface Simplification = 0.10
+     - File > Export > Save as, basic surface, save first the surface file in the same folder, then press Yes to export stylus points file in the same folder as well
+     - For the BIDS-naming convention, please refer to `MEG-Laserscan files <../5-meg-data-gallery/2-datastorage.html#meg-laserscan-files>`_
 #. Uploading to NYU BOX
     - You should have your own folder on `NYU BOX` named after your project
-    - Refer to the `Data Uploading <../5-meg-data-gallery/2-datastorage.html#data-uploading>`_ section to upload your data
+    - Refer to the `Data Uploading <../5-meg-data-gallery/2-datastorage.html#data-uploading>`_ section to structure your BIDS-directory and upload your data
 
 
 Appendix. A: Stylus location and markers
