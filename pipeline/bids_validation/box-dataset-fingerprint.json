@@ -9,20 +9,6 @@
    "size": 5686
   },
   {
-   "id": "1996787907774",
-   "modified": "2026-09-04T16:30:27-07:00",
-   "path": "FH/bids_validation_report.json",
-   "sha1": "143b2e48c33eda66dd574974ca3ffb4e6806ae7d",
-   "size": 9098
-  },
-  {
-   "id": "2442831814991",
-   "modified": "2026-09-04T16:30:29-07:00",
-   "path": "FH/bids_validation_report.md",
-   "sha1": "c1b4f9e7903f55ef519707d08818e245f20f5d05",
-   "size": 536
-  },
-  {
    "id": "2000681715694",
    "modified": "2025-09-28T20:59:53-07:00",
    "path": "FH/dataset_description.json",
@@ -168,20 +154,6 @@
    "path": "MGPR/README.md",
    "sha1": "6ee698e2f9c67e473d371a888753de44b98c5009",
    "size": 5686
-  },
-  {
-   "id": "2386712572746",
-   "modified": "2026-09-04T16:48:31-07:00",
-   "path": "MGPR/bids_validation_report.json",
-   "sha1": "71ac14c8ad8a766b603062b821db4e394120e714",
-   "size": 232993
-  },
-  {
-   "id": "2442867198525",
-   "modified": "2026-09-04T16:48:33-07:00",
-   "path": "MGPR/bids_validation_report.md",
-   "sha1": "f48f319fc840edaa58c44d4ee0b1db1589920c96",
-   "size": 538
   },
   {
    "id": "2401981890487",
@@ -926,13 +898,6 @@
    "size": 6172
   },
   {
-   "id": "1985170165460",
-   "modified": "2025-10-05T13:12:26-07:00",
-   "path": "arabic-localizer/bids_validation_report.json",
-   "sha1": "22a67c6b634d0aa03d9892c17d204ed31874c20a",
-   "size": 5704
-  },
-  {
    "id": "1504504415576",
    "modified": "2024-04-16T22:57:39-07:00",
    "path": "arabic-localizer/dataset_description.json",
@@ -952,20 +917,6 @@
    "path": "attention-task/README.md",
    "sha1": "b780aea3bc627081f5184317c8a3253e83fed87e",
    "size": 5674
-  },
-  {
-   "id": "1985174627678",
-   "modified": "2026-09-04T15:34:09-07:00",
-   "path": "attention-task/bids_validation_report.json",
-   "sha1": "60d3f3b5486701579147231d7dd2009d8bee1962",
-   "size": 3109
-  },
-  {
-   "id": "2442766071723",
-   "modified": "2026-09-04T15:34:11-07:00",
-   "path": "attention-task/bids_validation_report.md",
-   "sha1": "e6260943c07de37167fb0d38bc0cae4997e3acef",
-   "size": 548
   },
   {
    "id": "1999591422289",
@@ -1036,20 +987,6 @@
    "path": "audio-visual-motor/README.md",
    "sha1": "a3863bec769f9f24ef6964c773bd05fd9b5552f5",
    "size": 4990
-  },
-  {
-   "id": "1985170647827",
-   "modified": "2026-09-04T15:34:32-07:00",
-   "path": "audio-visual-motor/bids_validation_report.json",
-   "sha1": "cf4e8d4d5f8ae875cc71ff8ab2496036e95007cb",
-   "size": 3545
-  },
-  {
-   "id": "2442750981571",
-   "modified": "2026-09-04T15:34:34-07:00",
-   "path": "audio-visual-motor/bids_validation_report.md",
-   "sha1": "fef675ce22f7c1426adc1f92e9c879b6b540967c",
-   "size": 552
   },
   {
    "id": "1994435301163",
@@ -1213,20 +1150,6 @@
    "size": 5686
   },
   {
-   "id": "1995354244641",
-   "modified": "2026-09-04T15:34:57-07:00",
-   "path": "bids-template/bids_validation_report.json",
-   "sha1": "77d9a4ece6cf8c6241afe3633e77787a9a956631",
-   "size": 7344
-  },
-  {
-   "id": "2442753868360",
-   "modified": "2026-09-04T15:34:59-07:00",
-   "path": "bids-template/bids_validation_report.md",
-   "sha1": "6907b3ca1af02e3d06f48c7ce49a7685e6edd628",
-   "size": 547
-  },
-  {
    "id": "1990742726257",
    "modified": "2025-09-28T20:59:53-07:00",
    "path": "bids-template/dataset_description.json",
@@ -1358,20 +1281,6 @@
    "path": "bids-template/sub-001/ses-02/sub-001_ses-02_task-bidstemplate_meg.json",
    "sha1": "ddcfa6bcec403e44ffbf0e28c3dd5677a5d07a29",
    "size": 1451
-  },
-  {
-   "id": "1985171582353",
-   "modified": "2026-09-04T19:52:48-07:00",
-   "path": "bids_validation_summary.csv",
-   "sha1": "9e1ebb0b7b5121648898f78d8d86cad03f918aff",
-   "size": 2590
-  },
-  {
-   "id": "2442766093623",
-   "modified": "2026-09-04T19:52:50-07:00",
-   "path": "bids_validation_summary.md",
-   "sha1": "34d91fba1b57ee8f75c9acf9a754f9552872132c",
-   "size": 1253
   },
   {
    "id": "2161845544607",
@@ -20869,39 +20778,11 @@
    "size": 397073
   },
   {
-   "id": "2149941339993",
-   "modified": "2026-09-04T16:22:48-07:00",
-   "path": "bilingual/bids_validation_report.json",
-   "sha1": "bba8b0b1f1dfd319e52ae5690a88ec29fe5ac13e",
-   "size": 3462
-  },
-  {
-   "id": "2442820842572",
-   "modified": "2026-09-04T16:22:50-07:00",
-   "path": "bilingual/bids_validation_report.md",
-   "sha1": "d15e6d1fd05b7ee64678d47f59ace8f2f515b76c",
-   "size": 543
-  },
-  {
    "id": "2004218089900",
    "modified": "2025-09-18T22:06:03-07:00",
    "path": "egyptian-language-study/README.md",
    "sha1": "6ee698e2f9c67e473d371a888753de44b98c5009",
    "size": 5686
-  },
-  {
-   "id": "1985167264289",
-   "modified": "2026-09-04T16:26:23-07:00",
-   "path": "egyptian-language-study/bids_validation_report.json",
-   "sha1": "a0302c6e69869272325cd6c896d6d5854f3f0540",
-   "size": 56837
-  },
-  {
-   "id": "2442831875181",
-   "modified": "2026-09-04T16:26:25-07:00",
-   "path": "egyptian-language-study/bids_validation_report.md",
-   "sha1": "e70c6f32fc646d13df021392d400bc5cfb3721f0",
-   "size": 557
   },
   {
    "id": "2004215147772",
@@ -23676,20 +23557,6 @@
    "size": 1221699820
   },
   {
-   "id": "1985173458803",
-   "modified": "2026-09-04T16:27:46-07:00",
-   "path": "emirati-language-study/bids_validation_report.json",
-   "sha1": "db4d43761aaf39bd400d222de9eabe291d564971",
-   "size": 11385
-  },
-  {
-   "id": "2442833209324",
-   "modified": "2026-09-04T16:27:48-07:00",
-   "path": "emirati-language-study/bids_validation_report.md",
-   "sha1": "5c11d056a26cb6e0e98ec2f204503d727d82912a",
-   "size": 556
-  },
-  {
    "id": "1839868156655",
    "modified": "2025-04-20T10:05:59-07:00",
    "path": "emirati-language-study/emirati_sub_001/anat/.DS_Store",
@@ -24829,20 +24696,6 @@
    "path": "empty-room/README",
    "sha1": "c8647e1ac090a1520cdb497533f3e802cbd59af9",
    "size": 1676
-  },
-  {
-   "id": "2319244441816",
-   "modified": "2026-09-04T16:29:44-07:00",
-   "path": "empty-room/bids_validation_report.json",
-   "sha1": "53408b9d9349ff4651b79420e170e90c0c3239e5",
-   "size": 589209
-  },
-  {
-   "id": "2442836161239",
-   "modified": "2026-09-04T16:29:46-07:00",
-   "path": "empty-room/bids_validation_report.md",
-   "sha1": "2cdc492f5e4431629fddc8157702e48394b79048",
-   "size": 544
   },
   {
    "id": "1504512397634",
@@ -26105,20 +25958,6 @@
    "size": 5686
   },
   {
-   "id": "1985172266160",
-   "modified": "2026-09-04T16:30:05-07:00",
-   "path": "entrainment/bids_validation_report.json",
-   "sha1": "bc1e55bd4fe809674209b4695069bec62e725a60",
-   "size": 3150
-  },
-  {
-   "id": "2442837296883",
-   "modified": "2026-09-04T16:30:07-07:00",
-   "path": "entrainment/bids_validation_report.md",
-   "sha1": "461cedc8c27b2421cd7ea9687b8de1b1f290d65a",
-   "size": 545
-  },
-  {
    "id": "2000680931492",
    "modified": "2025-09-28T20:59:53-07:00",
    "path": "entrainment/dataset_description.json",
@@ -26187,20 +26026,6 @@
    "path": "entrainment/sub-002/sourcedata/sub-002_acq-laserproject.fsn",
    "sha1": "60cdf5eba195d1d61168408651bb7c71d95ff0d9",
    "size": 117418
-  },
-  {
-   "id": "1985172625669",
-   "modified": "2026-09-04T16:40:55-07:00",
-   "path": "fwmm/bids_validation_report.json",
-   "sha1": "8b0352d4d1f8f6d0ed2835d6c4286f7a1d4d05dd",
-   "size": 84087
-  },
-  {
-   "id": "2442850730014",
-   "modified": "2026-09-04T16:40:57-07:00",
-   "path": "fwmm/bids_validation_report.md",
-   "sha1": "4bbbbc65e1ab562e115a20f3ea681bcabcf51d45",
-   "size": 538
   },
   {
    "id": "1694943927889",
@@ -32993,20 +32818,6 @@
    "size": 710618
   },
   {
-   "id": "1985172903986",
-   "modified": "2026-09-04T16:41:54-07:00",
-   "path": "heal-project/bids_validation_report.json",
-   "sha1": "a19d4cd9a0d6367380678f6b1dc83ddd6fd0bdf7",
-   "size": 66947
-  },
-  {
-   "id": "2442851733280",
-   "modified": "2026-09-04T16:41:56-07:00",
-   "path": "heal-project/bids_validation_report.md",
-   "sha1": "e613e46326966bd2a53b0f6ecd225a84cbc24058",
-   "size": 546
-  },
-  {
    "id": "2143867554112",
    "modified": "2025-04-14T23:45:06-07:00",
    "path": "heal-project/heal-meg/heal/sub-001/250415-1.mrk",
@@ -34505,20 +34316,6 @@
    "size": 291907820
   },
   {
-   "id": "2139561930796",
-   "modified": "2026-09-04T16:43:05-07:00",
-   "path": "jamaican-language-study/bids_validation_report.json",
-   "sha1": "cc62580a51242b5ae2e76d9f4e01c324b3168ab8",
-   "size": 680964
-  },
-  {
-   "id": "2442850095964",
-   "modified": "2026-09-04T16:43:07-07:00",
-   "path": "jamaican-language-study/bids_validation_report.md",
-   "sha1": "9734583fba0c29623f89e303ccbbcf2e17993807",
-   "size": 557
-  },
-  {
    "id": "2138864690110",
    "modified": "2026-02-17T22:32:15-08:00",
    "path": "jamaican-language-study/sub-001/meg/sub-001_acq-head_headshape.txt",
@@ -35483,13 +35280,6 @@
    "path": "kidlang/README.md",
    "sha1": "6ee698e2f9c67e473d371a888753de44b98c5009",
    "size": 5686
-  },
-  {
-   "id": "1985176346362",
-   "modified": "2025-09-13T08:42:29-07:00",
-   "path": "kidlang/bids_validation_report.json",
-   "sha1": "632164ce9bbb62944361a8846615a655ac1f0664",
-   "size": 1500
   },
   {
    "id": "2034932353328",
@@ -145483,20 +145273,6 @@
    "size": 3549420
   },
   {
-   "id": "1985176017480",
-   "modified": "2026-09-04T16:46:10-07:00",
-   "path": "mandarin-language-study/bids_validation_report.json",
-   "sha1": "8a132ae24b28baf6f12dad0c7111e0b25ea821f5",
-   "size": 402966
-  },
-  {
-   "id": "2442853263954",
-   "modified": "2026-09-04T16:46:12-07:00",
-   "path": "mandarin-language-study/bids_validation_report.md",
-   "sha1": "f86d10d7638ab73fd2a937cf7210d6493b30aa0c",
-   "size": 557
-  },
-  {
    "id": "1765112783254",
    "modified": "2025-01-31T04:29:40-08:00",
    "path": "mandarin-language-study/mandarin_sub_001/anat/digitized-headshape/sub_001_basicsurface.txt",
@@ -148143,20 +147919,6 @@
    "size": 38774
   },
   {
-   "id": "2374451330092",
-   "modified": "2026-09-04T16:46:21-07:00",
-   "path": "marker-measurement/bids_validation_report.json",
-   "sha1": "9f18bce9413cd523b043c97c4b636e7d5af10139",
-   "size": 4249
-  },
-  {
-   "id": "2442855498775",
-   "modified": "2026-09-04T16:46:23-07:00",
-   "path": "marker-measurement/bids_validation_report.md",
-   "sha1": "1a5bc56efeafdb04064376e943b8182377a3e2ea",
-   "size": 552
-  },
-  {
    "id": "2375385899707",
    "modified": "2026-07-29T01:11:30-07:00",
    "path": "marker-measurement/sub-marker/sub-marker_correct-gains-acquisition.con",
@@ -148169,20 +147931,6 @@
    "path": "marker-measurement/sub-marker/sub-marker_meg.con",
    "sha1": "cc56224dab52836ad66c81a8c217a59a44468d6a",
    "size": 46147872
-  },
-  {
-   "id": "1985172116774",
-   "modified": "2026-09-04T16:47:21-07:00",
-   "path": "masked-priming-english/bids_validation_report.json",
-   "sha1": "a0387a1772e056a3f61e817fd20094e09f0e93ec",
-   "size": 3475
-  },
-  {
-   "id": "2442864306963",
-   "modified": "2026-09-04T16:47:23-07:00",
-   "path": "masked-priming-english/bids_validation_report.md",
-   "sha1": "5c88a7b13b4f3a6e1a1a5af3f2e616a2c44e594a",
-   "size": 556
   },
   {
    "id": "1805539317430",
@@ -148638,34 +148386,6 @@
    "path": "masked-priming-english/sub-pilot_testing/ses-008_squid/sourcedata/704824_masked_priming_english_new_implementation_2025-04-24_10h20.55.561practice.csv",
    "sha1": "5e7d702378cc82d8d91999fdf3e171aec67ea7a3",
    "size": 472
-  },
-  {
-   "id": "2129556628105",
-   "modified": "2026-09-04T16:47:32-07:00",
-   "path": "masked-priming-english_CJ/bids_validation_report.json",
-   "sha1": "3776cb909c7fcb279fa3291cbe5b3d85dd8767c6",
-   "size": 3244
-  },
-  {
-   "id": "2442858390134",
-   "modified": "2026-09-04T16:47:34-07:00",
-   "path": "masked-priming-english_CJ/bids_validation_report.md",
-   "sha1": "6cce01f0342e85172dd1e4d641ba87738a63bbc8",
-   "size": 559
-  },
-  {
-   "id": "2129559273162",
-   "modified": "2026-09-04T16:47:44-07:00",
-   "path": "masked-priming-english_RP/bids_validation_report.json",
-   "sha1": "725c2c85b6c3c257a4cc6b592a5c984e322836d5",
-   "size": 3244
-  },
-  {
-   "id": "2442857061334",
-   "modified": "2026-09-04T16:47:46-07:00",
-   "path": "masked-priming-english_RP/bids_validation_report.md",
-   "sha1": "6fc5f830dfdd78a34844500b53f234ff010a6729",
-   "size": 559
   },
   {
    "id": "1912046262127",
@@ -155262,32 +154982,11 @@
    "size": 69
   },
   {
-   "id": "1985174200044",
-   "modified": "2025-10-05T13:34:37-07:00",
-   "path": "non-nyu-data/bids_validation_report.json",
-   "sha1": "1e6682e592f7239b095fd5d50376b8a8acc8eccf",
-   "size": 208243
-  },
-  {
    "id": "1542864954358",
    "modified": "2024-05-27T07:23:08-07:00",
    "path": "oddball/README.md",
    "sha1": "f54c075fd490ce1855684e199b35e8ad9fd472f3",
    "size": 141
-  },
-  {
-   "id": "1985170523082",
-   "modified": "2026-09-04T16:55:18-07:00",
-   "path": "oddball/bids_validation_report.json",
-   "sha1": "2431a1292c16161d5e271f0b386c2fb92723bb75",
-   "size": 150712
-  },
-  {
-   "id": "2442874972651",
-   "modified": "2026-09-04T16:55:20-07:00",
-   "path": "oddball/bids_validation_report.md",
-   "sha1": "a857a2ba418d95a19f5463aaff2d8c72166428e9",
-   "size": 541
   },
   {
    "id": "1543528371792",
@@ -159469,13 +159168,6 @@
    "size": 596508825
   },
   {
-   "id": "1985173713014",
-   "modified": "2025-10-05T13:38:54-07:00",
-   "path": "opm-install/bids_validation_report.json",
-   "sha1": "ec178c9172f0e11daafbe413d4b719e81ddf24c0",
-   "size": 15912
-  },
-  {
    "id": "1504524723670",
    "modified": "2024-04-16T22:40:46-07:00",
    "path": "opm-install/dataset_description.json",
@@ -159579,20 +159271,6 @@
    "path": "opm-install/sub-cp/20240307_123433_sub-cp_file-FirsttestRS_raw.fif",
    "sha1": "026e1fa5972877f09055d0970ca96d8b3aa0cf54",
    "size": 576016169
-  },
-  {
-   "id": "1985169163089",
-   "modified": "2026-09-04T16:55:42-07:00",
-   "path": "phantom-calibration-data/bids_validation_report.json",
-   "sha1": "f108fe7017220f885208f1860ebdba53d2faead5",
-   "size": 39838
-  },
-  {
-   "id": "2442869680729",
-   "modified": "2026-09-04T16:55:44-07:00",
-   "path": "phantom-calibration-data/bids_validation_report.md",
-   "sha1": "d9460fd609a31d00b32fdb45afec736f5ea72bc0",
-   "size": 558
   },
   {
    "id": "2345821441923",
@@ -159852,20 +159530,6 @@
    "path": "photo-diode/README.md",
    "sha1": "6ee698e2f9c67e473d371a888753de44b98c5009",
    "size": 5686
-  },
-  {
-   "id": "1985166808211",
-   "modified": "2026-09-04T16:56:20-07:00",
-   "path": "photo-diode/bids_validation_report.json",
-   "sha1": "c1305b32c21e08be369d6fc5f28ff7b099da8f0c",
-   "size": 9250
-  },
-  {
-   "id": "2442878799661",
-   "modified": "2026-09-04T16:56:22-07:00",
-   "path": "photo-diode/bids_validation_report.md",
-   "sha1": "249a9cb276efd7d37fe7ed0deb38c87800dc5155",
-   "size": 545
   },
   {
    "id": "2000625249419",
@@ -160435,39 +160099,11 @@
    "size": 1434
   },
   {
-   "id": "2097137671016",
-   "modified": "2026-09-04T16:56:31-07:00",
-   "path": "pietro-practice/bids_validation_report.json",
-   "sha1": "a67b385b47c04092cff6ec43d65d3a01c0be3d92",
-   "size": 3234
-  },
-  {
-   "id": "2442870100282",
-   "modified": "2026-09-04T16:56:33-07:00",
-   "path": "pietro-practice/bids_validation_report.md",
-   "sha1": "95005fb6f8ea5c222289febeffc3be2f63cf5ce9",
-   "size": 549
-  },
-  {
    "id": "2000435560710",
    "modified": "2025-09-29T01:23:27-07:00",
    "path": "resting-state/README.md",
    "sha1": "c83ff6da0486c7774b86f33c3ce17dadfccad400",
    "size": 6718
-  },
-  {
-   "id": "1985165163951",
-   "modified": "2026-09-04T17:14:12-07:00",
-   "path": "resting-state/bids_validation_report.json",
-   "sha1": "22e25e3b3af4444563ca50f66dc37673bbb69f01",
-   "size": 624376
-  },
-  {
-   "id": "2442907934184",
-   "modified": "2026-09-04T17:14:14-07:00",
-   "path": "resting-state/bids_validation_report.md",
-   "sha1": "6bfebf38f9835f27df63c760fa5209ee2a466d3f",
-   "size": 547
   },
   {
    "id": "1504507840656",
@@ -174757,20 +174393,6 @@
    "size": 5686
   },
   {
-   "id": "2057654360663",
-   "modified": "2026-09-04T17:16:13-07:00",
-   "path": "script-testing-dataset-automated-testing/bids_validation_report.json",
-   "sha1": "056b0aae9cf3b6721bf1e599f941e0a3fd1de1d1",
-   "size": 217832
-  },
-  {
-   "id": "2442909441279",
-   "modified": "2026-09-04T17:16:15-07:00",
-   "path": "script-testing-dataset-automated-testing/bids_validation_report.md",
-   "sha1": "1145e9a422ed49b11682447bcd11d95c9b59aa58",
-   "size": 574
-  },
-  {
    "id": "2057664050244",
    "modified": "2025-10-15T05:34:13-07:00",
    "path": "script-testing-dataset-automated-testing/dataset_description.json",
@@ -175273,20 +174895,6 @@
    "path": "script-testing-dataset/README.md",
    "sha1": "6ee698e2f9c67e473d371a888753de44b98c5009",
    "size": 5686
-  },
-  {
-   "id": "2017309161254",
-   "modified": "2026-09-04T17:15:16-07:00",
-   "path": "script-testing-dataset/bids_validation_report.json",
-   "sha1": "33e949690b0787cd6e8d96d83792dbf7fcc3c850",
-   "size": 240981
-  },
-  {
-   "id": "2442912099953",
-   "modified": "2026-09-04T17:15:18-07:00",
-   "path": "script-testing-dataset/bids_validation_report.md",
-   "sha1": "11203c9fd8f2fbe95ebf2ae0e295973fa0b66d5e",
-   "size": 556
   },
   {
    "id": "2016968648908",
@@ -204654,20 +204262,6 @@
    "size": 1628998
   },
   {
-   "id": "2072395621970",
-   "modified": "2026-09-04T18:00:07-07:00",
-   "path": "sreenivasan-lab-backup-dataset/bids_validation_report.json",
-   "sha1": "b4ca93c7c6dc247b05b14946f28dd73548933e27",
-   "size": 77193
-  },
-  {
-   "id": "2442973670272",
-   "modified": "2026-09-04T18:00:09-07:00",
-   "path": "sreenivasan-lab-backup-dataset/bids_validation_report.md",
-   "sha1": "045a91fbe2044e9a1b688f6cd59ed722063598a3",
-   "size": 564
-  },
-  {
    "id": "2072055745595",
    "modified": "2024-07-05T00:29:38-07:00",
    "path": "sreenivasan-lab-backup-dataset/experiment-scripts/FWMM_beh_meg/.git/COMMIT_EDITMSG",
@@ -211906,20 +211500,6 @@
    "size": 1448
   },
   {
-   "id": "2440726612339",
-   "modified": "2026-09-04T18:00:20-07:00",
-   "path": "troubleshooting/bids_validation_report.json",
-   "sha1": "ddf481b3590a121ca84f5a2105d4d1edd85967bf",
-   "size": 4980
-  },
-  {
-   "id": "2442977128689",
-   "modified": "2026-09-04T18:00:22-07:00",
-   "path": "troubleshooting/bids_validation_report.md",
-   "sha1": "988c15349a77f0ae61cfb924525241c5ead20747",
-   "size": 549
-  },
-  {
    "id": "2424084058975",
    "modified": "2026-08-24T04:21:12-07:00",
    "path": "troubleshooting/marker-coils-rejection-level/sub-markers/260824-1.mrk",
@@ -212597,20 +212177,6 @@
    "path": "visual_crowding_preview/anat/rawdata/sub-0938/ses-01/anat/sub-0938_ses-01_T1w.nii.gz",
    "sha1": "eab3ac50d8907e8d5257cb68b2b4fd30f1862931",
    "size": 18019121
-  },
-  {
-   "id": "1985168054264",
-   "modified": "2026-09-04T18:10:40-07:00",
-   "path": "visual_crowding_preview/bids_validation_report.json",
-   "sha1": "cd46198a79697f33511ebf7427fd11428a08a2c4",
-   "size": 499661
-  },
-  {
-   "id": "2442984200721",
-   "modified": "2026-09-04T18:10:42-07:00",
-   "path": "visual_crowding_preview/bids_validation_report.md",
-   "sha1": "d74df10b8defd9c7d18202fd6880f407765fa972",
-   "size": 557
   },
   {
    "id": "2100808617293",
@@ -220248,20 +219814,6 @@
    "path": "visual_crowding_preview_bids/README.md",
    "sha1": "eefb8581c5d3e2857e827e7cdcb6c3dcc24cab56",
    "size": 1140
-  },
-  {
-   "id": "2440861599710",
-   "modified": "2026-09-04T19:40:40-07:00",
-   "path": "visual_crowding_preview_bids/bids_validation_report.json",
-   "sha1": "6dcb50b0feb7a9489e5b9a8695d51394da99974f",
-   "size": 967630
-  },
-  {
-   "id": "2443148360752",
-   "modified": "2026-09-04T19:40:42-07:00",
-   "path": "visual_crowding_preview_bids/bids_validation_report.md",
-   "sha1": "a789770b4ff3fe169d58238c9b96939c0089b1b1",
-   "size": 562
   },
   {
    "id": "2425803397897",
@@ -281864,20 +281416,6 @@
    "size": 5808
   },
   {
-   "id": "1985168804884",
-   "modified": "2026-09-04T19:52:44-07:00",
-   "path": "visual_imagery/bids_validation_report.json",
-   "sha1": "4216fa9981e58cbf544134235d899611bc00a38d",
-   "size": 971541
-  },
-  {
-   "id": "2443161907091",
-   "modified": "2026-09-04T19:52:46-07:00",
-   "path": "visual_imagery/bids_validation_report.md",
-   "sha1": "683bf8051cb45bf36d6278f4de55525899ec4829",
-   "size": 548
-  },
-  {
    "id": "1990697620444",
    "modified": "2025-09-18T22:09:06-07:00",
    "path": "visual_imagery/dataset_description.json",
@@ -289662,7 +289200,7 @@
    "size": 1434
   }
  ],
- "fingerprint": "6117783ae1d3b7e07b59f30938ea3d2310b99b2954c7c67a188073b74c89592c",
+ "fingerprint": "de2daa76d20e83650be28a92c773cd6249c041a0608285dd2b20c9ce2bcf70d2",
  "generated": "2026-09-05T22:16:51+00:00",
- "n_files": 41380
+ "n_files": 41314
 }

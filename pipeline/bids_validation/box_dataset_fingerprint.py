@@ -32,6 +32,18 @@ import sys
 
 LIST_FIELDS = ["id", "name", "type", "size", "sha1", "content_modified_at"]
 
+# Files the validation pipeline itself writes back into the dataset folders
+# on Box. They must never take part in the fingerprint: including them means
+# every validation run changes the dataset it just validated, so the next run
+# always sees a change and revalidates, and the expensive full validation ends
+# up running every single day.
+EXCLUDE_NAMES = {
+    "bids_validation_report.json",
+    "bids_validation_report.md",
+    "bids_validation_summary.csv",
+    "bids_validation_summary.md",
+}
+
 
 def authenticate():
     raw = os.environ.get("BOX_CLIENT_SDK_CONFIG")
@@ -50,6 +62,8 @@ def walk(client, folder_id, prefix, entries):
         if item.type == "folder":
             walk(client, item.id, path, entries)
         elif item.type == "file":
+            if item.name in EXCLUDE_NAMES:
+                continue
             entries.append(
                 {
                     "path": path,
