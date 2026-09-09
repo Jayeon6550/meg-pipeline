@@ -7,7 +7,16 @@ Operational Protocol
 Based on a previous version of the protocol from Aniol Santos Angles.
 
 
-- Find a PDF version of the protocol: `MEG Lab manual PDF download <https://downloads.neurowaves.science/meg-lab-manual.pdf>`_
+.. raw:: html
+
+   <a class="nw-download" href="https://downloads.neurowaves.science/meg-lab-manual.pdf">
+     <span class="nw-download-body">
+       <span class="nw-download-title">MEG Lab manual</span>
+       <span class="nw-download-meta">PDF version of this protocol</span>
+     </span>
+     <span class="nw-download-cta">Download</span>
+   </a>
+
 - Once you master the current protocol, keep in handy the :ref:`MEG Session Checklist <checklist>`
 
 .. contents::

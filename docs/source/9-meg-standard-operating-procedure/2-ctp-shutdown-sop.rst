@@ -13,7 +13,15 @@ SOP: Shutdown Procedures
 
 This document describes the emergency shutdown procedures for the KIT-MEG system.
 
-`Download PDF Version <https://downloads.neurowaves.science/sop/meg-ctp-shutdown-sop.pdf>`_
+.. raw:: html
+
+   <a class="nw-download" href="https://downloads.neurowaves.science/sop/meg-ctp-shutdown-sop.pdf">
+     <span class="nw-download-body">
+       <span class="nw-download-title">Shutdown Procedures SOP</span>
+       <span class="nw-download-meta">Signed PDF version of this document</span>
+     </span>
+     <span class="nw-download-cta">Download</span>
+   </a>
 
 
 

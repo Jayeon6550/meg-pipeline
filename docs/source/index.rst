@@ -109,8 +109,24 @@ Lab Address
 Download the documentation
 ==========================
 
-- `MEG Lab documentation (PDF) <https://downloads.neurowaves.science/meg-lab-documentation.pdf>`_
-- `MEG Lab manual (PDF) <https://downloads.neurowaves.science/meg-lab-manual.pdf>`_
+.. raw:: html
+
+   <div class="nw-download-row">
+     <a class="nw-download" href="https://downloads.neurowaves.science/meg-lab-documentation.pdf">
+       <span class="nw-download-body">
+         <span class="nw-download-title">MEG Lab documentation</span>
+         <span class="nw-download-meta">The complete website as one PDF</span>
+       </span>
+       <span class="nw-download-cta">Download</span>
+     </a>
+     <a class="nw-download" href="https://downloads.neurowaves.science/meg-lab-manual.pdf">
+       <span class="nw-download-body">
+         <span class="nw-download-title">MEG Lab manual</span>
+         <span class="nw-download-meta">Operating manual for the MEG systems</span>
+       </span>
+       <span class="nw-download-cta">Download</span>
+     </a>
+   </div>
 
 
 ============

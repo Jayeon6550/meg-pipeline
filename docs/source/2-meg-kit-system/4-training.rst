@@ -16,7 +16,17 @@ Training Procedure
 
 2. **Download the MEG Lab Manual**
 
-   Download the PDF version of the `MEG Lab Manual <https://downloads.neurowaves.science/meg-lab-manual.pdf>`_ for reference throughout your training.
+   Keep the PDF version of the manual handy for reference throughout your training.
+
+   .. raw:: html
+
+      <a class="nw-download" href="https://downloads.neurowaves.science/meg-lab-manual.pdf">
+        <span class="nw-download-body">
+          <span class="nw-download-title">MEG Lab manual</span>
+          <span class="nw-download-meta">PDF, updated automatically</span>
+        </span>
+        <span class="nw-download-cta">Download</span>
+      </a>
 
 3. **Introductory Session**
 

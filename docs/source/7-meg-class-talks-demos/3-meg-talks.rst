@@ -55,7 +55,7 @@ committed alongside the source in this repository.
 
 .. admonition:: Download the poster
 
-    :download:`📄 SAMBA × MEG 2026 poster (A0 PDF) <talks/samba-meg-2026-poster/SAMBA_MEG_2026_Poster.pdf>`
+    :download:`SAMBA × MEG 2026 poster (A0 PDF) <talks/samba-meg-2026-poster/SAMBA_MEG_2026_Poster.pdf>`
 
 Source files (Typst source, figures, and the reusable NYUAD poster template) live
 in the repository under
