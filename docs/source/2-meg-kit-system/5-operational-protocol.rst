@@ -619,9 +619,11 @@ After the MEG session
      - Open your .fsn file if it is not already open, the FastScanII software should launch
      - File -> Save As, save the .fsn file under desktop `Laser Scan Data\\[Your project name\]`
      - Then go to Edit > Generate Surface
-      - Smoothing = 5mm
-      - Decimation = 3mm
-      - Surface Simplification = 0.10
+
+       - Smoothing = 5mm
+       - Decimation = 3mm
+       - Surface Simplification = 0.10
+
      - File > Export > Save as, basic surface, save first the surface file in the same folder, then press Yes to export stylus points file in the same folder as well
      - For the BIDS-naming convention, please refer to `MEG-Laserscan files <../5-meg-data-gallery/2-datastorage.html#meg-laserscan-files>`_
 #. Uploading to NYU BOX
