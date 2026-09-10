@@ -14,6 +14,14 @@ on:
   push:
     branches:
       - main
+    # Only rebuild when this PDF's own inputs change; it used to rebuild
+    # on every push to main, which was a large share of the Actions bill.
+    paths:
+      - 'docs/source/9-meg-standard-operating-procedure/2-ctp-shutdown-sop.rst'
+      - 'docs/source/global_substitutions.rst'
+      - 'docs/source/pandoc-template.tex'
+      - 'scripts/build-sop-pdf.sh'
+      - '.github/workflows/report-generation-ctp-shutdown.yml'
   pull_request:
   workflow_dispatch:
 

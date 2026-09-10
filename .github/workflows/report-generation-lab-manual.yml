@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+    # Only rebuild when this PDF's own inputs change; it used to rebuild
+    # on every push to main, which was a large share of the Actions bill.
+    paths:
+      - 'docs/source/**'
+      - 'docs/requirements.txt'
+      - '.github/workflows/report-generation-lab-manual.yml'
   pull_request:
 
 jobs:
