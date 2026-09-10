@@ -86,7 +86,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.10"
-          cache: pip
+          # The pip cache shells out to the pip.exe shim, which the self-hosted
+          # Windows tool cache cannot run; cache on the hosted Linux runner only.
+          cache: ${{ runner.os == 'Linux' && 'pip' || '' }}
           cache-dependency-path: docs/requirements.txt
 
       - name: Install pandoc (Linux, needed by nbsphinx)
@@ -115,8 +117,8 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r docs/requirements.txt
-          pip install .
+          python -m pip install -r docs/requirements.txt
+          python -m pip install .
 
       - name: Generate the build-status table
         env:
