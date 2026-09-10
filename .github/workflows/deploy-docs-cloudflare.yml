@@ -67,6 +67,18 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      # The runner resolves "shell: bash" through PATH. On the self-hosted
+      # Windows box C:\Windows\System32\bash.exe is WSL, which has no
+      # distribution installed, so prepend Git for Windows' bash instead.
+      - name: Put Git Bash ahead of WSL on PATH (Windows runners)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $git = "C:\Program Files\Git\bin"
+          if (-not (Test-Path (Join-Path $git 'bash.exe'))) { throw "Git Bash not found" }
+          Add-Content -Path $env:GITHUB_PATH -Value $git
+          Write-Host "prepended $git to PATH"
+
       - name: Report where this build is running
         run: echo "runner=${{ runner.name }} os=${{ runner.os }} arch=${{ runner.arch }}"
 
