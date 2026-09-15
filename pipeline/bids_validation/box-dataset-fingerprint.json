@@ -779,6 +779,181 @@
    "size": 753750
   },
   {
+   "id": "2457586751124",
+   "modified": "2026-09-09T03:02:36-07:00",
+   "path": "MGPR/sub-06/06/06_P01.edf",
+   "sha1": "b8834d18f150589be55975aa28c40e8240d056ef",
+   "size": 7305439
+  },
+  {
+   "id": "2457590670750",
+   "modified": "2026-09-09T03:09:38-07:00",
+   "path": "MGPR/sub-06/06/06_P02.edf",
+   "sha1": "76ab1b69a0ab9a70aa248d9dce41fbb4866553bc",
+   "size": 7282238
+  },
+  {
+   "id": "2457593687607",
+   "modified": "2026-09-09T04:02:11-07:00",
+   "path": "MGPR/sub-06/06/06_P03.edf",
+   "sha1": "b7bc8ea8b8d2bd9fbd1f0f9f4639f3d5c977745a",
+   "size": 7173988
+  },
+  {
+   "id": "2457594153476",
+   "modified": "2026-09-09T04:09:17-07:00",
+   "path": "MGPR/sub-06/06/06_P04.edf",
+   "sha1": "f0707db983c6bf069dc4855ff09173fe1de5736c",
+   "size": 7123752
+  },
+  {
+   "id": "2457587855380",
+   "modified": "2026-09-09T04:16:32-07:00",
+   "path": "MGPR/sub-06/06/06_P05.edf",
+   "sha1": "79dd15048bac585df7da6e64b9a18294684539e9",
+   "size": 7099986
+  },
+  {
+   "id": "2457587855523",
+   "modified": "2026-09-09T04:23:20-07:00",
+   "path": "MGPR/sub-06/06/06_P06.edf",
+   "sha1": "c45107421889ffc84e0d790acc731a456d4fd296",
+   "size": 7131924
+  },
+  {
+   "id": "2457587641986",
+   "modified": "2026-09-09T03:02:13-07:00",
+   "path": "MGPR/sub-06/06/06_run-01_task-mgs_meg_main.mat",
+   "sha1": "eb96cfc0df15c995bedad2765516d532de494670",
+   "size": 21758
+  },
+  {
+   "id": "2457593792780",
+   "modified": "2026-09-09T03:09:16-07:00",
+   "path": "MGPR/sub-06/06/06_run-02_task-mgs_meg_main.mat",
+   "sha1": "332fe19694303268fb23d47e2a5b0f37a23be30d",
+   "size": 21574
+  },
+  {
+   "id": "2457593545487",
+   "modified": "2026-09-09T04:01:55-07:00",
+   "path": "MGPR/sub-06/06/06_run-03_task-mgs_meg_main.mat",
+   "sha1": "4aa434f873e0b91fd9c437e757b03553080d7c93",
+   "size": 21665
+  },
+  {
+   "id": "2457593269203",
+   "modified": "2026-09-09T04:09:04-07:00",
+   "path": "MGPR/sub-06/06/06_run-04_task-mgs_meg_main.mat",
+   "sha1": "fee449b8388cfccfeac4ff5d57a6c2cdcdd45155",
+   "size": 21672
+  },
+  {
+   "id": "2457596010070",
+   "modified": "2026-09-09T04:16:19-07:00",
+   "path": "MGPR/sub-06/06/06_run-05_task-mgs_meg_main.mat",
+   "sha1": "5f06273e786cfb6a8b82bbc0c262894fb883b157",
+   "size": 21655
+  },
+  {
+   "id": "2457592019371",
+   "modified": "2026-09-09T04:23:06-07:00",
+   "path": "MGPR/sub-06/06/06_run-06_task-mgs_meg_main.mat",
+   "sha1": "e0cb94a39338aa5df47fa242512b18bfcb90266c",
+   "size": 21544
+  },
+  {
+   "id": "2457586604611",
+   "modified": "2026-09-09T03:02:58-07:00",
+   "path": "MGPR/sub-06/06/logs/sub-06_task-mgpr_run-1_desc-matlabconsole_log.txt",
+   "sha1": "a8deedae905b3e85518f2cb70d5f9b3247cbdfb3",
+   "size": 9646
+  },
+  {
+   "id": "2457590207616",
+   "modified": "2026-09-09T03:51:21-07:00",
+   "path": "MGPR/sub-06/06/logs/sub-06_task-mgpr_run-2_desc-matlabconsole_log.txt",
+   "sha1": "95e54ae23c64ca5784273e445592c19c28f37510",
+   "size": 10042
+  },
+  {
+   "id": "2457587668386",
+   "modified": "2026-09-09T04:02:37-07:00",
+   "path": "MGPR/sub-06/06/logs/sub-06_task-mgpr_run-3_desc-matlabconsole_log.txt",
+   "sha1": "e7df3864c26662d003c45375c2e1954c0166bbba",
+   "size": 10042
+  },
+  {
+   "id": "2457587507833",
+   "modified": "2026-09-09T04:10:00-07:00",
+   "path": "MGPR/sub-06/06/logs/sub-06_task-mgpr_run-4_desc-matlabconsole_log.txt",
+   "sha1": "ea2945fd19de7977c4c7eb9594166dece9b11886",
+   "size": 10042
+  },
+  {
+   "id": "2457593807607",
+   "modified": "2026-09-09T04:17:05-07:00",
+   "path": "MGPR/sub-06/06/logs/sub-06_task-mgpr_run-5_desc-matlabconsole_log.txt",
+   "sha1": "b568c653206e3f1938cadf6bade3c1d9b35a79e2",
+   "size": 10042
+  },
+  {
+   "id": "2457588622847",
+   "modified": "2026-09-09T04:23:21-07:00",
+   "path": "MGPR/sub-06/06/logs/sub-06_task-mgpr_run-6_desc-matlabconsole_log.txt",
+   "sha1": "96b69a34d40472e301a39d9fea10b818f32500c4",
+   "size": 9957
+  },
+  {
+   "id": "2457961934352",
+   "modified": "2026-09-10T02:18:10-07:00",
+   "path": "MGPR/sub-06/README.md",
+   "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+   "size": 0
+  },
+  {
+   "id": "2457587032084",
+   "modified": "2026-09-09T02:55:26-07:00",
+   "path": "MGPR/sub-06/ses-01/260909-1.mrk",
+   "sha1": "cd92dea8696484b2aebcd25e0b0aaf1b41a1fc7e",
+   "size": 3549472
+  },
+  {
+   "id": "2457595045203",
+   "modified": "2026-09-09T03:11:30-07:00",
+   "path": "MGPR/sub-06/ses-01/260909-2.mrk",
+   "sha1": "26b7444a5dd1af54065e6009f635ee6f6d6f876a",
+   "size": 3549472
+  },
+  {
+   "id": "2457608922262",
+   "modified": "2026-09-09T03:10:46-07:00",
+   "path": "MGPR/sub-06/ses-01/sub-06_01.con",
+   "sha1": "d76380674ecc76d8a1d688dddf8bde1e19155a4e",
+   "size": 453187872
+  },
+  {
+   "id": "2457588146371",
+   "modified": "2026-09-09T03:55:54-07:00",
+   "path": "MGPR/sub-06/ses-02/260909-1.mrk",
+   "sha1": "98a0dee24f6f0c7ed37c1221243bbcc10e907fcf",
+   "size": 3549472
+  },
+  {
+   "id": "2457592036800",
+   "modified": "2026-09-09T04:25:50-07:00",
+   "path": "MGPR/sub-06/ses-02/260909-2.mrk",
+   "sha1": "03a1ad44a37368d1fdf21a24f4187f30e90c0e26",
+   "size": 3549472
+  },
+  {
+   "id": "2457610340702",
+   "modified": "2026-09-09T04:25:06-07:00",
+   "path": "MGPR/sub-06/ses-02/sub-06_01.con",
+   "sha1": "946562dc91c5475ee8e6a368db18beb67f3a33f9",
+   "size": 883267872
+  },
+  {
    "id": "2400073826078",
    "modified": "2026-08-10T01:27:40-07:00",
    "path": "MGPR/sub-100PD/sub-gaya_photodiode-patch-100.con",
@@ -215035,6 +215210,314 @@
    "size": 670
   },
   {
+   "id": "2453298932614",
+   "modified": "2026-01-06T22:19:54-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-020/sub-020_basic-surface.txt",
+   "sha1": "ed8bd0b2c45871a1da7a6d0af694395a56747d5f",
+   "size": 291652
+  },
+  {
+   "id": "2453329654904",
+   "modified": "2026-01-05T23:52:08-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-020/sub-020_laser-project.fsn",
+   "sha1": "5a44a504fb3e5f88ce4001a532b667ba91322960",
+   "size": 2120390
+  },
+  {
+   "id": "2453349635030",
+   "modified": "2026-01-06T22:20:04-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-020/sub-020_stylus-points.txt",
+   "sha1": "c878add70c224f91831e09abba18865e496f8d75",
+   "size": 670
+  },
+  {
+   "id": "2453298995700",
+   "modified": "2026-01-13T06:24:28-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-021/sub-021_basic-surface.txt",
+   "sha1": "0c93ed7c3a652075bb26f79c03c4ff5359cd8c4e",
+   "size": 217843
+  },
+  {
+   "id": "2453352716436",
+   "modified": "2026-01-13T04:53:10-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-021/sub-021_laser-project.fsn",
+   "sha1": "d528bf60da1918b978687a76b71e6187f7d32afd",
+   "size": 1806698
+  },
+  {
+   "id": "2453301395616",
+   "modified": "2026-01-13T06:24:38-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-021/sub-021_stylus-points.txt",
+   "sha1": "1f1908148a8f75c72971627f20650c0872b95449",
+   "size": 670
+  },
+  {
+   "id": "2453303613006",
+   "modified": "2026-01-20T23:55:54-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-022/sub-022_basic-surface.txt",
+   "sha1": "ad766eec4bbee884f45ed56d74fbc04c005b55ef",
+   "size": 178951
+  },
+  {
+   "id": "2453308759155",
+   "modified": "2026-01-20T23:55:12-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-022/sub-022_laser-project.fsn",
+   "sha1": "001e3a713f3b883a28524bc41fc62f25b009f8fa",
+   "size": 2336766
+  },
+  {
+   "id": "2453350118146",
+   "modified": "2026-01-20T23:56:24-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-022/sub-022_stylus-points.txt",
+   "sha1": "7a78d2ea2a870eb6724c92185e33fd025aa39d7e",
+   "size": 671
+  },
+  {
+   "id": "2453311852799",
+   "modified": "2026-01-23T06:23:46-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-023/sub-023_basic-surface.fsn",
+   "sha1": "831b68845136b49b4bcfbcd232ed497827c21fc9",
+   "size": 2387586
+  },
+  {
+   "id": "2453311996407",
+   "modified": "2026-09-08T01:11:12-07:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-023/sub-023_basic-surface.txt",
+   "sha1": "0ee111660c2a97ec4c88ed12ee0fee1db2596049",
+   "size": 191999
+  },
+  {
+   "id": "2453303596651",
+   "modified": "2026-01-23T06:20:56-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-023/sub-023_laser-project.fsn",
+   "sha1": "99639c9cc557634f921fc38f7c1d45b482873bee",
+   "size": 2139902
+  },
+  {
+   "id": "2453304567777",
+   "modified": "2026-01-23T06:24:16-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-023/sub-023_stylus-points.txt",
+   "sha1": "10f47a2cf6a063dbdf67c5a2b19074f1047edd38",
+   "size": 670
+  },
+  {
+   "id": "2453312918335",
+   "modified": "2026-01-26T02:39:28-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-024/sub-024_basic-surface.txt",
+   "sha1": "dc91b890f309a96500d59cb8d83f651b585fba9e",
+   "size": 172763
+  },
+  {
+   "id": "2453303764742",
+   "modified": "2026-01-26T02:38:42-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-024/sub-024_laser-project.fsn",
+   "sha1": "4288f671e8c7369c98f0ab7493e215bf9723971f",
+   "size": 2755494
+  },
+  {
+   "id": "2453303279666",
+   "modified": "2026-01-26T02:39:38-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-024/sub-024_stylus-points.txt",
+   "sha1": "ddb495d2fe65349f44f8fd318214785da03afb4e",
+   "size": 671
+  },
+  {
+   "id": "2453314019987",
+   "modified": "2026-01-26T05:43:34-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-025/sub-025_basic-surface.txt",
+   "sha1": "de8db1c1f18999eb4aa4872eb2d4cd53add6c9c8",
+   "size": 182563
+  },
+  {
+   "id": "2453351305517",
+   "modified": "2026-01-26T05:42:56-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-025/sub-025_laser-project.fsn",
+   "sha1": "cf6cf3dbfaa6eb528a990f701f553068252f742a",
+   "size": 3023514
+  },
+  {
+   "id": "2453300641507",
+   "modified": "2026-01-26T05:43:48-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-025/sub-025_stylus-points.txt",
+   "sha1": "aea779ee6d22d51b6a004554c87799a84de72bfc",
+   "size": 670
+  },
+  {
+   "id": "2453305912477",
+   "modified": "2026-01-28T23:58:44-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-026/sub-026_basic-surface.txt",
+   "sha1": "6b39b5a22dc3e62352934919763bbdf066e1a54e",
+   "size": 177047
+  },
+  {
+   "id": "2453349704475",
+   "modified": "2026-01-28T23:57:10-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-026/sub-026_laser-project.fsn",
+   "sha1": "2da1a2adc738320d232693b29a71ab984453d2ed",
+   "size": 3005834
+  },
+  {
+   "id": "2453334250943",
+   "modified": "2026-01-28T23:59:00-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-026/sub-026_stylus-points.txt",
+   "sha1": "e64414b709aefa43c5a6532cfc07c6144b90a4e8",
+   "size": 670
+  },
+  {
+   "id": "2453352311597",
+   "modified": "2026-01-30T03:54:40-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-027/sub-027_basic-surface.txt",
+   "sha1": "1813de3e5976e7120f0fd55401756f81878d219d",
+   "size": 182591
+  },
+  {
+   "id": "2453322726007",
+   "modified": "2026-01-30T03:54:02-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-027/sub-027_laser-project.fsn",
+   "sha1": "173dc51cc60c2814a74e26b8c6d12cb2c4fadf9a",
+   "size": 2378794
+  },
+  {
+   "id": "2453305150966",
+   "modified": "2026-01-30T03:54:52-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-027/sub-027_stylus-points.txt",
+   "sha1": "458a18fb90b15b85e0ee1a38d498196d07ec5c1d",
+   "size": 670
+  },
+  {
+   "id": "2453350835074",
+   "modified": "2026-02-03T04:18:50-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-028/sub-028_basic-surface.txt",
+   "sha1": "c08f246f8abbfe156264019a8113f6910384c3de",
+   "size": 155291
+  },
+  {
+   "id": "2453303262601",
+   "modified": "2026-02-03T04:18:10-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-028/sub-028_laser-project.fsn",
+   "sha1": "ac4ef10b2c84a64e521fad23a6be33b4efbd6a61",
+   "size": 2772794
+  },
+  {
+   "id": "2453322742807",
+   "modified": "2026-02-03T04:19:02-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-028/sub-028_stylus-points.txt",
+   "sha1": "7a90c825780c9a9b57e5d5ec06f6fcb9db09b027",
+   "size": 670
+  },
+  {
+   "id": "2453307224803",
+   "modified": "2026-02-04T05:37:56-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-029/sub-029_basic-surface.txt",
+   "sha1": "65ecaadacf06f8ed2506dd59d54c5d07b7f43749",
+   "size": 194071
+  },
+  {
+   "id": "2453351315046",
+   "modified": "2026-02-04T05:36:56-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-029/sub-029_laser-project.fsn",
+   "sha1": "273a081391aadcde8a0ebef79a55c55a5d568c16",
+   "size": 3328834
+  },
+  {
+   "id": "2453350007101",
+   "modified": "2026-02-04T05:38:08-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-029/sub-029_stylus-points.txt",
+   "sha1": "1a678723a5ac98ce87cd47c9d8b7b07177771a39",
+   "size": 670
+  },
+  {
+   "id": "2453302105465",
+   "modified": "2026-02-05T03:56:16-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-030/sub-030_basic-surface.txt",
+   "sha1": "dff59580dc4dad8c2c90bc3486c783e80198069b",
+   "size": 166463
+  },
+  {
+   "id": "2453349654556",
+   "modified": "2026-02-05T03:55:40-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-030/sub-030_laser-project.fsn",
+   "sha1": "a720fc174b91e0c0bc44b66ff4cf9e3e3bcba2a5",
+   "size": 1952278
+  },
+  {
+   "id": "2453295733751",
+   "modified": "2026-02-05T03:56:26-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-030/sub-030_stylus-points.txt",
+   "sha1": "b64551fd015742c393e01f44c2e9b2201a4f3507",
+   "size": 670
+  },
+  {
+   "id": "2453300718307",
+   "modified": "2026-02-06T00:05:22-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-031/sub-031_basic-surface.txt",
+   "sha1": "aab91ff5d0be511e2c3a563d107587bf6575fe94",
+   "size": 176123
+  },
+  {
+   "id": "2453304961633",
+   "modified": "2026-02-06T00:04:54-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-031/sub-031_laser-project.fsn",
+   "sha1": "be427cc743ded99cd85bd8d58ab6b560907aee1f",
+   "size": 2047762
+  },
+  {
+   "id": "2453307260803",
+   "modified": "2026-02-06T00:05:34-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-031/sub-031_stylus-points.txt",
+   "sha1": "783171d453a0b365f34f75063a658282e4420f96",
+   "size": 670
+  },
+  {
+   "id": "2453308136416",
+   "modified": "2026-02-06T01:56:00-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-032/sub-032_basic-surface.fsn",
+   "sha1": "f32ae6afcea2e6dcd1b54a27cca919d314c0214e",
+   "size": 2262690
+  },
+  {
+   "id": "2453305202392",
+   "modified": "2026-02-06T01:57:34-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-032/sub-032_basic-surface.txt",
+   "sha1": "09c2edd477386a07b9c9f262339b99baa769518e",
+   "size": 168983
+  },
+  {
+   "id": "2453319412381",
+   "modified": "2026-02-06T01:55:18-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-032/sub-032_laser-project.fsn",
+   "sha1": "9606cc3bd2b3e1b2d652936266ff9bbdbca9e80d",
+   "size": 2044682
+  },
+  {
+   "id": "2453333096887",
+   "modified": "2026-02-06T01:57:50-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-032/sub-032_stylus-points.txt",
+   "sha1": "4d06db53f2e1e0f951a7a2517f7c9ef400c13698",
+   "size": 670
+  },
+  {
+   "id": "2453353026348",
+   "modified": "2026-02-06T04:51:44-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-033/sub-033_basic-surface.txt",
+   "sha1": "4073cb0ad64d1ba6eee3a65d5a21b4350da3fa0e",
+   "size": 177103
+  },
+  {
+   "id": "2453350424968",
+   "modified": "2026-02-06T04:50:36-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-033/sub-033_laser-project.fsn",
+   "sha1": "af609847aaba4bf5eee488aea49aa03796feee26",
+   "size": 2803110
+  },
+  {
+   "id": "2453304623552",
+   "modified": "2026-02-06T04:51:54-08:00",
+   "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/laserscan/sub-033/sub-033_stylus-points.txt",
+   "sha1": "c530ed740fa8adbc4697069508fbee388b70e1a8",
+   "size": 671
+  },
+  {
    "id": "2079262996772",
    "modified": "2024-07-05T02:52:46-07:00",
    "path": "visual_crowding_preview/data-before-mar-14/sort elsewhere/meg/visualcrowdpreview-meg/240705-2.mrk",
@@ -219810,10 +220293,10 @@
   },
   {
    "id": "2425794791366",
-   "modified": "2026-08-25T02:27:20-07:00",
+   "modified": "2026-09-06T05:28:02-07:00",
    "path": "visual_crowding_preview_bids/README.md",
-   "sha1": "eefb8581c5d3e2857e827e7cdcb6c3dcc24cab56",
-   "size": 1140
+   "sha1": "e5a7c9f89b1456c8b373be56fa17a7ca7c2374dc",
+   "size": 1231
   },
   {
    "id": "2425803397897",
@@ -271085,17 +271568,17 @@
   },
   {
    "id": "2427696045541",
-   "modified": "2026-08-24T06:02:51-07:00",
+   "modified": "2026-09-08T01:16:38-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/manifest/manifest.csv",
-   "sha1": "f9d9aa55d46c9e3c0b54ddf214447fd20bf1b332",
-   "size": 31444
+   "sha1": "f692ef922d1306940d1ead76740f55f115313579",
+   "size": 35084
   },
   {
    "id": "2427704648439",
-   "modified": "2026-08-24T06:02:51-07:00",
+   "modified": "2026-09-08T01:16:38-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/manifest/manifest_summary.json",
-   "sha1": "a70f5d3d602ab2346225983815723c7b28a75adc",
-   "size": 458
+   "sha1": "2b9ca6e2c952381ff8ce492714e5bb1b49f2e1e6",
+   "size": 287
   },
   {
    "id": "2427687385874",
@@ -271595,25 +272078,39 @@
    "size": 26210
   },
   {
+   "id": "2453594145325",
+   "modified": "2026-09-08T01:37:13-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/stats_source/brain_target_cluster1_lat.png",
+   "sha1": "b5591f61f864afd5380cf55e0f80fc2c589ebd5c",
+   "size": 185865
+  },
+  {
+   "id": "2453593400859",
+   "modified": "2026-09-08T01:37:16-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/stats_source/brain_target_cluster1_ven.png",
+   "sha1": "754cca856f973429cca337fc9127fbfdf3cf631b",
+   "size": 141869
+  },
+  {
    "id": "2427695281960",
-   "modified": "2026-08-26T00:41:05-07:00",
+   "modified": "2026-09-08T01:19:11-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/stats_source/roi_preview_connection.png",
-   "sha1": "151964b01d881d82039e5addae1d2d5b66a6ef7d",
-   "size": 1162508
+   "sha1": "4de9b8ee261d87fe1eb95a4ade8f27dc309f04b6",
+   "size": 1078088
   },
   {
    "id": "2427646251944",
-   "modified": "2026-08-26T00:41:02-07:00",
+   "modified": "2026-09-08T01:19:10-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/stats_source/roi_preview_crowding.png",
-   "sha1": "181375ea4a784f4a6ae28df3bad87cd0984dd661",
-   "size": 1133427
+   "sha1": "7b1ca534d11669446e9926745f87e84979e7858a",
+   "size": 1095463
   },
   {
    "id": "2427690133264",
-   "modified": "2026-08-26T00:40:58-07:00",
+   "modified": "2026-09-08T01:19:09-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/stats_source/roi_stats.tsv",
-   "sha1": "ac70814de1282944b9c8dda663a42b6d02bd8f66",
-   "size": 7802
+   "sha1": "a78a0bf7df8fb8d4a9659de90e03aadc103800bc",
+   "size": 7838
   },
   {
    "id": "2427698778587",
@@ -271624,24 +272121,24 @@
   },
   {
    "id": "2427700914811",
-   "modified": "2026-08-26T00:41:12-07:00",
+   "modified": "2026-09-08T01:19:13-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/stats_source/roi_target_connection.png",
-   "sha1": "02eabe3db481673f09a0b1e55060fdf59c913119",
-   "size": 771357
+   "sha1": "7157b77db871e5761300f9da756e67e109377286",
+   "size": 687352
   },
   {
    "id": "2427701564574",
-   "modified": "2026-08-26T00:41:08-07:00",
+   "modified": "2026-09-08T01:19:12-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/stats_source/roi_target_crowding.png",
-   "sha1": "1ebff1443f154513032d7837e54cfe806424459b",
-   "size": 750948
+   "sha1": "75e8ab17c632b98624c87cb2a906c0021a9af325",
+   "size": 673686
   },
   {
    "id": "2427699551090",
-   "modified": "2026-08-26T00:40:57-07:00",
+   "modified": "2026-09-08T01:19:08-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/stats_source/roi_timecourses_all.tsv",
-   "sha1": "40ca235f5c57f45807844e56e81dbfcf75bb59ee",
-   "size": 69192885
+   "sha1": "5b3bfc125abd8c740dfa2c210bb8b271a9bdfbc1",
+   "size": 121610119
   },
   {
    "id": "2427703276351",
@@ -271652,10 +272149,24 @@
   },
   {
    "id": "2427685542624",
-   "modified": "2026-08-26T00:44:29-07:00",
+   "modified": "2026-09-08T01:21:16-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/stats_source/wb_preview_crowding_T.npy",
-   "sha1": "664a80557bd64d3183fa5c1c7c4fd3eaf9d71294",
+   "sha1": "6dce2f40488fc0ee1bd285c5f5d74d6a07ee9fed",
    "size": 6148928
+  },
+  {
+   "id": "2453593772990",
+   "modified": "2026-09-08T01:37:00-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/stats_source/wb_preview_interaction_T.npy",
+   "sha1": "f128b1f660fdd54d2b5ebe648db4d5768876df56",
+   "size": 6189920
+  },
+  {
+   "id": "2453578993747",
+   "modified": "2026-09-08T01:37:00-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/stats_source/wb_preview_interaction_clusters.tsv",
+   "sha1": "ba8ab5a0280b953aa97435ff8946cbcbb2755a27",
+   "size": 2
   },
   {
    "id": "2427702354253",
@@ -271666,10 +272177,31 @@
   },
   {
    "id": "2427702733807",
-   "modified": "2026-08-26T00:47:01-07:00",
+   "modified": "2026-09-08T01:24:09-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/stats_source/wb_target_crowding_T.npy",
-   "sha1": "710a1fd7b5afb21847e24376fa69aeea2b06b0aa",
+   "sha1": "2057041dbd9558101b4c794e178d1bc9f2953c1d",
    "size": 5165120
+  },
+  {
+   "id": "2453577709688",
+   "modified": "2026-09-08T01:30:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/stats_source/wb_target_interaction_T.npy",
+   "sha1": "6fdbc579c2659ce0f3aafcb1457f41812dd5e505",
+   "size": 5165120
+  },
+  {
+   "id": "2453593533123",
+   "modified": "2026-09-08T01:30:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/stats_source/wb_target_interaction_cluster1_mask.npy",
+   "sha1": "b00e1d62af65d304bcbd7db0f5e57adcd92ec2c6",
+   "size": 645752
+  },
+  {
+   "id": "2453578487154",
+   "modified": "2026-09-08T01:30:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/group/stats_source/wb_target_interaction_clusters.tsv",
+   "sha1": "8b39ec49fa0d6a0d4ab55a0a1a4b241f584661fc",
+   "size": 283
   },
   {
    "id": "2427668689762",
@@ -277538,6 +278070,174 @@
    "size": 380864
   },
   {
+   "id": "2453578130111",
+   "modified": "2026-09-08T01:09:03-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020-bem-sol.fif",
+   "sha1": "367f6846d61790c3e52cc582fad6fef93051e42a",
+   "size": 236668040
+  },
+  {
+   "id": "2453567298415",
+   "modified": "2026-09-08T01:09:31-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020-fwd.fif",
+   "sha1": "4ec7b73c353adb1880ce2a5ea01b51f90610b954",
+   "size": 68440177
+  },
+  {
+   "id": "2453567889538",
+   "modified": "2026-09-08T01:14:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020-inv.fif",
+   "sha1": "31817a9c5a4f6cc3e7e74e2529b3da1069141c65",
+   "size": 71171746
+  },
+  {
+   "id": "2453583131787",
+   "modified": "2026-09-08T01:09:02-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020-src.fif",
+   "sha1": "47f7e68da839ac912829717ff80c3206aa4c6b16",
+   "size": 17532127
+  },
+  {
+   "id": "2453566998406",
+   "modified": "2026-09-08T01:09:02-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020-trans.fif",
+   "sha1": "87f8b10a2cba3142789a56afaea19cd4f3cf91bc",
+   "size": 212
+  },
+  {
+   "id": "2453567626966",
+   "modified": "2026-09-08T01:14:52-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_inverse_qc.json",
+   "sha1": "a928e4362deadb216876a77707da6b6fa5731450",
+   "size": 67
+  },
+  {
+   "id": "2453568776512",
+   "modified": "2026-09-08T01:14:48-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-preview_crwd1-lh.stc",
+   "sha1": "d2b28f8b7768d94cf4979b2023a82d583e8b9b26",
+   "size": 2838712
+  },
+  {
+   "id": "2453578381955",
+   "modified": "2026-09-08T01:14:48-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-preview_crwd1-rh.stc",
+   "sha1": "8a4b2740eaa155de45b435bf9aa870708a14b39b",
+   "size": 2838712
+  },
+  {
+   "id": "2453565266273",
+   "modified": "2026-09-08T01:14:48-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-preview_crwd2-lh.stc",
+   "sha1": "2b72f3f17bf9e4cdbaf051a580933858590205f6",
+   "size": 2838712
+  },
+  {
+   "id": "2453582574338",
+   "modified": "2026-09-08T01:14:48-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-preview_crwd2-rh.stc",
+   "sha1": "927e8a08f1bbf3c21bae4ee75091bc3bf228a04f",
+   "size": 2838712
+  },
+  {
+   "id": "2453582254918",
+   "modified": "2026-09-08T01:14:49-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-preview_crwd3-lh.stc",
+   "sha1": "e935e4a977f6b465358a237a2e4faf4a7ed1496d",
+   "size": 2838712
+  },
+  {
+   "id": "2453569077404",
+   "modified": "2026-09-08T01:14:49-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-preview_crwd3-rh.stc",
+   "sha1": "85585acad2420939420e4cc725b77b1431297713",
+   "size": 2838712
+  },
+  {
+   "id": "2453566019750",
+   "modified": "2026-09-08T01:14:50-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-preview_crwd4-lh.stc",
+   "sha1": "a2bb84f046cbcd1d3be3c6fb17f942b2e3399a1c",
+   "size": 2838712
+  },
+  {
+   "id": "2453583210403",
+   "modified": "2026-09-08T01:14:50-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-preview_crwd4-rh.stc",
+   "sha1": "858ce5390dafb3951fa02a58c36235f2a3e885a0",
+   "size": 2838712
+  },
+  {
+   "id": "2453582557218",
+   "modified": "2026-09-08T01:14:50-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-target_crwd1-lh.stc",
+   "sha1": "9cd29dc3a459d9074b05a11dd68325abb122a8de",
+   "size": 2326312
+  },
+  {
+   "id": "2453578984105",
+   "modified": "2026-09-08T01:14:50-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-target_crwd1-rh.stc",
+   "sha1": "59a35c74dbc324843d8ffbb09bfc6baa05991ee0",
+   "size": 2326312
+  },
+  {
+   "id": "2453582507044",
+   "modified": "2026-09-08T01:14:51-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-target_crwd2-lh.stc",
+   "sha1": "f6bfff83e7f3fd71d6db174c036499d9cdd86512",
+   "size": 2326312
+  },
+  {
+   "id": "2453567615851",
+   "modified": "2026-09-08T01:14:51-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-target_crwd2-rh.stc",
+   "sha1": "6e01db8a55c1d0826ab8f8ef0acdad00862bbffc",
+   "size": 2326312
+  },
+  {
+   "id": "2453581750956",
+   "modified": "2026-09-08T01:14:51-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-target_crwd3-lh.stc",
+   "sha1": "f8cfd4cf66067e2721a6d6803f0aafde92e289f4",
+   "size": 2326312
+  },
+  {
+   "id": "2453582665948",
+   "modified": "2026-09-08T01:14:51-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-target_crwd3-rh.stc",
+   "sha1": "3a5644d13ef3ddc5e929ea61c6b1e8039d6d2e19",
+   "size": 2326312
+  },
+  {
+   "id": "2453567990335",
+   "modified": "2026-09-08T01:14:52-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-target_crwd4-lh.stc",
+   "sha1": "67c406012c03f68f93b7d07528dea574668b1419",
+   "size": 2326312
+  },
+  {
+   "id": "2453578508886",
+   "modified": "2026-09-08T01:14:52-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_lock-target_crwd4-rh.stc",
+   "sha1": "2f1101064b6999a8ad8c133a85cb7d25e768befd",
+   "size": 2326312
+  },
+  {
+   "id": "2453570068787",
+   "modified": "2026-09-08T01:14:52-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_roi_timecourses.tsv",
+   "sha1": "6869969b3f2d5d201ead9de6d65d95706b34c639",
+   "size": 2127379
+  },
+  {
+   "id": "2453583378307",
+   "modified": "2026-09-08T01:09:31-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-020/meg/source/sub-020_source_qc.json",
+   "sha1": "23136f57935740060f22802b9b22343785f581af",
+   "size": 310
+  },
+  {
    "id": "2427675556713",
    "modified": "2026-08-24T04:30:24-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/epochs/sub-021_preproc_qc.json",
@@ -277599,6 +278299,286 @@
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/ica/sub-021-ica.fif",
    "sha1": "5ed7c2033773a777ef1a5146650ae4a76c1ebef0",
    "size": 380862
+  },
+  {
+   "id": "2453585521887",
+   "modified": "2026-09-08T01:09:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021-bem-sol.fif",
+   "sha1": "367f6846d61790c3e52cc582fad6fef93051e42a",
+   "size": 236668040
+  },
+  {
+   "id": "2453575683799",
+   "modified": "2026-09-08T01:09:53-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021-fwd.fif",
+   "sha1": "ea189985ccac72c35d663e8c35ac8df255dd94d9",
+   "size": 68440177
+  },
+  {
+   "id": "2453570718786",
+   "modified": "2026-09-08T01:15:04-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021-inv.fif",
+   "sha1": "f75bc5c83b73ea87fa0905ad9879e773a376f5e7",
+   "size": 71171746
+  },
+  {
+   "id": "2453576824203",
+   "modified": "2026-09-08T01:09:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021-src.fif",
+   "sha1": "47f7e68da839ac912829717ff80c3206aa4c6b16",
+   "size": 17532127
+  },
+  {
+   "id": "2453565198687",
+   "modified": "2026-09-08T01:09:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021-trans.fif",
+   "sha1": "2649b2092b2db9ed9a436cab4af995e4b7e0e48e",
+   "size": 212
+  },
+  {
+   "id": "2453565081048",
+   "modified": "2026-09-08T01:15:16-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_inverse_qc.json",
+   "sha1": "9fd6f291357f918b56a7b40c8d287a34aa0da617",
+   "size": 67
+  },
+  {
+   "id": "2453580465244",
+   "modified": "2026-09-08T01:15:07-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_conn1-lh.stc",
+   "sha1": "e281ed6c979f1e5034e4570f2a819c0beefd7f67",
+   "size": 2838712
+  },
+  {
+   "id": "2453568983142",
+   "modified": "2026-09-08T01:15:07-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_conn1-rh.stc",
+   "sha1": "f2c4ecedd2692f6c170f4217c5cd6f806d62e7bc",
+   "size": 2838712
+  },
+  {
+   "id": "2453562911401",
+   "modified": "2026-09-08T01:15:08-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_conn2-lh.stc",
+   "sha1": "0dec046067d4672654f6c4c965ed04b4fa10ab6c",
+   "size": 2838712
+  },
+  {
+   "id": "2453582852644",
+   "modified": "2026-09-08T01:15:08-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_conn2-rh.stc",
+   "sha1": "edfe84e5801fb105fdadfd2f506be1c9686a2abd",
+   "size": 2838712
+  },
+  {
+   "id": "2453579826556",
+   "modified": "2026-09-08T01:15:10-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_conn3-lh.stc",
+   "sha1": "575bd09fc0f2e5a3ddc202ce20085e12bb00c92d",
+   "size": 2838712
+  },
+  {
+   "id": "2453570078169",
+   "modified": "2026-09-08T01:15:10-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_conn3-rh.stc",
+   "sha1": "72b5f4465d0e6636da0747fb75b552a5872eaf4b",
+   "size": 2838712
+  },
+  {
+   "id": "2453565299078",
+   "modified": "2026-09-08T01:15:11-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_conn4-lh.stc",
+   "sha1": "5e95938e43ab645074fac406fea7041923965482",
+   "size": 2838712
+  },
+  {
+   "id": "2453574186754",
+   "modified": "2026-09-08T01:15:11-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_conn4-rh.stc",
+   "sha1": "e45cf3a8dd57eb93e8f4cdab30279fb724d7fc54",
+   "size": 2838712
+  },
+  {
+   "id": "2453574918050",
+   "modified": "2026-09-08T01:15:06-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_crwd1-lh.stc",
+   "sha1": "a5b31c2991b0064d6fc076c4e7995c1118403190",
+   "size": 2838712
+  },
+  {
+   "id": "2453582583791",
+   "modified": "2026-09-08T01:15:06-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_crwd1-rh.stc",
+   "sha1": "96100e4ed5ceb78c5b10a7070f8362791506d2bf",
+   "size": 2838712
+  },
+  {
+   "id": "2453572660101",
+   "modified": "2026-09-08T01:15:08-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_crwd2-lh.stc",
+   "sha1": "1b2697d9677cef6fa55e25eb2ae141bb8b7a76a4",
+   "size": 2838712
+  },
+  {
+   "id": "2453568470059",
+   "modified": "2026-09-08T01:15:08-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_crwd2-rh.stc",
+   "sha1": "e25e32422fc2259c44bdebf5bdb279333363d404",
+   "size": 2838712
+  },
+  {
+   "id": "2453574342647",
+   "modified": "2026-09-08T01:15:09-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_crwd3-lh.stc",
+   "sha1": "0ab662aeae3e99ef0d7ef457571ed588f10d2f54",
+   "size": 2838712
+  },
+  {
+   "id": "2453583589684",
+   "modified": "2026-09-08T01:15:09-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_crwd3-rh.stc",
+   "sha1": "b1e882c6c322ff8b643b30465d59235d58ec89ff",
+   "size": 2838712
+  },
+  {
+   "id": "2453567927466",
+   "modified": "2026-09-08T01:15:10-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_crwd4-lh.stc",
+   "sha1": "c17695bdf2a46df4f3dbaa72759b64e0fdf6bc6d",
+   "size": 2838712
+  },
+  {
+   "id": "2453572911629",
+   "modified": "2026-09-08T01:15:10-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-preview_crwd4-rh.stc",
+   "sha1": "dcbb8ee9c471a93b0b8f340db6afbc781d309962",
+   "size": 2838712
+  },
+  {
+   "id": "2453583469990",
+   "modified": "2026-09-08T01:15:12-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_conn1-lh.stc",
+   "sha1": "8d356b74e4d86711722e6e04d0783e985104659e",
+   "size": 2326312
+  },
+  {
+   "id": "2453575098613",
+   "modified": "2026-09-08T01:15:12-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_conn1-rh.stc",
+   "sha1": "f55ae1f8af5ba53c1f20d90f3a6ef19c8f694f07",
+   "size": 2326312
+  },
+  {
+   "id": "2453578943009",
+   "modified": "2026-09-08T01:15:13-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_conn2-lh.stc",
+   "sha1": "9fa7142c381c5cd1f42ffe73c6791de6c6db3004",
+   "size": 2326312
+  },
+  {
+   "id": "2453572690996",
+   "modified": "2026-09-08T01:15:13-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_conn2-rh.stc",
+   "sha1": "a29f9bc8bc19d20fb4084ef8da6d7e92b1f91798",
+   "size": 2326312
+  },
+  {
+   "id": "2453567663928",
+   "modified": "2026-09-08T01:15:14-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_conn3-lh.stc",
+   "sha1": "e4b303537fc0f0de714234907448794aa761d0fc",
+   "size": 2326312
+  },
+  {
+   "id": "2453573098868",
+   "modified": "2026-09-08T01:15:14-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_conn3-rh.stc",
+   "sha1": "cc112d1ab2bd5da8e8990b04bc28395eedb8272c",
+   "size": 2326312
+  },
+  {
+   "id": "2453576696547",
+   "modified": "2026-09-08T01:15:15-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_conn4-lh.stc",
+   "sha1": "b6183ca2039bfa3597fc72ffe642a5f4a7ee10c9",
+   "size": 2326312
+  },
+  {
+   "id": "2453573492590",
+   "modified": "2026-09-08T01:15:15-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_conn4-rh.stc",
+   "sha1": "4d4cd9eb3222a5dc764969724e7dc5d663c0a3b1",
+   "size": 2326312
+  },
+  {
+   "id": "2453581166299",
+   "modified": "2026-09-08T01:15:12-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_crwd1-lh.stc",
+   "sha1": "ebc89d8a545a6ea46464046d02be10b5020a006d",
+   "size": 2326312
+  },
+  {
+   "id": "2453583729148",
+   "modified": "2026-09-08T01:15:12-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_crwd1-rh.stc",
+   "sha1": "c799378f32cb898412ab5631dcc1b283b9520b83",
+   "size": 2326312
+  },
+  {
+   "id": "2453584657479",
+   "modified": "2026-09-08T01:15:13-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_crwd2-lh.stc",
+   "sha1": "355f9e72e5774745efacc952997b04a1238b640c",
+   "size": 2326312
+  },
+  {
+   "id": "2453583716875",
+   "modified": "2026-09-08T01:15:13-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_crwd2-rh.stc",
+   "sha1": "d9ac08f3b66341d34c5e24867a820acc3cae25f3",
+   "size": 2326312
+  },
+  {
+   "id": "2453581782801",
+   "modified": "2026-09-08T01:15:14-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_crwd3-lh.stc",
+   "sha1": "aa2fe1d2b43653ec8bee5cacb5f0c22f56a38d27",
+   "size": 2326312
+  },
+  {
+   "id": "2453568678600",
+   "modified": "2026-09-08T01:15:14-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_crwd3-rh.stc",
+   "sha1": "21bd743ae064b76cf242ee8e4c388ac8c9b9f6bf",
+   "size": 2326312
+  },
+  {
+   "id": "2453567902980",
+   "modified": "2026-09-08T01:15:15-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_crwd4-lh.stc",
+   "sha1": "327e9fa15a2bb28167d1074429d7ba0c4b29dfec",
+   "size": 2326312
+  },
+  {
+   "id": "2453574782271",
+   "modified": "2026-09-08T01:15:15-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_lock-target_crwd4-rh.stc",
+   "sha1": "a8df392d6f854e067e1cbb0e6d4cae758eaaba96",
+   "size": 2326312
+  },
+  {
+   "id": "2453567730950",
+   "modified": "2026-09-08T01:15:16-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_roi_timecourses.tsv",
+   "sha1": "4bf345b387e94b084cdf4d489eb405a8b2c5ce12",
+   "size": 4256376
+  },
+  {
+   "id": "2453583594407",
+   "modified": "2026-09-08T01:09:53-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-021/meg/source/sub-021_source_qc.json",
+   "sha1": "dd28afd88047792ebc6812b309855d443e30ef00",
+   "size": 310
   },
   {
    "id": "2427670420722",
@@ -277664,6 +278644,286 @@
    "size": 380851
   },
   {
+   "id": "2453578170464",
+   "modified": "2026-09-08T01:10:04-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022-bem-sol.fif",
+   "sha1": "b3e8a117284ac27b86de2d4743b0538d505a716c",
+   "size": 26378728
+  },
+  {
+   "id": "2453567521434",
+   "modified": "2026-09-08T01:10:08-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022-fwd.fif",
+   "sha1": "57bf35f0f050da66423e9615b8c6b0377aaa5065",
+   "size": 27744001
+  },
+  {
+   "id": "2453568107749",
+   "modified": "2026-09-08T01:15:31-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022-inv.fif",
+   "sha1": "d139fa32842c05e2ebfb27719e58bacd1c70c923",
+   "size": 28816694
+  },
+  {
+   "id": "2453577630679",
+   "modified": "2026-09-08T01:10:00-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022-src.fif",
+   "sha1": "fe75591efd336bfcdb14ce60e66f799461beae77",
+   "size": 14990210
+  },
+  {
+   "id": "2453581703644",
+   "modified": "2026-09-08T01:09:59-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022-trans.fif",
+   "sha1": "d8ace65cdd54ae08a40aa4d95f9b48805e99fb29",
+   "size": 212
+  },
+  {
+   "id": "2453567169239",
+   "modified": "2026-09-08T01:15:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_inverse_qc.json",
+   "sha1": "da9e43a8ebf68a3a4d5dee01e875039a139ba5aa",
+   "size": 67
+  },
+  {
+   "id": "2453581646188",
+   "modified": "2026-09-08T01:15:37-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_conn1-lh.stc",
+   "sha1": "7a226ff1aec521864961fc25647159ac00bba213",
+   "size": 2838712
+  },
+  {
+   "id": "2453578948255",
+   "modified": "2026-09-08T01:15:37-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_conn1-rh.stc",
+   "sha1": "11810ba0e2d6dea7334f10ef8e11e1f8e89f4da3",
+   "size": 2838712
+  },
+  {
+   "id": "2453584410748",
+   "modified": "2026-09-08T01:15:38-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_conn2-lh.stc",
+   "sha1": "2446dd8b189e04d79771ecbda937ca180d48adce",
+   "size": 2838712
+  },
+  {
+   "id": "2453568885469",
+   "modified": "2026-09-08T01:15:38-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_conn2-rh.stc",
+   "sha1": "fcf53ba8614573c3c66af60e6e17948d6d872592",
+   "size": 2838712
+  },
+  {
+   "id": "2453576649129",
+   "modified": "2026-09-08T01:15:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_conn3-lh.stc",
+   "sha1": "465ad60a582c37539554948c85662c378f049307",
+   "size": 2838712
+  },
+  {
+   "id": "2453584240154",
+   "modified": "2026-09-08T01:15:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_conn3-rh.stc",
+   "sha1": "800e1bdd18200ec47fe79deef527a31efc6472af",
+   "size": 2838712
+  },
+  {
+   "id": "2453576202613",
+   "modified": "2026-09-08T01:15:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_conn4-lh.stc",
+   "sha1": "1311bf3d15e45a20f2b14f6b4497552077a73e05",
+   "size": 2838712
+  },
+  {
+   "id": "2453578965292",
+   "modified": "2026-09-08T01:15:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_conn4-rh.stc",
+   "sha1": "f074757b6d3270464ad2615050d28e99da2efd2d",
+   "size": 2838712
+  },
+  {
+   "id": "2453570485453",
+   "modified": "2026-09-08T01:15:37-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_crwd1-lh.stc",
+   "sha1": "d8ea6281b6924186c69714db754de5439c7f39f7",
+   "size": 2838712
+  },
+  {
+   "id": "2453581393756",
+   "modified": "2026-09-08T01:15:37-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_crwd1-rh.stc",
+   "sha1": "7c90c096711a784d63fea96799a9cb5f79c2a83a",
+   "size": 2838712
+  },
+  {
+   "id": "2453566295611",
+   "modified": "2026-09-08T01:15:38-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_crwd2-lh.stc",
+   "sha1": "bf61baf3ea9fdebd78e6f911f1674d6d24edef73",
+   "size": 2838712
+  },
+  {
+   "id": "2453572832454",
+   "modified": "2026-09-08T01:15:38-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_crwd2-rh.stc",
+   "sha1": "22eb49c5136fc5c64e8af9ded24a1e39daae13a2",
+   "size": 2838712
+  },
+  {
+   "id": "2453581047901",
+   "modified": "2026-09-08T01:15:38-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_crwd3-lh.stc",
+   "sha1": "3c0ef1e7d80fd044e9ced2b368ea2ecb257470e6",
+   "size": 2838712
+  },
+  {
+   "id": "2453570512091",
+   "modified": "2026-09-08T01:15:38-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_crwd3-rh.stc",
+   "sha1": "4cc08b0499a622d22212098b49a4c31cfbded59c",
+   "size": 2838712
+  },
+  {
+   "id": "2453581859788",
+   "modified": "2026-09-08T01:15:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_crwd4-lh.stc",
+   "sha1": "cfa33fc7b1f1e217bbefd23af1b0de9204acc850",
+   "size": 2838712
+  },
+  {
+   "id": "2453572338007",
+   "modified": "2026-09-08T01:15:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-preview_crwd4-rh.stc",
+   "sha1": "4d8a5c7e9b249b394a6461a14160cca47fe6261c",
+   "size": 2838712
+  },
+  {
+   "id": "2453579051692",
+   "modified": "2026-09-08T01:15:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_conn1-lh.stc",
+   "sha1": "f07b6364bd6eb66378c82b738cf8f2e72e760dbc",
+   "size": 2326312
+  },
+  {
+   "id": "2453582195899",
+   "modified": "2026-09-08T01:15:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_conn1-rh.stc",
+   "sha1": "04a711250fc25a58760c0bee4c48b09f76645c62",
+   "size": 2326312
+  },
+  {
+   "id": "2453581120311",
+   "modified": "2026-09-08T01:15:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_conn2-lh.stc",
+   "sha1": "557d7797d09578ec3347594ff2b587c13cda5126",
+   "size": 2326312
+  },
+  {
+   "id": "2453578674104",
+   "modified": "2026-09-08T01:15:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_conn2-rh.stc",
+   "sha1": "c70face0626494eb70d1b14e6a8003a6c52a26d5",
+   "size": 2326312
+  },
+  {
+   "id": "2453584110762",
+   "modified": "2026-09-08T01:15:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_conn3-lh.stc",
+   "sha1": "c665a00ff4c04001ba7b7f5524a0b8b90c5921bb",
+   "size": 2326312
+  },
+  {
+   "id": "2453583440835",
+   "modified": "2026-09-08T01:15:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_conn3-rh.stc",
+   "sha1": "a5e4def6eaf687949e6748dc9c38e7d736687ed4",
+   "size": 2326312
+  },
+  {
+   "id": "2453579240713",
+   "modified": "2026-09-08T01:15:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_conn4-lh.stc",
+   "sha1": "36fe45b8f80951b52ba7b28cc8e99d57c90278d5",
+   "size": 2326312
+  },
+  {
+   "id": "2453579298143",
+   "modified": "2026-09-08T01:15:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_conn4-rh.stc",
+   "sha1": "c913bbc1a8b57d4b0955423e25d3300c53984b0e",
+   "size": 2326312
+  },
+  {
+   "id": "2453579235913",
+   "modified": "2026-09-08T01:15:40-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_crwd1-lh.stc",
+   "sha1": "69993664857d1bbfea231e7029ecff16ece628a2",
+   "size": 2326312
+  },
+  {
+   "id": "2453581158970",
+   "modified": "2026-09-08T01:15:40-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_crwd1-rh.stc",
+   "sha1": "bf637b60a262436b074b07c9d3277f84fcc1c41d",
+   "size": 2326312
+  },
+  {
+   "id": "2453584938774",
+   "modified": "2026-09-08T01:15:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_crwd2-lh.stc",
+   "sha1": "974b9aeca85f20231cdb7dbfb9e14e213760649e",
+   "size": 2326312
+  },
+  {
+   "id": "2453577894147",
+   "modified": "2026-09-08T01:15:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_crwd2-rh.stc",
+   "sha1": "65a84a2ea0eb865d82999697524d68a8919687d9",
+   "size": 2326312
+  },
+  {
+   "id": "2453582819063",
+   "modified": "2026-09-08T01:15:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_crwd3-lh.stc",
+   "sha1": "b8c6b369fb373f622f6a0a2639ae81135aaf9e44",
+   "size": 2326312
+  },
+  {
+   "id": "2453569211679",
+   "modified": "2026-09-08T01:15:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_crwd3-rh.stc",
+   "sha1": "360644314d66d7c545efa85df2d72580c11aae05",
+   "size": 2326312
+  },
+  {
+   "id": "2453582008588",
+   "modified": "2026-09-08T01:15:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_crwd4-lh.stc",
+   "sha1": "8549b968208739c4cb5db7ddaa0fbbd122a847cf",
+   "size": 2326312
+  },
+  {
+   "id": "2453582344699",
+   "modified": "2026-09-08T01:15:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_lock-target_crwd4-rh.stc",
+   "sha1": "094db5880a1d5b61842b419891e3e69df116a524",
+   "size": 2326312
+  },
+  {
+   "id": "2453584525318",
+   "modified": "2026-09-08T01:15:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_roi_timecourses.tsv",
+   "sha1": "6db68d311188661725d489fc61faea6c97edd0db",
+   "size": 4257381
+  },
+  {
+   "id": "2453569163530",
+   "modified": "2026-09-08T01:10:09-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-022/meg/source/sub-022_source_qc.json",
+   "sha1": "bfdb33abaee35032c7e014cb1711aa929d37dc99",
+   "size": 303
+  },
+  {
    "id": "2427668365822",
    "modified": "2026-08-24T05:26:15-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/epochs/sub-023_preproc_qc.json",
@@ -277725,6 +278985,286 @@
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/ica/sub-023-ica.fif",
    "sha1": "7041562d34b9f2c473f320f85e2a08b77d02ff1e",
    "size": 380882
+  },
+  {
+   "id": "2453575770182",
+   "modified": "2026-09-08T01:16:56-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023-bem-sol.fif",
+   "sha1": "367f6846d61790c3e52cc582fad6fef93051e42a",
+   "size": 236668040
+  },
+  {
+   "id": "2453579730603",
+   "modified": "2026-09-08T01:17:19-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023-fwd.fif",
+   "sha1": "539012c1d3f276698e50c0f0a7d3be84e1935f1b",
+   "size": 68440177
+  },
+  {
+   "id": "2453570303999",
+   "modified": "2026-09-08T01:17:36-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023-inv.fif",
+   "sha1": "77956df72be4e7ac66d194cc88903b3d155c6a13",
+   "size": 71171746
+  },
+  {
+   "id": "2453566490248",
+   "modified": "2026-09-08T01:16:55-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023-src.fif",
+   "sha1": "47f7e68da839ac912829717ff80c3206aa4c6b16",
+   "size": 17532127
+  },
+  {
+   "id": "2453574592678",
+   "modified": "2026-09-08T01:16:55-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023-trans.fif",
+   "sha1": "bd26f4d588ab50412008ff443af9b20ef463f6c0",
+   "size": 212
+  },
+  {
+   "id": "2453580561579",
+   "modified": "2026-09-08T01:17:47-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_inverse_qc.json",
+   "sha1": "8116b722a4b420e419c7369b09feee53ac10ede8",
+   "size": 67
+  },
+  {
+   "id": "2453584607207",
+   "modified": "2026-09-08T01:17:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_conn1-lh.stc",
+   "sha1": "9e4afba61fba6a2c77097e7fdf963df3eb60c946",
+   "size": 2838712
+  },
+  {
+   "id": "2453575921847",
+   "modified": "2026-09-08T01:17:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_conn1-rh.stc",
+   "sha1": "17a1f0ece6064651febf371ae32a4cb057767abe",
+   "size": 2838712
+  },
+  {
+   "id": "2453580733768",
+   "modified": "2026-09-08T01:17:40-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_conn2-lh.stc",
+   "sha1": "9399aa7f8c49338b7b3c8184e51d95e646d4b55e",
+   "size": 2838712
+  },
+  {
+   "id": "2453585559705",
+   "modified": "2026-09-08T01:17:40-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_conn2-rh.stc",
+   "sha1": "9eeb37349dedd3152c7188f8cfbc6a4748f10f7a",
+   "size": 2838712
+  },
+  {
+   "id": "2453572485090",
+   "modified": "2026-09-08T01:17:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_conn3-lh.stc",
+   "sha1": "62e97e2d27da68ff4653bfe426d112bbc473384a",
+   "size": 2838712
+  },
+  {
+   "id": "2453584681888",
+   "modified": "2026-09-08T01:17:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_conn3-rh.stc",
+   "sha1": "b326469a112b864378b7f2894217deae225a2187",
+   "size": 2838712
+  },
+  {
+   "id": "2453579725620",
+   "modified": "2026-09-08T01:17:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_conn4-lh.stc",
+   "sha1": "e158e1f266d80281390ff2e05cc0bc876e503877",
+   "size": 2838712
+  },
+  {
+   "id": "2453579745055",
+   "modified": "2026-09-08T01:17:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_conn4-rh.stc",
+   "sha1": "485602e06a666266b360b1cd71d2cc946f6fbf83",
+   "size": 2838712
+  },
+  {
+   "id": "2453575720010",
+   "modified": "2026-09-08T01:17:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_crwd1-lh.stc",
+   "sha1": "2d9f813e7d4246b51aaf9b2ebbd1ff875a6ba5dc",
+   "size": 2838712
+  },
+  {
+   "id": "2453585158921",
+   "modified": "2026-09-08T01:17:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_crwd1-rh.stc",
+   "sha1": "b8e6f9c0050d0c610055f5c4053c70f89af99293",
+   "size": 2838712
+  },
+  {
+   "id": "2453579034085",
+   "modified": "2026-09-08T01:17:40-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_crwd2-lh.stc",
+   "sha1": "2a9568ab8e7b2a591743174503539001c8e3b5d1",
+   "size": 2838712
+  },
+  {
+   "id": "2453574387796",
+   "modified": "2026-09-08T01:17:40-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_crwd2-rh.stc",
+   "sha1": "20c36cf75d5a3fbf8e58d6e5fa2ac1a24508859d",
+   "size": 2838712
+  },
+  {
+   "id": "2453569019872",
+   "modified": "2026-09-08T01:17:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_crwd3-lh.stc",
+   "sha1": "e87c67ca8794eaa5e9ceae6cefaee93069503499",
+   "size": 2838712
+  },
+  {
+   "id": "2453575695749",
+   "modified": "2026-09-08T01:17:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_crwd3-rh.stc",
+   "sha1": "6cc6b342cb9fc1c317986ae22550ab938b5e953d",
+   "size": 2838712
+  },
+  {
+   "id": "2453566965211",
+   "modified": "2026-09-08T01:17:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_crwd4-lh.stc",
+   "sha1": "75351fb089594fd64eff0ee7a1e1d9754623454b",
+   "size": 2838712
+  },
+  {
+   "id": "2453582574274",
+   "modified": "2026-09-08T01:17:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-preview_crwd4-rh.stc",
+   "sha1": "ceefc436d767e0921234afdbb93ecf86a018a270",
+   "size": 2838712
+  },
+  {
+   "id": "2453585266839",
+   "modified": "2026-09-08T01:17:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_conn1-lh.stc",
+   "sha1": "74f76f344bf4967d9f55bba8a194119ee81c5055",
+   "size": 2326312
+  },
+  {
+   "id": "2453585506911",
+   "modified": "2026-09-08T01:17:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_conn1-rh.stc",
+   "sha1": "cb4cfefd060baa88a1da8e5116e926ae14f42376",
+   "size": 2326312
+  },
+  {
+   "id": "2453572660787",
+   "modified": "2026-09-08T01:17:45-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_conn2-lh.stc",
+   "sha1": "04a20d9f52f07a42e7f961003484b5640966ac32",
+   "size": 2326312
+  },
+  {
+   "id": "2453581182734",
+   "modified": "2026-09-08T01:17:45-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_conn2-rh.stc",
+   "sha1": "18e167598ee7eabb0ec8ce8e629d3b169fe29a9d",
+   "size": 2326312
+  },
+  {
+   "id": "2453585459014",
+   "modified": "2026-09-08T01:17:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_conn3-lh.stc",
+   "sha1": "cd1c1a78228ecbe357dce8bc05f89eb6911628e4",
+   "size": 2326312
+  },
+  {
+   "id": "2453585418475",
+   "modified": "2026-09-08T01:17:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_conn3-rh.stc",
+   "sha1": "1cab1f1136c2c61917c346a74470d8ea6f8f9359",
+   "size": 2326312
+  },
+  {
+   "id": "2453581127472",
+   "modified": "2026-09-08T01:17:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_conn4-lh.stc",
+   "sha1": "1044e47291bd776c4150daf5630bc51aacca1282",
+   "size": 2326312
+  },
+  {
+   "id": "2453567265211",
+   "modified": "2026-09-08T01:17:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_conn4-rh.stc",
+   "sha1": "076e39fd812268a113c173b123db23a1ccd1204c",
+   "size": 2326312
+  },
+  {
+   "id": "2453585660418",
+   "modified": "2026-09-08T01:17:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_crwd1-lh.stc",
+   "sha1": "b981e90258e5987c7d000f7c844609bb6e769e24",
+   "size": 2326312
+  },
+  {
+   "id": "2453579838704",
+   "modified": "2026-09-08T01:17:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_crwd1-rh.stc",
+   "sha1": "b00d3c7b24a545a7fbacf1a627e25982fd9a6181",
+   "size": 2326312
+  },
+  {
+   "id": "2453586080962",
+   "modified": "2026-09-08T01:17:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_crwd2-lh.stc",
+   "sha1": "c403486820c164189bd4cb56e0317d26168bcd73",
+   "size": 2326312
+  },
+  {
+   "id": "2453574148495",
+   "modified": "2026-09-08T01:17:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_crwd2-rh.stc",
+   "sha1": "1d342707ebf598c22a9b2d56dd56e5435cc7ceee",
+   "size": 2326312
+  },
+  {
+   "id": "2453586427050",
+   "modified": "2026-09-08T01:17:45-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_crwd3-lh.stc",
+   "sha1": "874c53e6f709c7ddc0da647d5f81f2d93cc54075",
+   "size": 2326312
+  },
+  {
+   "id": "2453572472512",
+   "modified": "2026-09-08T01:17:45-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_crwd3-rh.stc",
+   "sha1": "665094fdc77842dbe3a681bb2f0ab80ff31e7505",
+   "size": 2326312
+  },
+  {
+   "id": "2453586416776",
+   "modified": "2026-09-08T01:17:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_crwd4-lh.stc",
+   "sha1": "23f5994afcf025e990a3d8f77296fbafec102ecf",
+   "size": 2326312
+  },
+  {
+   "id": "2453582994988",
+   "modified": "2026-09-08T01:17:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_lock-target_crwd4-rh.stc",
+   "sha1": "fd5f2c332cec5f3b23bdd2558b0f4eadcedbfa8c",
+   "size": 2326312
+  },
+  {
+   "id": "2453586256370",
+   "modified": "2026-09-08T01:17:47-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_roi_timecourses.tsv",
+   "sha1": "72245734067d7ee262791ac1aaab781d4e28920f",
+   "size": 4256710
+  },
+  {
+   "id": "2453569603142",
+   "modified": "2026-09-08T01:17:19-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-023/meg/source/sub-023_source_qc.json",
+   "sha1": "6758f598d4952485d51b58138382d8c14bd94733",
+   "size": 310
   },
   {
    "id": "2427681534364",
@@ -277790,6 +279330,27 @@
    "size": 380874
   },
   {
+   "id": "2453570452742",
+   "modified": "2026-09-08T01:10:35-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-024/meg/source/sub-024-bem-sol.fif",
+   "sha1": "367f6846d61790c3e52cc582fad6fef93051e42a",
+   "size": 236668040
+  },
+  {
+   "id": "2453586515409",
+   "modified": "2026-09-08T01:10:34-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-024/meg/source/sub-024-src.fif",
+   "sha1": "47f7e68da839ac912829717ff80c3206aa4c6b16",
+   "size": 17532127
+  },
+  {
+   "id": "2453584441635",
+   "modified": "2026-09-08T01:10:34-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-024/meg/source/sub-024-trans.fif",
+   "sha1": "6c29420df0d15c067b37eb3315ccccd1b22571a7",
+   "size": 212
+  },
+  {
    "id": "2427687479403",
    "modified": "2026-08-24T04:46:50-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/epochs/sub-025_preproc_qc.json",
@@ -277851,6 +279412,286 @@
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/ica/sub-025-ica.fif",
    "sha1": "5bc24f7d88b04c1ba75cb004af3d2cae1ea83516",
    "size": 380883
+  },
+  {
+   "id": "2453578611640",
+   "modified": "2026-09-08T01:10:53-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025-bem-sol.fif",
+   "sha1": "367f6846d61790c3e52cc582fad6fef93051e42a",
+   "size": 236668040
+  },
+  {
+   "id": "2453573104386",
+   "modified": "2026-09-08T01:11:10-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025-fwd.fif",
+   "sha1": "39cf4fff690b3ac83fd4f2a13ad31951a8d81b69",
+   "size": 68440177
+  },
+  {
+   "id": "2453585344353",
+   "modified": "2026-09-08T01:16:05-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025-inv.fif",
+   "sha1": "090f264b002e814fbef3c8fdded09b36a24a9fdb",
+   "size": 71171746
+  },
+  {
+   "id": "2453586299284",
+   "modified": "2026-09-08T01:10:52-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025-src.fif",
+   "sha1": "47f7e68da839ac912829717ff80c3206aa4c6b16",
+   "size": 17532127
+  },
+  {
+   "id": "2453575307832",
+   "modified": "2026-09-08T01:10:52-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025-trans.fif",
+   "sha1": "47b2993df417108c856d4b7b29587da0d2abd85a",
+   "size": 212
+  },
+  {
+   "id": "2453586685359",
+   "modified": "2026-09-08T01:16:21-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_inverse_qc.json",
+   "sha1": "242825120d3b97987c54fc6792d65958e8886ca7",
+   "size": 67
+  },
+  {
+   "id": "2453570625130",
+   "modified": "2026-09-08T01:16:08-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_conn1-lh.stc",
+   "sha1": "ee54db1570e9a96b668ea590712b667c19335714",
+   "size": 2838712
+  },
+  {
+   "id": "2453586522340",
+   "modified": "2026-09-08T01:16:08-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_conn1-rh.stc",
+   "sha1": "f4356082a24252f199273b6a62ff96f4f87989fd",
+   "size": 2838712
+  },
+  {
+   "id": "2453577416440",
+   "modified": "2026-09-08T01:16:10-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_conn2-lh.stc",
+   "sha1": "47d2c332a45ed4bdc4f92f4addb07ddbd4186204",
+   "size": 2838712
+  },
+  {
+   "id": "2453587518687",
+   "modified": "2026-09-08T01:16:10-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_conn2-rh.stc",
+   "sha1": "fecf6f7fbea157c9bcb4539b6a6569f04981e1b9",
+   "size": 2838712
+  },
+  {
+   "id": "2453580532304",
+   "modified": "2026-09-08T01:16:12-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_conn3-lh.stc",
+   "sha1": "c377d844bb885f7d8b9bd12cfa929304447ffb0a",
+   "size": 2838712
+  },
+  {
+   "id": "2453570039339",
+   "modified": "2026-09-08T01:16:12-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_conn3-rh.stc",
+   "sha1": "2f22558bad1910e6688136d20b9238238c7c4f92",
+   "size": 2838712
+  },
+  {
+   "id": "2453586868209",
+   "modified": "2026-09-08T01:16:13-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_conn4-lh.stc",
+   "sha1": "f0f487604d70136b7cad6f313c7385cd1bc61372",
+   "size": 2838712
+  },
+  {
+   "id": "2453577688354",
+   "modified": "2026-09-08T01:16:13-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_conn4-rh.stc",
+   "sha1": "0eecaee1a4052312008bbf27026d1949186ad26d",
+   "size": 2838712
+  },
+  {
+   "id": "2453586186232",
+   "modified": "2026-09-08T01:16:07-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_crwd1-lh.stc",
+   "sha1": "7c7c21b72a7ec837a22467390b9c76dfa0dac6de",
+   "size": 2838712
+  },
+  {
+   "id": "2453569902950",
+   "modified": "2026-09-08T01:16:07-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_crwd1-rh.stc",
+   "sha1": "2f0fb65d18d701b8482bbfb2e1488dd680f78382",
+   "size": 2838712
+  },
+  {
+   "id": "2453586234244",
+   "modified": "2026-09-08T01:16:09-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_crwd2-lh.stc",
+   "sha1": "a8f53851c2359618d5d14e3a49c5540fd1e1cc1b",
+   "size": 2838712
+  },
+  {
+   "id": "2453569225825",
+   "modified": "2026-09-08T01:16:09-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_crwd2-rh.stc",
+   "sha1": "a5a7a415732d6898e59370277be7a98dfe5913ed",
+   "size": 2838712
+  },
+  {
+   "id": "2453577661416",
+   "modified": "2026-09-08T01:16:11-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_crwd3-lh.stc",
+   "sha1": "35c8614a6571b362f5d93fee68d06f012a4b2633",
+   "size": 2838712
+  },
+  {
+   "id": "2453587773059",
+   "modified": "2026-09-08T01:16:11-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_crwd3-rh.stc",
+   "sha1": "cc10a7fa0083a7e825258b19615fa3f1f176367f",
+   "size": 2838712
+  },
+  {
+   "id": "2453577006149",
+   "modified": "2026-09-08T01:16:13-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_crwd4-lh.stc",
+   "sha1": "05806a5fdc419103d4ccad397b2307ffdfb1f7ef",
+   "size": 2838712
+  },
+  {
+   "id": "2453581587722",
+   "modified": "2026-09-08T01:16:13-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-preview_crwd4-rh.stc",
+   "sha1": "44f2064334e25a963b5c8a7f7e0175f1d0ec3047",
+   "size": 2838712
+  },
+  {
+   "id": "2453577051749",
+   "modified": "2026-09-08T01:16:15-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_conn1-lh.stc",
+   "sha1": "a460aa4a1b3839fa3eea8835a6315108cc802de4",
+   "size": 2326312
+  },
+  {
+   "id": "2453583515731",
+   "modified": "2026-09-08T01:16:15-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_conn1-rh.stc",
+   "sha1": "6d5b709a57dc12c128db90b6163d0c3aadbdc458",
+   "size": 2326312
+  },
+  {
+   "id": "2453587945937",
+   "modified": "2026-09-08T01:16:17-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_conn2-lh.stc",
+   "sha1": "acf7d8c7fd6d36bc5a5abe0f85e14e25fc864881",
+   "size": 2326312
+  },
+  {
+   "id": "2453583212905",
+   "modified": "2026-09-08T01:16:17-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_conn2-rh.stc",
+   "sha1": "553b787f7238f79b9d3fcad0675a9c20867ef99f",
+   "size": 2326312
+  },
+  {
+   "id": "2453587989087",
+   "modified": "2026-09-08T01:16:18-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_conn3-lh.stc",
+   "sha1": "e92984248dfd0f1d88395da0717c09ad259b9e94",
+   "size": 2326312
+  },
+  {
+   "id": "2453586383488",
+   "modified": "2026-09-08T01:16:18-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_conn3-rh.stc",
+   "sha1": "41b2879a6598331f178980fd120bf15055731aee",
+   "size": 2326312
+  },
+  {
+   "id": "2453587292472",
+   "modified": "2026-09-08T01:16:20-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_conn4-lh.stc",
+   "sha1": "8635d83f79732b5f99ec7ee3f43fd93e1cc7ee74",
+   "size": 2326312
+  },
+  {
+   "id": "2453572113592",
+   "modified": "2026-09-08T01:16:20-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_conn4-rh.stc",
+   "sha1": "336e8dcd6f1acb5e55e922f5c1d4604174b7de0d",
+   "size": 2326312
+  },
+  {
+   "id": "2453587974987",
+   "modified": "2026-09-08T01:16:14-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_crwd1-lh.stc",
+   "sha1": "5bfcecb3e7ead2a41fc8ad19baf70f8ab9a939a8",
+   "size": 2326312
+  },
+  {
+   "id": "2453578626561",
+   "modified": "2026-09-08T01:16:14-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_crwd1-rh.stc",
+   "sha1": "c4b40da847fa4103c6243226eea6d2e6336771ad",
+   "size": 2326312
+  },
+  {
+   "id": "2453572227766",
+   "modified": "2026-09-08T01:16:16-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_crwd2-lh.stc",
+   "sha1": "2c8f3920bfdec80867c02cab6d130dda5aa97951",
+   "size": 2326312
+  },
+  {
+   "id": "2453583623318",
+   "modified": "2026-09-08T01:16:16-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_crwd2-rh.stc",
+   "sha1": "8f956cbad7311d64fdab67df9376adf7d38c2ca1",
+   "size": 2326312
+  },
+  {
+   "id": "2453577455133",
+   "modified": "2026-09-08T01:16:18-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_crwd3-lh.stc",
+   "sha1": "aa625b9dafe9fbe81b77e5354352e32ab28bce23",
+   "size": 2326312
+  },
+  {
+   "id": "2453586597103",
+   "modified": "2026-09-08T01:16:18-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_crwd3-rh.stc",
+   "sha1": "a1cb77fc29c22eb16f2343b8b1894b9dbda8f70d",
+   "size": 2326312
+  },
+  {
+   "id": "2453583460355",
+   "modified": "2026-09-08T01:16:19-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_crwd4-lh.stc",
+   "sha1": "e02c150292a80981c539e011f93e7573321f4afb",
+   "size": 2326312
+  },
+  {
+   "id": "2453587484683",
+   "modified": "2026-09-08T01:16:19-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_lock-target_crwd4-rh.stc",
+   "sha1": "337423b9a680a683e313ee452bd4141ff7d0eb25",
+   "size": 2326312
+  },
+  {
+   "id": "2453573543586",
+   "modified": "2026-09-08T01:16:21-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_roi_timecourses.tsv",
+   "sha1": "7f5394ac4ddb302dc5f769b0faa12344da928f1e",
+   "size": 4255131
+  },
+  {
+   "id": "2453586670991",
+   "modified": "2026-09-08T01:11:10-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-025/meg/source/sub-025_source_qc.json",
+   "sha1": "3523e678ebee7d541e6c0fe7b98b389324f0569d",
+   "size": 310
   },
   {
    "id": "2427671243263",
@@ -277916,6 +279757,286 @@
    "size": 380882
   },
   {
+   "id": "2453572334324",
+   "modified": "2026-09-08T01:11:28-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026-bem-sol.fif",
+   "sha1": "6a6bf9e782818547e2a6270a2f363f9a632ad774",
+   "size": 26378728
+  },
+  {
+   "id": "2453580256694",
+   "modified": "2026-09-08T01:11:32-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026-fwd.fif",
+   "sha1": "2c238e93ce0cf0958f510de3ccf93e0fbe7b2521",
+   "size": 27642721
+  },
+  {
+   "id": "2453588361143",
+   "modified": "2026-09-08T01:16:36-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026-inv.fif",
+   "sha1": "21f9675efa4e23b469736173658e2e5475070736",
+   "size": 28715414
+  },
+  {
+   "id": "2453588089576",
+   "modified": "2026-09-08T01:11:19-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026-src.fif",
+   "sha1": "80eaf6030383aa89d9f77fa6aa197806d1afe659",
+   "size": 14888930
+  },
+  {
+   "id": "2453585783235",
+   "modified": "2026-09-08T01:11:17-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026-trans.fif",
+   "sha1": "a702dddbb385b4951a034776d989cb2f831bdf7d",
+   "size": 212
+  },
+  {
+   "id": "2453569518779",
+   "modified": "2026-09-08T01:16:47-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_inverse_qc.json",
+   "sha1": "171427ac75031d10b8ab29351f1d7a5a20cc1e59",
+   "size": 67
+  },
+  {
+   "id": "2453572103466",
+   "modified": "2026-09-08T01:16:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_conn1-lh.stc",
+   "sha1": "5af38619447eca05dba2fcc9ce2a6a0ea12c9886",
+   "size": 2838712
+  },
+  {
+   "id": "2453587487138",
+   "modified": "2026-09-08T01:16:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_conn1-rh.stc",
+   "sha1": "521b606a0a40064a713ee8b858b5e48d2f4bc27e",
+   "size": 2838712
+  },
+  {
+   "id": "2453584958044",
+   "modified": "2026-09-08T01:16:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_conn2-lh.stc",
+   "sha1": "ae22e6c7ce2e0fe0b67481145f18afeceff5dadc",
+   "size": 2838712
+  },
+  {
+   "id": "2453588193272",
+   "modified": "2026-09-08T01:16:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_conn2-rh.stc",
+   "sha1": "f8c28d3572478d7ba56824565cd5a5efb3d45f26",
+   "size": 2838712
+  },
+  {
+   "id": "2453573219109",
+   "modified": "2026-09-08T01:16:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_conn3-lh.stc",
+   "sha1": "3ef97fb45d709d0aa0ed2c8ba7aa5d6c09f2367a",
+   "size": 2838712
+  },
+  {
+   "id": "2453573785542",
+   "modified": "2026-09-08T01:16:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_conn3-rh.stc",
+   "sha1": "1ae58c6c9b65c87ec5477977853ad5f8712ea50b",
+   "size": 2838712
+  },
+  {
+   "id": "2453584172635",
+   "modified": "2026-09-08T01:16:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_conn4-lh.stc",
+   "sha1": "40fc92dc1bf0b836a1849864ebbe0f9f702cfa11",
+   "size": 2838712
+  },
+  {
+   "id": "2453580484684",
+   "modified": "2026-09-08T01:16:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_conn4-rh.stc",
+   "sha1": "602a8e710336c04cfbd0a3605649ae20a504373a",
+   "size": 2838712
+  },
+  {
+   "id": "2453569979078",
+   "modified": "2026-09-08T01:16:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_crwd1-lh.stc",
+   "sha1": "6dddbc400ae74bda2d8a54c3ad77707e04b6e29d",
+   "size": 2838712
+  },
+  {
+   "id": "2453588276445",
+   "modified": "2026-09-08T01:16:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_crwd1-rh.stc",
+   "sha1": "6e67db4b3b3ba5739e54b7758bbbca8ffbe3070e",
+   "size": 2838712
+  },
+  {
+   "id": "2453587756348",
+   "modified": "2026-09-08T01:16:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_crwd2-lh.stc",
+   "sha1": "5251ced491f0ce99c55314b52e7e5537cfc121ac",
+   "size": 2838712
+  },
+  {
+   "id": "2453575216189",
+   "modified": "2026-09-08T01:16:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_crwd2-rh.stc",
+   "sha1": "1e0de28aa98c7a55fcc64322ed529e5ad4957b79",
+   "size": 2838712
+  },
+  {
+   "id": "2453584612531",
+   "modified": "2026-09-08T01:16:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_crwd3-lh.stc",
+   "sha1": "6878727b2577db05228deef8cbb8577024cb3a1d",
+   "size": 2838712
+  },
+  {
+   "id": "2453587972390",
+   "modified": "2026-09-08T01:16:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_crwd3-rh.stc",
+   "sha1": "7da63ace0dfa83519f4fdfa19717840802527cb8",
+   "size": 2838712
+  },
+  {
+   "id": "2453585078188",
+   "modified": "2026-09-08T01:16:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_crwd4-lh.stc",
+   "sha1": "bd86fe654d87ccb784706a8362fb6918cc094e74",
+   "size": 2838712
+  },
+  {
+   "id": "2453570658839",
+   "modified": "2026-09-08T01:16:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-preview_crwd4-rh.stc",
+   "sha1": "d1a3f85cdb32fd7c8295c7a52ef1ad38c7f11f18",
+   "size": 2838712
+  },
+  {
+   "id": "2453572658396",
+   "modified": "2026-09-08T01:16:45-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_conn1-lh.stc",
+   "sha1": "08222396c31f648670db14f1ac7447daf1a9be3f",
+   "size": 2326312
+  },
+  {
+   "id": "2453588514177",
+   "modified": "2026-09-08T01:16:45-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_conn1-rh.stc",
+   "sha1": "c787fff27660b06574d5db399512116373b5d9ee",
+   "size": 2326312
+  },
+  {
+   "id": "2453588149305",
+   "modified": "2026-09-08T01:16:45-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_conn2-lh.stc",
+   "sha1": "49d3c51c49f2af0beaf1e11be55930d217030788",
+   "size": 2326312
+  },
+  {
+   "id": "2453569264648",
+   "modified": "2026-09-08T01:16:45-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_conn2-rh.stc",
+   "sha1": "9058a4180df1db1222b67398d7d9da60fd85904f",
+   "size": 2326312
+  },
+  {
+   "id": "2453582183692",
+   "modified": "2026-09-08T01:16:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_conn3-lh.stc",
+   "sha1": "603b93ceabbad4185c4bc5f12fd5eefcf4784632",
+   "size": 2326312
+  },
+  {
+   "id": "2453580578284",
+   "modified": "2026-09-08T01:16:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_conn3-rh.stc",
+   "sha1": "cc8911d18b92efe3094a87f986022d8eb3571c02",
+   "size": 2326312
+  },
+  {
+   "id": "2453587831195",
+   "modified": "2026-09-08T01:16:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_conn4-lh.stc",
+   "sha1": "2cde76426dc5b26a6e8e5a4e24f899d1ff8c8b56",
+   "size": 2326312
+  },
+  {
+   "id": "2453581442121",
+   "modified": "2026-09-08T01:16:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_conn4-rh.stc",
+   "sha1": "57819459bd94c5f241817a42aa956c117e434233",
+   "size": 2326312
+  },
+  {
+   "id": "2453587912075",
+   "modified": "2026-09-08T01:16:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_crwd1-lh.stc",
+   "sha1": "2c862988e40e43e02837bff1c48923b298ca0a8d",
+   "size": 2326312
+  },
+  {
+   "id": "2453587167775",
+   "modified": "2026-09-08T01:16:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_crwd1-rh.stc",
+   "sha1": "1b33d4e917fbdc4175f644ed1641c4a1308a0bc7",
+   "size": 2326312
+  },
+  {
+   "id": "2453580112181",
+   "modified": "2026-09-08T01:16:45-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_crwd2-lh.stc",
+   "sha1": "e03e18659bf3045412afd52265a1134b954c8e8f",
+   "size": 2326312
+  },
+  {
+   "id": "2453588516559",
+   "modified": "2026-09-08T01:16:45-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_crwd2-rh.stc",
+   "sha1": "8db5424d2519893dd8710548cb8e45f72e0fc834",
+   "size": 2326312
+  },
+  {
+   "id": "2453573869727",
+   "modified": "2026-09-08T01:16:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_crwd3-lh.stc",
+   "sha1": "bb5936a2f05b14e757559e084170b06ac800988c",
+   "size": 2326312
+  },
+  {
+   "id": "2453587604527",
+   "modified": "2026-09-08T01:16:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_crwd3-rh.stc",
+   "sha1": "fd39407286aa42993521ab8c0255b62831ef9fc6",
+   "size": 2326312
+  },
+  {
+   "id": "2453584852570",
+   "modified": "2026-09-08T01:16:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_crwd4-lh.stc",
+   "sha1": "1db24d78ecfd0cad3338285ef428327287620946",
+   "size": 2326312
+  },
+  {
+   "id": "2453580419529",
+   "modified": "2026-09-08T01:16:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_lock-target_crwd4-rh.stc",
+   "sha1": "0b303c9bf5cb3befc29a6e75e006b62183f879e3",
+   "size": 2326312
+  },
+  {
+   "id": "2453579440399",
+   "modified": "2026-09-08T01:16:47-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_roi_timecourses.tsv",
+   "sha1": "f05c68fbb3a1d6d6d401e3b5e9ae78308204e323",
+   "size": 4254963
+  },
+  {
+   "id": "2453569485567",
+   "modified": "2026-09-08T01:11:32-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-026/meg/source/sub-026_source_qc.json",
+   "sha1": "6091477ca112419516c91f47f4b47ea334ce1d92",
+   "size": 302
+  },
+  {
    "id": "2427679139932",
    "modified": "2026-08-24T05:02:50-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/epochs/sub-027_preproc_qc.json",
@@ -277977,6 +280098,286 @@
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/ica/sub-027-ica.fif",
    "sha1": "a557d0abf37ae198b94657ff4b59b72bec87e8c3",
    "size": 380860
+  },
+  {
+   "id": "2453590410659",
+   "modified": "2026-09-08T01:11:47-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027-bem-sol.fif",
+   "sha1": "367f6846d61790c3e52cc582fad6fef93051e42a",
+   "size": 236668040
+  },
+  {
+   "id": "2453587844904",
+   "modified": "2026-09-08T01:12:01-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027-fwd.fif",
+   "sha1": "06c4c3d27029a206ffad8f7f2adbf7f4bda74b47",
+   "size": 68440177
+  },
+  {
+   "id": "2453589956990",
+   "modified": "2026-09-08T01:17:00-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027-inv.fif",
+   "sha1": "cd20a9890cf37a482f6c42aee7ca36415c210e7e",
+   "size": 71171746
+  },
+  {
+   "id": "2453574021491",
+   "modified": "2026-09-08T01:11:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027-src.fif",
+   "sha1": "47f7e68da839ac912829717ff80c3206aa4c6b16",
+   "size": 17532127
+  },
+  {
+   "id": "2453588912853",
+   "modified": "2026-09-08T01:11:46-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027-trans.fif",
+   "sha1": "02ac3555a41e955d2cbb6d2e95995f9196165389",
+   "size": 212
+  },
+  {
+   "id": "2453576275166",
+   "modified": "2026-09-08T01:17:08-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_inverse_qc.json",
+   "sha1": "d2563f9d428445f9e9f2677334b0bf6a2e984a4b",
+   "size": 67
+  },
+  {
+   "id": "2453583537043",
+   "modified": "2026-09-08T01:17:01-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_conn1-lh.stc",
+   "sha1": "ab5d2a374c4d59d07287c2153b2f8f6bd0aa382d",
+   "size": 2838712
+  },
+  {
+   "id": "2453588071195",
+   "modified": "2026-09-08T01:17:01-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_conn1-rh.stc",
+   "sha1": "12161b48fe68e4dd83517283db11f48e1e622cac",
+   "size": 2838712
+  },
+  {
+   "id": "2453588617901",
+   "modified": "2026-09-08T01:17:02-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_conn2-lh.stc",
+   "sha1": "988c005ec8f932297beec2d628869fc8f769711c",
+   "size": 2838712
+  },
+  {
+   "id": "2453588608260",
+   "modified": "2026-09-08T01:17:02-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_conn2-rh.stc",
+   "sha1": "379cbd2c72cc96b1367f854ed59bc9768e7fe797",
+   "size": 2838712
+  },
+  {
+   "id": "2453573181535",
+   "modified": "2026-09-08T01:17:03-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_conn3-lh.stc",
+   "sha1": "fb22d33551e7952b278e6b30b25618993cc32a61",
+   "size": 2838712
+  },
+  {
+   "id": "2453588574609",
+   "modified": "2026-09-08T01:17:03-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_conn3-rh.stc",
+   "sha1": "3075cc7a1d3b88af966bf5fe02bf13fa82febdf4",
+   "size": 2838712
+  },
+  {
+   "id": "2453574637371",
+   "modified": "2026-09-08T01:17:04-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_conn4-lh.stc",
+   "sha1": "299cb9b3e31db38778114ddfa8ce9aec22eac17c",
+   "size": 2838712
+  },
+  {
+   "id": "2453574615771",
+   "modified": "2026-09-08T01:17:04-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_conn4-rh.stc",
+   "sha1": "d17a134661fb9c782e406baaf88da5da1f32dbca",
+   "size": 2838712
+  },
+  {
+   "id": "2453585074954",
+   "modified": "2026-09-08T01:17:01-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_crwd1-lh.stc",
+   "sha1": "14d1f6848e002616d254369e72113a0306948d5e",
+   "size": 2838712
+  },
+  {
+   "id": "2453571947293",
+   "modified": "2026-09-08T01:17:01-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_crwd1-rh.stc",
+   "sha1": "9ea5a6ee5b3a789f5716acddcce2d02474de736d",
+   "size": 2838712
+  },
+  {
+   "id": "2453588147781",
+   "modified": "2026-09-08T01:17:02-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_crwd2-lh.stc",
+   "sha1": "04f43bdfe9d314d96e49621f450e2343b6b6dd19",
+   "size": 2838712
+  },
+  {
+   "id": "2453580322999",
+   "modified": "2026-09-08T01:17:02-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_crwd2-rh.stc",
+   "sha1": "62d93cda29b8183544d38c3e245bff8913f76a9f",
+   "size": 2838712
+  },
+  {
+   "id": "2453582485904",
+   "modified": "2026-09-08T01:17:02-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_crwd3-lh.stc",
+   "sha1": "da5fda76008f47e840167519233008d2d2e3083f",
+   "size": 2838712
+  },
+  {
+   "id": "2453572160939",
+   "modified": "2026-09-08T01:17:02-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_crwd3-rh.stc",
+   "sha1": "9b66cf8181604c5a805788c7d21769c0c0e4d3fe",
+   "size": 2838712
+  },
+  {
+   "id": "2453576018021",
+   "modified": "2026-09-08T01:17:03-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_crwd4-lh.stc",
+   "sha1": "6ddaad514ee6ed38f50bd35da571e6d2dad1226d",
+   "size": 2838712
+  },
+  {
+   "id": "2453575208538",
+   "modified": "2026-09-08T01:17:03-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-preview_crwd4-rh.stc",
+   "sha1": "325c46374a05f31bf16bfffa70b9a7a634cfddc7",
+   "size": 2838712
+  },
+  {
+   "id": "2453579718754",
+   "modified": "2026-09-08T01:17:05-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_conn1-lh.stc",
+   "sha1": "2ace5340080f38a19ce2da7bd3d9eec65f980ead",
+   "size": 2326312
+  },
+  {
+   "id": "2453576697566",
+   "modified": "2026-09-08T01:17:05-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_conn1-rh.stc",
+   "sha1": "a3c48d0d7e7b036623de3a219d0bd0165ef3e146",
+   "size": 2326312
+  },
+  {
+   "id": "2453588406039",
+   "modified": "2026-09-08T01:17:06-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_conn2-lh.stc",
+   "sha1": "2786f95de903eab10a79259fd690da61bd29dc77",
+   "size": 2326312
+  },
+  {
+   "id": "2453581849470",
+   "modified": "2026-09-08T01:17:06-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_conn2-rh.stc",
+   "sha1": "14df9730f6e0ef3b1f73ddd31b3498ce580412d0",
+   "size": 2326312
+  },
+  {
+   "id": "2453587815775",
+   "modified": "2026-09-08T01:17:07-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_conn3-lh.stc",
+   "sha1": "6e7be053eb087b63dc44ea4d6b0f50dd28b10d1c",
+   "size": 2326312
+  },
+  {
+   "id": "2453578871133",
+   "modified": "2026-09-08T01:17:07-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_conn3-rh.stc",
+   "sha1": "fcbbf210300d18f68bb37e12de60d952baadfd55",
+   "size": 2326312
+  },
+  {
+   "id": "2453584482882",
+   "modified": "2026-09-08T01:17:07-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_conn4-lh.stc",
+   "sha1": "38ab112a5a1e92bcd94d0a56188ac8a84b6a8946",
+   "size": 2326312
+  },
+  {
+   "id": "2453589695787",
+   "modified": "2026-09-08T01:17:07-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_conn4-rh.stc",
+   "sha1": "561f4d89d3bc17ac16c16e57278a7b3d398bb258",
+   "size": 2326312
+  },
+  {
+   "id": "2453571843834",
+   "modified": "2026-09-08T01:17:05-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_crwd1-lh.stc",
+   "sha1": "83f84a7c6c2642c192f6068cf7ec34ae1993019d",
+   "size": 2326312
+  },
+  {
+   "id": "2453588879014",
+   "modified": "2026-09-08T01:17:05-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_crwd1-rh.stc",
+   "sha1": "809f498d4092bfe5a86f903a64b3c3c111aa5756",
+   "size": 2326312
+  },
+  {
+   "id": "2453589224445",
+   "modified": "2026-09-08T01:17:05-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_crwd2-lh.stc",
+   "sha1": "b7d0886b71ace97262f8f5117a8513fb4f68a4c0",
+   "size": 2326312
+  },
+  {
+   "id": "2453578297390",
+   "modified": "2026-09-08T01:17:05-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_crwd2-rh.stc",
+   "sha1": "3e5bb6fa6ec67c89d1e2b991dd75790f63ccfce7",
+   "size": 2326312
+  },
+  {
+   "id": "2453586179788",
+   "modified": "2026-09-08T01:17:06-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_crwd3-lh.stc",
+   "sha1": "0fe63cfe9779f55a14ac776544d33aa1d452c6af",
+   "size": 2326312
+  },
+  {
+   "id": "2453580162040",
+   "modified": "2026-09-08T01:17:06-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_crwd3-rh.stc",
+   "sha1": "34ea5e12f7fa3f5f216c3fdd1b3ad37acdeaf983",
+   "size": 2326312
+  },
+  {
+   "id": "2453588498007",
+   "modified": "2026-09-08T01:17:07-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_crwd4-lh.stc",
+   "sha1": "844657752a1bb76a382cb32b1b37e9ce2ead4cb8",
+   "size": 2326312
+  },
+  {
+   "id": "2453578619301",
+   "modified": "2026-09-08T01:17:07-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_lock-target_crwd4-rh.stc",
+   "sha1": "22ff34d69955abe0a70904d26a1f56c63779d824",
+   "size": 2326312
+  },
+  {
+   "id": "2453589554072",
+   "modified": "2026-09-08T01:17:08-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_roi_timecourses.tsv",
+   "sha1": "5e9c5252e535ff0d97a698b935cd845973acc3bd",
+   "size": 4257316
+  },
+  {
+   "id": "2453573519021",
+   "modified": "2026-09-08T01:12:01-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-027/meg/source/sub-027_source_qc.json",
+   "sha1": "e16c76389fb73eb7fb48969b985b48a930182de4",
+   "size": 310
   },
   {
    "id": "2427672709758",
@@ -278042,6 +280443,286 @@
    "size": 380859
   },
   {
+   "id": "2453589260755",
+   "modified": "2026-09-08T01:12:17-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028-bem-sol.fif",
+   "sha1": "ec0fe5b565b7b1b2484b1a62c5fd1dedced6f961",
+   "size": 26378728
+  },
+  {
+   "id": "2453579144723",
+   "modified": "2026-09-08T01:12:21-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028-fwd.fif",
+   "sha1": "73d41b8848f60f4d051150dbea17a4c67aecbe76",
+   "size": 29099677
+  },
+  {
+   "id": "2453583915743",
+   "modified": "2026-09-08T01:17:18-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028-inv.fif",
+   "sha1": "2980bf76c7b4f3c2c149ec2f093d72110613b009",
+   "size": 30172262
+  },
+  {
+   "id": "2453574990527",
+   "modified": "2026-09-08T01:12:09-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028-src.fif",
+   "sha1": "888188c310372228358b77e333d3c23e35a93df0",
+   "size": 16348370
+  },
+  {
+   "id": "2453578146682",
+   "modified": "2026-09-08T01:12:06-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028-trans.fif",
+   "sha1": "2b1ae1bf0138a25903b3aa1f1fc9e3dc9f92fbd6",
+   "size": 212
+  },
+  {
+   "id": "2453589397490",
+   "modified": "2026-09-08T01:17:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_inverse_qc.json",
+   "sha1": "3d402145dddccc8af4f438696b84e06383dbc930",
+   "size": 67
+  },
+  {
+   "id": "2453588891607",
+   "modified": "2026-09-08T01:17:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_conn1-lh.stc",
+   "sha1": "2705055f852a976001f3c58770bd84f00bc1a500",
+   "size": 2838712
+  },
+  {
+   "id": "2453579125268",
+   "modified": "2026-09-08T01:17:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_conn1-rh.stc",
+   "sha1": "65ecca3cc284bfa9995e51de393b651484150f19",
+   "size": 2838712
+  },
+  {
+   "id": "2453589721974",
+   "modified": "2026-09-08T01:17:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_conn2-lh.stc",
+   "sha1": "457e2765a267cacfb25bd2a4212a6423ecd95240",
+   "size": 2838712
+  },
+  {
+   "id": "2453585231368",
+   "modified": "2026-09-08T01:17:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_conn2-rh.stc",
+   "sha1": "89eb09ef8f34d10cca0a677bfe9a18e812f6b019",
+   "size": 2838712
+  },
+  {
+   "id": "2453586105180",
+   "modified": "2026-09-08T01:17:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_conn3-lh.stc",
+   "sha1": "5c4abfa8fbbfe0892692948df768d25b125bdcf9",
+   "size": 2838712
+  },
+  {
+   "id": "2453590293087",
+   "modified": "2026-09-08T01:17:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_conn3-rh.stc",
+   "sha1": "f829457780b2cbd88dfa62fb2e091a97ec899720",
+   "size": 2838712
+  },
+  {
+   "id": "2453588708807",
+   "modified": "2026-09-08T01:17:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_conn4-lh.stc",
+   "sha1": "7cc5926acc734fad578a9091b7f27b2842a083fe",
+   "size": 2838712
+  },
+  {
+   "id": "2453585917501",
+   "modified": "2026-09-08T01:17:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_conn4-rh.stc",
+   "sha1": "7f2311d452269c035f31425f1bf0d559741fde91",
+   "size": 2838712
+  },
+  {
+   "id": "2453577478854",
+   "modified": "2026-09-08T01:17:21-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_crwd1-lh.stc",
+   "sha1": "bc7a32771de72ab7346a64db4d0bd00ee7ea5ae2",
+   "size": 2838712
+  },
+  {
+   "id": "2453574810752",
+   "modified": "2026-09-08T01:17:21-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_crwd1-rh.stc",
+   "sha1": "2478899fe29792a56d268083b9a1ac0fceac0df7",
+   "size": 2838712
+  },
+  {
+   "id": "2453583886943",
+   "modified": "2026-09-08T01:17:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_crwd2-lh.stc",
+   "sha1": "fcd1f511372bd7e160ade5aa56f3a10f02f9ec0f",
+   "size": 2838712
+  },
+  {
+   "id": "2453579190029",
+   "modified": "2026-09-08T01:17:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_crwd2-rh.stc",
+   "sha1": "c69e27040622a276007e4e93adfed69f087711cd",
+   "size": 2838712
+  },
+  {
+   "id": "2453589484564",
+   "modified": "2026-09-08T01:17:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_crwd3-lh.stc",
+   "sha1": "f6b1dc7e187125fa6666abc10540c1f920431a17",
+   "size": 2838712
+  },
+  {
+   "id": "2453581383799",
+   "modified": "2026-09-08T01:17:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_crwd3-rh.stc",
+   "sha1": "a5be01cc6f63daabd44ad8836ba5821a97476ada",
+   "size": 2838712
+  },
+  {
+   "id": "2453590384337",
+   "modified": "2026-09-08T01:17:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_crwd4-lh.stc",
+   "sha1": "a6d99e9ee6f20a336b4ead6eb0dba796e69f283a",
+   "size": 2838712
+  },
+  {
+   "id": "2453589037218",
+   "modified": "2026-09-08T01:17:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-preview_crwd4-rh.stc",
+   "sha1": "d14698a5714bc837042962964a47a02ee3ebe2b1",
+   "size": 2838712
+  },
+  {
+   "id": "2453569113001",
+   "modified": "2026-09-08T01:17:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_conn1-lh.stc",
+   "sha1": "9f347bd4a036f808542bc7d303d95db2fac4d9d8",
+   "size": 2326312
+  },
+  {
+   "id": "2453576089496",
+   "modified": "2026-09-08T01:17:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_conn1-rh.stc",
+   "sha1": "191167a0d5aa4a3b3c39ac89e8938c8b1577cd05",
+   "size": 2326312
+  },
+  {
+   "id": "2453579274029",
+   "modified": "2026-09-08T01:17:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_conn2-lh.stc",
+   "sha1": "a4d016e9b5aba902beb97fc8bd82b2265ab73e50",
+   "size": 2326312
+  },
+  {
+   "id": "2453590266776",
+   "modified": "2026-09-08T01:17:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_conn2-rh.stc",
+   "sha1": "45c55760f89133aac0f38bede4288db6b89fa81a",
+   "size": 2326312
+  },
+  {
+   "id": "2453583306704",
+   "modified": "2026-09-08T01:17:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_conn3-lh.stc",
+   "sha1": "b10c131c8181d85fdb1e98cd60c5873165a385fb",
+   "size": 2326312
+  },
+  {
+   "id": "2453571186963",
+   "modified": "2026-09-08T01:17:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_conn3-rh.stc",
+   "sha1": "8fd7bd45ba717cd5627f9b20e943a7b962c21049",
+   "size": 2326312
+  },
+  {
+   "id": "2453584756243",
+   "modified": "2026-09-08T01:17:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_conn4-lh.stc",
+   "sha1": "0ea37480f22acc8a529136a3798ace9fd1447ce4",
+   "size": 2326312
+  },
+  {
+   "id": "2453581893253",
+   "modified": "2026-09-08T01:17:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_conn4-rh.stc",
+   "sha1": "d5c2ade0ae6b17fccf7988b206c64f83d702efec",
+   "size": 2326312
+  },
+  {
+   "id": "2453581002997",
+   "modified": "2026-09-08T01:17:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_crwd1-lh.stc",
+   "sha1": "c77f350d77c6c9e83bab56c0d25a068e208318ce",
+   "size": 2326312
+  },
+  {
+   "id": "2453584698603",
+   "modified": "2026-09-08T01:17:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_crwd1-rh.stc",
+   "sha1": "4facdff868c40e32625377425a3ccc90177352ca",
+   "size": 2326312
+  },
+  {
+   "id": "2453574390166",
+   "modified": "2026-09-08T01:17:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_crwd2-lh.stc",
+   "sha1": "3c43f28883bb36000e17cf5b6104a12e45995495",
+   "size": 2326312
+  },
+  {
+   "id": "2453590040472",
+   "modified": "2026-09-08T01:17:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_crwd2-rh.stc",
+   "sha1": "a7ef8aa69ee0099d58b8271e919360b6eab462f0",
+   "size": 2326312
+  },
+  {
+   "id": "2453583639685",
+   "modified": "2026-09-08T01:17:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_crwd3-lh.stc",
+   "sha1": "bbf1293579c4d69eed3bae22b3048a31ca5eadc3",
+   "size": 2326312
+  },
+  {
+   "id": "2453574373914",
+   "modified": "2026-09-08T01:17:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_crwd3-rh.stc",
+   "sha1": "92b8f7dd80a8972767cdb6ddbce3dd8f42c40237",
+   "size": 2326312
+  },
+  {
+   "id": "2453589440738",
+   "modified": "2026-09-08T01:17:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_crwd4-lh.stc",
+   "sha1": "24ec69dfb955eb0023f23de3667475a92163e9b9",
+   "size": 2326312
+  },
+  {
+   "id": "2453586083101",
+   "modified": "2026-09-08T01:17:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_lock-target_crwd4-rh.stc",
+   "sha1": "bd0e139f1c8172d79ff3fc5b8a0d72f95cf2996b",
+   "size": 2326312
+  },
+  {
+   "id": "2453589571144",
+   "modified": "2026-09-08T01:17:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_roi_timecourses.tsv",
+   "sha1": "f8d8a036261fb066a53a6cac7909897c5d5d2de2",
+   "size": 4256805
+  },
+  {
+   "id": "2453573925469",
+   "modified": "2026-09-08T01:12:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-028/meg/source/sub-028_source_qc.json",
+   "sha1": "26e7b999c4a141d2e5364766689b68b6cd368e0b",
+   "size": 302
+  },
+  {
    "id": "2427685336403",
    "modified": "2026-08-24T05:12:21-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/epochs/sub-029_preproc_qc.json",
@@ -278103,6 +280784,286 @@
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/ica/sub-029-ica.fif",
    "sha1": "84647a356139efeaebd84f5c1042b7b82edc1f8f",
    "size": 380861
+  },
+  {
+   "id": "2453571184648",
+   "modified": "2026-09-08T01:12:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029-bem-sol.fif",
+   "sha1": "9fd3643ded505478edad575e08e0cd5eed62b172",
+   "size": 26378728
+  },
+  {
+   "id": "2453577993566",
+   "modified": "2026-09-08T01:12:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029-fwd.fif",
+   "sha1": "bc41b2bb2d6bcbaee4895366cbfd05fd684eaa4e",
+   "size": 31179253
+  },
+  {
+   "id": "2453574616200",
+   "modified": "2026-09-08T01:17:36-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029-inv.fif",
+   "sha1": "0b5911e77fb07f11923a44012f539a564179de43",
+   "size": 32251730
+  },
+  {
+   "id": "2453574939876",
+   "modified": "2026-09-08T01:12:31-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029-src.fif",
+   "sha1": "c740dfa13f1d0d0ff542278b18bf161213d0e5eb",
+   "size": 18430430
+  },
+  {
+   "id": "2453573171293",
+   "modified": "2026-09-08T01:12:28-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029-trans.fif",
+   "sha1": "eb3f17a524ffcd34383684d8c28d1a9ae05fad9c",
+   "size": 212
+  },
+  {
+   "id": "2453586551731",
+   "modified": "2026-09-08T01:17:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_inverse_qc.json",
+   "sha1": "30afdd750bfe5f311a6c3ba3ddedae73055c7b3e",
+   "size": 67
+  },
+  {
+   "id": "2453579224678",
+   "modified": "2026-09-08T01:17:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_conn1-lh.stc",
+   "sha1": "f0c9aa339f2cc47458905b33f88bb8f9424894be",
+   "size": 2838712
+  },
+  {
+   "id": "2453589798983",
+   "modified": "2026-09-08T01:17:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_conn1-rh.stc",
+   "sha1": "10a081ecfb44fad7bd370e52ea6d286c17ceda23",
+   "size": 2838712
+  },
+  {
+   "id": "2453585586734",
+   "modified": "2026-09-08T01:17:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_conn2-lh.stc",
+   "sha1": "563900a0ced5e67a25d25852ca3adaae6b26a4b3",
+   "size": 2838712
+  },
+  {
+   "id": "2453576466969",
+   "modified": "2026-09-08T01:17:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_conn2-rh.stc",
+   "sha1": "0f1046bcfeabd0c0443dde9a0f71613b12c632b2",
+   "size": 2838712
+  },
+  {
+   "id": "2453573560742",
+   "modified": "2026-09-08T01:17:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_conn3-lh.stc",
+   "sha1": "9c1336f212a931de944737228b383b65f1653743",
+   "size": 2838712
+  },
+  {
+   "id": "2453590951196",
+   "modified": "2026-09-08T01:17:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_conn3-rh.stc",
+   "sha1": "32379de8697d9ec119f104d736fc469d9682e20b",
+   "size": 2838712
+  },
+  {
+   "id": "2453580858647",
+   "modified": "2026-09-08T01:17:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_conn4-lh.stc",
+   "sha1": "5fbd427c6f772560a97fcd372e9b6098186347a8",
+   "size": 2838712
+  },
+  {
+   "id": "2453574520200",
+   "modified": "2026-09-08T01:17:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_conn4-rh.stc",
+   "sha1": "b2b696b2c6beebe1d2c0cfdd27ee6575c86c1646",
+   "size": 2838712
+  },
+  {
+   "id": "2453580116733",
+   "modified": "2026-09-08T01:17:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_crwd1-lh.stc",
+   "sha1": "71e5bb5fd61faf417c25d19a45abe0dad1abbe76",
+   "size": 2838712
+  },
+  {
+   "id": "2453579763629",
+   "modified": "2026-09-08T01:17:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_crwd1-rh.stc",
+   "sha1": "b7d97441029ea916200a74cb317f051a850fd720",
+   "size": 2838712
+  },
+  {
+   "id": "2453586731580",
+   "modified": "2026-09-08T01:17:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_crwd2-lh.stc",
+   "sha1": "cacd8e5defce8a56ee2b23c8ec5abc8d92a28f3c",
+   "size": 2838712
+  },
+  {
+   "id": "2453581161013",
+   "modified": "2026-09-08T01:17:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_crwd2-rh.stc",
+   "sha1": "3267ac5916c5fea367e1afa9380c98b67d3ee1f9",
+   "size": 2838712
+  },
+  {
+   "id": "2453586373705",
+   "modified": "2026-09-08T01:17:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_crwd3-lh.stc",
+   "sha1": "6f5ada813a9624d94226bab68699d653227904b3",
+   "size": 2838712
+  },
+  {
+   "id": "2453590859787",
+   "modified": "2026-09-08T01:17:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_crwd3-rh.stc",
+   "sha1": "1be5efe0f0406203883eeec7066705059fd28a46",
+   "size": 2838712
+  },
+  {
+   "id": "2453587249899",
+   "modified": "2026-09-08T01:17:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_crwd4-lh.stc",
+   "sha1": "2e8ca3e9b57fb7fbe80b9c578ef9ff5e2c949f4a",
+   "size": 2838712
+  },
+  {
+   "id": "2453571441567",
+   "modified": "2026-09-08T01:17:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-preview_crwd4-rh.stc",
+   "sha1": "09830ee277d738bbc323dc6ecedbb82f6693c23a",
+   "size": 2838712
+  },
+  {
+   "id": "2453591334278",
+   "modified": "2026-09-08T01:17:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_conn1-lh.stc",
+   "sha1": "3f753a380b08693f74d137fa5062fa3b36d59e4e",
+   "size": 2326312
+  },
+  {
+   "id": "2453590830453",
+   "modified": "2026-09-08T01:17:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_conn1-rh.stc",
+   "sha1": "2d964900f4db736121716cf1754c65c271370231",
+   "size": 2326312
+  },
+  {
+   "id": "2453590593272",
+   "modified": "2026-09-08T01:17:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_conn2-lh.stc",
+   "sha1": "d9255aa469e3e265cbda31b7e6cb71080ebfc9be",
+   "size": 2326312
+  },
+  {
+   "id": "2453590040930",
+   "modified": "2026-09-08T01:17:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_conn2-rh.stc",
+   "sha1": "1568d813cf0597bb34a974a71625b3eb948fefbf",
+   "size": 2326312
+  },
+  {
+   "id": "2453587393474",
+   "modified": "2026-09-08T01:17:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_conn3-lh.stc",
+   "sha1": "5f2a98f84c1f41d1684adb8848edf668ee1edba9",
+   "size": 2326312
+  },
+  {
+   "id": "2453590727974",
+   "modified": "2026-09-08T01:17:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_conn3-rh.stc",
+   "sha1": "d4e0b7318053225547fff7dad3ba7b582d5fd390",
+   "size": 2326312
+  },
+  {
+   "id": "2453586793833",
+   "modified": "2026-09-08T01:17:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_conn4-lh.stc",
+   "sha1": "1b75b2a21fb1c205f26ef36ddf368bc721e1acc4",
+   "size": 2326312
+  },
+  {
+   "id": "2453590655672",
+   "modified": "2026-09-08T01:17:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_conn4-rh.stc",
+   "sha1": "9268cba8ae1ab9f5f3592ed2f8b35a89bedf09e2",
+   "size": 2326312
+  },
+  {
+   "id": "2453582738294",
+   "modified": "2026-09-08T01:17:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_crwd1-lh.stc",
+   "sha1": "5d3102bee9bc04496ec2b1fbf37384cdb40aa017",
+   "size": 2326312
+  },
+  {
+   "id": "2453580010868",
+   "modified": "2026-09-08T01:17:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_crwd1-rh.stc",
+   "sha1": "38e02ae1a06c73a6afc8a9ede49a1b15ae985bc8",
+   "size": 2326312
+  },
+  {
+   "id": "2453577421789",
+   "modified": "2026-09-08T01:17:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_crwd2-lh.stc",
+   "sha1": "f0c3bafe44a4b0619ccdb74001f6b5ed4ed53229",
+   "size": 2326312
+  },
+  {
+   "id": "2453571542367",
+   "modified": "2026-09-08T01:17:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_crwd2-rh.stc",
+   "sha1": "8551df1994357ddeec1738d60304939fad793526",
+   "size": 2326312
+  },
+  {
+   "id": "2453571323725",
+   "modified": "2026-09-08T01:17:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_crwd3-lh.stc",
+   "sha1": "656c69d52dcd7bf605584455b738c88e270baa0b",
+   "size": 2326312
+  },
+  {
+   "id": "2453575012411",
+   "modified": "2026-09-08T01:17:43-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_crwd3-rh.stc",
+   "sha1": "3ceaed8abf5c8e0d0362c82431d4cd851bf45ae8",
+   "size": 2326312
+  },
+  {
+   "id": "2453590340703",
+   "modified": "2026-09-08T01:17:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_crwd4-lh.stc",
+   "sha1": "6ec25be658c6312403691dd805ef6b8a12d948ac",
+   "size": 2326312
+  },
+  {
+   "id": "2453573494901",
+   "modified": "2026-09-08T01:17:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_lock-target_crwd4-rh.stc",
+   "sha1": "cb27618898e235f6220ad911d4fffb6c2545626e",
+   "size": 2326312
+  },
+  {
+   "id": "2453580961387",
+   "modified": "2026-09-08T01:17:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_roi_timecourses.tsv",
+   "sha1": "d24282269aa5ac12445cd46f77ea1ba2bc5a631f",
+   "size": 4255305
+  },
+  {
+   "id": "2453581713199",
+   "modified": "2026-09-08T01:12:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-029/meg/source/sub-029_source_qc.json",
+   "sha1": "47b8724f19dc98923d7dd79d71d72fcb1ce04f22",
+   "size": 303
   },
   {
    "id": "2427681841245",
@@ -278168,6 +281129,286 @@
    "size": 380859
   },
   {
+   "id": "2453577704512",
+   "modified": "2026-09-08T01:12:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030-bem-sol.fif",
+   "sha1": "367f6846d61790c3e52cc582fad6fef93051e42a",
+   "size": 236668040
+  },
+  {
+   "id": "2453574973226",
+   "modified": "2026-09-08T01:13:16-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030-fwd.fif",
+   "sha1": "10666fff55e4eae15997ff2e4dae0ea09433fb25",
+   "size": 68440177
+  },
+  {
+   "id": "2453590813318",
+   "modified": "2026-09-08T01:17:56-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030-inv.fif",
+   "sha1": "83205b3f412dac63078237ea49c294953e21b238",
+   "size": 71171746
+  },
+  {
+   "id": "2453587686699",
+   "modified": "2026-09-08T01:12:57-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030-src.fif",
+   "sha1": "47f7e68da839ac912829717ff80c3206aa4c6b16",
+   "size": 17532127
+  },
+  {
+   "id": "2453583986292",
+   "modified": "2026-09-08T01:12:56-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030-trans.fif",
+   "sha1": "e3c2900777598e6ee9eb974c6d3ff6027ffa67bb",
+   "size": 212
+  },
+  {
+   "id": "2453576046527",
+   "modified": "2026-09-08T01:18:04-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_inverse_qc.json",
+   "sha1": "5dc3bf4fe3559b8de36018fa69a885a72ca503f9",
+   "size": 67
+  },
+  {
+   "id": "2453586697705",
+   "modified": "2026-09-08T01:17:57-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_conn1-lh.stc",
+   "sha1": "66c6cf566402f66d7a1327756a4ba803f846e147",
+   "size": 2838712
+  },
+  {
+   "id": "2453577313883",
+   "modified": "2026-09-08T01:17:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_conn1-rh.stc",
+   "sha1": "c8033b06e69ba48972ebde8ebeb8c76f721b52bc",
+   "size": 2838712
+  },
+  {
+   "id": "2453582997484",
+   "modified": "2026-09-08T01:17:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_conn2-lh.stc",
+   "sha1": "81b9486503d5fb852b6d812d8f9bbf558fc2e433",
+   "size": 2838712
+  },
+  {
+   "id": "2453586253594",
+   "modified": "2026-09-08T01:17:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_conn2-rh.stc",
+   "sha1": "6256b628a8b3ae3a090be2a9c3c096d096418bb9",
+   "size": 2838712
+  },
+  {
+   "id": "2453572936225",
+   "modified": "2026-09-08T01:17:59-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_conn3-lh.stc",
+   "sha1": "646e9f052a6803104bc1e7ba6f02f37e079c1abd",
+   "size": 2838712
+  },
+  {
+   "id": "2453580373523",
+   "modified": "2026-09-08T01:17:59-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_conn3-rh.stc",
+   "sha1": "10783e6220bb238456a49ef9ab16d9be5f165b71",
+   "size": 2838712
+  },
+  {
+   "id": "2453590542983",
+   "modified": "2026-09-08T01:18:00-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_conn4-lh.stc",
+   "sha1": "98b91f097489fa1fd350da9972b95106a7f39177",
+   "size": 2838712
+  },
+  {
+   "id": "2453586138739",
+   "modified": "2026-09-08T01:18:00-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_conn4-rh.stc",
+   "sha1": "5eb3b8a03c11defa65af6e8dc28a05de58c96e99",
+   "size": 2838712
+  },
+  {
+   "id": "2453576192754",
+   "modified": "2026-09-08T01:17:57-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_crwd1-lh.stc",
+   "sha1": "93d23dd779907ea462d3d50e4c83665f5f5e69f2",
+   "size": 2838712
+  },
+  {
+   "id": "2453591178072",
+   "modified": "2026-09-08T01:17:57-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_crwd1-rh.stc",
+   "sha1": "17ac1d8c34545629108ca5351705d8828024f3a9",
+   "size": 2838712
+  },
+  {
+   "id": "2453582198197",
+   "modified": "2026-09-08T01:17:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_crwd2-lh.stc",
+   "sha1": "2b2de641f7353cba1d0b08a7e3c68e1138265949",
+   "size": 2838712
+  },
+  {
+   "id": "2453575478120",
+   "modified": "2026-09-08T01:17:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_crwd2-rh.stc",
+   "sha1": "d691f7cafca33ac5809fc2f33f189076b5fc3e13",
+   "size": 2838712
+  },
+  {
+   "id": "2453577887490",
+   "modified": "2026-09-08T01:17:59-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_crwd3-lh.stc",
+   "sha1": "b577ec62a26f2dc11e382c08f6c1f5f7bf377b53",
+   "size": 2838712
+  },
+  {
+   "id": "2453575237249",
+   "modified": "2026-09-08T01:17:59-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_crwd3-rh.stc",
+   "sha1": "b9d58f58dc1da6c12a581e67b4427a8403be1d85",
+   "size": 2838712
+  },
+  {
+   "id": "2453591427879",
+   "modified": "2026-09-08T01:18:00-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_crwd4-lh.stc",
+   "sha1": "edcc76b83c53c351fadc34f739eaa62b9adb8573",
+   "size": 2838712
+  },
+  {
+   "id": "2453575859659",
+   "modified": "2026-09-08T01:18:00-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-preview_crwd4-rh.stc",
+   "sha1": "44fb9490d5152881875cdbf960f2b7b815885312",
+   "size": 2838712
+  },
+  {
+   "id": "2453588114188",
+   "modified": "2026-09-08T01:18:02-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_conn1-lh.stc",
+   "sha1": "b297995529bbfbe0dbb8b5e18be41a4093c31bfe",
+   "size": 2326312
+  },
+  {
+   "id": "2453576411154",
+   "modified": "2026-09-08T01:18:02-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_conn1-rh.stc",
+   "sha1": "1609f87c829054c433500c2a932bda955643d4cd",
+   "size": 2326312
+  },
+  {
+   "id": "2453591548162",
+   "modified": "2026-09-08T01:18:02-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_conn2-lh.stc",
+   "sha1": "035dcd624684bd698035bda085c16a99c62630e1",
+   "size": 2326312
+  },
+  {
+   "id": "2453580750068",
+   "modified": "2026-09-08T01:18:02-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_conn2-rh.stc",
+   "sha1": "5c95a76790f527aaf6971d89eb0309a9fe1434ff",
+   "size": 2326312
+  },
+  {
+   "id": "2453578948766",
+   "modified": "2026-09-08T01:18:03-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_conn3-lh.stc",
+   "sha1": "a8acadba0e6265a003cdcae49476cec4e0f06b0d",
+   "size": 2326312
+  },
+  {
+   "id": "2453577194204",
+   "modified": "2026-09-08T01:18:03-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_conn3-rh.stc",
+   "sha1": "dc03d7764a9346f46f0220b35ca3458b190ecec9",
+   "size": 2326312
+  },
+  {
+   "id": "2453581021701",
+   "modified": "2026-09-08T01:18:04-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_conn4-lh.stc",
+   "sha1": "78b650a3bcf52b2c6b647d52f447c1eabb9035c8",
+   "size": 2326312
+  },
+  {
+   "id": "2453581912247",
+   "modified": "2026-09-08T01:18:04-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_conn4-rh.stc",
+   "sha1": "c700ccf0227cb8af06c458613392a4afa80db63d",
+   "size": 2326312
+  },
+  {
+   "id": "2453588526550",
+   "modified": "2026-09-08T01:18:01-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_crwd1-lh.stc",
+   "sha1": "80fcf59e75458cbbd8a9c1425031ad3c29d81c52",
+   "size": 2326312
+  },
+  {
+   "id": "2453590588288",
+   "modified": "2026-09-08T01:18:01-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_crwd1-rh.stc",
+   "sha1": "48d3ce9c7d43ce47b6034a3e0175ad84e3e57920",
+   "size": 2326312
+  },
+  {
+   "id": "2453573032000",
+   "modified": "2026-09-08T01:18:02-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_crwd2-lh.stc",
+   "sha1": "cc496a84030b71f00571d9c08e86303820fa14c5",
+   "size": 2326312
+  },
+  {
+   "id": "2453591535802",
+   "modified": "2026-09-08T01:18:02-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_crwd2-rh.stc",
+   "sha1": "8ee25d2337564667706b36b6474b3163db9bcd9d",
+   "size": 2326312
+  },
+  {
+   "id": "2453592124796",
+   "modified": "2026-09-08T01:18:03-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_crwd3-lh.stc",
+   "sha1": "7ea37f704a45e5330cf3322b1fc51e6f6aa4fdcf",
+   "size": 2326312
+  },
+  {
+   "id": "2453585541274",
+   "modified": "2026-09-08T01:18:03-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_crwd3-rh.stc",
+   "sha1": "2ce13491a74dd24ac9c09215ed76ce3675947d58",
+   "size": 2326312
+  },
+  {
+   "id": "2453587191977",
+   "modified": "2026-09-08T01:18:04-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_crwd4-lh.stc",
+   "sha1": "35adbb0c6bee62d29f163491fdf7ae450faf0d9c",
+   "size": 2326312
+  },
+  {
+   "id": "2453575329594",
+   "modified": "2026-09-08T01:18:04-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_lock-target_crwd4-rh.stc",
+   "sha1": "97bcfef7be486dea3c046e5bba0fb1a46ee23c72",
+   "size": 2326312
+  },
+  {
+   "id": "2453577687896",
+   "modified": "2026-09-08T01:18:04-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_roi_timecourses.tsv",
+   "sha1": "30eb6dbae529563ec7b94af8c6513d4d5e8c719e",
+   "size": 4254586
+  },
+  {
+   "id": "2453591795079",
+   "modified": "2026-09-08T01:13:16-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-030/meg/source/sub-030_source_qc.json",
+   "sha1": "139864d3a995a158d39904361e3baafd13d2ca9d",
+   "size": 308
+  },
+  {
    "id": "2427670372222",
    "modified": "2026-08-24T05:22:32-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/epochs/sub-031_preproc_qc.json",
@@ -278229,6 +281470,286 @@
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/ica/sub-031-ica.fif",
    "sha1": "a9831af26b3584e56e0c8b45f5be8c0f1ae07e64",
    "size": 380882
+  },
+  {
+   "id": "2453580902232",
+   "modified": "2026-09-08T01:13:31-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031-bem-sol.fif",
+   "sha1": "0a0db3879f472bb69537194187ecce733c18137d",
+   "size": 26378728
+  },
+  {
+   "id": "2453577863983",
+   "modified": "2026-09-08T01:13:36-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031-fwd.fif",
+   "sha1": "ab0f0de742d5ec668f4bf0f0110bd64228c336f7",
+   "size": 26215081
+  },
+  {
+   "id": "2453576257421",
+   "modified": "2026-09-08T01:18:16-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031-inv.fif",
+   "sha1": "29db8c2103ccce2d37c00d729c805e356d25287c",
+   "size": 27287774
+  },
+  {
+   "id": "2453590413125",
+   "modified": "2026-09-08T01:13:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031-src.fif",
+   "sha1": "41340545783c8b941ed3a7873647b3daa66dee71",
+   "size": 13461290
+  },
+  {
+   "id": "2453575387199",
+   "modified": "2026-09-08T01:13:21-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031-trans.fif",
+   "sha1": "82e1af65a3ffc206a84b221203bc443dc5ae4c95",
+   "size": 212
+  },
+  {
+   "id": "2453582996961",
+   "modified": "2026-09-08T01:18:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_inverse_qc.json",
+   "sha1": "e437ccca9957f4c1471d80f2217b75637a516ba7",
+   "size": 67
+  },
+  {
+   "id": "2453585936713",
+   "modified": "2026-09-08T01:18:20-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_conn1-lh.stc",
+   "sha1": "eec7b99a49bdbb9899f660fa609f8f56a6302dea",
+   "size": 2838712
+  },
+  {
+   "id": "2453590855085",
+   "modified": "2026-09-08T01:18:20-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_conn1-rh.stc",
+   "sha1": "2d9c3580bf7ef41641ed9f16aae250885a8df36f",
+   "size": 2838712
+  },
+  {
+   "id": "2453591289240",
+   "modified": "2026-09-08T01:18:21-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_conn2-lh.stc",
+   "sha1": "95903c9224e2b4e0d243e4d500a329824312a2ad",
+   "size": 2838712
+  },
+  {
+   "id": "2453592049425",
+   "modified": "2026-09-08T01:18:21-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_conn2-rh.stc",
+   "sha1": "e7ff1e2758708e928c64bb23db5f88b96c7f6618",
+   "size": 2838712
+  },
+  {
+   "id": "2453586313322",
+   "modified": "2026-09-08T01:18:21-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_conn3-lh.stc",
+   "sha1": "b4b6c23eee93e673a858bca7a18d62b00eaec0a6",
+   "size": 2838712
+  },
+  {
+   "id": "2453583666853",
+   "modified": "2026-09-08T01:18:21-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_conn3-rh.stc",
+   "sha1": "4ca5c1debd557b02d3356253b87890854dde52ff",
+   "size": 2838712
+  },
+  {
+   "id": "2453578816426",
+   "modified": "2026-09-08T01:18:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_conn4-lh.stc",
+   "sha1": "5403db852993b2f9babb8980f75e63602afa12a2",
+   "size": 2838712
+  },
+  {
+   "id": "2453589266001",
+   "modified": "2026-09-08T01:18:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_conn4-rh.stc",
+   "sha1": "b3c01365b29b45059a024e11060f03c8b829704a",
+   "size": 2838712
+  },
+  {
+   "id": "2453575178247",
+   "modified": "2026-09-08T01:18:20-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_crwd1-lh.stc",
+   "sha1": "3dc9efb27484a4724d68fbad5279b3b4b0eb57c7",
+   "size": 2838712
+  },
+  {
+   "id": "2453581700733",
+   "modified": "2026-09-08T01:18:20-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_crwd1-rh.stc",
+   "sha1": "7b30b2cfff408c07928a1014662a0ced93a7f730",
+   "size": 2838712
+  },
+  {
+   "id": "2453577978296",
+   "modified": "2026-09-08T01:18:20-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_crwd2-lh.stc",
+   "sha1": "fc9db4f2898628f5fe7be876f914b98441a61007",
+   "size": 2838712
+  },
+  {
+   "id": "2453573459763",
+   "modified": "2026-09-08T01:18:20-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_crwd2-rh.stc",
+   "sha1": "9adfa71bf2d5eabbca92cf82d02bdf61db6e6803",
+   "size": 2838712
+  },
+  {
+   "id": "2453587952918",
+   "modified": "2026-09-08T01:18:21-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_crwd3-lh.stc",
+   "sha1": "8d2412ba08c578e7f309936ab0d7a1924208f0e2",
+   "size": 2838712
+  },
+  {
+   "id": "2453591596212",
+   "modified": "2026-09-08T01:18:21-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_crwd3-rh.stc",
+   "sha1": "765f7f74fa828344b2d45a64dc3cd2f606947c32",
+   "size": 2838712
+  },
+  {
+   "id": "2453588850952",
+   "modified": "2026-09-08T01:18:21-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_crwd4-lh.stc",
+   "sha1": "b95076338ada792e8311d9c1cf59290ba66ca9d1",
+   "size": 2838712
+  },
+  {
+   "id": "2453583510581",
+   "modified": "2026-09-08T01:18:21-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-preview_crwd4-rh.stc",
+   "sha1": "1f2cc0a74e9be1a881abfa4f7d2f4fca135a127b",
+   "size": 2838712
+  },
+  {
+   "id": "2453588889352",
+   "modified": "2026-09-08T01:18:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_conn1-lh.stc",
+   "sha1": "24c7aca1900e7d71d0f7bd2539ec1a8805818b1d",
+   "size": 2326312
+  },
+  {
+   "id": "2453592383787",
+   "modified": "2026-09-08T01:18:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_conn1-rh.stc",
+   "sha1": "24fd37c610e02d36c32b640adfbc94b6c435f8d9",
+   "size": 2326312
+  },
+  {
+   "id": "2453590840154",
+   "modified": "2026-09-08T01:18:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_conn2-lh.stc",
+   "sha1": "080652a66d64794ba4abea3057ae98669811898c",
+   "size": 2326312
+  },
+  {
+   "id": "2453591207607",
+   "modified": "2026-09-08T01:18:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_conn2-rh.stc",
+   "sha1": "f0108d1efc783dcb97fd5589b1cbb52efab4b3ce",
+   "size": 2326312
+  },
+  {
+   "id": "2453592164665",
+   "modified": "2026-09-08T01:18:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_conn3-lh.stc",
+   "sha1": "8a4d94fd7941e3f6a8b87aba42c75d38f75f376b",
+   "size": 2326312
+  },
+  {
+   "id": "2453579924519",
+   "modified": "2026-09-08T01:18:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_conn3-rh.stc",
+   "sha1": "80597830764f99b24b14dbd1857099c12271b9df",
+   "size": 2326312
+  },
+  {
+   "id": "2453575419626",
+   "modified": "2026-09-08T01:18:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_conn4-lh.stc",
+   "sha1": "8fe12ce1fd0acd5ebe11472976306bfabe28d214",
+   "size": 2326312
+  },
+  {
+   "id": "2453579221207",
+   "modified": "2026-09-08T01:18:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_conn4-rh.stc",
+   "sha1": "a2b77ad3a063bd494c7c9224e443eac7dc6d06e1",
+   "size": 2326312
+  },
+  {
+   "id": "2453576013167",
+   "modified": "2026-09-08T01:18:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_crwd1-lh.stc",
+   "sha1": "e645d2c8a6d3f27cb2fcb7640d7e4fed9c3b80f3",
+   "size": 2326312
+  },
+  {
+   "id": "2453591380788",
+   "modified": "2026-09-08T01:18:22-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_crwd1-rh.stc",
+   "sha1": "c6340ccb3df4a45b3f7cdfd7390d0b321c984e2c",
+   "size": 2326312
+  },
+  {
+   "id": "2453576363021",
+   "modified": "2026-09-08T01:18:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_crwd2-lh.stc",
+   "sha1": "51af6589acae734a13d2f1ceca9129d0dd6ba408",
+   "size": 2326312
+  },
+  {
+   "id": "2453591113607",
+   "modified": "2026-09-08T01:18:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_crwd2-rh.stc",
+   "sha1": "2ad4bf5930616bc9c4f4fe1561f2d63308a8f580",
+   "size": 2326312
+  },
+  {
+   "id": "2453591689857",
+   "modified": "2026-09-08T01:18:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_crwd3-lh.stc",
+   "sha1": "e438177e1d304e0d392038bfe608e5d7bf3ee5d6",
+   "size": 2326312
+  },
+  {
+   "id": "2453577753530",
+   "modified": "2026-09-08T01:18:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_crwd3-rh.stc",
+   "sha1": "9fb8204150ce5777ee01a532728f7234a86f0ab5",
+   "size": 2326312
+  },
+  {
+   "id": "2453590823525",
+   "modified": "2026-09-08T01:18:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_crwd4-lh.stc",
+   "sha1": "14d73cc22ccdb20ac1b494b5fd388138ff5d7416",
+   "size": 2326312
+  },
+  {
+   "id": "2453591358191",
+   "modified": "2026-09-08T01:18:23-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_lock-target_crwd4-rh.stc",
+   "sha1": "d58c683992bd9c92446e016d9102640a4ddef919",
+   "size": 2326312
+  },
+  {
+   "id": "2453591634070",
+   "modified": "2026-09-08T01:18:24-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_roi_timecourses.tsv",
+   "sha1": "7acf9870c2f35d8146abdf362ffacc410847ca4d",
+   "size": 4257523
+  },
+  {
+   "id": "2453589470001",
+   "modified": "2026-09-08T01:13:36-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-031/meg/source/sub-031_source_qc.json",
+   "sha1": "7c762f7f83172657af4fc487ef970f3b8114e96a",
+   "size": 303
   },
   {
    "id": "2427687847055",
@@ -278294,6 +281815,286 @@
    "size": 377411
   },
   {
+   "id": "2453592788690",
+   "modified": "2026-09-08T01:13:55-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032-bem-sol.fif",
+   "sha1": "96f184919707c7e96a2e06ff8df7fcca0ecdfb64",
+   "size": 26378728
+  },
+  {
+   "id": "2453592170210",
+   "modified": "2026-09-08T01:14:00-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032-fwd.fif",
+   "sha1": "610524b2b04c531fc4ab6b5968c1c010b7d28287",
+   "size": 28344781
+  },
+  {
+   "id": "2453580964558",
+   "modified": "2026-09-08T01:18:35-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032-inv.fif",
+   "sha1": "948c4b41d2336dc5f443ec213656950ad74b1503",
+   "size": 29417474
+  },
+  {
+   "id": "2453592803125",
+   "modified": "2026-09-08T01:13:44-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032-src.fif",
+   "sha1": "02077e9d90db7a3862076b18bc05895bf3cd7680",
+   "size": 15590990
+  },
+  {
+   "id": "2453575647780",
+   "modified": "2026-09-08T01:13:42-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032-trans.fif",
+   "sha1": "c2f400d3bf0b0da7c552a486cfcfbe58b3c25915",
+   "size": 212
+  },
+  {
+   "id": "2453591754475",
+   "modified": "2026-09-08T01:18:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_inverse_qc.json",
+   "sha1": "11ab4884e008b451c15890e83e9e4debd9b24a38",
+   "size": 67
+  },
+  {
+   "id": "2453583494197",
+   "modified": "2026-09-08T01:18:38-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_conn1-lh.stc",
+   "sha1": "6b6b15e27b189afae0c8d0bbdd76e451da9d12bf",
+   "size": 2838712
+  },
+  {
+   "id": "2453587283013",
+   "modified": "2026-09-08T01:18:38-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_conn1-rh.stc",
+   "sha1": "04bbecaf463878b6cf3c0965726045049e4c3a75",
+   "size": 2838712
+  },
+  {
+   "id": "2453588833980",
+   "modified": "2026-09-08T01:18:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_conn2-lh.stc",
+   "sha1": "6033cfbcfbc44d464f7c6770780b022d000c2216",
+   "size": 2838712
+  },
+  {
+   "id": "2453587091437",
+   "modified": "2026-09-08T01:18:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_conn2-rh.stc",
+   "sha1": "d484da180cb5029d2693ef9334ab95af13673003",
+   "size": 2838712
+  },
+  {
+   "id": "2453588241155",
+   "modified": "2026-09-08T01:18:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_conn3-lh.stc",
+   "sha1": "eccf05d63a619e07a4ade0f3fe9a076a6e6f11a9",
+   "size": 2838712
+  },
+  {
+   "id": "2453591778232",
+   "modified": "2026-09-08T01:18:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_conn3-rh.stc",
+   "sha1": "1eddf792fd60a264f6e9cc2f680e8d8476070251",
+   "size": 2838712
+  },
+  {
+   "id": "2453592995963",
+   "modified": "2026-09-08T01:18:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_conn4-lh.stc",
+   "sha1": "202402b624cb7884bcb42ddacbc0571ac6267a8b",
+   "size": 2838712
+  },
+  {
+   "id": "2453582168901",
+   "modified": "2026-09-08T01:18:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_conn4-rh.stc",
+   "sha1": "16acaa6696b75309fcc38c4b26084d7b41714d30",
+   "size": 2838712
+  },
+  {
+   "id": "2453592054612",
+   "modified": "2026-09-08T01:18:38-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_crwd1-lh.stc",
+   "sha1": "1ea1d7c638af1c70f848e9ea345d49d625a549f0",
+   "size": 2838712
+  },
+  {
+   "id": "2453592222774",
+   "modified": "2026-09-08T01:18:38-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_crwd1-rh.stc",
+   "sha1": "0618c0788eed4e9495edc4752d63bbbe6311d6c5",
+   "size": 2838712
+  },
+  {
+   "id": "2453575821034",
+   "modified": "2026-09-08T01:18:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_crwd2-lh.stc",
+   "sha1": "0c815e24ea2e255cde4741358c6d4c4ca5775303",
+   "size": 2838712
+  },
+  {
+   "id": "2453585023094",
+   "modified": "2026-09-08T01:18:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_crwd2-rh.stc",
+   "sha1": "f11e362f3cb19100c2e60e2bcaafbd14217fb9c4",
+   "size": 2838712
+  },
+  {
+   "id": "2453592649659",
+   "modified": "2026-09-08T01:18:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_crwd3-lh.stc",
+   "sha1": "c93595ee336d096329cac61a095dac49e1d1d47a",
+   "size": 2838712
+  },
+  {
+   "id": "2453578886169",
+   "modified": "2026-09-08T01:18:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_crwd3-rh.stc",
+   "sha1": "cbfc514dd4773fbcab52b8426372a53625a7d6d9",
+   "size": 2838712
+  },
+  {
+   "id": "2453592004075",
+   "modified": "2026-09-08T01:18:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_crwd4-lh.stc",
+   "sha1": "d11d8fff23240f15bceee4ca44048cfdf39695b7",
+   "size": 2838712
+  },
+  {
+   "id": "2453583898999",
+   "modified": "2026-09-08T01:18:39-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-preview_crwd4-rh.stc",
+   "sha1": "8ea65cc6cceee4a20e1b45b2e34c69709374bdf5",
+   "size": 2838712
+  },
+  {
+   "id": "2453579298589",
+   "modified": "2026-09-08T01:18:40-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_conn1-lh.stc",
+   "sha1": "7ac843130a5152c2b744d66582abfa9a5a8286a5",
+   "size": 2326312
+  },
+  {
+   "id": "2453576684888",
+   "modified": "2026-09-08T01:18:40-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_conn1-rh.stc",
+   "sha1": "19b74aa811041f612d661b14458c63168c092467",
+   "size": 2326312
+  },
+  {
+   "id": "2453591062975",
+   "modified": "2026-09-08T01:18:40-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_conn2-lh.stc",
+   "sha1": "33629bf8868f7b6551994d17305f8756a21d1156",
+   "size": 2326312
+  },
+  {
+   "id": "2453592474983",
+   "modified": "2026-09-08T01:18:40-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_conn2-rh.stc",
+   "sha1": "e97f3c1a1fadf6a680842dff19d09e9ca017e9b4",
+   "size": 2326312
+  },
+  {
+   "id": "2453588994154",
+   "modified": "2026-09-08T01:18:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_conn3-lh.stc",
+   "sha1": "98792f9b91948210154e7a10c5168aa6c57049e3",
+   "size": 2326312
+  },
+  {
+   "id": "2453591656652",
+   "modified": "2026-09-08T01:18:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_conn3-rh.stc",
+   "sha1": "a7999310b925801bf35ebbb6ff78f60d99036cfb",
+   "size": 2326312
+  },
+  {
+   "id": "2453589971391",
+   "modified": "2026-09-08T01:18:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_conn4-lh.stc",
+   "sha1": "2118c0cbc19f4994451dfb90cb0ad3d3be4c5a10",
+   "size": 2326312
+  },
+  {
+   "id": "2453587040543",
+   "modified": "2026-09-08T01:18:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_conn4-rh.stc",
+   "sha1": "3dd060ea890d0ce84a65e298ad5810e9f86955f6",
+   "size": 2326312
+  },
+  {
+   "id": "2453587955979",
+   "modified": "2026-09-08T01:18:40-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_crwd1-lh.stc",
+   "sha1": "c84248cf696940f11596986cab0f49724ca93117",
+   "size": 2326312
+  },
+  {
+   "id": "2453592928190",
+   "modified": "2026-09-08T01:18:40-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_crwd1-rh.stc",
+   "sha1": "6626fcc29a846c4d6e77a121595b113f512f32c7",
+   "size": 2326312
+  },
+  {
+   "id": "2453592942701",
+   "modified": "2026-09-08T01:18:40-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_crwd2-lh.stc",
+   "sha1": "a366d7031c099a9e7d4dfa32abeed1000a600154",
+   "size": 2326312
+  },
+  {
+   "id": "2453578314786",
+   "modified": "2026-09-08T01:18:40-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_crwd2-rh.stc",
+   "sha1": "ca82fe43ec8f649625a75d86bb369b37447e288e",
+   "size": 2326312
+  },
+  {
+   "id": "2453576251128",
+   "modified": "2026-09-08T01:18:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_crwd3-lh.stc",
+   "sha1": "3933051b82276bdc3a5cd9db59fbf2a5a4f0224f",
+   "size": 2326312
+  },
+  {
+   "id": "2453592107360",
+   "modified": "2026-09-08T01:18:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_crwd3-rh.stc",
+   "sha1": "1a0c98418a97cfa0f64de73eba547f3f9ed56218",
+   "size": 2326312
+  },
+  {
+   "id": "2453577014120",
+   "modified": "2026-09-08T01:18:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_crwd4-lh.stc",
+   "sha1": "463405132fd80750e31966ea440706c7c9585d46",
+   "size": 2326312
+  },
+  {
+   "id": "2453593293450",
+   "modified": "2026-09-08T01:18:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_lock-target_crwd4-rh.stc",
+   "sha1": "132973bde011e1a785e489bc64c1f0d41495a7a6",
+   "size": 2326312
+  },
+  {
+   "id": "2453592011015",
+   "modified": "2026-09-08T01:18:41-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_roi_timecourses.tsv",
+   "sha1": "48cc7fcf7e1012ce5b44c8b4829f81d60051377e",
+   "size": 4256789
+  },
+  {
+   "id": "2453593279163",
+   "modified": "2026-09-08T01:14:00-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-032/meg/source/sub-032_source_qc.json",
+   "sha1": "c097d6d86a9dafc0d9690e0f4143f9bee3745a7e",
+   "size": 302
+  },
+  {
    "id": "2427679727988",
    "modified": "2026-08-24T05:52:08-07:00",
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/epochs/sub-033_preproc_qc.json",
@@ -278355,6 +282156,286 @@
    "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/ica/sub-033-ica.fif",
    "sha1": "dec2ee00f9aa03b3c606703f94a740cb017d3b57",
    "size": 377433
+  },
+  {
+   "id": "2453582169432",
+   "modified": "2026-09-08T01:14:15-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033-bem-sol.fif",
+   "sha1": "bca550f59d7d66dc32f3ac37b0973dad7e1b2902",
+   "size": 26378728
+  },
+  {
+   "id": "2453593309876",
+   "modified": "2026-09-08T01:14:20-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033-fwd.fif",
+   "sha1": "0a5f9276893afc12f56ba62e51b5c2bd216b45b1",
+   "size": 28265641
+  },
+  {
+   "id": "2453593890714",
+   "modified": "2026-09-08T01:18:52-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033-inv.fif",
+   "sha1": "fbe7f69ee2090774cee23d2483336d0eae0903c6",
+   "size": 29338334
+  },
+  {
+   "id": "2453593521137",
+   "modified": "2026-09-08T01:14:07-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033-src.fif",
+   "sha1": "f3e6b3b7cc3dca9440dc7172f3966049f790621b",
+   "size": 15511850
+  },
+  {
+   "id": "2453584175361",
+   "modified": "2026-09-08T01:14:04-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033-trans.fif",
+   "sha1": "00d7df426d96e1aaa440ae4455252b14827be37c",
+   "size": 212
+  },
+  {
+   "id": "2453583078187",
+   "modified": "2026-09-08T01:18:59-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_inverse_qc.json",
+   "sha1": "a4f5b922dd63c66e3f3e7bde33ea25d8a8295015",
+   "size": 67
+  },
+  {
+   "id": "2453579526690",
+   "modified": "2026-09-08T01:18:56-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_conn1-lh.stc",
+   "sha1": "ca7f682cc4e88e4c3a91dbed7042592617f4266f",
+   "size": 2838712
+  },
+  {
+   "id": "2453578988571",
+   "modified": "2026-09-08T01:18:56-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_conn1-rh.stc",
+   "sha1": "3cf366fb8359774a7bec9260d96052966a8e857d",
+   "size": 2838712
+  },
+  {
+   "id": "2453593078977",
+   "modified": "2026-09-08T01:18:56-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_conn2-lh.stc",
+   "sha1": "fa14381a860bcbdabc24fab2dd46bf0d52cc48bd",
+   "size": 2838712
+  },
+  {
+   "id": "2453593102977",
+   "modified": "2026-09-08T01:18:56-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_conn2-rh.stc",
+   "sha1": "7a27a3945c0fb59ba060872c7543484f1339885f",
+   "size": 2838712
+  },
+  {
+   "id": "2453588214209",
+   "modified": "2026-09-08T01:18:56-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_conn3-lh.stc",
+   "sha1": "41993e7df7b03abb241acf4cb5cd826ef23f5a51",
+   "size": 2838712
+  },
+  {
+   "id": "2453586361904",
+   "modified": "2026-09-08T01:18:56-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_conn3-rh.stc",
+   "sha1": "1dfe4b7269dfe41d0c7496238e56b325fd6d89de",
+   "size": 2838712
+  },
+  {
+   "id": "2453591970688",
+   "modified": "2026-09-08T01:18:57-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_conn4-lh.stc",
+   "sha1": "0e3eac5ebba996f1abd2806ec059a484ab157eb2",
+   "size": 2838712
+  },
+  {
+   "id": "2453582027878",
+   "modified": "2026-09-08T01:18:57-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_conn4-rh.stc",
+   "sha1": "11b5527b2d22228fb30c9ff7161b18cdb1f9cd3d",
+   "size": 2838712
+  },
+  {
+   "id": "2453591826554",
+   "modified": "2026-09-08T01:18:55-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_crwd1-lh.stc",
+   "sha1": "31bd77dd935c62d4bbb874b9e4349347365aa350",
+   "size": 2838712
+  },
+  {
+   "id": "2453587247113",
+   "modified": "2026-09-08T01:18:55-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_crwd1-rh.stc",
+   "sha1": "3ddc034506388ec23be602cd51e5022dcf33440b",
+   "size": 2838712
+  },
+  {
+   "id": "2453585697494",
+   "modified": "2026-09-08T01:18:56-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_crwd2-lh.stc",
+   "sha1": "109f3fe9240fe6aa5ce6df174f90f8bb1b72c67e",
+   "size": 2838712
+  },
+  {
+   "id": "2453592567872",
+   "modified": "2026-09-08T01:18:56-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_crwd2-rh.stc",
+   "sha1": "03100dade19919730ea6dafbb33e067efd2e4a7f",
+   "size": 2838712
+  },
+  {
+   "id": "2453588039443",
+   "modified": "2026-09-08T01:18:56-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_crwd3-lh.stc",
+   "sha1": "c162e6203c471fad67e3ab376065c6aea8cf74ab",
+   "size": 2838712
+  },
+  {
+   "id": "2453592207718",
+   "modified": "2026-09-08T01:18:56-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_crwd3-rh.stc",
+   "sha1": "377f24bd022fb19d21c5d515cd568ee2d9be6855",
+   "size": 2838712
+  },
+  {
+   "id": "2453589095318",
+   "modified": "2026-09-08T01:18:57-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_crwd4-lh.stc",
+   "sha1": "818cb07c7b5ce439efe8b5576732c2ccf11109bd",
+   "size": 2838712
+  },
+  {
+   "id": "2453592457555",
+   "modified": "2026-09-08T01:18:57-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-preview_crwd4-rh.stc",
+   "sha1": "019cdfcf2d5e369640f58adcd8d3a6b55c076fad",
+   "size": 2838712
+  },
+  {
+   "id": "2453586681545",
+   "modified": "2026-09-08T01:18:57-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_conn1-lh.stc",
+   "sha1": "40da22e1b059fbd44276f5d0efa3d030b7575085",
+   "size": 2326312
+  },
+  {
+   "id": "2453576948815",
+   "modified": "2026-09-08T01:18:57-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_conn1-rh.stc",
+   "sha1": "e7d092a9c2cffa7fa57d935521817d11446d23d2",
+   "size": 2326312
+  },
+  {
+   "id": "2453589112118",
+   "modified": "2026-09-08T01:18:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_conn2-lh.stc",
+   "sha1": "3e7e91c8e85ec72be64c30f6ef658c486f9ac124",
+   "size": 2326312
+  },
+  {
+   "id": "2453593067284",
+   "modified": "2026-09-08T01:18:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_conn2-rh.stc",
+   "sha1": "1020eeac4d96c16d498768db04585eab59ba14b7",
+   "size": 2326312
+  },
+  {
+   "id": "2453588562568",
+   "modified": "2026-09-08T01:18:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_conn3-lh.stc",
+   "sha1": "e1f02f53ce90cc87c148c490b188747ab168ee39",
+   "size": 2326312
+  },
+  {
+   "id": "2453593077383",
+   "modified": "2026-09-08T01:18:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_conn3-rh.stc",
+   "sha1": "1954e13ffe4705b9e446bd004d315c4dacf3ccbd",
+   "size": 2326312
+  },
+  {
+   "id": "2453589143318",
+   "modified": "2026-09-08T01:18:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_conn4-lh.stc",
+   "sha1": "d006b7a6911bd137521368cef9969ad4afe8f483",
+   "size": 2326312
+  },
+  {
+   "id": "2453594131048",
+   "modified": "2026-09-08T01:18:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_conn4-rh.stc",
+   "sha1": "47cafd19b55b7e62aca6c10569a90c957056b29c",
+   "size": 2326312
+  },
+  {
+   "id": "2453578965404",
+   "modified": "2026-09-08T01:18:57-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_crwd1-lh.stc",
+   "sha1": "893b0518a041717b0cf6e1ea44c22ed706b8796f",
+   "size": 2326312
+  },
+  {
+   "id": "2453589906970",
+   "modified": "2026-09-08T01:18:57-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_crwd1-rh.stc",
+   "sha1": "337838ceea3f982027deeb8fcd5692aa7ac19a8b",
+   "size": 2326312
+  },
+  {
+   "id": "2453586508521",
+   "modified": "2026-09-08T01:18:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_crwd2-lh.stc",
+   "sha1": "b36f77367ca51db8f2cf0ccc60069bfd69e3da61",
+   "size": 2326312
+  },
+  {
+   "id": "2453576854841",
+   "modified": "2026-09-08T01:18:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_crwd2-rh.stc",
+   "sha1": "c1f885dab0633cf45d473df542c95cf6395837ac",
+   "size": 2326312
+  },
+  {
+   "id": "2453574705211",
+   "modified": "2026-09-08T01:18:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_crwd3-lh.stc",
+   "sha1": "76bd1be562b0806b4c7eed4a07f99ecc24a66726",
+   "size": 2326312
+  },
+  {
+   "id": "2453590014952",
+   "modified": "2026-09-08T01:18:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_crwd3-rh.stc",
+   "sha1": "292f3670555e22c6760e2c0c170531529528719e",
+   "size": 2326312
+  },
+  {
+   "id": "2453581701358",
+   "modified": "2026-09-08T01:18:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_crwd4-lh.stc",
+   "sha1": "f34addad13b42e642ebcef0f42b614d5b010bf78",
+   "size": 2326312
+  },
+  {
+   "id": "2453583505387",
+   "modified": "2026-09-08T01:18:58-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_lock-target_crwd4-rh.stc",
+   "sha1": "9d4e124bb9fe5bb56c7d09dd4f968333e13020b1",
+   "size": 2326312
+  },
+  {
+   "id": "2453582949471",
+   "modified": "2026-09-08T01:18:59-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_roi_timecourses.tsv",
+   "sha1": "29d5b42169a1b3393d4fdd9243e0bc65604c5ba6",
+   "size": 4258521
+  },
+  {
+   "id": "2453577765592",
+   "modified": "2026-09-08T01:14:20-07:00",
+   "path": "visual_crowding_preview_bids/derivatives/mne-vcp-pipeline/sub-033/meg/source/sub-033_source_qc.json",
+   "sha1": "cef1b664cab268bf3a026010435c2ad4568f174f",
+   "size": 303
   },
   {
    "id": "2425785333535",
@@ -278749,6 +282830,13 @@
    "size": 169366
   },
   {
+   "id": "2453308054861",
+   "modified": "2026-01-05T23:52:08-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-020/sub-020_laser-project.fsn",
+   "sha1": "5a44a504fb3e5f88ce4001a532b667ba91322960",
+   "size": 2120390
+  },
+  {
    "id": "2425926859121",
    "modified": "2026-01-13T06:06:42-08:00",
    "path": "visual_crowding_preview_bids/sourcedata/sub-021/Sub-021-vcp.mat",
@@ -278761,6 +282849,13 @@
    "path": "visual_crowding_preview_bids/sourcedata/sub-021/Subj021.edf",
    "sha1": "ae163846d6ecc7ceb8425e5b342441e933920922",
    "size": 52523809
+  },
+  {
+   "id": "2453347648122",
+   "modified": "2026-01-13T04:53:10-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-021/sub-021_laser-project.fsn",
+   "sha1": "d528bf60da1918b978687a76b71e6187f7d32afd",
+   "size": 1806698
   },
   {
    "id": "2425927962838",
@@ -278784,6 +282879,13 @@
    "size": 60213030
   },
   {
+   "id": "2453326437253",
+   "modified": "2026-01-20T23:55:12-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-022/sub-022_laser-project.fsn",
+   "sha1": "001e3a713f3b883a28524bc41fc62f25b009f8fa",
+   "size": 2336766
+  },
+  {
    "id": "2425941969548",
    "modified": "2026-01-20T23:38:08-08:00",
    "path": "visual_crowding_preview_bids/sourcedata/sub-022/trigger_log_s022_20260121_104659.txt",
@@ -278803,6 +282905,20 @@
    "path": "visual_crowding_preview_bids/sourcedata/sub-023/Subj023.edf",
    "sha1": "bdb12b5d827c3c8f942d59e5f37f02b50606bee2",
    "size": 52142553
+  },
+  {
+   "id": "2453348963922",
+   "modified": "2026-01-23T06:23:46-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-023/sub-023_basic-surface.fsn",
+   "sha1": "831b68845136b49b4bcfbcd232ed497827c21fc9",
+   "size": 2387586
+  },
+  {
+   "id": "2453347477803",
+   "modified": "2026-01-23T06:20:56-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-023/sub-023_laser-project.fsn",
+   "sha1": "99639c9cc557634f921fc38f7c1d45b482873bee",
+   "size": 2139902
   },
   {
    "id": "2425955307800",
@@ -278826,6 +282942,13 @@
    "size": 40423174
   },
   {
+   "id": "2453302393653",
+   "modified": "2026-01-26T02:38:42-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-024/sub-024_laser-project.fsn",
+   "sha1": "4288f671e8c7369c98f0ab7493e215bf9723971f",
+   "size": 2755494
+  },
+  {
    "id": "2425937786096",
    "modified": "2026-01-26T02:17:44-08:00",
    "path": "visual_crowding_preview_bids/sourcedata/sub-024/trigger_log_s024_20260126_134044.txt",
@@ -278845,6 +282968,13 @@
    "path": "visual_crowding_preview_bids/sourcedata/sub-025/Subj025.edf",
    "sha1": "1e738d5ad1801cc4f37d7621266483721ca5ec1a",
    "size": 39030588
+  },
+  {
+   "id": "2453302189586",
+   "modified": "2026-01-26T05:42:56-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-025/sub-025_laser-project.fsn",
+   "sha1": "cf6cf3dbfaa6eb528a990f701f553068252f742a",
+   "size": 3023514
   },
   {
    "id": "2425941179955",
@@ -278868,6 +282998,13 @@
    "size": 71102637
   },
   {
+   "id": "2453341386486",
+   "modified": "2026-01-28T23:57:10-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-026/sub-026_laser-project.fsn",
+   "sha1": "2da1a2adc738320d232693b29a71ab984453d2ed",
+   "size": 3005834
+  },
+  {
    "id": "2425958459017",
    "modified": "2026-01-28T23:30:28-08:00",
    "path": "visual_crowding_preview_bids/sourcedata/sub-026/trigger_log_s026_20260129_102847.txt",
@@ -278887,6 +283024,13 @@
    "path": "visual_crowding_preview_bids/sourcedata/sub-027/Subj027.edf",
    "sha1": "f350ef3290446d636d5a2635191dd19aeeb7773e",
    "size": 68530891
+  },
+  {
+   "id": "2453294502059",
+   "modified": "2026-01-30T03:54:02-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-027/sub-027_laser-project.fsn",
+   "sha1": "173dc51cc60c2814a74e26b8c6d12cb2c4fadf9a",
+   "size": 2378794
   },
   {
    "id": "2425915586395",
@@ -278910,6 +283054,13 @@
    "size": 47095599
   },
   {
+   "id": "2453348315976",
+   "modified": "2026-02-03T04:18:10-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-028/sub-028_laser-project.fsn",
+   "sha1": "ac4ef10b2c84a64e521fad23a6be33b4efbd6a61",
+   "size": 2772794
+  },
+  {
    "id": "2425948818818",
    "modified": "2026-02-03T04:36:40-08:00",
    "path": "visual_crowding_preview_bids/sourcedata/sub-028/trigger_log_s028_20260203_154913.txt",
@@ -278929,6 +283080,13 @@
    "path": "visual_crowding_preview_bids/sourcedata/sub-029/Subj029.edf",
    "sha1": "91b84988d39731ed2795fa04468b6b351a53ef49",
    "size": 42360103
+  },
+  {
+   "id": "2453320045789",
+   "modified": "2026-02-04T05:36:56-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-029/sub-029_laser-project.fsn",
+   "sha1": "273a081391aadcde8a0ebef79a55c55a5d568c16",
+   "size": 3328834
   },
   {
    "id": "2425960499692",
@@ -278952,6 +283110,13 @@
    "size": 45517314
   },
   {
+   "id": "2453350129443",
+   "modified": "2026-02-05T03:55:40-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-030/sub-030_laser-project.fsn",
+   "sha1": "a720fc174b91e0c0bc44b66ff4cf9e3e3bcba2a5",
+   "size": 1952278
+  },
+  {
    "id": "2425960976810",
    "modified": "2026-02-05T03:40:48-08:00",
    "path": "visual_crowding_preview_bids/sourcedata/sub-030/trigger_log_s030_20260205_145638.txt",
@@ -278971,6 +283136,13 @@
    "path": "visual_crowding_preview_bids/sourcedata/sub-031/Subj031.edf",
    "sha1": "411a05c706a149cea755cc3e5138764f821a95b0",
    "size": 53194851
+  },
+  {
+   "id": "2453324440567",
+   "modified": "2026-02-06T00:04:54-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-031/sub-031_laser-project.fsn",
+   "sha1": "be427cc743ded99cd85bd8d58ab6b560907aee1f",
+   "size": 2047762
   },
   {
    "id": "2425958130406",
@@ -278994,6 +283166,20 @@
    "size": 44260476
   },
   {
+   "id": "2453304678770",
+   "modified": "2026-02-06T01:56:00-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-032/sub-032_basic-surface.fsn",
+   "sha1": "f32ae6afcea2e6dcd1b54a27cca919d314c0214e",
+   "size": 2262690
+  },
+  {
+   "id": "2453305662695",
+   "modified": "2026-02-06T01:55:18-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-032/sub-032_laser-project.fsn",
+   "sha1": "9606cc3bd2b3e1b2d652936266ff9bbdbca9e80d",
+   "size": 2044682
+  },
+  {
    "id": "2425970781558",
    "modified": "2026-02-06T01:36:38-08:00",
    "path": "visual_crowding_preview_bids/sourcedata/sub-032/trigger_log_s032_20260206_130131.txt",
@@ -279013,6 +283199,13 @@
    "path": "visual_crowding_preview_bids/sourcedata/sub-033/Subj033.edf",
    "sha1": "b3b9b1e9f14e5c2a80ad9759f75f13061f0ce23b",
    "size": 47878898
+  },
+  {
+   "id": "2453299220844",
+   "modified": "2026-02-06T04:50:36-08:00",
+   "path": "visual_crowding_preview_bids/sourcedata/sub-033/sub-033_laser-project.fsn",
+   "sha1": "af609847aaba4bf5eee488aea49aa03796feee26",
+   "size": 2803110
   },
   {
    "id": "2425978623682",
@@ -280527,6 +284720,20 @@
    "size": 1248835972
   },
   {
+   "id": "2453347628922",
+   "modified": "2026-01-06T22:19:54-08:00",
+   "path": "visual_crowding_preview_bids/sub-020/meg/sub-020_acq-head_headshape.pos",
+   "sha1": "ed8bd0b2c45871a1da7a6d0af694395a56747d5f",
+   "size": 291652
+  },
+  {
+   "id": "2453301320940",
+   "modified": "2026-01-06T22:20:04-08:00",
+   "path": "visual_crowding_preview_bids/sub-020/meg/sub-020_acq-points_headshape.pos",
+   "sha1": "c878add70c224f91831e09abba18865e496f8d75",
+   "size": 670
+  },
+  {
    "id": "2425918977509",
    "modified": "2026-08-25T03:38:07-07:00",
    "path": "visual_crowding_preview_bids/sub-020/meg/sub-020_coordsystem.json",
@@ -280581,6 +284788,20 @@
    "path": "visual_crowding_preview_bids/sub-021/beh/sub-021_task-visualcrowdpreview_beh.tsv",
    "sha1": "2793be91773a2c2829df88d1a5e92b7e65644b68",
    "size": 50163
+  },
+  {
+   "id": "2453322769382",
+   "modified": "2026-01-13T06:24:28-08:00",
+   "path": "visual_crowding_preview_bids/sub-021/meg/sub-021_acq-head_headshape.pos",
+   "sha1": "0c93ed7c3a652075bb26f79c03c4ff5359cd8c4e",
+   "size": 217843
+  },
+  {
+   "id": "2453296523084",
+   "modified": "2026-01-13T06:24:38-08:00",
+   "path": "visual_crowding_preview_bids/sub-021/meg/sub-021_acq-points_headshape.pos",
+   "sha1": "1f1908148a8f75c72971627f20650c0872b95449",
+   "size": 670
   },
   {
    "id": "2425905705372",
@@ -280653,6 +284874,20 @@
    "size": 47947
   },
   {
+   "id": "2453305271574",
+   "modified": "2026-01-20T23:55:54-08:00",
+   "path": "visual_crowding_preview_bids/sub-022/meg/sub-022_acq-head_headshape.pos",
+   "sha1": "ad766eec4bbee884f45ed56d74fbc04c005b55ef",
+   "size": 178951
+  },
+  {
+   "id": "2453299131878",
+   "modified": "2026-01-20T23:56:24-08:00",
+   "path": "visual_crowding_preview_bids/sub-022/meg/sub-022_acq-points_headshape.pos",
+   "sha1": "7a78d2ea2a870eb6724c92185e33fd025aa39d7e",
+   "size": 671
+  },
+  {
    "id": "2425926038037",
    "modified": "2026-08-25T03:44:18-07:00",
    "path": "visual_crowding_preview_bids/sub-022/meg/sub-022_coordsystem.json",
@@ -280707,6 +284942,20 @@
    "path": "visual_crowding_preview_bids/sub-023/beh/sub-023_task-visualcrowdpreview_beh.tsv",
    "sha1": "5bb3625b20d37568f9bf733f365488193b677bcd",
    "size": 47915
+  },
+  {
+   "id": "2453367402900",
+   "modified": "2026-09-08T01:11:12-07:00",
+   "path": "visual_crowding_preview_bids/sub-023/meg/sub-023_acq-head_headshape.pos",
+   "sha1": "0ee111660c2a97ec4c88ed12ee0fee1db2596049",
+   "size": 191999
+  },
+  {
+   "id": "2453324530949",
+   "modified": "2026-01-23T06:24:16-08:00",
+   "path": "visual_crowding_preview_bids/sub-023/meg/sub-023_acq-points_headshape.pos",
+   "sha1": "10f47a2cf6a063dbdf67c5a2b19074f1047edd38",
+   "size": 670
   },
   {
    "id": "2425905705363",
@@ -280765,6 +285014,20 @@
    "size": 50174
   },
   {
+   "id": "2453293482156",
+   "modified": "2026-01-26T02:39:28-08:00",
+   "path": "visual_crowding_preview_bids/sub-024/meg/sub-024_acq-head_headshape.pos",
+   "sha1": "dc91b890f309a96500d59cb8d83f651b585fba9e",
+   "size": 172763
+  },
+  {
+   "id": "2453347489583",
+   "modified": "2026-01-26T02:39:38-08:00",
+   "path": "visual_crowding_preview_bids/sub-024/meg/sub-024_acq-points_headshape.pos",
+   "sha1": "ddb495d2fe65349f44f8fd318214785da03afb4e",
+   "size": 671
+  },
+  {
    "id": "2425940397406",
    "modified": "2026-08-25T03:50:27-07:00",
    "path": "visual_crowding_preview_bids/sub-024/meg/sub-024_coordsystem.json",
@@ -280819,6 +285082,20 @@
    "path": "visual_crowding_preview_bids/sub-025/beh/sub-025_task-visualcrowdpreview_beh.tsv",
    "sha1": "efe23b83f1793541ce92e2e77b937386b93f59e6",
    "size": 50208
+  },
+  {
+   "id": "2453324722996",
+   "modified": "2026-01-26T05:43:34-08:00",
+   "path": "visual_crowding_preview_bids/sub-025/meg/sub-025_acq-head_headshape.pos",
+   "sha1": "de8db1c1f18999eb4aa4872eb2d4cd53add6c9c8",
+   "size": 182563
+  },
+  {
+   "id": "2453300819215",
+   "modified": "2026-01-26T05:43:48-08:00",
+   "path": "visual_crowding_preview_bids/sub-025/meg/sub-025_acq-points_headshape.pos",
+   "sha1": "aea779ee6d22d51b6a004554c87799a84de72bfc",
+   "size": 670
   },
   {
    "id": "2425948258824",
@@ -280884,6 +285161,20 @@
    "size": 50180
   },
   {
+   "id": "2453297111562",
+   "modified": "2026-01-28T23:58:44-08:00",
+   "path": "visual_crowding_preview_bids/sub-026/meg/sub-026_acq-head_headshape.pos",
+   "sha1": "6b39b5a22dc3e62352934919763bbdf066e1a54e",
+   "size": 177047
+  },
+  {
+   "id": "2453302278202",
+   "modified": "2026-01-28T23:59:00-08:00",
+   "path": "visual_crowding_preview_bids/sub-026/meg/sub-026_acq-points_headshape.pos",
+   "sha1": "e64414b709aefa43c5a6532cfc07c6144b90a4e8",
+   "size": 670
+  },
+  {
    "id": "2425939281558",
    "modified": "2026-08-25T03:55:42-07:00",
    "path": "visual_crowding_preview_bids/sub-026/meg/sub-026_coordsystem.json",
@@ -280938,6 +285229,20 @@
    "path": "visual_crowding_preview_bids/sub-027/beh/sub-027_task-visualcrowdpreview_beh.tsv",
    "sha1": "ed4869884dc91dc98b14e9ab53b95e5aa75aea58",
    "size": 50193
+  },
+  {
+   "id": "2453348116773",
+   "modified": "2026-01-30T03:54:40-08:00",
+   "path": "visual_crowding_preview_bids/sub-027/meg/sub-027_acq-head_headshape.pos",
+   "sha1": "1813de3e5976e7120f0fd55401756f81878d219d",
+   "size": 182591
+  },
+  {
+   "id": "2453348125768",
+   "modified": "2026-01-30T03:54:52-08:00",
+   "path": "visual_crowding_preview_bids/sub-027/meg/sub-027_acq-points_headshape.pos",
+   "sha1": "458a18fb90b15b85e0ee1a38d498196d07ec5c1d",
+   "size": 670
   },
   {
    "id": "2425948547065",
@@ -281010,6 +285315,20 @@
    "size": 50168
   },
   {
+   "id": "2453348896783",
+   "modified": "2026-02-03T04:18:50-08:00",
+   "path": "visual_crowding_preview_bids/sub-028/meg/sub-028_acq-head_headshape.pos",
+   "sha1": "c08f246f8abbfe156264019a8113f6910384c3de",
+   "size": 155291
+  },
+  {
+   "id": "2453303742877",
+   "modified": "2026-02-03T04:19:02-08:00",
+   "path": "visual_crowding_preview_bids/sub-028/meg/sub-028_acq-points_headshape.pos",
+   "sha1": "7a90c825780c9a9b57e5d5ec06f6fcb9db09b027",
+   "size": 670
+  },
+  {
    "id": "2425953702377",
    "modified": "2026-08-25T04:04:22-07:00",
    "path": "visual_crowding_preview_bids/sub-028/meg/sub-028_coordsystem.json",
@@ -281080,6 +285399,20 @@
    "size": 50169
   },
   {
+   "id": "2453347610357",
+   "modified": "2026-02-04T05:37:56-08:00",
+   "path": "visual_crowding_preview_bids/sub-029/meg/sub-029_acq-head_headshape.pos",
+   "sha1": "65ecaadacf06f8ed2506dd59d54c5d07b7f43749",
+   "size": 194071
+  },
+  {
+   "id": "2453303217135",
+   "modified": "2026-02-04T05:38:08-08:00",
+   "path": "visual_crowding_preview_bids/sub-029/meg/sub-029_acq-points_headshape.pos",
+   "sha1": "1a678723a5ac98ce87cd47c9d8b7b07177771a39",
+   "size": 670
+  },
+  {
    "id": "2425955937547",
    "modified": "2026-08-25T04:07:45-07:00",
    "path": "visual_crowding_preview_bids/sub-029/meg/sub-029_coordsystem.json",
@@ -281134,6 +285467,20 @@
    "path": "visual_crowding_preview_bids/sub-030/beh/sub-030_task-visualcrowdpreview_beh.tsv",
    "sha1": "92311c03f6afc0e31f0956ba39a4262aa8c51eea",
    "size": 50179
+  },
+  {
+   "id": "2453311895987",
+   "modified": "2026-02-05T03:56:16-08:00",
+   "path": "visual_crowding_preview_bids/sub-030/meg/sub-030_acq-head_headshape.pos",
+   "sha1": "dff59580dc4dad8c2c90bc3486c783e80198069b",
+   "size": 166463
+  },
+  {
+   "id": "2453303354113",
+   "modified": "2026-02-05T03:56:26-08:00",
+   "path": "visual_crowding_preview_bids/sub-030/meg/sub-030_acq-points_headshape.pos",
+   "sha1": "b64551fd015742c393e01f44c2e9b2201a4f3507",
+   "size": 670
   },
   {
    "id": "2425982835850",
@@ -281206,6 +285553,20 @@
    "size": 50188
   },
   {
+   "id": "2453310213394",
+   "modified": "2026-02-06T00:05:22-08:00",
+   "path": "visual_crowding_preview_bids/sub-031/meg/sub-031_acq-head_headshape.pos",
+   "sha1": "aab91ff5d0be511e2c3a563d107587bf6575fe94",
+   "size": 176123
+  },
+  {
+   "id": "2453300144867",
+   "modified": "2026-02-06T00:05:34-08:00",
+   "path": "visual_crowding_preview_bids/sub-031/meg/sub-031_acq-points_headshape.pos",
+   "sha1": "783171d453a0b365f34f75063a658282e4420f96",
+   "size": 670
+  },
+  {
    "id": "2425963525453",
    "modified": "2026-08-25T04:13:55-07:00",
    "path": "visual_crowding_preview_bids/sub-031/meg/sub-031_coordsystem.json",
@@ -281274,6 +285635,20 @@
    "path": "visual_crowding_preview_bids/sub-032/beh/sub-032_task-visualcrowdpreview_beh.tsv",
    "sha1": "38e30c31b1f294d7eae7679e0b6688fd629570e5",
    "size": 50197
+  },
+  {
+   "id": "2453299048260",
+   "modified": "2026-02-06T01:57:34-08:00",
+   "path": "visual_crowding_preview_bids/sub-032/meg/sub-032_acq-head_headshape.pos",
+   "sha1": "09c2edd477386a07b9c9f262339b99baa769518e",
+   "size": 168983
+  },
+  {
+   "id": "2453350247419",
+   "modified": "2026-02-06T01:57:50-08:00",
+   "path": "visual_crowding_preview_bids/sub-032/meg/sub-032_acq-points_headshape.pos",
+   "sha1": "4d06db53f2e1e0f951a7a2517f7c9ef400c13698",
+   "size": 670
   },
   {
    "id": "2425972682301",
@@ -281346,6 +285721,20 @@
    "size": 50179
   },
   {
+   "id": "2453305225415",
+   "modified": "2026-02-06T04:51:44-08:00",
+   "path": "visual_crowding_preview_bids/sub-033/meg/sub-033_acq-head_headshape.pos",
+   "sha1": "4073cb0ad64d1ba6eee3a65d5a21b4350da3fa0e",
+   "size": 177103
+  },
+  {
+   "id": "2453302395986",
+   "modified": "2026-02-06T04:51:54-08:00",
+   "path": "visual_crowding_preview_bids/sub-033/meg/sub-033_acq-points_headshape.pos",
+   "sha1": "c530ed740fa8adbc4697069508fbee388b70e1a8",
+   "size": 671
+  },
+  {
    "id": "2425973996444",
    "modified": "2026-08-25T04:20:35-07:00",
    "path": "visual_crowding_preview_bids/sub-033/meg/sub-033_coordsystem.json",
@@ -281396,17 +285785,17 @@
   },
   {
    "id": "2425796975627",
-   "modified": "2026-08-25T02:27:21-07:00",
+   "modified": "2026-09-06T05:28:02-07:00",
    "path": "visual_crowding_preview_bids/task-visualcrowdpreview_events.json",
-   "sha1": "38af1e991a49b7a836fe55551076eed1602c18e6",
-   "size": 1821
+   "sha1": "8ce24a68f685da17ad9a8c559d65ec649345f4db",
+   "size": 1805
   },
   {
    "id": "2425798279129",
-   "modified": "2026-08-25T02:27:21-07:00",
+   "modified": "2026-09-06T05:28:02-07:00",
    "path": "visual_crowding_preview_bids/task-visualcrowdpreview_meg.json",
-   "sha1": "dfa6d69df9123cff07f526c814adc753e0258b1d",
-   "size": 1313
+   "sha1": "d7d462936da3cd1edcad3adaa30353fb740276d0",
+   "size": 1324
   },
   {
    "id": "1990715192616",
@@ -289200,7 +293589,7 @@
    "size": 1434
   }
  ],
- "fingerprint": "de2daa76d20e83650be28a92c773cd6249c041a0608285dd2b20c9ce2bcf70d2",
- "generated": "2026-09-05T22:16:51+00:00",
- "n_files": 41314
+ "fingerprint": "bb617010f173d4b43b125cb296949eb26bd0965dc6c1aa2ebf5de8dfcc582726",
+ "generated": "2026-09-14T23:21:07+00:00",
+ "n_files": 41941
 }
