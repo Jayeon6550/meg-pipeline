@@ -5,6 +5,20 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "(Kidlang) Plot headshape sensor alignment",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-kit_fif_plot_headshape_sensor_alignment.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_file.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
             "name": "KIT Sanity Check Single Channel",
             "type": "debugpy",
             "request": "launch",
@@ -27,6 +41,34 @@
             "args": [
                 "-c",
                 "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/config_template.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(Kidlang) CON to FIF",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_file.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(Kidlang) Find events",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-a-kit_compute_events_STI014.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_file.yml"
             ],
             "env": {
                 "PYTHONPATH": "${workspaceFolder}"
@@ -98,6 +140,34 @@
                 "tests/test_pipelines_kit_mne.py"
             ],
             "console": "integratedTerminal",
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "Plot Data (All Channels)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_simple_scripts/kit_plot_data.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/config_template.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "Read BIDS FIF",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_simple_scripts/kit_read_bids_fif.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/config_template.yml"
+            ],
             "env": {
                 "PYTHONPATH": "${workspaceFolder}"
             }

@@ -11,6 +11,7 @@ import yaml
 import pandas as pd
 import numpy as np
 import mne
+from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     NYUAD_KIT_CONSTANTS as C,
@@ -71,7 +72,7 @@ def _compute_harmonics(line_freq: float, sfreq: float) -> np.ndarray:
     # Ensure strictly below Nyquist (minus small epsilon to be safe against float errors/notch width)
     kmax = int((nyq - 1e-5) // line_freq)
     # Limit to at most 3 harmonics (fundamental + 2 harmonics, or just first 3 multiples)
-    # User requested "3 harmonics ... at most"
+
     if kmax > 3:
         kmax = 3
     if kmax <= 0:
@@ -315,6 +316,7 @@ def main():
     else:
         print("\nNo files filtered; summary not created (no rows).")
 
+    render_pipeline_report(CFG, cfg_path, Path(__file__).stem)
     print("Done.")
 
 

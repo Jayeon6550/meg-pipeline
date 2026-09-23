@@ -17,6 +17,7 @@ matplotlib.use("Agg")
 
 
 from mne_bids import find_matching_paths, get_entity_vals
+from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 mne.viz.set_browser_backend("matplotlib")
 
 
@@ -347,3 +348,5 @@ if index_rows:
     print(f"\nWrote events index: {idx_path}")
 else:
     print("\nNo events were created.")
+
+render_pipeline_report(CFG, config_path, Path(__file__).stem)

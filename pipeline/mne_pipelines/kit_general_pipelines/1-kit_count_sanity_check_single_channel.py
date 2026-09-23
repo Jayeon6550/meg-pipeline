@@ -12,6 +12,7 @@ import numpy as np
 
 import mne
 from mne_bids import find_matching_paths, get_entity_vals
+from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     NYUAD_KIT_CONSTANTS as C,
@@ -370,4 +371,5 @@ summary_df = pd.DataFrame(summary_records)
 summary_out = DERIV_ROOT / "sanity_check_overview.csv"
 summary_df.to_csv(summary_out, index=False)
 print(f"\nWrote summary table: {summary_out}")
+render_pipeline_report(CFG, config_path, Path(__file__).stem)
 print("Done.")

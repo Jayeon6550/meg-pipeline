@@ -1,0 +1,36 @@
+# NeuroWaves KIT general pipeline -- pip dependencies.
+#
+# Cross-platform (Windows / macOS / Linux). Versions are loose; install the
+# latest unless you hit an incompatibility. The companion conda recipe is
+# environment.yml in the same folder -- prefer that if you can, because
+# PyVista/VTK and Quarto come in cleanly through conda-forge.
+#
+# System prerequisites NOT installed by pip (see SETUP.md):
+#   - Python >= 3.10
+#   - Quarto              (for report rendering: HTML/PDF)
+#   - TinyTeX or LaTeX    (for PDF rendering; `quarto install tinytex`)
+
+# Core MEG / BIDS stack
+mne>=1.6
+mne-bids>=0.15
+
+# Numerics / data wrangling
+numpy>=1.24
+pandas>=2.0
+
+# Plotting
+matplotlib>=3.7
+pyvista>=0.43          # 3-D coregistration plots (uses VTK under the hood)
+
+# Config + tabular output
+pyyaml>=6.0
+tabulate>=0.9          # used by pandas .to_markdown() in the Quarto report
+
+# Parallelism (subjects in parallel via kit2fiff.n_jobs)
+joblib>=1.3
+psutil>=5.9            # optional: nicer CPU-count reporting
+
+# Quarto report kernel (no need for papermill -- the qmd reads its config
+# path from the KIT_PIPELINE_CONFIG_PATH env var)
+jupyter>=1.0
+ipykernel>=6.25

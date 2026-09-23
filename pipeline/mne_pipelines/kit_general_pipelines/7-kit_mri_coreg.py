@@ -4,6 +4,7 @@ from pathlib import Path
 import yaml
 import mne
 from mne_bids import get_entity_vals, find_matching_paths
+from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     NYUAD_KIT_CONSTANTS as C
@@ -123,6 +124,7 @@ def main():
         except Exception as e:
             print(f"Error launching coregistration for sub-{sub}: {e}")
 
+    render_pipeline_report(CFG, config_path, Path(__file__).stem)
     print("\nAll subjects processed.")
 
 if __name__ == "__main__":

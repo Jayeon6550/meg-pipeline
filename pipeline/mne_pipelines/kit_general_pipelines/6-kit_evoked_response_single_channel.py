@@ -11,6 +11,7 @@ import yaml
 import pandas as pd
 import numpy as np
 import mne
+from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     NYUAD_KIT_CONSTANTS as C,
@@ -374,6 +375,7 @@ def main():
     else:
         print("\nNo epochs/evoked created; summary not written (no rows).")
 
+    render_pipeline_report(CFG, cfg_path, Path(__file__).stem)
     print("Done.")
 
 

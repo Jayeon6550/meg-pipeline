@@ -1,4 +1,7 @@
 {
     "python.envFile": "${workspaceFolder}/.env",
-    "git.requireCommitMessage": true
+    "git.requireCommitMessage": true,
+    "terminal.integrated.env.windows": {
+        "PYTHONPATH": "${workspaceFolder}"
+    }
 }
