@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "slidev",
     "build": "slidev build",
+    "build:site": "slidev build slides.md --base /ctp-presentation/",
+    "build:document": "node scripts/build-document.mjs && vite build --config vite.document.config.mjs",
     "export": "slidev export"
   },
   "keywords": [],

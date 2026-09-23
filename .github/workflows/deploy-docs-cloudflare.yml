@@ -1,6 +1,7 @@
 name: Docs build and deploy (Cloudflare Pages)
 
-# Builds the documentation twice from the same source tree:
+# Builds the documentation twice from the same source tree and includes the
+# CTP Slidev presentation at /ctp-presentation/:
 #   public   : internal content stripped            -> https://neurowaves.science
 #   internal : full content, built with -t internal -> https://internal.neurowaves.science
 #              (the internal project is behind Cloudflare Access, NYU Google login)
@@ -51,6 +52,7 @@ concurrency:
 env:
   PUBLIC_PROJECT: neurowaves-docs
   INTERNAL_PROJECT: neurowaves-docs-internal
+  CTP_SLIDES_DIR: docs/source/7-meg-class-talks-demos/talks/ctp-presentation
   # Deploy runs for pushes and for PRs opened from a branch in THIS repo.
   # PRs from forks cannot see the secrets, so they are built and checked but not deployed.
   CAN_DEPLOY: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
@@ -126,6 +128,20 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python scripts/generate_build_status.py || echo "::warning::build-status generation failed; keeping the committed placeholder"
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build CTP presentation
+        working-directory: ${{ env.CTP_SLIDES_DIR }}
+        run: |
+          npm install --no-audit --no-fund
+          npm run build:site
+          npm run build:document
+          test -f dist/index.html
+          test -f dist/document/document.js
+
       # -W --keep-going makes warnings fail the build (Read the Docs parity),
       # while still reporting every warning in the log.
       - name: Build public HTML (internal content stripped)
@@ -136,6 +152,15 @@ jobs:
 
       - name: Verify no internal content leaked into the public build
         run: python scripts/check_public_leak.py _build/public _build/internal
+
+      - name: Install CTP presentation in the documentation builds
+        run: |
+          for site in _build/public _build/internal; do
+            destination="$site/ctp-presentation"
+            rm -rf "$destination"
+            cp -R "$CTP_SLIDES_DIR/dist" "$destination"
+            test -f "$destination/index.html"
+          done
 
       - name: Remove files above the 25 MiB Cloudflare Pages per-file limit
         run: python scripts/strip_large_files.py _build/public _build/internal
@@ -150,12 +175,6 @@ jobs:
             echo "::error::Missing repository secrets CLOUDFLARE_API_TOKEN and/or CLOUDFLARE_ACCOUNT_ID."
             exit 1
           fi
-
-      - name: Set up Node
-        if: ${{ env.CAN_DEPLOY == 'true' }}
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
 
       - name: Create the Cloudflare Pages projects if they do not exist yet
         if: ${{ env.CAN_DEPLOY == 'true' }}

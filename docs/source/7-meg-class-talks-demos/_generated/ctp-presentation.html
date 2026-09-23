@@ -1,0 +1,882 @@
+<!-- Generated from talks/ctp-presentation/slides.md. Do not edit by hand. -->
+<link rel="stylesheet" href="../_static/ctp-presentation-document.css">
+<link rel="stylesheet" href="../ctp-presentation/document/document.css">
+<div class="ctp-document">
+
+<section class="ctp-slide-section" id="ctp-slide-1" aria-label="Presentation section 1">
+  <div class="ctp-slide-label">Section 1</div>
+  <h1>From Data to Insight</h1>
+<h2>Building Reproducible Neuroscience with NeuroWaves</h2>
+<div class="pt-4">
+<p><strong>Core Technology Platforms, Knowledge Exchange Series</strong></p>
+<p>BioMedical Imaging Core · NYUAD Research Institute</p>
+</div>
+<div class="pt-8 flex items-center gap-4">
+<img src="../ctp-presentation/images/nyuad-logo.png" class="h-12" />
+</div>
+<div class="abs-br m-6 text-sm text-gray-400">
+Hadi Zaatiti · April 2026
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-2" aria-label="Presentation section 2">
+  <div class="ctp-slide-label">Section 2</div>
+  <h1>Today's Roadmap</h1>
+<div class="grid grid-cols-1 gap-2 mt-3">
+<div class="light-purple-bg flex items-center gap-4" style="padding: 8px 16px;">
+<span class="text-3xl font-bold purple">1</span>
+<div><strong>The NeuroWaves Lab</strong> <br> Who we are, What do we do ? </div>
+</div>
+<div class="light-purple-bg flex items-center gap-4" style="padding: 8px 16px;">
+<span class="text-3xl font-bold purple">2</span>
+<div><strong> Two MEG technologies at NYUAD </strong> <br> SQUID-based KIT system and OPM-based HEDscan system</div>
+</div>
+<div class="light-purple-bg flex items-center gap-4" style="padding: 8px 16px;">
+<span class="text-3xl font-bold purple">3</span>
+<div><strong>Projects and collaborations</strong> <br> From Electrical Engineering, to Neuroscience, Psychology and soon... Clinical Applications</div>
+</div>
+<div class="light-purple-bg flex items-center gap-4" style="padding: 8px 16px;">
+<span class="text-3xl font-bold purple">4</span>
+<div><strong>How We Work</strong>  <br> Collaborative platforms, Community-driven documentation, Reproducible pipelines</div>
+</div>
+<div class="light-purple-bg flex items-center gap-4" style="padding: 8px 16px;">
+<span class="text-3xl font-bold purple">5</span>
+<div><strong>Next steps </strong> </div>
+</div>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-3" aria-label="Presentation section 3">
+  <div class="ctp-slide-label">Section 3</div>
+  <h1>The NeuroWaves Lab</h1>
+<p>NeuroWaves is a core facility within NYUAD's BioMedical Imaging Core, part of the Core Technology Platforms.</p>
+<p>We provide training, experiment code, processing pipelines, and comprehensive documentation for researchers using <strong>Magnetoencephalography</strong> (MEG) and <strong>Electroencephalography</strong> (EEG) at NYUAD.</p>
+<div class="mt-4">
+<strong class="purple text-sm">The Team</strong>
+<div class="grid grid-cols-3 gap-3 mt-2">
+<div class="text-center">
+<img src="../ctp-presentation/images/hadi.jpg" class="rounded-full w-20 h-20 object-cover mx-auto shadow-md" />
+<div class="mt-2 font-bold text-sm purple">Hadi Zaatiti</div>
+<div class="text-xs text-gray-500">MEG Research Scientist</div>
+</div>
+<div class="text-center">
+<img src="../ctp-presentation/images/haidee.jpg" class="rounded-full w-20 h-20 object-cover object-top mx-auto shadow-md" />
+<div class="mt-2 font-bold text-sm purple">Haidee Paterson</div>
+<div class="text-xs text-gray-500">MRI Instrumentation Specialist</div>
+</div>
+<div class="text-center">
+<img src="../ctp-presentation/images/osama.jpg" class="rounded-full w-20 h-20 object-cover mx-auto shadow-md" />
+<div class="mt-2 font-bold text-sm purple">Osama Abdullah</div>
+<div class="text-xs text-gray-500">MRI Physicist <br> CTP Director</div>
+</div>
+</div>
+</div>
+<div class="ml-4 mt-8">
+<img src="../ctp-presentation/images/opm-recording.jpg" class="rounded-lg shadow-lg" />
+<p class="text-xs text-gray-400 mt-2 text-center">OPM-MEG recording session at the NeuroWaves lab</p>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-4" aria-label="Presentation section 4">
+  <div class="ctp-slide-label">Section 4</div>
+  <h1>The NeuroWaves Laboratory</h1>
+<h2>What is MEG/EEG?</h2>
+<div class="grid grid-cols-2 gap-6 items-start">
+<div>
+<p><strong>Magnetoencephalography</strong> (MEG) and <strong>Electroencephalography</strong> (EEG) non-invasively measure:</p>
+<ul>
+<li>the <code>tiny</code> magnetic <strong>femtoteslas</strong> (fT, 10⁻¹⁵ T)/electric <strong>microvolts</strong> (μV, 10⁻⁶ V) fields produced by neuronal activity. Sensors with extreme sensitivity are required.</li>
+</ul>
+</div>
+<div class="-mt-14">
+<div class="text-sm font-bold purple text-center mb-8">Spatio-Temporal Resolution</div>
+<div style="position: relative; width: 300px; height: 220px; border-left: 2px solid #57068c; border-bottom: 2px solid #57068c; margin: 0 auto;">
+<div style="position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%); font-size: 9px; color: #666;">Low Temporal → High Temporal</div>
+<div style="position: absolute; left: -70px; top: 50%; transform: translateY(-50%) rotate(-90deg); font-size: 9px; color: #666; white-space: nowrap;">Low Spatial → High Spatial</div>
+<div style="position: absolute; left: 18%; bottom: 82%; transform: translate(-50%,-50%);">
+<div style="width: 40px; height: 40px; background: #57068c; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 8px; font-weight: bold;">fMRI</div>
+</div>
+<div style="position: absolute; left: 10%; bottom: 55%; transform: translate(-50%,-50%);">
+<div style="width: 36px; height: 36px; background: #8C4FBB; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 8px; font-weight: bold;">PET</div>
+</div>
+<div style="position: absolute; left: 85%; bottom: 70%; transform: translate(-50%,-50%);">
+<div style="width: 42px; height: 42px; background: #E88D00; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 8px; font-weight: bold;">MEG</div>
+</div>
+<div style="position: absolute; left: 85%; bottom: 22%; transform: translate(-50%,-50%);">
+<div style="width: 36px; height: 36px; background: #6E2A9E; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 8px; font-weight: bold;">EEG</div>
+</div>
+<div style="position: absolute; left: 40%; bottom: 38%; transform: translate(-50%,-50%);">
+<div style="width: 36px; height: 36px; background: #8C4FBB; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 7px; font-weight: bold;">fNIRS</div>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-8 grid grid-cols-4 gap-3 text-center">
+<div class="light-purple-bg" style="padding: 10px 12px;">
+<div class="text-2xl font-bold purple">~ 1 ms</div>
+<div class="text-xs">MEG and EEG Temporal Resolution</div>
+</div>
+<div class="light-purple-bg" style="padding: 10px 12px;">
+<div class="text-2xl font-bold purple">~2-3 mm</div>
+<div class="text-xs">MEG Spatial Resolution</div>
+</div>
+<div class="light-purple-bg" style="padding: 10px 12px;">
+<div class="text-2xl font-bold purple">100%</div>
+<div class="text-xs">Non-Invasive</div>
+</div>
+<div class="light-purple-bg" style="padding: 10px 12px;">
+<div class="text-2xl font-bold purple">2</div>
+<div class="text-xs">MEG Systems at NYUAD</div>
+</div>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-5" aria-label="Presentation section 5">
+  <div class="ctp-slide-label">Section 5</div>
+  <h1>Two MEG technologies at NYUAD</h1>
+<div class="ctp-sensor-picker" aria-label="MEG sensor technologies">
+<h2>How MEG Sensors Work</h2>
+<p>Two technologies measure the brain's magnetic fields.</p>
+<div class="ctp-sensor-cards">
+<a class="ctp-sensor-card ctp-squid" href="#ctp-slide-6">
+<img src="../ctp-presentation/images/squid-system.png" alt="SQUID-MEG system" loading="lazy">
+<strong>SQUID-MEG</strong>
+<span>Superconducting sensors at 4 K; the conventional gold-standard system.</span>
+</a>
+<a class="ctp-sensor-card ctp-opm" href="#ctp-slide-10">
+<img src="../ctp-presentation/images/opm-system.jpg" alt="OPM-MEG system" loading="lazy">
+<strong>OPM-MEG</strong>
+<span>Rubidium-vapor sensors at room temperature; a next-generation on-scalp system.</span>
+</a>
+</div>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-6" aria-label="Presentation section 6">
+  <div class="ctp-slide-label">Section 6</div>
+  <h1>Two MEG technologies at NYUAD</h1>
+<h2>SQUID Operation · 1: The Brain, where the signal originates</h2>
+<div class="ctp-component" data-ctp-component="MegFigure" data-ctp-props="{&quot;step&quot;:&quot;brain&quot;}"><p>Loading interactive figure…</p></div>
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+A localized cortical region activates. MEG signals primarily originate from <strong>sulci</strong>, where current flows <strong>tangentially</strong> to the scalp, producing an external magnetic field detectable outside the head.
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-7" aria-label="Presentation section 7">
+  <div class="ctp-slide-label">Section 7</div>
+  <h1>Two MEG technologies at NYUAD</h1>
+<h2>SQUID Operation · 2: Neurons, how the field is generated</h2>
+<div class="ctp-component" data-ctp-component="MegFigure" data-ctp-props="{&quot;step&quot;:&quot;neurons&quot;}"><p>Loading interactive figure…</p></div>
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+A single neuron produces only a fraction of a femtotesla, far below detector noise. The resulting <strong>~100 fT</strong> field is roughly <strong>500 million times weaker</strong> than Earth's magnetic field, which is why MEG requires heavy magnetic shielding.
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-8" aria-label="Presentation section 8">
+  <div class="ctp-slide-label">Section 8</div>
+  <h1>Two MEG technologies at NYUAD</h1>
+<h2>SQUID Operation · 3: The Sensor, superconducting pickup at 4 K</h2>
+<div class="ctp-component" data-ctp-component="MegFigure" data-ctp-props="{&quot;step&quot;:&quot;sensor&quot;,&quot;mode&quot;:&quot;squid&quot;}"><p>Loading interactive figure…</p></div>
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+Two coils wound in opposition, connected in series, form an <strong>axial gradiometer</strong>. The closed superconducting loop threads a <strong>SQUID ring</strong>, whose two <strong>Josephson junctions</strong> convert the flux difference between the coils into voltage. The assembly sits in a liquid helium dewar at 4 K, about 20 mm from the scalp.
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-9" aria-label="Presentation section 9">
+  <div class="ctp-slide-label">Section 9</div>
+  <h1>Two MEG technologies at NYUAD</h1>
+<h2>SQUID Operation · 4: The Signal, what we record</h2>
+<div class="ctp-component" data-ctp-component="MegFigure" data-ctp-props="{&quot;step&quot;:&quot;signal&quot;,&quot;mode&quot;:&quot;squid&quot;}"><p>Loading interactive figure…</p></div>
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+MEG signal digitized at <strong>2 kHz</strong>, noise floor <strong>4 fT/√Hz</strong>. The classic M100/M200 evoked response emerges after averaging. Ultra-low noise, fixed sensor position.
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-10" aria-label="Presentation section 10">
+  <div class="ctp-slide-label">Section 10</div>
+  <h1>Two MEG technologies at NYUAD</h1>
+<h2>OPM Operation · 1: The Brain, same neural source</h2>
+<div class="ctp-component" data-ctp-component="MegFigure" data-ctp-props="{&quot;step&quot;:&quot;brain&quot;}"><p>Loading interactive figure…</p></div>
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+Same physics, same source. Cortex activates, fields emerge from sulci. <strong>What changes is how we sense them.</strong>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-11" aria-label="Presentation section 11">
+  <div class="ctp-slide-label">Section 11</div>
+  <h1>Two MEG technologies at NYUAD</h1>
+<h2>OPM Operation · 2: Neurons, same pyramidal source</h2>
+<div class="ctp-component" data-ctp-component="MegFigure" data-ctp-props="{&quot;step&quot;:&quot;neurons&quot;}"><p>Loading interactive figure…</p></div>
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+Synchronous postsynaptic currents, ~100 fT magnetic field, right-hand rule. The signal is identical. <strong>OPM sensors just sit closer to it.</strong>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-12" aria-label="Presentation section 12">
+  <div class="ctp-slide-label">Section 12</div>
+  <h1>Two MEG technologies at NYUAD</h1>
+<h2>OPM Operation · 3: The Sensor, atomic magnetometer at room temp</h2>
+<div class="ctp-component" data-ctp-component="MegFigure" data-ctp-props="{&quot;step&quot;:&quot;sensor&quot;,&quot;mode&quot;:&quot;opm&quot;}"><p>Loading interactive figure…</p></div>
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+A <strong>795 nm laser</strong> aligns <strong>Rb-87</strong> electron spins inside a vapor cell. The brain's field causes the spins to <strong>precess</strong>, which changes light absorption. A <strong>photodetector</strong> reads the change, all at <strong>room temperature, directly on the scalp</strong>.
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-13" aria-label="Presentation section 13">
+  <div class="ctp-slide-label">Section 13</div>
+  <h1>Two MEG technologies at NYUAD</h1>
+<h2>OPM Operation · 4: The Signal, stronger but noisier</h2>
+<div class="ctp-component" data-ctp-component="MegFigure" data-ctp-props="{&quot;step&quot;:&quot;signal&quot;,&quot;mode&quot;:&quot;opm&quot;}"><p>Loading interactive figure…</p></div>
+<div class="text-center mt-4 text-sm text-gray-600 max-w-3xl mx-auto">
+<strong>96 channels</strong>, digitized at <strong>5 kHz</strong>, noise floor <strong>12 fT/√Hz</strong>. On-scalp placement gives <strong>3-4× stronger signal</strong>, but higher intrinsic sensor noise. Wearable, room-temperature, head-motion-tolerant.
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-14" aria-label="Presentation section 14">
+  <div class="ctp-slide-label">Section 14</div>
+  <h1>Two MEG technologies at NYUAD</h1>
+<h2>Lab space and Magnetically Shielded Room (MSR)</h2>
+<div class="grid grid-cols-2 gap-4 mt-1">
+<div>
+<img src="../ctp-presentation/images/MSR_outside.jpg" class="rounded-lg shadow-md w-full h-48 object-cover" />
+<p class="text-xs text-gray-400 mt-0.5 text-center">MSR, a view from outside</p>
+</div>
+<div>
+<img src="../ctp-presentation/images/renovation_MEG.jpg" class="rounded-lg shadow-md w-full h-48 object-cover" />
+<p class="text-xs text-gray-400 mt-0.5 text-center">MEG lab during renovation</p>
+</div>
+</div>
+<div class="mt-2 text-xs text-gray-700 text-center px-6 leading-snug">
+The <strong class="purple">Magnetically Shielded Room (MSR)</strong> built from multiple layers of <strong>mu-metal</strong> (high-permeability Ni-Fe alloy) and <strong>aluminum</strong>. Together these attenuate external magnetic noise by roughly <strong>six orders of magnitude</strong>, essential because the brain's fields (~100 fT) are a <em>100 million times weaker</em> than Earth's field. Today, both SQUID-MEG and OPM-MEG systems operate inside.
+</div>
+<div class="mt-2 grid grid-cols-3 gap-2 text-xs">
+<div class="light-purple-bg text-center" style="padding: 6px 8px;">
+<strong class="purple">Location</strong><br/>
+NYUAD · A2-008<br/>
+<span class="text-gray-500">BioMedical Imaging Core</span>
+</div>
+<div class="light-purple-bg text-center" style="padding: 6px 8px;">
+<strong class="purple">Shielding</strong><br/>
+Mu-metal + aluminum<br/>
+<span class="text-gray-500">multi-layer construction</span>
+</div>
+<div class="light-purple-bg text-center" style="padding: 6px 8px;">
+<strong class="purple">Noise reduction</strong><br/>
+~10⁶× attenuation<br/>
+<span class="text-gray-500">DC to kHz range</span>
+</div>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-15" aria-label="Presentation section 15">
+  <div class="ctp-slide-label">Section 15</div>
+  <h1>Two MEG technologies at NYUAD</h1>
+<h2>SQUID-MEG: The KIT System</h2>
+<p><span class="text-sm text-gray-500">Eagle Technology / Kanazawa Institute of Technology</span></p>
+<div class="-mt-1 space-y-1 text-xs pb-6">
+<div class="light-purple-bg" style="padding: 6px 10px;">
+<strong class="purple">208 SQUID Sensors</strong><br/>
+First-order axial gradiometers for measuring brain magnetic fields
+</div>
+<div class="light-purple-bg" style="padding: 6px 10px;">
+<strong class="purple">16 Magnetometers </strong><br/>
+SQUID magnetometers for environmental noise suppression
+</div>
+<div class="light-purple-bg" style="padding: 6px 10px;">
+<strong class="purple">Cryogenic Cooling</strong><br/>
+Liquid helium dewar at ~4 K maintaining superconductivity
+</div>
+<div class="light-purple-bg" style="padding: 6px 10px;">
+<strong class="purple">2 kHz Sampling</strong><br/>
+High-fidelity continuous data acquisition
+</div>
+<div class="light-purple-bg" style="padding: 6px 10px;">
+<strong class="purple">4 fT/√Hz Noise Floor</strong><br/>
+Ultra-low noise at 180 Hz
+</div>
+<div class="light-purple-bg" style="padding: 6px 10px;">
+<strong class="purple">12 years old system</strong><br/>
+</div>
+</div>
+<div class="ml-4 mt-4 mb-6 flex flex-col items-center">
+<img src="../ctp-presentation/images/kit-helmet.jpg" class="rounded-lg shadow-lg" style="max-height: 340px; width: auto; object-fit: contain;" />
+<p class="text-xs text-gray-400 mt-2 text-center">KIT 208-channel SQUID-MEG system</p>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-16" aria-label="Presentation section 16">
+  <div class="ctp-slide-label">Section 16</div>
+  <h1>Two MEG technologies at NYUAD</h1>
+<h2>OPM-MEG: The HEDscan System</h2>
+<p><span class="text-sm text-gray-500">FieldLine Medical Inc., Boulder, CO, USA</span></p>
+<div class="-mt-1 space-y-1 text-xs pb-6">
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+<strong class="gold">96 OPM Sensors</strong><br/>
+Optically pumped magnetometers, no cryogenic cooling required
+</div>
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+<strong class="gold">Flexible Helmet</strong><br/>
+Wearable sensor holder adaptable to individual head shapes
+</div>
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+<strong class="gold">On-Scalp Recording</strong><br/>
+Sensors positioned directly on scalp for higher signal amplitude
+</div>
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+<strong class="gold">5 kHz Sampling</strong><br/>
+High-frequency acquisition for detailed signal capture
+</div>
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+<strong class="gold">Room Temperature</strong><br/>
+No liquid helium, lower operational costs and complexity
+</div>
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+<strong class="gold">2 years old</strong><br/>
+</div>
+</div>
+<div class="ml-4 mt-4 mb-6 flex flex-col items-center">
+<img src="../ctp-presentation/images/opm_system_helmet.png" class="rounded-lg shadow-lg" style="max-height: 340px; width: auto; object-fit: contain;" />
+<p class="text-xs text-gray-400 mt-2 text-center">FieldLine HEDscan OPM-MEG helmet</p>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-17" aria-label="Presentation section 17">
+  <div class="ctp-slide-label">Section 17</div>
+  <h1>Two MEG technologies at NYUAD</h1>
+<h2>Data processing: preprocessing, time and frequency analysis</h2>
+<div class="text-[10px] text-gray-700 mb-2 light-purple-bg" style="padding: 5px 10px;">
+<strong class="purple">Preprocessing</strong>: band pass filter 0.1 to 200 Hz with a 50 Hz notch, bad channel interpolation from spatial neighbours, ICA removes ECG, EOG and eyeblinks, HPI tracking corrects head motion, then epoching around stimulus events.
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<div class="light-purple-bg" style="padding: 4px 8px; margin-bottom: 4px;">
+<strong class="purple text-[11px]"> Evoked Response Field (ERF)</strong>
+</div>
+<svg viewBox="0 0 900 320" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block;">
+<rect x="90" y="40" width="770" height="218" rx="4" fill="white" stroke="#ccc" stroke-width="1.2"/>
+<line x1="90" y1="145" x2="860" y2="145" stroke="#e8e8e8" stroke-width="1"/>
+<line x1="220" y1="40" x2="220" y2="258" stroke="#ff3333" stroke-width="1.6" stroke-dasharray="5 3" opacity="0.9"/>
+<polygon points="214,40 226,40 220,48" fill="#ff3333"/>
+<text x="220" y="30" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #ff3333;">stimulus</text>
+<polyline points="90,146.9 120,145.4 150,143.9 180,146.9 210,143.9 220,145.4 246,149.8 276,161.4 306,175.9 336,186.1 352,189.0 368,186.1 398,171.6 428,152.7 458,130.9 488,116.3 512,120.7 538,129.4 568,138.1 598,143.9 628,146.9 658,145.4 688,145.4 732,145.4 772,145.4 812,145.4 852,145.4 860,145.4" fill="none" stroke="#57068c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="352" cy="189" r="3.5" fill="#57068c"/>
+<text x="352" y="208" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #57068c;">M100</text>
+<circle cx="488" cy="116" r="3.5" fill="#57068c"/>
+<text x="488" y="106" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #57068c;">M200</text>
+<text x="220" y="275" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #333;">0</text>
+<text x="348" y="275" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #333;">100</text>
+<text x="476" y="275" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #333;">200</text>
+<text x="604" y="275" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #333;">300</text>
+<text x="732" y="275" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #333;">400</text>
+<text x="860" y="275" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #333;">500</text>
+<text x="475" y="298" text-anchor="middle" style="font-size: 11px; font-weight: 600; fill: #666;">Time (ms)</text>
+<text x="28" y="149" text-anchor="middle" style="font-size: 11px; font-weight: 600; fill: #666;" transform="rotate(-90,28,149)">Amplitude (fT)</text>
+</svg>
+<div class="text-[9px] text-gray-600 mt-1 px-1 leading-snug">
+Averaging trials time locked to a stimulus reveals <strong>M100</strong>, <strong>M200</strong>, and later components. Captures phase locked activity only.
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<div class="light-purple-bg" style="padding: 3px 8px;">
+<strong class="purple text-[11px]">Frequency domain: α example (time then spectrum)</strong>
+</div>
+<svg viewBox="0 0 920 180" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block;">
+<rect x="100" y="30" width="780" height="114" rx="4" fill="white" stroke="#ccc" stroke-width="1"/>
+<line x1="100" y1="87" x2="880" y2="87" stroke="#e8e8e8" stroke-width="1"/>
+<polyline points="100.0,84.0 107.8,72.1 115.6,61.4 123.4,52.9 131.2,47.5 139.0,45.6 146.8,47.5 154.6,52.9 162.4,61.4 170.2,72.1 178.0,84.0 185.8,95.9 193.6,106.6 201.4,115.1 209.2,120.5 217.0,122.4 224.8,120.5 232.6,115.1 240.4,106.6 248.2,95.9 256.0,84.0 263.8,72.1 271.6,61.4 279.4,52.9 287.2,47.5 295.0,45.6 302.8,47.5 310.6,52.9 318.4,61.4 326.2,72.1 334.0,84.0 341.8,95.9 349.6,106.6 357.4,115.1 365.2,120.5 373.0,122.4 380.8,120.5 388.6,115.1 396.4,106.6 404.2,95.9 412.0,84.0 419.8,72.1 427.6,61.4 435.4,52.9 443.2,47.5 451.0,45.6 458.8,47.5 466.6,52.9 474.4,61.4 482.2,72.1 490.0,84.0 497.8,95.9 505.6,106.6 513.4,115.1 521.2,120.5 529.0,122.4 536.8,120.5 544.6,115.1 552.4,106.6 560.2,95.9 568.0,84.0 575.8,72.1 583.6,61.4 591.4,52.9 599.2,47.5 607.0,45.6 614.8,47.5 622.6,52.9 630.4,61.4 638.2,72.1 646.0,84.0 653.8,95.9 661.6,106.6 669.4,115.1 677.2,120.5 685.0,122.4 692.8,120.5 700.6,115.1 708.4,106.6 716.2,95.9 724.0,84.0 731.8,72.1 739.6,61.4 747.4,52.9 755.2,47.5 763.0,45.6 770.8,47.5 778.6,52.9 786.4,61.4 794.2,72.1 802.0,84.0 809.8,95.9 817.6,106.6 825.4,115.1 833.2,120.5 841.0,122.4 848.8,120.5 856.6,115.1 864.4,106.6 872.2,95.9 880.0,84.0" fill="none" stroke="#22863a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="256" y1="51" x2="256" y2="123" stroke="#22863a" stroke-width="0.8" stroke-dasharray="3 2" opacity="0.55"/>
+<line x1="412" y1="51" x2="412" y2="123" stroke="#22863a" stroke-width="0.8" stroke-dasharray="3 2" opacity="0.55"/>
+<path d="M 256,40 L 412,40" stroke="#22863a" stroke-width="1" fill="none"/>
+<path d="M 256,36 L 256,44" stroke="#22863a" stroke-width="1"/>
+<path d="M 412,36 L 412,44" stroke="#22863a" stroke-width="1"/>
+<text x="334" y="22" text-anchor="middle" style="font-size: 10px; font-weight: 700; fill: #22863a;">T = 100 ms (10 Hz α)</text>
+<text x="100" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">0</text>
+<text x="256" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">100</text>
+<text x="412" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">200</text>
+<text x="568" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">300</text>
+<text x="724" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">400</text>
+<text x="880" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">500</text>
+<text x="490" y="172" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #666;">Time (ms)</text>
+<text x="32" y="87" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #666;" transform="rotate(-90,32,87)">Amplitude</text>
+</svg>
+<svg viewBox="0 0 920 180" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block;">
+<rect x="100" y="30" width="780" height="114" rx="4" fill="white" stroke="#ccc" stroke-width="1"/>
+<rect x="100" y="30" width="246.8" height="114" fill="#fce4ec" opacity="0.55"/>
+<rect x="346.8" y="30" width="123.4" height="114" fill="#fff3cd" opacity="0.55"/>
+<rect x="470.2" y="30" width="86.4" height="114" fill="#d4edda" opacity="0.7"/>
+<rect x="556.6" y="30" width="148.8" height="114" fill="#cce5ff" opacity="0.55"/>
+<rect x="705.4" y="30" width="174.6" height="114" fill="#e1d5e7" opacity="0.55"/>
+<line x1="346.8" y1="30" x2="346.8" y2="144" stroke="#bbb" stroke-width="0.5" stroke-dasharray="3 2"/>
+<line x1="470.2" y1="30" x2="470.2" y2="144" stroke="#bbb" stroke-width="0.5" stroke-dasharray="3 2"/>
+<line x1="556.6" y1="30" x2="556.6" y2="144" stroke="#bbb" stroke-width="0.5" stroke-dasharray="3 2"/>
+<line x1="705.4" y1="30" x2="705.4" y2="144" stroke="#bbb" stroke-width="0.5" stroke-dasharray="3 2"/>
+<text x="223.4" y="22" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #c62828;">δ</text>
+<text x="408.4" y="22" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #b7791f;">θ</text>
+<text x="513.4" y="22" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #22863a;">α</text>
+<text x="631.0" y="22" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #0366d6;">β</text>
+<text x="792.8" y="22" text-anchor="middle" style="font-size: 11px; font-weight: 700; fill: #57068c;">γ</text>
+<polyline points="100.0,117.5 106.4,117.6 113.0,117.7 119.6,117.7 126.0,117.8 132.4,117.8 139.0,118.0 145.6,118.1 152.0,118.1 158.4,118.2 165.0,118.3 171.6,118.3 178.0,118.4 184.4,118.6 191.0,118.6 197.6,118.7 204.0,118.8 210.4,118.9 217.0,118.9 223.6,119.0 230.0,119.2 236.4,119.2 243.0,119.3 249.6,119.4 256.0,119.5 262.4,119.5 269.0,119.6 275.6,119.8 282.0,119.8 288.4,119.9 295.0,120.0 301.6,120.1 308.0,120.1 314.4,120.2 321.0,120.4 327.6,120.5 334.0,120.5 340.4,120.6 347.0,120.7 353.6,120.7 360.0,120.8 366.6,121.0 373.0,121.1 379.6,121.1 386.0,121.2 392.4,121.2 399.0,121.1 405.6,121.0 412.0,120.7 418.4,120.1 425.0,119.0 431.6,117.5 438.0,115.1 444.4,111.7 451.0,107.2 457.6,101.3 464.0,94.2 470.4,86.0 477.0,77.3 483.6,68.5 490.0,60.5 496.4,54.1 503.0,49.8 509.6,48.2 516.0,49.7 522.4,53.8 529.0,60.1 535.6,68.2 542.0,77.0 548.4,85.9 555.0,94.3 561.6,101.6 568.0,107.9 574.4,112.7 581.0,116.3 587.6,118.9 594.0,120.7 600.4,121.9 607.0,122.8 613.6,123.1 620.0,123.5 626.4,123.6 633.0,123.7 639.6,123.8 646.0,124.0 652.6,124.0 659.0,124.1 665.4,124.1 672.0,124.1 678.4,124.2 685.0,124.2 691.6,124.3 698.0,124.3 704.4,124.3 711.0,124.4 717.6,124.4 724.0,124.4 730.6,124.6 737.0,124.6 743.6,124.6 750.0,124.7 756.4,124.7 763.0,124.7 769.4,124.7 776.0,124.8 782.4,124.8 789.0,124.8 795.6,124.8 802.0,124.9 808.4,124.9 815.0,124.9 821.6,124.9 828.0,125.0 834.6,125.0 841.0,125.0 847.6,125.0 854.0,125.0 860.4,125.2 867.0,125.2 873.6,125.2 880.0,125.2" fill="none" stroke="#57068c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="509.6" cy="48.2" r="3.5" fill="#22863a"/>
+<text x="570" y="50" text-anchor="start" style="font-size: 10px; font-weight: 700; fill: #22863a;">10 Hz peak</text>
+<line x1="518" y1="48.2" x2="568" y2="48" stroke="#22863a" stroke-width="0.8" opacity="0.7"/>
+<text x="100" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">1</text>
+<text x="346.8" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">4</text>
+<text x="470.2" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">8</text>
+<text x="556.6" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">13</text>
+<text x="705.4" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">30</text>
+<text x="880" y="156" text-anchor="middle" style="font-size: 9px; font-weight: 600; fill: #333;">80</text>
+<text x="490" y="172" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #666;">Frequency (Hz, log scale)</text>
+<text x="32" y="87" text-anchor="middle" style="font-size: 10px; font-weight: 600; fill: #666;" transform="rotate(-90,32,87)">Power</text>
+</svg>
+<div class="text-[8px] text-gray-600 px-1 leading-snug">
+A 10 Hz α sinusoid (top) becomes a sharp peak inside the α band (bottom).
+</div>
+</div>
+</div>
+<div class="grid grid-cols-5 gap-1 mt-2 text-[9px] text-center">
+<div style="background:#fce4ec; border-radius: 4px; padding: 4px 3px;">
+<strong style="color:#c62828; font-size: 11px;">δ Delta</strong><br/>
+<span style="color:#555; font-weight:600;">1 to 4 Hz</span><br/>
+<span style="color:#777;">deep sleep, unconscious processes</span>
+</div>
+<div style="background:#fff3cd; border-radius: 4px; padding: 4px 3px;">
+<strong style="color:#b7791f; font-size: 11px;">θ Theta</strong><br/>
+<span style="color:#555; font-weight:600;">4 to 8 Hz</span><br/>
+<span style="color:#777;">drowsiness, memory encoding, meditation</span>
+</div>
+<div style="background:#d4edda; border-radius: 4px; padding: 4px 3px;">
+<strong style="color:#22863a; font-size: 11px;">α Alpha</strong><br/>
+<span style="color:#555; font-weight:600;">8 to 13 Hz</span><br/>
+<span style="color:#777;">relaxed wakefulness, idle visual cortex</span>
+</div>
+<div style="background:#cce5ff; border-radius: 4px; padding: 4px 3px;">
+<strong style="color:#0366d6; font-size: 11px;">β Beta</strong><br/>
+<span style="color:#555; font-weight:600;">13 to 30 Hz</span><br/>
+<span style="color:#777;">active thinking, motor control, focus</span>
+</div>
+<div style="background:#e1d5e7; border-radius: 4px; padding: 4px 3px;">
+<strong style="color:#57068c; font-size: 11px;">γ Gamma</strong><br/>
+<span style="color:#555; font-weight:600;">30 to 80 Hz</span><br/>
+<span style="color:#777;">perception, attention, neural binding</span>
+</div>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-18" aria-label="Presentation section 18">
+  <div class="ctp-slide-label">Section 18</div>
+  <h1>Two MEG technologies at NYUAD</h1>
+<h2>Data processing: source localization</h2>
+<div class="grid grid-cols-2 gap-6 mt-2">
+<div class="text-gray-700">
+<div class="text-[13px] text-gray-700 mb-3 leading-relaxed">
+We record magnetic fields at <strong class="purple">208 or 96 sensors</strong>. From those recordings, what brain activity produced them?
+</div>
+<div class="light-purple-bg mb-3" style="padding: 10px 14px;">
+<strong class="purple text-[13.5px]">An analogy</strong><br/>
+<span class="text-[12px] leading-relaxed">Imagine you only see the <strong>shadow</strong> of an object on the ground. Different objects can cast very similar shadows. From the shadow alone, many objects fit.</span>
+</div>
+<div class="mb-3" style="padding: 10px 14px; background: #FFF5E6; border-radius: 8px; border-left: 4px solid #E88D00;">
+<strong class="gold text-[13.5px]">Source localization</strong><br/>
+<span class="text-[12px] leading-relaxed">The sensor data is the shadow. The cortical activity is the object. We use a head model from the MRI and a few mild assumptions to pick the most plausible source pattern.</span>
+</div>
+<div class="grid grid-cols-3 gap-2 text-[10px] mt-2">
+<div class="light-purple-bg text-center" style="padding: 6px 6px;"><strong class="purple">Dipole fitting</strong><br/><span class="text-[9px] text-gray-600">focal sources</span></div>
+<div class="light-purple-bg text-center" style="padding: 6px 6px;"><strong class="purple">MNE, sLORETA</strong><br/><span class="text-[9px] text-gray-600">distributed cortex</span></div>
+<div class="light-purple-bg text-center" style="padding: 6px 6px;"><strong class="purple">Beamforming</strong><br/><span class="text-[9px] text-gray-600">LCMV, DICS</span></div>
+</div>
+</div>
+<div class="flex items-center">
+<svg viewBox="0 0 520 450" style="width:100%;height:auto;display:block;">
+<defs>
+<linearGradient id="cylGrad" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0%" stop-color="#E5D6F2"/>
+<stop offset="100%" stop-color="#9A6FC8"/>
+</linearGradient>
+<linearGradient id="cubeFront" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0%" stop-color="#F2CF7A"/>
+<stop offset="100%" stop-color="#C08A15"/>
+</linearGradient>
+</defs>
+<g>
+<path d="M 50 100 L 50 220 C 50 237, 170 237, 170 220 L 170 100"
+fill="url(#cylGrad)" stroke="#57068c" stroke-width="1.5"/>
+<ellipse cx="110" cy="100" rx="60" ry="18"
+fill="#EEE3F9" stroke="#57068c" stroke-width="1.5"/>
+</g>
+<g>
+<path d="M 340 85 L 400 60 L 485 60 L 425 85 Z"
+fill="#F7E3B0" stroke="#8B5E00" stroke-width="1.5"/>
+<path d="M 340 85 L 425 85 L 425 220 L 340 220 Z"
+fill="url(#cubeFront)" stroke="#8B5E00" stroke-width="1.5"/>
+<path d="M 425 85 L 485 60 L 485 195 L 425 220 Z"
+fill="#B08220" stroke="#8B5E00" stroke-width="1.5"/>
+</g>
+<g stroke="#aaa" stroke-width="0.9" stroke-dasharray="3 3" fill="none" opacity="0.65">
+<line x1="52" y1="228" x2="82" y2="298"/>
+<line x1="168" y1="228" x2="198" y2="298"/>
+<line x1="342" y1="222" x2="362" y2="298"/>
+<line x1="425" y1="222" x2="458" y2="298"/>
+</g>
+<p><path d="M 80 300 L 200 300 L 220 340 L 100 340 Z"
+fill="#F8F8F8" stroke="#555" stroke-width="1.3"/>
+<path d="M 360 300 L 480 300 L 500 340 L 380 340 Z"
+fill="#F8F8F8" stroke="#555" stroke-width="1.3"/></p>
+<p><text x="260" y="150" text-anchor="middle"
+style="font-size: 24px; font-weight: 700; fill: #57068c;">Object</text>
+<text x="260" y="172" text-anchor="middle"
+style="font-size: 11.5px; fill: #666;">cortical source</text>
+<text x="260" y="186" text-anchor="middle"
+style="font-size: 10.5px; font-style: italic; fill: #999;">what we want</text></p>
+<p><text x="260" y="320" text-anchor="middle"
+style="font-size: 24px; font-weight: 700; fill: #c62828;">Shadow</text>
+<text x="260" y="337" text-anchor="middle"
+style="font-size: 11.5px; fill: #666;">sensor data</text></p>
+<g transform="translate(30, 380)">
+<rect x="0" y="0" width="460" height="56" rx="8"
+fill="#FFF5E6" stroke="#E88D00" stroke-width="1.2"/>
+<text x="230" y="22" text-anchor="middle"
+style="font-size: 13px; font-weight: 700; fill: #E88D00;">Same shadow, different objects</text>
+<text x="230" y="42" text-anchor="middle"
+style="font-size: 11px; fill: #444;">From the shadow alone we cannot uniquely recover the object.</text>
+</g>
+</svg>
+</div>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-19" aria-label="Presentation section 19">
+  <div class="ctp-slide-label">Section 19</div>
+  <h1>Two MEG technologies at NYUAD</h1>
+<div class="text-base text-[#57068c] font-medium -mt-2 mb-1">Source estimates: Visual and Auditory</div>
+<div class="text-[10px] text-gray-600 mb-1">
+Drag each slider to scrub through time. Left: visual (checkerboard). Right: auditory (tone).
+</div>
+<div class="ctp-component" data-ctp-component="SourceEstimates" data-ctp-props="{}"><p>Loading interactive figure…</p></div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-20" aria-label="Presentation section 20">
+  <div class="ctp-slide-label">Section 20</div>
+  <h1>Projects and Collaborations</h1>
+<h2>Current research portfolio on the MEG platform</h2>
+<div class="text-[10px] text-gray-600 mb-2 leading-snug">
+<strong class="purple">16</strong> active or planned projects &nbsp;·&nbsp; <strong class="purple">4</strong> principal investigators &nbsp;·&nbsp; <strong class="purple">11</strong> current user researchers &nbsp;·&nbsp; spanning Arabic (Emirati and Egyptian), English, Mandarin, Korean, Italian, and bilingual populations.
+</div>
+<div class="grid grid-cols-12 gap-2">
+<div class="col-span-5 light-purple-bg" style="padding: 8px 10px;">
+<div class="flex items-baseline justify-between mb-1">
+<strong class="purple text-[12.5px]">Cognitive Neuroscience</strong>
+<span class="text-[9px] text-gray-500">6 projects</span>
+</div>
+<div class="text-[9.5px] text-gray-700">
+<div class="py-1 border-b border-purple-200"><strong>Visual Working Memory</strong><br/><span class="text-[8.5px] text-gray-500">Hamkari &nbsp;·&nbsp; PI Melcher &nbsp;·&nbsp; N=20 &nbsp;·&nbsp; planned</span></div>
+<div class="py-1 border-b border-purple-200"><strong>Visual Imagery</strong><br/><span class="text-[8.5px] text-gray-500">Zhang &nbsp;·&nbsp; PI Melcher &nbsp;·&nbsp; N=20 &nbsp;·&nbsp; in progress</span></div>
+<div class="py-1 border-b border-purple-200"><strong>Object Categorization</strong><br/><span class="text-[8.5px] text-gray-500">PI Melcher &nbsp;·&nbsp; N=20 &nbsp;·&nbsp; planned</span></div>
+<div class="py-1 border-b border-purple-200"><strong>HEAL Project</strong><br/><span class="text-[8.5px] text-gray-500">Al Shaali, Enriquez &nbsp;·&nbsp; PI Melcher &nbsp;·&nbsp; N=35 &nbsp;·&nbsp; in progress</span></div>
+<div class="py-1 border-b border-purple-200"><strong>Visual Crowd Perception</strong><br/><span class="text-[8.5px] text-gray-500">Al Shaali, Ezzedine &nbsp;·&nbsp; PI Melcher &nbsp;·&nbsp; N=20 &nbsp;·&nbsp; completed</span></div>
+<div class="py-1"><strong>Working Memory</strong><br/><span class="text-[8.5px] text-gray-500">Satheesh &nbsp;·&nbsp; PI Sreenivasan &nbsp;·&nbsp; N=20 &nbsp;·&nbsp; in progress</span></div>
+</div>
+</div>
+<div class="col-span-7 light-purple-bg" style="padding: 8px 10px;">
+<div class="flex items-baseline justify-between mb-1">
+<strong class="purple text-[12.5px]">Psycholinguistics</strong>
+<span class="text-[9px] text-gray-500">10 projects &nbsp;·&nbsp; 5 languages</span>
+</div>
+<div class="grid grid-cols-2 gap-x-3 text-[9.5px] text-gray-700">
+<div>
+<div class="text-[8.5px] purple font-semibold mb-0.5 tracking-wide">SPROUSE LAB</div>
+<div class="py-0.5 border-b border-purple-200"><strong>Arabic (Emirati)</strong><br/><span class="text-[8.5px] text-gray-500">Elmallah &nbsp;·&nbsp; N=30 &nbsp;·&nbsp; in progress</span></div>
+<div class="py-0.5 border-b border-purple-200"><strong>Arabic (Egyptian)</strong><br/><span class="text-[8.5px] text-gray-500">Elmallah &nbsp;·&nbsp; N=30 &nbsp;·&nbsp; in progress</span></div>
+<div class="py-0.5 border-b border-purple-200"><strong>Mandarin</strong><br/><span class="text-[8.5px] text-gray-500">Elmallah &nbsp;·&nbsp; N=30 &nbsp;·&nbsp; in progress</span></div>
+<div class="py-0.5 border-b border-purple-200"><strong>Korean</strong><br/><span class="text-[8.5px] text-gray-500">Park &nbsp;·&nbsp; N=30 &nbsp;·&nbsp; planned</span></div>
+<div class="py-0.5"><strong>Italian</strong><br/><span class="text-[8.5px] text-gray-500">Cerrone &nbsp;·&nbsp; N=30 &nbsp;·&nbsp; planned</span></div>
+</div>
+<div>
+<div class="text-[8.5px] purple font-semibold mb-0.5 tracking-wide">ALMEIDA LAB</div>
+<div class="py-0.5 border-b border-purple-200"><strong>Arabic and English bilingual</strong><br/><span class="text-[8.5px] text-gray-500">N=36 to 48 &nbsp;·&nbsp; planned</span></div>
+<div class="py-0.5 border-b border-purple-200"><strong>Arabic language</strong><br/><span class="text-[8.5px] text-gray-500">N=36 to 48 &nbsp;·&nbsp; planned</span></div>
+<div class="py-0.5 border-b border-purple-200"><strong>English language</strong><br/><span class="text-[8.5px] text-gray-500">N=TBD &nbsp;·&nbsp; planned</span></div>
+<div class="py-0.5 border-b border-purple-200"><strong>Masked Priming (English)</strong><br/><span class="text-[8.5px] text-gray-500">Alobaidalla &nbsp;·&nbsp; planned</span></div>
+<div class="py-0.5"><strong>Masked Priming (English)</strong><br/><span class="text-[8.5px] text-gray-500">Jemi &nbsp;·&nbsp; planned</span></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-21" aria-label="Presentation section 21">
+  <div class="ctp-slide-label">Section 21</div>
+  <h1>Projects and Collaborations</h1>
+<h2>SQUID vs OPM comparison project</h2>
+<div class="grid grid-cols-5 gap-3 mt-1">
+<div class="col-span-3 flex flex-col gap-1">
+<div>
+<img src="../ctp-presentation/images/dry_phantom.png" class="rounded shadow-md mx-auto block" style="max-height: 130px; width: auto;" />
+<p class="text-[8.5px] text-gray-500 text-center mt-0.5 leading-tight px-2">Photograph and configuration of the dry type MEG phantom: (a) closeup view of the triangular coil; (b) photograph of the dry type MEG phantom; (c) schematic and dimensions of the phantom.</p>
+</div>
+<div>
+<img src="../ctp-presentation/images/source_error.png" class="rounded shadow-md mx-auto block" style="max-height: 140px; width: auto;" />
+<p class="text-[8.5px] text-gray-500 text-center mt-0.5 leading-tight px-2">Source localization error defined as the displacement between the effectual and estimated ECD positions: (a) SQUID MEG system; (b) OPM MEG system (closest position); (c) OPM MEG system (lift off position).</p>
+</div>
+</div>
+<div class="col-span-2 flex flex-col gap-1.5">
+<div class="light-purple-bg" style="padding: 6px 9px;">
+<strong class="purple text-[10.5px]">Oyama, D. and Zaatiti, H. (2025)</strong><br/>
+<em class="text-[9.5px] text-gray-700 leading-snug">Phantom Based Approach for Comparing Conventional and Optically Pumped Magnetometer MEG Systems</em><br/>
+<span class="text-[9.5px] text-gray-600">Sensors, 25(7), 2063</span>
+</div>
+<div class="light-purple-bg" style="padding: 5px 9px;">
+<strong class="purple text-[10.5px]">SQUID vs OPM accuracy</strong><br/>
+<span class="text-[9.5px] text-gray-700 leading-snug">1.07 ± 0.17 mm with 202 SQUID sensors vs 3.48 ± 0.58 mm with 90 OPM sensors at closest position</span>
+</div>
+<div class="light-purple-bg" style="padding: 5px 9px;">
+<strong class="purple text-[10.5px]">Signal strength</strong><br/>
+<span class="text-[9.5px] text-gray-700 leading-snug">OPM detected 3 to 4 times higher amplitude thanks to on scalp proximity</span>
+</div>
+<div class="light-purple-bg" style="padding: 5px 9px;">
+<strong class="purple text-[10.5px]">40 vs 90 sensors</strong><br/>
+<span class="text-[9.5px] text-gray-700 leading-snug">A 40 channel SQUID subset reached accuracy comparable to 90 channel OPM</span>
+</div>
+</div>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-22" aria-label="Presentation section 22">
+  <div class="ctp-slide-label">Section 22</div>
+  <h1>Projects and Collaborations</h1>
+<h2>OPM calibration project</h2>
+<div class="mt-4">
+<table class="w-full text-[12px] border-collapse" style="background: white; box-shadow: 0 2px 6px rgba(0,0,0,0.08); border-radius: 6px; overflow: hidden;">
+<thead>
+<tr>
+<th rowspan="2" style="background: #57068c; color: white; padding: 8px 12px; text-align: left; vertical-align: middle; border-bottom: 1px solid #7B2BA8;">Condition</th>
+<th colspan="2" style="background: #57068c; color: white; padding: 8px 12px; text-align: center; border-bottom: 1px solid #7B2BA8;">GOF (mean ± SD)</th>
+</tr>
+<tr>
+<th style="background: #7B2BA8; color: white; padding: 6px 12px; text-align: center; font-weight: 600;">ORG</th>
+<th style="background: #7B2BA8; color: white; padding: 6px 12px; text-align: center; font-weight: 600;">SPH</th>
+</tr>
+</thead>
+<tbody>
+<tr style="background: #F5F0FA;">
+<td style="padding: 7px 12px; color: #333;">Close / 0.01 mA</td>
+<td style="padding: 7px 12px; text-align: center; color: #555;">99.22 ± 0.40%</td>
+<td style="padding: 7px 12px; text-align: center; color: #57068c; font-weight: 600;">99.90 ± 0.05%</td>
+</tr>
+<tr style="background: white;">
+<td style="padding: 7px 12px; color: #333;">Close / 0.1 mA</td>
+<td style="padding: 7px 12px; text-align: center; color: #555;">99.23 ± 0.40%</td>
+<td style="padding: 7px 12px; text-align: center; color: #57068c; font-weight: 600;">99.92 ± 0.04%</td>
+</tr>
+<tr style="background: #F5F0FA;">
+<td style="padding: 7px 12px; color: #333;">Far / 0.01 mA</td>
+<td style="padding: 7px 12px; text-align: center; color: #555;">99.21 ± 0.25%</td>
+<td style="padding: 7px 12px; text-align: center; color: #57068c; font-weight: 600;">99.75 ± 0.12%</td>
+</tr>
+<tr style="background: white;">
+<td style="padding: 7px 12px; color: #333;">Far / 0.1 mA</td>
+<td style="padding: 7px 12px; text-align: center; color: #555;">99.32 ± 0.24%</td>
+<td style="padding: 7px 12px; text-align: center; color: #57068c; font-weight: 600;">99.88 ± 0.08%</td>
+</tr>
+</tbody>
+</table>
+<p class="text-[10px] text-gray-500 text-center mt-2 leading-snug">Goodness of fit of equivalent current dipole estimates. ORG is the sensor localization function originally implemented in the OPM smart helmet; SPH is the spherical coil array calibration. Close and Far refer to sensor placement on the phantom dome; 0.01 and 0.1 mA are the dipole currents. SPH improves GOF across all four conditions.</p>
+</div>
+<div class="ml-6 mt-3 text-sm">
+<div class="light-purple-bg mb-2" style="padding: 8px 10px;">
+<strong class="purple text-[11px]">Adachi, Y., Oyama, D., Uehara, G., and Zaatiti, H. (2025)</strong><br/>
+<em class="text-[10px] text-gray-700 leading-snug">Sensor Array Geometry Acquisition by Spherical Coil Array for OPM Based MEG System</em><br/>
+<span class="text-[10px] text-gray-600">IEEE Sensors Journal, 25(22), 41200 to 41208</span>
+</div>
+<div class="light-purple-bg mb-2" style="padding: 7px 10px;">
+<strong class="purple text-[11px]">Calibration method</strong><br/>
+<span class="text-[10.5px]">A 150 mm spherical array of 16 circular coils replaces the built in smart helmet localization and recovers each OPM position, orientation, and sensitivity from a single calibration recording.</span>
+</div>
+<div class="light-purple-bg mb-2" style="padding: 7px 10px;">
+<strong class="purple text-[11px]">Two modes, two currents</strong><br/>
+<span class="text-[10.5px]">Close (sensor tips in contact with the phantom dome) and Far (shifted by about 20 mm). Dipole currents of 0.01 and 0.1 mA. 96 OPM sensors in close, 95 in far. 49 ECDs on a dry type phantom.</span>
+</div>
+<div class="light-purple-bg mb-2 border-l-4 border-amber-500" style="padding: 7px 10px;">
+<strong class="gold text-[11px]">Main result</strong><br/>
+<span class="text-[10.5px]">SPH matches ORG positions within 1 mm but recovers sensor orientations on average 7.2° away from factory values. ECD localization variability drops by about 50% in close mode, confirmed by 95% Bayesian credible intervals.</span>
+</div>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-23" aria-label="Presentation section 23">
+  <div class="ctp-slide-label">Section 23</div>
+  <h1>Projects and Collaborations</h1>
+<h2>MEG Demo Classes</h2>
+<p><span class="text-[11px] text-gray-500">Hands on lab sessions for NYUAD classes</span></p>
+<div class="mt-2 flex flex-col gap-1.5 text-[11px]">
+<div class="light-purple-bg" style="padding: 6px 10px;">
+<strong class="purple text-[11.5px]">Cognitive Neuroscience</strong><br/>
+<span class="text-[10.5px]"> Resting state and attention paradigm with live source localization demo</span>
+</div>
+<div class="light-purple-bg" style="padding: 6px 10px;">
+<strong class="purple text-[11.5px]">Biopsychology</strong><br/>
+<span class="text-[10.5px]"> Resting state and auditory vs visual vs motor experiment with real time analysis</span>
+</div>
+<div class="light-purple-bg" style="padding: 6px 10px;">
+<strong class="purple text-[11.5px]">Bioengineering</strong><br/>
+<span class="text-[10.5px]"> Full KIT and OPM system tour, resting state and multi sensory experiment</span>
+</div>
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+<strong class="gold text-[11.5px]">What Students Experience</strong>
+<ul class="mt-1 ml-4 list-disc text-[10.5px] leading-tight space-y-0.5">
+<li>Lab tour</li>
+<li>Participant preparation and laser scan</li>
+<li>Live SQUID sensitivity demo</li>
+<li>Real experiments</li>
+<li>On the spot data analysis and discussion</li>
+</ul>
+</div>
+</div>
+<div class="ml-4 mt-2">
+<img src="../ctp-presentation/images/demo_class.jpg" class="rounded-lg shadow-lg mx-auto block" style="max-height: 240px; width: auto;" />
+<p class="text-[10px] text-gray-400 mt-1 text-center">Students observe HPI coil placement during a hands on MEG demo class</p>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-24" aria-label="Presentation section 24">
+  <div class="ctp-slide-label">Section 24</div>
+  <h1>How we work?</h1>
+<h2>Documentation at <span class="purple">neurowaves.readthedocs.io</span></h2>
+<div class="text-[11px] text-gray-500 mb-2">A living, public knowledge base for every protocol, script, and analysis pipeline in the lab.</div>
+<div class="grid grid-cols-5 gap-3 mt-1">
+<div class="col-span-3">
+<img src="../ctp-presentation/images/notebooks.png" class="rounded shadow-md mx-auto block" style="max-height: 310px; width: auto;" alt="NeuroWaves documentation notebooks" />
+<p class="text-[9.5px] text-gray-500 text-center mt-1 leading-tight px-2">Gallery of published Jupyter notebooks covering preprocessing, time and frequency analysis, source localization, and quality control on both SQUID and OPM data.</p>
+</div>
+<div class="col-span-2 flex flex-col gap-2 text-[11.5px]">
+<div class="light-purple-bg" style="padding: 8px 10px;">
+<strong class="purple">Collaborative platform</strong><br/>
+<span class="leading-snug">Researchers, students, and external collaborators contribute directly through pull requests. Review, discussion, and revision happen in the open.</span>
+</div>
+<div class="light-purple-bg" style="padding: 8px 10px;">
+<strong class="purple">Open source documentation</strong><br/>
+<span class="leading-snug">All content is publicly hosted on Read the Docs and backed by a GitHub repository. Anyone can read, cite, or fork the material.</span>
+</div>
+<div class="light-purple-bg" style="padding: 8px 10px;">
+<strong class="purple">Reproducible pipelines</strong><br/>
+<span class="leading-snug">Each notebook is executable end to end with versioned dependencies, so any analysis in a paper can be rerun from the raw data.</span>
+</div>
+</div>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-25" aria-label="Presentation section 25">
+  <div class="ctp-slide-label">Section 25</div>
+  <h1>How we work?</h1>
+<h2>Automated Actions</h2>
+<div class="text-[11px] text-gray-500 mb-2">Workflows under <span class="font-mono purple">.github/workflows</span> in the <span class="purple">neurowaves lab documentation</span> repository run on every push, every pull request, and on cron schedules. The human writes content and code; automation handles the rest.</div>
+<div class="grid grid-cols-3 gap-2 text-[10.5px]">
+<div class="light-purple-bg" style="padding: 7px 9px;">
+<strong class="purple">BIDS dataset validation</strong><br/>
+<span class="leading-snug">Every night at 20:00 UTC, datasets on Box are pulled and checked against the BIDS specification. Naming, metadata, and file structure issues are caught before analysis starts.</span><br/>
+<span class="font-mono text-[9px] text-gray-500">bids-validation-deno.yml</span>
+</div>
+<div class="light-purple-bg" style="padding: 7px 9px;">
+<strong class="purple">Booking calendar sync</strong><br/>
+<span class="leading-snug">Every 5 minutes, the Booked CTPSS scheduler is mirrored to Google Calendar from the MEG workstation, so lab users see one source of truth for reservations.</span><br/>
+<span class="font-mono text-[9px] text-gray-500">sync-gcal.yml</span>
+</div>
+<div class="light-purple-bg" style="padding: 7px 9px;">
+<strong class="purple">Documentation PDF production</strong><br/>
+<span class="leading-snug">Dedicated workflows build versioned PDFs from the RST sources: full lab documentation, MEG lab manual, CTP SOP and so on.</span><br/>
+<span class="font-mono text-[9px] text-gray-500">report-generation-*.yml &nbsp;·&nbsp; 4 workflows</span>
+</div>
+<div class="light-purple-bg" style="padding: 7px 9px;">
+<strong class="purple">Read the Docs daily rebuild</strong><br/>
+<span class="leading-snug">Every day at 10:00 UAE time the neurowaves Read the Docs project is retriggered so dashboards refresh with the latest empty room recordings and sensor diagnostics.</span><br/>
+<span class="font-mono text-[9px] text-gray-500">readthedocs-daily-build-trigger.yml</span>
+</div>
+<div class="light-purple-bg" style="padding: 7px 9px;">
+<strong class="purple">Pipeline regression tests</strong><br/>
+<span class="leading-snug">The MNE based pipelines are tested in a matrix on Ubuntu, macOS, and Windows with Python 3.11, so upstream library updates never silently break our analyses.</span><br/>
+<span class="font-mono text-[9px] text-gray-500">test_pipelines.yml</span>
+</div>
+<div class="light-purple-bg" style="padding: 7px 9px;">
+<strong class="purple">Box dataset inventory and slide deploy</strong><br/>
+<span class="leading-snug">On demand, the Box data lake is inspected and catalogued, and this CTP presentation itself is built and published with the NeuroWaves documentation.</span><br/>
+<span class="font-mono text-[9px] text-gray-500">box-dataset-info.yml &nbsp;·&nbsp; deploy-docs-cloudflare.yml</span>
+</div>
+</div>
+<div class="mt-3 light-purple-bg border-l-4 border-amber-500 text-[11px]" style="padding: 6px 10px;">
+<strong class="gold">Why it matters</strong> &nbsp;·&nbsp; automation enforces BIDS compliance, keeps bookings and dashboards always current and catches pipeline regressions early, so researcher effort stays focused on science.
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-26" aria-label="Presentation section 26">
+  <div class="ctp-slide-label">Section 26</div>
+  <div class="absolute top-6 right-8">
+<img src="../ctp-presentation/images/CCAD_Logo.png" style="max-height: 40px; width: auto;" alt="Cleveland Clinic Abu Dhabi" />
+</div>
+<h1>Next steps</h1>
+<h2>Epilepsy Research with Cleveland Clinic</h2>
+<div class="text-[11px] text-gray-500 mb-2">NYUAD and Cleveland Clinic Abu Dhabi &nbsp;·&nbsp; multi modal neuroimaging of medically refractory focal epilepsy</div>
+<div class="grid grid-cols-5 gap-3 text-[10.5px]">
+<div class="col-span-3">
+<img src="../ctp-presentation/images/epileptic-spike.svg" class="rounded shadow-md w-full" alt="Interictal spike on EEG" />
+<p class="text-[9px] text-gray-500 text-center mt-1 leading-tight">Illustrative interictal spike, right temporal focus. Patients referred from CCAD for multimodal imaging at NYUAD.</p>
+</div>
+<div class="col-span-2 flex flex-col gap-1.5">
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 6px 10px;">
+<strong class="gold">Study</strong>
+<ul class="mt-1 ml-4 list-disc leading-tight space-y-0.5">
+<li><strong>PI</strong> Prof. David Melcher (NYUAD)</li>
+<li><strong>Duration</strong> Oct 2025 to Oct 2028</li>
+<li><strong>IRB</strong> Abu Dhabi DOH approved</li>
+<li><strong>Imaging</strong> MEG, EEG, structural MRI, fMRI, simultaneous EEG plus fMRI</li>
+</ul>
+</div>
+<div class="light-purple-bg" style="padding: 6px 10px;">
+<strong class="purple">Team</strong><br/>
+<strong>NYUAD</strong> Melcher, Abdullah, Sreenivasan, Rokers, Zaatiti, Zhang, Paterson<br/>
+<strong>CCAD</strong> Roser, Achi, Haykal, Fahoum
+</div>
+<div class="light-purple-bg" style="padding: 6px 10px;">
+<strong class="purple">Key Objectives (IRB)</strong>
+<ol class="mt-0.5 ml-4 list-decimal leading-tight">
+<li>Spatiotemporal signatures of ictal and interictal activity, if they occurred</li>
+<li>Research tasks before and after SEEG electrodes</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-27" aria-label="Presentation section 27">
+  <div class="ctp-slide-label">Section 27</div>
+  <h1>Next steps</h1>
+<h2>Procurement of a new SQUID system</h2>
+<div class="text-[11px] text-gray-500 mb-4">Adding a <strong class="purple">MEGIN TRIUX neo</strong> clinical grade SQUID MEG at NYUAD.</div>
+<div class="grid grid-cols-2 gap-8 items-center mt-2">
+<div>
+<img src="../ctp-presentation/images/megin-triux.png" class="rounded-lg shadow-lg mx-auto block" style="max-height: 340px; width: auto;" alt="MEGIN TRIUX neo system" />
+</div>
+<div class="flex flex-col gap-4 text-[13px]">
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 12px 16px;">
+<strong class="gold text-[15px]">Simultaneous EEG and MEG</strong><br/>
+<span class="leading-snug">Integrated 128 channel EEG recorded in the same helmet as the 306 channel MEG array, so evoked activity is captured by both modalities at once.</span>
+</div>
+<div class="light-purple-bg border-l-4 border-amber-500" style="padding: 12px 16px;">
+<strong class="gold text-[15px]">Clinically validated</strong><br/>
+<span class="leading-snug">FDA cleared and CE marked for pre surgical epilepsy mapping, enabling NYUAD to support the Cleveland Clinic Abu Dhabi clinical pipeline.</span>
+</div>
+</div>
+</div>
+</section>
+
+<section class="ctp-slide-section" id="ctp-slide-28" aria-label="Presentation section 28">
+  <div class="ctp-slide-label">Section 28</div>
+  <div style="text-align: center; color: white;">
+<div style="font-size: 96px; font-weight: 700; letter-spacing: -2px; line-height: 1; margin-bottom: 16px; color: white;">Thank you</div>
+<div style="font-size: 17px; font-weight: 600; margin-bottom: 4px; color: white;">NeuroWaves MEG and EEG Laboratory</div>
+<div style="font-size: 14px; opacity: 0.8; margin-bottom: 40px; color: white;">BioMedical Imaging Core, NYUAD Research Institute</div>
+<div style="font-size: 14px; opacity: 0.9; color: white;">Hadi Zaatiti &nbsp;&middot;&nbsp; <a href="mailto:hz3752@nyu.edu" style="color: white; text-decoration: underline;">hz3752@nyu.edu</a></div>
+<div style="font-size: 14px; opacity: 0.9; margin-top: 6px; color: white;"><a href="https://neurowaves.readthedocs.io" style="color: white; text-decoration: underline;">neurowaves.readthedocs.io</a></div>
+</div>
+</section>
+</div>
+<noscript><p>The interactive figures on this page require JavaScript.</p></noscript>
+<script type="module" src="../ctp-presentation/document/document.js"></script>
