@@ -49,6 +49,16 @@ kit2fiff:
     # Minimum fractional RMS reduction required (0.5 = 50% better fit).
     min_improvement_rel: 0.5
 
+freesurfer:
+  enabled: true
+  subjects_dir: null
+  freesurfer_home: null
+  license_file: null
+  jobs: null
+  threads_per_subject: 1
+  force: false
+  dry_run: false
+
 events:
   find_events:
     stim_channel: "STI 014"
@@ -69,10 +79,12 @@ events:
 #   - reports.scripts.<script_name>: false    -> skip render after that script
 #   - reports.scripts.<script_name> absent    -> default True (render)
 #
-# 'quarto' must be on PATH for rendering. If it isn't, the pipeline script
-# logs a message and continues (unless reports.fail_on_error: true).
+# If 'quarto' is not on PATH, the runner can use the registered Conda
+# environment below or an explicit reports.quarto_path.
 reports:
   enabled: true
+  quarto_env: neurowaves
+  quarto_path: null # optional path to a Quarto executable; null = auto-detect
   scripts:
     1-kit_count_sanity_check_single_channel: true
     2-kit_con_to_fif: true

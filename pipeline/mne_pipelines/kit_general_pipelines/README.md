@@ -30,14 +30,17 @@ System tools (Quarto, optional LaTeX) are described in §4 of `SETUP.md`.
 | 5 | `5-kit_compute_events_single_channel.py` *(or `5-a-...STI014.py`)* | filtered `.fif` | `5-kit_compute_events_single_channel/sub-*/*_events.eve`, `*_events_detail.tsv`, stim plots |
 | 6 | `6-kit_evoked_response_single_channel.py` | filtered `.fif` + `.eve` | `6-kit_evoked_response_single_channel/epochs_evoked_summary.csv` + per-event-type `_epo.fif` / `_ave.fif` |
 | 7 | `7-kit_mri_coreg.py` | step-2 `.fif` + per-subject MRI | manual GUI; produces a `*-trans.fif` file |
+| 8 | `8-freesurfer_reconstruction_script.sh` | `sub-*/anat/*_T1w.nii[.gz]` | `freesurfer/subjects/sub-*` + `8-freesurfer_reconstruction_script/freesurfer_summary.csv` |
 
-Run them in numerical order against the **same YAML config**:
+Run Python stages 1–7 in numerical order against the **same YAML config**:
 
 ```bash
 python <stage_script>.py -c pipeline_config_files/<your_dataset>_config_file.yml
 ```
 
-Each script writes a timestamped copy of the config it was run with into its own output folder, so you always know which parameters produced which derivatives.
+Each Python stage writes a timestamped copy of the config it used into its own
+output folder. The standalone FreeSurfer stage records its command-line options,
+host, scheduler allocation, and FreeSurfer version in `run_metadata.txt`.
 
 Stage 2 is selected with `kit2fiff.coreg.mode`:
 
@@ -55,6 +58,53 @@ the script then saves the accepted transform under
 `kit2fiff.n_jobs`. See
 `pipeline_config_files/config_template_manual.yml` for a complete example.
 
+### FreeSurfer reconstruction on Linux/HPC
+
+Stage 8 is a standalone Bash job so it can run directly on a machine or HPC
+node with FreeSurfer installed. It discovers all BIDS `sub-*` directories and
+requires exactly one T1 image at `sub-<label>/anat/*_T1w.nii` or `.nii.gz`:
+
+```bash
+source /path/to/freesurfer/SetUpFreeSurfer.sh
+
+bash 8-freesurfer_reconstruction_script.sh \
+  -c pipeline_config_files/kidlang_config_file.yml
+```
+
+The BIDS root is derived from the config's `project` block, and the global
+`subjects.include` / `subjects.exclude` selection is respected. Stage-specific
+settings are also in the YAML:
+
+```yaml
+freesurfer:
+  enabled: true
+  subjects_dir: null       # default: derivatives/freesurfer/subjects
+  freesurfer_home: null    # use environment when null
+  license_file: null       # use FS_LICENSE when null
+  jobs: null               # Slurm allocation / threads, otherwise 1
+  threads_per_subject: 1
+  force: false
+  dry_run: false
+```
+
+CLI values such as `--jobs 4 --threads 4` remain available as per-job HPC
+overrides. `jobs` is the number of simultaneous subjects and
+`threads_per_subject` controls OpenMP threads inside each `recon-all`. Set both
+according to CPU and memory allocation because each reconstruction can use
+substantial RAM.
+
+The script resumes incomplete FreeSurfer subjects and skips subjects containing
+`scripts/recon-all.done`. Use `--force` to rerun a completed subject without
+deleting it, `--dry-run` to validate discovery and resource settings, and
+`--subjects` / `--exclude` for optional subsets. Every invocation writes a
+per-run summary, metadata, and per-subject logs under
+`derivatives/8-freesurfer_reconstruction_script/runs/`; the latest summary is
+also copied to `derivatives/8-freesurfer_reconstruction_script/freesurfer_summary.csv`.
+FreeSurfer reconstructions default to
+`derivatives/freesurfer/subjects`; override this with `--subjects-dir` or the
+config's `freesurfer.subjects_dir`. Each run also saves the resolved config as
+`runs/<run-id>/config.yml`.
+
 ---
 
 ## The YAML config
@@ -68,6 +118,7 @@ One file controls every stage. The full schema and per-key documentation are in 
 - `filters` — notch + bandpass settings for stage 4.
 - `events` — event-detection parameters for stage 5 / 5-a.
 - `epoching` — global and per-event-type epoch windows for stage 6.
+- `freesurfer` — stage-8 enable switch, paths, subject-level jobs, per-subject threads, resume/force behavior, and dry-run mode.
 - `plots` — stim plot output settings.
 - `reports` — switch for the auto-rendered HTML + PDF report (`enabled`, `scripts.<name>`, `formats`, `output_dir`, `fail_on_error`).
 
@@ -75,7 +126,7 @@ One file controls every stage. The full schema and per-key documentation are in 
 
 ## The auto-generated report
 
-After every successful run of a numbered script, the pipeline re-renders a Quarto report. By default it lives at:
+After every successful Python stage, the pipeline re-renders a Quarto report. By default it lives at:
 
 ```
 <bids_root>/derivatives/pipeline_report/_output/report.html
@@ -85,6 +136,10 @@ After every successful run of a numbered script, the pipeline re-renders a Quart
 (Quarto cache, render logs, and the working copies of `report.qmd` / `_quarto.yml` all live under the same `pipeline_report/` folder — nothing is written back into the source tree.)
 
 The report includes a glossary, per-step explanations, the actual configuration that was used, summary tables, and visualizations (sensor-headshape alignment, automatic-mode before/after coregistration optimization, stim plots, etc.). It is **incremental** — each section appears only if its source data exists — so re-rendering after a new step simply adds that section.
+
+The standalone FreeSurfer shell stage does not require Python or Quarto on the
+compute node. Its summary is included the next time the report is rendered by
+one of the Python stages or manually.
 
 See [`report_generation/README.md`](report_generation/README.md) for details on the runner and how to render the report manually.
 

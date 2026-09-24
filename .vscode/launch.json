@@ -12,10 +12,11 @@
             "console": "integratedTerminal",
             "args": [
                 "-c",
-                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_mrk_check.yml"
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_manual_coreg.yml"
             ],
             "env": {
-                "PYTHONPATH": "${workspaceFolder}"
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
             }
         },
         {

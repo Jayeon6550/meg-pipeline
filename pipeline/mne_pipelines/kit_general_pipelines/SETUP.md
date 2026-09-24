@@ -57,7 +57,7 @@ conda env create -f pipeline/mne_pipelines/kit_general_pipelines/environment.yml
 conda activate neurowaves
 ```
 
-This creates an environment named **`neurowaves`** containing every Python dependency *and* the Quarto CLI binary. Activation puts both `python` and `quarto` on PATH.
+This creates an environment named **`neurowaves`** containing every Python dependency *and* the Quarto CLI binary. Activation puts both `python` and `quarto` on PATH. If an IDE launches the pipeline without activating Conda, the report runner can locate this registered environment and invoke Quarto through `conda run` automatically.
 
 If `neurowaves` already exists from a previous install and you want to update it in-place:
 
@@ -91,7 +91,7 @@ You still need to install Quarto separately (see next section); pip won't manage
 
 ## 4. Install Quarto (the report renderer)
 
-The pipeline scripts re-render an HTML + PDF report at the end of each run. That report is a Quarto document (`report.qmd`), so the Quarto CLI must be on PATH.
+The pipeline scripts re-render an HTML + PDF report at the end of each run. That report is a Quarto document (`report.qmd`). Quarto may be on PATH, configured with `reports.quarto_path`, or installed in the registered Conda environment selected by `reports.quarto_env` (default: `neurowaves`).
 
 | OS | How to install Quarto |
 |---|---|
@@ -179,11 +179,15 @@ python $SCRIPTS_DIR/4-kit_apply_filters.py                       -c $CONFIG
 python $SCRIPTS_DIR/5-kit_compute_events_single_channel.py       -c $CONFIG
 python $SCRIPTS_DIR/6-kit_evoked_response_single_channel.py      -c $CONFIG
 python $SCRIPTS_DIR/7-kit_mri_coreg.py                           -c $CONFIG
+
+# Run on Linux/HPC after loading FreeSurfer; choose jobs/threads for the allocation.
+bash $SCRIPTS_DIR/8-freesurfer_reconstruction_script.sh \
+    -c $CONFIG
 ```
 
 (On Windows PowerShell substitute `$SCRIPTS_DIR` with the `pipeline\...` path or define your own variable with `$SCRIPTS_DIR = "pipeline\..."`.)
 
-After each successful script, the report at `<bids_root>/derivatives/pipeline_report/_output/` is automatically re-rendered with that step's section filled in.
+After each successful Python script, the report at `<bids_root>/derivatives/pipeline_report/_output/` is automatically re-rendered with that step's section filled in. Stage 8 writes a standalone CSV audit on the FreeSurfer host; that section appears on the next Python or manual report render.
 
 ---
 
@@ -212,6 +216,14 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
         sub-*/ ... .eve  *.tsv
     6-kit_evoked_response_single_channel/
         epochs_evoked_summary.csv
+    freesurfer/
+        subjects/sub-*/                         ← recon-all outputs (SUBJECTS_DIR)
+    8-freesurfer_reconstruction_script/
+        freesurfer_summary.csv                  ← latest per-subject audit
+        runs/<run-id>/
+            freesurfer_summary.csv
+            run_metadata.txt
+            logs/sub-*.log
     pipeline_report/                              ← the rendered report
         _output/
             report.html
@@ -227,7 +239,7 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `'quarto' not found on PATH` | Quarto not installed or not in shell PATH | re-open shell after install; check `quarto --version`. The script will print a clear message and continue without rendering. |
+| Quarto cannot be found | Quarto is neither on PATH nor in the configured Conda environment | Check `conda run -n neurowaves quarto --version`, set `reports.quarto_env`, or set `reports.quarto_path` explicitly. |
 | `The papermill package is required for processing --execute-params` | An **old** runner was invoked | Pull the latest version of the repo. The current runner does not use `-P` and does not need papermill. |
 | `ScannerError: while scanning a double-quoted scalar` on YAML load | Backslash in a double-quoted Windows path | See the Windows path note in §6. Use forward slashes or single quotes. |
 | `vtk` install error from pip on Linux | Missing OpenGL headers | Either install `libgl1-mesa-glx` (Debian/Ubuntu) or switch to the conda path. |

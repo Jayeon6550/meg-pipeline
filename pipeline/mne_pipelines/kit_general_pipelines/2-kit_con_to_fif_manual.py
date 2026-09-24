@@ -21,6 +21,13 @@ import os
 from pathlib import Path
 from typing import Mapping, Sequence
 
+import matplotlib
+
+# The KIT GUI uses Traits/Mayavi with Qt, not Matplotlib's Qt event loop.
+# Keeping Matplotlib non-interactive prevents IDE debuggers from installing an
+# incompatible Qt input hook (notably debugpy with PySide6).
+matplotlib.use("Agg")
+
 from mne.transforms import apply_trans
 from mne_bids import find_matching_paths, get_entity_vals
 import numpy as np

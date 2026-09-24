@@ -38,6 +38,8 @@ Configuration (in any pipeline YAML)
         ...
       formats: ["html", "pdf"]        # which formats to render
       fail_on_error: false            # if true, a failing quarto raises
+      quarto_env: neurowaves          # fallback conda env when not on PATH
+      quarto_path: null               # optional explicit executable path
       output_dir: null                # null = <bids_root>/derivatives/pipeline_report/;
                                       # set to override the workspace location
 
@@ -46,7 +48,9 @@ Gating rules
 * ``reports.enabled: false``                  -> never render (no-op, return 0).
 * ``reports.scripts.<script_name>: false``    -> skip this script's render.
 * ``reports.scripts.<script_name>`` absent    -> default ``True`` (render).
-* If the ``quarto`` binary is not on PATH     -> log and return -1; the pipeline
+* If ``quarto`` is not on PATH, the runner tries the registered Conda
+  environment named by ``reports.quarto_env`` (default: ``neurowaves``).
+* If no usable Quarto installation is found -> log and return -1; the pipeline
   script is not interrupted (unless ``fail_on_error`` is true).
 """
 
@@ -71,6 +75,8 @@ ALL_FORMATS = frozenset({"html", "pdf"})
 # The env var name the qmd reads its config path from. Documented in
 # report.qmd's first cell; do not change one without changing the other.
 CONFIG_PATH_ENV = "KIT_PIPELINE_CONFIG_PATH"
+QUARTO_PATH_ENV = "KIT_PIPELINE_QUARTO"
+DEFAULT_QUARTO_ENV = "neurowaves"
 
 
 # --- Public API ----------------------------------------------------------
@@ -121,12 +127,18 @@ def render_pipeline_report(
               f"skipping render.")
         return 0
 
-    # Locate quarto
-    quarto_bin = shutil.which("quarto")
-    if not quarto_bin:
-        msg = ("[reports] 'quarto' executable not found on PATH; "
-               "cannot render the pipeline report. Install Quarto or set "
-               "reports.enabled=False to silence this message.")
+    # Locate Quarto. The returned command can be either a direct executable or
+    # ``conda run ... quarto`` when the pipeline Python was launched without
+    # activating the environment that contains Quarto.
+    quarto_cmd = _resolve_quarto_command(reports_cfg)
+    if not quarto_cmd:
+        msg = (
+            "[reports] Quarto was not found on PATH, at reports.quarto_path, "
+            f"via ${QUARTO_PATH_ENV}, or in the registered Conda environment "
+            f"{reports_cfg.get('quarto_env', DEFAULT_QUARTO_ENV)!r}; cannot "
+            "render the pipeline report. Set reports.enabled=False to silence "
+            "this message."
+        )
         print(msg)
         if _truthy(reports_cfg.get("fail_on_error", False)):
             raise RuntimeError(msg)
@@ -208,7 +220,7 @@ def render_pipeline_report(
     # Build the command. Note: we render the *copy* in the workspace, with
     # cwd=workspace, so Quarto's caches (.quarto/, _freeze/, _output/) all
     # land inside the workspace -- never in the scripts directory.
-    base_cmd = [quarto_bin, "render", "report.qmd"]
+    base_cmd = [*quarto_cmd, "render", "report.qmd"]
 
     if formats == set(ALL_FORMATS):
         # Single invocation; Quarto produces every format declared in _quarto.yml
@@ -277,6 +289,120 @@ def render_pipeline_report(
 
 
 # --- Internals -----------------------------------------------------------
+def _resolve_quarto_command(reports_cfg: Mapping) -> list[str] | None:
+    """Return a runnable Quarto command without requiring it on ``PATH``.
+
+    Resolution order:
+
+    1. ``reports.quarto_path`` in the pipeline YAML.
+    2. ``KIT_PIPELINE_QUARTO`` in the process environment.
+    3. ``quarto`` on ``PATH``.
+    4. Quarto in a registered Conda environment named by
+       ``reports.quarto_env`` (default: ``neurowaves``), launched through
+       ``conda run`` so the package's activation hooks are applied.
+    """
+    explicit_values = (
+        ("reports.quarto_path", reports_cfg.get("quarto_path")),
+        (f"${QUARTO_PATH_ENV}", os.getenv(QUARTO_PATH_ENV)),
+    )
+    for source, value in explicit_values:
+        if not value:
+            continue
+        expanded = os.path.expandvars(str(value))
+        candidate = Path(expanded).expanduser()
+        if candidate.is_file():
+            return [str(candidate.resolve())]
+        discovered = shutil.which(expanded)
+        if discovered:
+            return [discovered]
+        print(f"[reports] {source} does not identify an executable: {value!r}; "
+              "trying automatic fallbacks.")
+
+    on_path = shutil.which("quarto")
+    if on_path:
+        return [on_path]
+
+    env_name = str(
+        reports_cfg.get("quarto_env", DEFAULT_QUARTO_ENV)
+        or DEFAULT_QUARTO_ENV
+    ).strip()
+    env_prefix = _find_conda_environment(env_name)
+    if env_prefix is None or _find_quarto_in_prefix(env_prefix) is None:
+        return None
+
+    conda_exe = _find_conda_executable(env_prefix)
+    if conda_exe is None:
+        return None
+
+    print(
+        f"[reports] 'quarto' is not on PATH; using Quarto from Conda "
+        f"environment {env_name!r}: {env_prefix}"
+    )
+    return [
+        str(conda_exe),
+        "run",
+        "--no-capture-output",
+        "--prefix",
+        str(env_prefix),
+        "quarto",
+    ]
+
+
+def _find_conda_environment(name_or_path: str) -> Path | None:
+    """Find a Conda prefix by explicit path, active prefix, or registry."""
+    requested = Path(os.path.expandvars(name_or_path)).expanduser()
+    if requested.is_dir():
+        return requested.resolve()
+
+    candidates: list[Path] = []
+    active_prefix = os.getenv("CONDA_PREFIX")
+    if active_prefix:
+        candidates.append(Path(active_prefix))
+
+    registry = Path.home() / ".conda" / "environments.txt"
+    try:
+        candidates.extend(
+            Path(line.strip())
+            for line in registry.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        )
+    except OSError:
+        pass
+
+    wanted = name_or_path.casefold()
+    for candidate in candidates:
+        if candidate.name.casefold() == wanted and candidate.is_dir():
+            return candidate.resolve()
+    return None
+
+
+def _find_quarto_in_prefix(prefix: Path) -> Path | None:
+    """Return the platform-specific Quarto launcher in a Conda prefix."""
+    candidates = (
+        prefix / "Library" / "bin" / "quarto.cmd",
+        prefix / "Scripts" / "quarto.exe",
+        prefix / "bin" / "quarto",
+    )
+    return next((path for path in candidates if path.is_file()), None)
+
+
+def _find_conda_executable(env_prefix: Path) -> Path | None:
+    """Find a Conda executable capable of activating ``env_prefix``."""
+    on_path = shutil.which("conda")
+    if on_path:
+        return Path(on_path).resolve()
+
+    for root in (env_prefix, *env_prefix.parents):
+        candidates = (
+            root / "Scripts" / "conda.exe",
+            root / "bin" / "conda",
+        )
+        for candidate in candidates:
+            if candidate.is_file():
+                return candidate.resolve()
+    return None
+
+
 def _resolve_workspace(cfg: Mapping, reports_cfg: Mapping) -> Path:
     """
     Where the render runs and where its outputs land.
