@@ -7,6 +7,9 @@ import mne
 import matplotlib.pyplot as plt
 import pyvista
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
+from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    resolve_kit2fiff_derivative_root,
+)
 
 # Ensure we can import from the pipeline package if needed, 
 # but we'll try to keep this standalone or use relative imports if the package is installed.
@@ -59,11 +62,8 @@ def main():
     bids_root = root / project_name
     print(f"Resolved BIDS root: {bids_root}")
 
-    # Input: kit2fiff derivatives
-    # Look for renamed folders first
-    kit2fiff_dir = bids_root / "derivatives" / "2-kit_con_to_fif"
-    if not kit2fiff_dir.exists():
-        kit2fiff_dir = bids_root / "derivatives" / "kit2fiff"
+    # Input: automatic or manual KIT-to-FIFF derivatives, selected by config.
+    kit2fiff_dir = resolve_kit2fiff_derivative_root(bids_root, CFG)
 
     if not kit2fiff_dir.exists():
         print(f"No kit2fiff derivatives found at {kit2fiff_dir}")
@@ -129,7 +129,7 @@ def main():
             raw = mne.io.read_raw_fif(fif_path, preload=False, verbose=False)
 
             # Audit the device->head transform stored in the FIF.
-            # This is the SAME transform that 2-kit_con_to_fif.py's coreg
+            # This is the SAME transform written by the selected step-2 coreg
             # optimizer wrote (or, if the optimizer failed, MNE's own
             # read_raw_kit fit). plot_alignment with trans=None uses this
             # transform to position the headshape relative to the sensors,
@@ -159,7 +159,7 @@ def main():
 
             # Render the alignment.
             # `trans=None` (default) -> plot_alignment uses raw.info['dev_head_t'],
-            # i.e. the coreg-optimized transform written by 2-kit_con_to_fif.py.
+            # i.e. the automatic or manually accepted transform from step 2.
             # `coord_frame='meg'` -> render in the MEG device frame; the headshape
             # gets pushed into device space via inv(dev_head_t), so any drift
             # between headshape and sensors here is the residual of the optimized

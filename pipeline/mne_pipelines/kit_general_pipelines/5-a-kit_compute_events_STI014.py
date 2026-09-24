@@ -19,6 +19,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     NYUAD_KIT_CONSTANTS as C,
+    resolve_kit2fiff_derivative_root,
 )
 
 def _safe_int(x, default=0):
@@ -74,10 +75,8 @@ def main():
     print(f"Resolved BIDS root: {bids_root}")
 
     # --- Input / Output Directors ---
-    # Input: assume output of 2-kit_con_to_fif.py
-    # We will search in derivatives/2-kit_con_to_fif
-    INPUT_DERIV_NAME = "2-kit_con_to_fif"
-    input_root = bids_root / "derivatives" / INPUT_DERIV_NAME
+    # Select automatic/manual KIT-to-FIFF derivatives from the shared config.
+    input_root = resolve_kit2fiff_derivative_root(bids_root, CFG)
     
     # Output: derivatives/<script_name>
     script_name = Path(__file__).stem
@@ -121,7 +120,7 @@ def main():
         print(f"\nSubject: {sub}")
         
         # We manually walk the directory structure or use simple glob since we know where they are
-        # structure: derivatives/2-kit_con_to_fif/sub-X/[ses-Y]/...fif
+        # structure: derivatives/<selected-step-2>/sub-X/[ses-Y]/...fif
         sub_dir = input_root / f"sub-{sub}"
         if not sub_dir.exists():
             print(f"  Input directory not found: {sub_dir}")
@@ -192,7 +191,7 @@ def main():
                 base = stem
                 base = base.replace("desc-rawkit", f"desc-{args.desc}")
                 # If desc-rawkit wasn't there, we might need to insert it. 
-                # But let's assume standard input from 2-kit_con_to_fif which uses desc-rawkit.
+                # Both step-2 modes use the standard desc-rawkit output name.
                 
                 if f"desc-{args.desc}" not in base:
                      # fallback: just append/modify end check

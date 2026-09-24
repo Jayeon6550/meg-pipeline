@@ -2,7 +2,7 @@ import sys
 
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
-from typing import List, Dict
+from typing import List, Dict, Mapping
 
 import mne
 from mne_bids import find_matching_paths
@@ -56,6 +56,58 @@ class _NYUADKitConstants:
 
 # Single, shared instance to import elsewhere
 NYUAD_KIT_CONSTANTS = _NYUADKitConstants()
+
+
+KIT2FIFF_DERIVATIVE_NAMES = {
+    "automatic": "2-kit_con_to_fif",
+    "manual": "2-kit_con_to_fif_manual",
+}
+
+
+def get_kit2fiff_coreg_mode(config: Mapping | None) -> str:
+    """Return the configured KIT sensor-to-head coregistration mode.
+
+    ``kit2fiff.coreg.mode`` accepts ``"automatic"`` (the default) or
+    ``"manual"``. A single normalizer keeps step 2, downstream stages, and
+    report generation pointed at the same derivative tree.
+    """
+    kit_cfg = (config or {}).get("kit2fiff", {}) or {}
+    coreg_cfg = kit_cfg.get("coreg", {}) or {}
+    mode = str(coreg_cfg.get("mode", "automatic")).strip().lower()
+    aliases = {"auto": "automatic", "gui": "manual"}
+    mode = aliases.get(mode, mode)
+    if mode not in KIT2FIFF_DERIVATIVE_NAMES:
+        supported = ", ".join(sorted(KIT2FIFF_DERIVATIVE_NAMES))
+        raise ValueError(
+            f"Invalid kit2fiff.coreg.mode={mode!r}; expected one of: {supported}"
+        )
+    return mode
+
+
+def get_kit2fiff_derivative_name(config: Mapping | None) -> str:
+    """Return the step-2 derivative directory selected by the config."""
+    return KIT2FIFF_DERIVATIVE_NAMES[get_kit2fiff_coreg_mode(config)]
+
+
+def resolve_kit2fiff_derivative_root(
+    bids_root: str | Path,
+    config: Mapping | None,
+) -> Path:
+    """Resolve the selected step-2 derivative root.
+
+    The historical ``derivatives/kit2fiff`` fallback is retained only for
+    automatic mode. Manual mode never silently falls back to an automatic
+    result because that would defeat the explicit config selection.
+    """
+    root = Path(bids_root) / "derivatives"
+    selected = root / get_kit2fiff_derivative_name(config)
+    if selected.exists():
+        return selected
+    if get_kit2fiff_coreg_mode(config) == "automatic":
+        legacy = root / "kit2fiff"
+        if legacy.exists():
+            return legacy
+    return selected
 
 
 def build_fif_output_name_from_entities(entities: dict, desc: str) -> str:

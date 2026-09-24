@@ -16,6 +16,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
+    resolve_kit2fiff_derivative_root,
 )
 
 DESC_TAG = "filtered_data"  # desc-filtered_data in output filenames
@@ -162,18 +163,10 @@ def main():
     h_freq = _safe_float(bp_cfg.get("h_freq", 40.0), 40.0)
     bp_kwargs = bp_cfg.get("kwargs", {}) or {}  # allow method='fir', phase, fir_window, etc.
 
-    # Inputs live here (output of kit2fiff)
-    # Assuming kit2fiff script is named '2-kit_con_to_fif.py' -> derivatives/2-kit_con_to_fif
-    # If the previous step used a different name, adjust accordingly.
-    # We look for the folder that matches the kit2fiff script name.
-    SRC_ROOT = Path(bids_root) / "derivatives" / "2-kit_con_to_fif"
+    # Inputs live in the automatic or manual step-2 tree selected by config.
+    SRC_ROOT = resolve_kit2fiff_derivative_root(bids_root, CFG)
     if not SRC_ROOT.exists():
-        # Fallback for backward compatibility or if name differs
-        SRC_ROOT_ALT = Path(bids_root) / "derivatives" / "kit2fiff"
-        if SRC_ROOT_ALT.exists():
-            SRC_ROOT = SRC_ROOT_ALT
-        else:
-            raise FileNotFoundError(f"Source derivatives not found: {SRC_ROOT} or {SRC_ROOT_ALT}")
+        raise FileNotFoundError(f"Source derivatives not found: {SRC_ROOT}")
 
     # Outputs go here
     script_name = Path(__file__).stem

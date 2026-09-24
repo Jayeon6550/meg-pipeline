@@ -45,6 +45,7 @@
 
 import argparse
 import os
+import runpy
 from pathlib import Path
 from datetime import datetime
 import yaml
@@ -55,6 +56,7 @@ from mne_bids import find_matching_paths, get_entity_vals
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
+    get_kit2fiff_coreg_mode,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.coreg_optimization import (
     optimize_coregistration,
@@ -663,6 +665,14 @@ def main():
         default="pipeline_config_files/config_template.yml",
         help="Path to YAML config (default: pipeline_config_files/config_template.yml)",
     )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help=(
+            "In manual mode, reopen the GUI and replace existing outputs. "
+            "Automatic mode already overwrites its outputs."
+        ),
+    )
     args = parser.parse_args()
 
     config_path = Path(args.config).expanduser()
@@ -672,6 +682,18 @@ def main():
     with open(config_path, "r") as f:
         CFG = yaml.safe_load(f) or {}
     print(f"Loaded config from: {config_path.resolve()}")
+
+    # Keep this established entry point usable for both workflows. A manual
+    # config delegates to the GUI implementation while preserving argv, so
+    # callers can continue invoking 2-kit_con_to_fif.py for stage 2.
+    if get_kit2fiff_coreg_mode(CFG) == "manual":
+        manual_script = Path(__file__).with_name("2-kit_con_to_fif_manual.py")
+        print(
+            "kit2fiff.coreg.mode=manual; dispatching stage 2 to "
+            f"{manual_script.name}"
+        )
+        runpy.run_path(str(manual_script), run_name="__main__")
+        return
 
     # Resolve dataset root
     proj_cfg = CFG.get("project", {}) or {}

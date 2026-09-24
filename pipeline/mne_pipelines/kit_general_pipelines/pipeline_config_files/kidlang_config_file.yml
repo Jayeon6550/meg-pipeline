@@ -42,6 +42,8 @@ kit2fiff:
   # BOTH thresholds are exceeded -- this prevents discarding good coils
   # on already-clean fits (since dropping a point ALWAYS lowers RMS).
   coreg:
+    # automatic = optimize in code; manual = preload and show KIT-to-FIFF GUI
+    mode: automatic
     # Minimum absolute RMS reduction required to drop a coil, in MILLIMETERS.
     min_improvement_abs_mm: 2.0
     # Minimum fractional RMS reduction required (0.5 = 50% better fit).
@@ -74,6 +76,7 @@ reports:
   scripts:
     1-kit_count_sanity_check_single_channel: true
     2-kit_con_to_fif: true
+    2-kit_con_to_fif_manual: true
     3-kit_fif_plot_headshape_sensor_alignment: true
     4-kit_apply_filters: true
     5-a-kit_compute_events_STI014: true

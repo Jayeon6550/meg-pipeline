@@ -1,0 +1,88 @@
+project:
+  # Dataset folder name under the root path.
+  name: "script-testing-dataset"
+  root_env: "MEG_DATA"
+  root_override: null
+
+subjects:
+  # Empty means all subjects. Keep this short for manual GUI processing.
+  include: ["test1", "test2", "test3"]
+  exclude: []
+
+bids_selection:
+  sessions: []
+  tasks: []
+  runs: []
+  splits: []
+  processings: []
+
+kit2fiff:
+  stim: ">"
+  slope: "-"
+  stimthresh: 1.0
+  stim_code: "binary"
+  # Manual GUI processing is always serial; values other than 1 are ignored.
+  n_jobs: 1
+  coreg:
+    # This switch selects 2-kit_con_to_fif_manual.py and its derivative tree.
+    mode: manual
+    # These thresholds apply only to automatic mode and are retained so this
+    # config can be changed back to automatic by editing only `mode`.
+    min_improvement_abs_mm: 2.0
+    min_improvement_rel: 0.5
+
+filters:
+  notch:
+    enabled: true
+    freqs: [50, 100, 150]
+  bandpass:
+    l_freq: 1.0
+    h_freq: 100.0
+
+events:
+  desc: autopulses
+
+epoching:
+  tmin: -0.2
+  tmax: 0.8
+  baseline: [-0.2, 0.0]
+  preload: true
+  picks: []
+  decim:
+  reject:
+  flat:
+  windows:
+    "224":
+      tmin: -0.1
+      tmax: 0.5
+      baseline: [-0.1, 0.0]
+    "231":
+      tmin: -0.3
+      tmax: 0.7
+
+plots:
+  save_stim_plots: true
+  format: pdf
+  duration_s: 10.0
+  misc_scaling: 1.0
+  channels_mne:
+    - MISC 1
+    - MISC 2
+    - MISC 3
+  subdir: figures
+
+reports:
+  enabled: true
+  scripts:
+    1-kit_count_sanity_check_single_channel: true
+    2-kit_con_to_fif: false
+    2-kit_con_to_fif_manual: true
+    3-kit_fif_plot_headshape_sensor_alignment: true
+    4-kit_apply_filters: true
+    5-a-kit_compute_events_STI014: true
+    5-kit_compute_events_single_channel: true
+    6-kit_evoked_response_single_channel: true
+    7-kit_mri_coreg: true
+  formats: ["html", "pdf"]
+  fail_on_error: false
+  output_dir: null

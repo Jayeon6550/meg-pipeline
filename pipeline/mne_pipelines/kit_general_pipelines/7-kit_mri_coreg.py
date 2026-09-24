@@ -3,11 +3,11 @@ import os
 from pathlib import Path
 import yaml
 import mne
-from mne_bids import get_entity_vals, find_matching_paths
+from mne_bids import get_entity_vals
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
-    NYUAD_KIT_CONSTANTS as C
+    resolve_kit2fiff_derivative_root,
 )
 
 def _none_if_empty(x):
@@ -84,29 +84,32 @@ def main():
     sel = CFG.get("bids_selection", {}) or {}
     sessions_sel = _none_if_empty(sel.get("sessions"))
 
-    # Script name for finding derivatives
-    # Usually we coregister the 'rawkit' or 'filtered' files
-    # Let's search for kit2fiff outputs as a sensible default 'inst'
-    previous_step = "2-kit_con_to_fif" # Default to using the raw converted fifs
+    # Use the automatic/manual step-2 derivative selected by this config.
+    previous_step_root = resolve_kit2fiff_derivative_root(bids_root, CFG)
+    if not previous_step_root.exists():
+        raise FileNotFoundError(
+            f"KIT-to-FIFF derivatives not found: {previous_step_root}"
+        )
     
     for sub in subjects:
         print(f"\nProcessing sub-{sub}...")
         
-        # Try to find a FIFF file to use as 'inst'
-        fif_files = find_matching_paths(
-            str(bids_root),
-            subjects=sub,
-            sessions=sessions_sel,
-            extensions=".fif",
-            datatypes="meg"
-        )
+        # Find a converted FIF to use as ``inst`` in the selected derivative.
+        subject_root = previous_step_root / f"sub-{sub}"
+        fif_files = sorted(subject_root.rglob("*.fif")) if subject_root.exists() else []
+        if sessions_sel:
+            wanted_sessions = {f"ses-{session}" for session in sessions_sel}
+            fif_files = [
+                path for path in fif_files
+                if any(part in wanted_sessions for part in path.parts)
+            ]
         
         if not fif_files:
-            print(f"No .fif files found for sub-{sub} in {bids_root}. Skipping.")
+            print(f"No .fif files found for sub-{sub} in {previous_step_root}. Skipping.")
             continue
             
         # Take the first one found
-        inst_path = fif_files[0].fpath
+        inst_path = fif_files[0]
         print(f"Using instance file: {inst_path}")
 
         try:

@@ -55,6 +55,7 @@ reports:
   scripts:
     1-kit_count_sanity_check_single_channel: true
     2-kit_con_to_fif: true
+    2-kit_con_to_fif_manual: true
     ...
   formats: ["html", "pdf"]      # any subset
   fail_on_error: false          # if true, a render failure raises in the pipeline

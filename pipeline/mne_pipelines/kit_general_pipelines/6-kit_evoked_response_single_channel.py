@@ -16,6 +16,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
+    resolve_kit2fiff_derivative_root,
 )
 
 DESC_EPOCHS = "epo"   # desc-epo in output epochs names
@@ -164,9 +165,7 @@ def main():
     if not SRC_FILTERED.exists():
         SRC_FILTERED = Path(bids_root) / "derivatives" / "filtered_data"
 
-    SRC_KIT2FIFF = Path(bids_root) / "derivatives" / "2-kit_con_to_fif"
-    if not SRC_KIT2FIFF.exists():
-        SRC_KIT2FIFF = Path(bids_root) / "derivatives" / "kit2fiff"
+    SRC_KIT2FIFF = resolve_kit2fiff_derivative_root(bids_root, CFG)
 
     # Events root
     EVE_ROOT = Path(bids_root) / "derivatives" / "5-kit_compute_events_single_channel"

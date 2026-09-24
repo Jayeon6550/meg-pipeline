@@ -21,7 +21,7 @@ bids_selection:
   splits: [] # e.g., ["01","02"] to constrain splits
   processings: []
 
-# KIT to FIF conversion parameters (used by 2-kit_con_to_fif.py)
+# KIT to FIF conversion parameters (automatic or manual stage 2)
 kit2fiff:
   # Trigger channel selection: '>' = little-endian (default), '<' = big-endian
   # Or specify explicit channel indices: [161, 162, 163, 164, 165, 166, 167, 168]
@@ -44,6 +44,8 @@ kit2fiff:
   # BOTH thresholds are exceeded -- this prevents discarding good coils
   # on already-clean fits (since dropping a point ALWAYS lowers RMS).
   coreg:
+    # automatic = optimize in code; manual = preload and show KIT-to-FIFF GUI
+    mode: manual
     # Minimum absolute RMS reduction required to drop a coil, in MILLIMETERS.
     min_improvement_abs_mm: 2.0
     # Minimum fractional RMS reduction required (0.5 = 50% better fit).
@@ -123,6 +125,7 @@ reports:
   scripts:
     1-kit_count_sanity_check_single_channel: true
     2-kit_con_to_fif: true
+    2-kit_con_to_fif_manual: true
     3-kit_fif_plot_headshape_sensor_alignment: true
     4-kit_apply_filters: true
     5-a-kit_compute_events_STI014: true

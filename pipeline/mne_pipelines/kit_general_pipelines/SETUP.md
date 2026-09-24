@@ -13,7 +13,7 @@ The pipeline has three layers of dependencies. Knowing which layer something bel
 | Layer | What | Installed via |
 |---|---|---|
 | **Python interpreter** | Python ≥ 3.10 | conda / system Python |
-| **Python packages** | `mne`, `mne-bids`, `numpy`, `pandas`, `matplotlib`, `pyvista`, `pyyaml`, `tabulate`, `joblib`, `jupyter`, `ipykernel`, `psutil` | conda or pip |
+| **Python packages** | `mne`, `mne-bids`, `mne-kit-gui`, `PySide6`, `numpy`, `pandas`, `matplotlib`, `pyvista`, `pyyaml`, `tabulate`, `joblib`, `jupyter`, `ipykernel`, `psutil` | conda or pip |
 | **System tools** | `quarto` (CLI), `tinytex` (for PDF output) | OS-level installer |
 
 The exact list lives in two manifest files in this folder:
@@ -133,7 +133,7 @@ Run these from the repo root with the `neurowaves` env activated:
 
 ```bash
 # (1) Python imports load
-python -c "import mne, mne_bids, numpy, pandas, matplotlib, pyvista, yaml, joblib; print('Python deps OK')"
+python -c "import mne, mne_bids, mne_kit_gui, numpy, pandas, matplotlib, pyvista, yaml, joblib; print('Python deps OK')"
 
 # (2) Quarto is on PATH
 quarto --version
@@ -196,7 +196,7 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
     1-kit_count_sanity_check_single_channel/
         sanity_check_overview.csv
         config_<timestamp>.yml
-    2-kit_con_to_fif/
+    2-kit_con_to_fif/            # or 2-kit_con_to_fif_manual/
         sub-Y0312/
             sub-Y0312_..._desc-rawkit_raw.fif
             sub-Y0312_..._desc-coreg.png          ← coreg plot (chosen fit)

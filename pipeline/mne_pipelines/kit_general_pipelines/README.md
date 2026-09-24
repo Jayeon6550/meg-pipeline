@@ -24,7 +24,7 @@ System tools (Quarto, optional LaTeX) are described in §4 of `SETUP.md`.
 | # | Script | Reads | Writes (under `<bids_root>/derivatives/`) |
 |---|---|---|---|
 | 1 | `1-kit_count_sanity_check_single_channel.py` | raw `.con`, `events.csv` | `1-kit_count_sanity_check_single_channel/sanity_check_overview.csv` |
-| 2 | `2-kit_con_to_fif.py` | `.con`, `.mrk`, ELP, HSP | `2-kit_con_to_fif/sub-*/*_desc-rawkit_raw.fif` + per-CON coreg PNGs |
+| 2 | `2-kit_con_to_fif.py` (automatic) or `2-kit_con_to_fif_manual.py` (GUI) | `.con`, `.mrk`, ELP, HSP | selected step-2 folder under `derivatives/`, containing `sub-*/*_desc-rawkit_raw.fif` |
 | 3 | `3-kit_fif_plot_headshape_sensor_alignment.py` | step-2 `.fif` | `3-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png` |
 | 4 | `4-kit_apply_filters.py` | step-2 `.fif` | `4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif` |
 | 5 | `5-kit_compute_events_single_channel.py` *(or `5-a-...STI014.py`)* | filtered `.fif` | `5-kit_compute_events_single_channel/sub-*/*_events.eve`, `*_events_detail.tsv`, stim plots |
@@ -39,6 +39,22 @@ python <stage_script>.py -c pipeline_config_files/<your_dataset>_config_file.yml
 
 Each script writes a timestamped copy of the config it was run with into its own output folder, so you always know which parameters produced which derivatives.
 
+Stage 2 is selected with `kit2fiff.coreg.mode`:
+
+```yaml
+kit2fiff:
+  coreg:
+    mode: automatic  # or manual
+```
+
+You can continue invoking `2-kit_con_to_fif.py` in both cases. When the mode is
+`manual`, it dispatches to `2-kit_con_to_fif_manual.py`, which opens one
+preloaded KIT-to-FIFF GUI per recording. Adjust the alignment and close the GUI;
+the script then saves the accepted transform under
+`derivatives/2-kit_con_to_fif_manual/`. Manual mode is serial and ignores
+`kit2fiff.n_jobs`. See
+`pipeline_config_files/config_template_manual.yml` for a complete example.
+
 ---
 
 ## The YAML config
@@ -48,7 +64,7 @@ One file controls every stage. The full schema and per-key documentation are in 
 - `project` — dataset name and where it lives (`root_override` or `root_env`).
 - `subjects` — `include` / `exclude` lists; empty `include` means "all subjects".
 - `bids_selection` — optional filters on `sessions`, `tasks`, `runs`, `splits`, `processings`.
-- `kit2fiff` — KIT→FIF stim-channel decoding (`stim`, `slope`, `stimthresh`, `stim_code`), **subject-level parallelism** (`n_jobs`), and the **conservative coregistration drop policy** (`coreg.min_improvement_abs_mm`, `coreg.min_improvement_rel`).
+- `kit2fiff` — KIT→FIF stim-channel decoding (`stim`, `slope`, `stimthresh`, `stim_code`), coregistration selection (`coreg.mode`: `automatic` or `manual`), **subject-level parallelism** for automatic mode (`n_jobs`), and the automatic **conservative drop policy** (`coreg.min_improvement_abs_mm`, `coreg.min_improvement_rel`).
 - `filters` — notch + bandpass settings for stage 4.
 - `events` — event-detection parameters for stage 5 / 5-a.
 - `epoching` — global and per-event-type epoch windows for stage 6.
@@ -68,7 +84,7 @@ After every successful run of a numbered script, the pipeline re-renders a Quart
 
 (Quarto cache, render logs, and the working copies of `report.qmd` / `_quarto.yml` all live under the same `pipeline_report/` folder — nothing is written back into the source tree.)
 
-The report includes a glossary, per-step explanations, the actual configuration that was used, summary tables, and visualizations (sensor-headshape alignment, before/after coregistration optimization, stim plots, etc.). It is **incremental** — each section appears only if its source data exists — so re-rendering after a new step simply adds that section.
+The report includes a glossary, per-step explanations, the actual configuration that was used, summary tables, and visualizations (sensor-headshape alignment, automatic-mode before/after coregistration optimization, stim plots, etc.). It is **incremental** — each section appears only if its source data exists — so re-rendering after a new step simply adds that section.
 
 See [`report_generation/README.md`](report_generation/README.md) for details on the runner and how to render the report manually.
 
