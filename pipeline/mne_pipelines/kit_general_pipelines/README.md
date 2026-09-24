@@ -47,16 +47,18 @@ Stage 2 is selected with `kit2fiff.coreg.mode`:
 ```yaml
 kit2fiff:
   coreg:
-    mode: automatic  # or manual
+    mode: manual  # or automatic
 ```
 
 You can continue invoking `2-kit_con_to_fif.py` in both cases. When the mode is
 `manual`, it dispatches to `2-kit_con_to_fif_manual.py`, which opens one
-preloaded KIT-to-FIFF GUI per recording. Adjust the alignment and close the GUI;
-the script then saves the accepted transform under
-`derivatives/2-kit_con_to_fif_manual/`. Manual mode is serial and ignores
-`kit2fiff.n_jobs`. See
-`pipeline_config_files/config_template_manual.yml` for a complete example.
+preloaded, otherwise unmodified KIT-to-FIFF GUI per recording. Adjust the
+alignment, press the GUI's existing **Save FIFF...** button, and accept its
+pre-filled pipeline output path. Wait for the GUI to report the completed save,
+then close it. Closing the GUI without using **Save FIFF...** does not create a
+file. Outputs go under `derivatives/2-kit_con_to_fif_manual/`. Manual mode is
+serial and ignores `kit2fiff.n_jobs`. See
+`pipeline_config_files/config_template.yml` for a complete example.
 
 ### FreeSurfer reconstruction on Linux/HPC
 

@@ -1,11 +1,11 @@
 """Convert KIT recordings to FIF with manual sensor/head coregistration.
 
 The script mirrors the BIDS discovery and CON/MRK pairing policy used by
-``2-kit_con_to_fif.py``. For each recording it opens the MNE KIT-to-FIFF GUI
-with the CON, marker, edited ELP, and HSP files already loaded. Closing the GUI
-accepts the current alignment and this script writes the FIF into
-``derivatives/2-kit_con_to_fif_manual`` using the same filename convention as
-the automatic converter.
+``2-kit_con_to_fif.py``. For each recording it opens the unmodified MNE
+KIT-to-FIFF GUI with the CON, marker, edited ELP, and HSP files already loaded.
+The GUI's existing ``Save FIFF...`` dialog starts at the pipeline's intended
+output path. The user performs the save in the GUI; this script never creates
+the FIF automatically.
 
 Manual processing is deliberately serial: one GUI is completed and saved
 before the next recording is opened.
@@ -247,6 +247,59 @@ def _populate_gui_model(
 
 
 @contextmanager
+def _prefilled_save_dialog(out_path: Path):
+    """Give the original GUI save dialog the pipeline output as its default.
+
+    This does not alter the GUI layout, controls, or save implementation. It
+    only replaces the initial filename supplied to the GUI's native save-file
+    dialog while the window is open.
+    """
+    from mne_kit_gui import _kit2fiff_gui as gui_module
+
+    destination = str(out_path.resolve())
+    if hasattr(gui_module, "QFileDialog"):
+        original_dialog = gui_module.QFileDialog
+
+        class _PrefilledQFileDialog(original_dialog):
+            @staticmethod
+            def getSaveFileName(*args, **kwargs):
+                positional = list(args)
+                if len(positional) >= 3:
+                    positional[2] = destination
+                else:
+                    kwargs["dir"] = destination
+                return original_dialog.getSaveFileName(*positional, **kwargs)
+
+        gui_module.QFileDialog = _PrefilledQFileDialog
+        try:
+            yield
+        finally:
+            gui_module.QFileDialog = original_dialog
+        return
+
+    # Compatibility with the Traits/Pyface implementation in
+    # mne-kit-gui 1.x. Only the FIFF save dialog is affected; marker-file
+    # dialogs retain their own defaults.
+    if hasattr(gui_module, "FileDialog"):
+        original_dialog = gui_module.FileDialog
+
+        def _prefilled_file_dialog(*args, **kwargs):
+            wildcard = str(kwargs.get("wildcard", "")).lower()
+            if kwargs.get("action") == "save as" and "fiff" in wildcard:
+                kwargs["default_path"] = destination
+            return original_dialog(*args, **kwargs)
+
+        gui_module.FileDialog = _prefilled_file_dialog
+        try:
+            yield
+        finally:
+            gui_module.FileDialog = original_dialog
+        return
+
+    yield
+
+
+@contextmanager
 def _temporary_gui_config(settings: Mapping):
     """Expose GUI settings while the newer Qt frame constructs its model."""
     mapping = {
@@ -276,7 +329,7 @@ def _run_manual_gui(
     out_path: Path,
     kit_cfg: Mapping,
 ):
-    """Open the preloaded GUI and return its model after the window closes."""
+    """Show the original preloaded GUI and block until the user closes it."""
     try:
         from mne_kit_gui import kit2fiff
     except ImportError as exc:
@@ -291,24 +344,30 @@ def _run_manual_gui(
     print(f"Input : {con_file}")
     print(f"Output: {out_path}")
     print("Adjust marker/coregistration settings in the GUI.")
-    print("Close the GUI when satisfied; the pipeline will then save the FIF.")
-    print("The GUI's own 'Save FIFF' button is not required.")
+    print("Press the GUI's 'Save FIFF...' button to write the output.")
+    print("Its save dialog is pre-filled with the output path shown above.")
+    print("After the GUI reports that the file is saved, close the window.")
+    print("Closing without pressing 'Save FIFF...' does not create a FIF.")
     print("-" * 70)
 
     if "block" in signature(kit2fiff).parameters:
-        # New traitlets/Qt implementation. The temporary MNE config makes the
-        # stim controls correct at widget-construction time.
+        # Qt implementation (mne-kit-gui 2.x). Use its public launcher, then
+        # populate the model before entering the blocking event loop.
+        from mne.viz.backends._utils import _qt_app_exec
         from qtpy.QtWidgets import QApplication
 
         with _temporary_gui_config(settings):
             frame = kit2fiff(block=False)
         model = frame.model
         _populate_gui_model(model, con_file, mrk_files, fid_file, hsp_file)
-        frame.setWindowTitle(f"KIT to FIFF: {con_file.name}")
+        print("[manual] GUI input fields loaded.", flush=True)
         app = QApplication.instance()
         if app is None:
             raise RuntimeError("mne-kit-gui did not initialize a Qt application")
-        app.exec()
+        with _prefilled_save_dialog(out_path):
+            frame.raise_()
+            frame.activateWindow()
+            _qt_app_exec(app)
         return model
 
     # Released Traits/Mayavi implementation (including mne-kit-gui 1.3.0).
@@ -320,7 +379,8 @@ def _run_manual_gui(
     model = Kit2FiffModel(show_gui=True, **settings)
     _populate_gui_model(model, con_file, mrk_files, fid_file, hsp_file)
     frame = Kit2FiffFrame(model=model)
-    frame.configure_traits()
+    with _prefilled_save_dialog(out_path):
+        frame.configure_traits()
     return model
 
 
@@ -465,6 +525,11 @@ def _process_subject(
             print(f"{prefix} Output already exists; skipping: {out_path}")
             continue
 
+        previous_output = None
+        if out_path.exists():
+            stat = out_path.stat()
+            previous_output = (stat.st_size, stat.st_mtime_ns)
+
         try:
             model = _run_manual_gui(
                 con_file,
@@ -475,17 +540,8 @@ def _process_subject(
                 kit_cfg,
             )
             used, dropped, rms_mm = _manual_fit_metrics(model)
-            raw = model.get_raw(preload=False)
-            try:
-                raw.save(str(out_path), overwrite=True)
-            finally:
-                raw.close()
-
             rms_text = "unavailable" if rms_mm is None else f"{rms_mm:.3f} mm"
-            base_row.update(
-                status="success",
-                error="",
-                fif_out=str(out_path),
+            coreg_fields = dict(
                 coreg_decision="MANUAL",
                 coreg_dropped=str(dropped),
                 coreg_chosen_rms_mm=(
@@ -496,7 +552,29 @@ def _process_subject(
                     f"RMS={rms_text}"
                 ),
             )
-            print(f"{prefix} Saved manually coregistered FIF: {out_path}")
+            current_output = None
+            if out_path.exists():
+                stat = out_path.stat()
+                current_output = (stat.st_size, stat.st_mtime_ns)
+
+            if current_output is not None and current_output != previous_output:
+                base_row.update(
+                    status="success",
+                    error="",
+                    fif_out=str(out_path),
+                    **coreg_fields,
+                )
+                print(f"{prefix} GUI saved manually coregistered FIF: {out_path}")
+            else:
+                base_row.update(
+                    status="not_saved",
+                    error="gui_closed_without_saving_expected_fif",
+                    **coreg_fields,
+                )
+                print(
+                    f"{prefix} GUI closed without saving the expected FIF: "
+                    f"{out_path}"
+                )
         except Exception as exc:
             base_row.update(status="error", error=str(exc))
             print(f"{prefix} Manual conversion failed for {con_file.name}: {exc}")
@@ -534,7 +612,7 @@ def main():
     parser.add_argument(
         "--config",
         "-c",
-        default="pipeline_config_files/config_template_manual.yml",
+        default="pipeline_config_files/config_template.yml",
         help="YAML config whose kit2fiff.coreg.mode is 'manual'",
     )
     parser.add_argument(

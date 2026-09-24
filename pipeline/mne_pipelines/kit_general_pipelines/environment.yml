@@ -28,6 +28,11 @@ dependencies:
   - pyside6>=6.5           # Qt binding for the current KIT GUI
 
   # Numerics & data wrangling
+  # OpenBLAS avoids a native Windows crash seen with the MKL variant while
+  # MNE reads KIT sensor coordinates (NumPy matrix multiplication).
+  - libblas=*=*openblas
+  - libcblas=*=*openblas
+  - liblapack=*=*openblas
   - numpy>=1.24
   - pandas>=2.0
 
