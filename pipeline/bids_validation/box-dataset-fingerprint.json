@@ -286183,11 +286183,25 @@
    "size": 259
   },
   {
+   "id": "2483277805737",
+   "modified": "2026-09-23T03:31:40-07:00",
+   "path": "visual_imagery/derivatives/2-kit_con_to_fif/config_20260923_143140.yml",
+   "sha1": "8cefb56d7637e1b15c00fba0886993b4b9e9d409",
+   "size": 259
+  },
+  {
+   "id": "2483297330145",
+   "modified": "2026-09-23T03:41:56-07:00",
+   "path": "visual_imagery/derivatives/2-kit_con_to_fif/config_20260923_144156.yml",
+   "sha1": "b17af8fed01a71299aba11da04327de13d47a44e",
+   "size": 260
+  },
+  {
    "id": "2068609662827",
-   "modified": "2026-06-07T00:11:05-07:00",
+   "modified": "2026-09-23T03:43:17-07:00",
    "path": "visual_imagery/derivatives/2-kit_con_to_fif/kit2fiff_summary.csv",
-   "sha1": "83ec9dc521fc65795e58c95d3db4319b70aa4a2c",
-   "size": 6204
+   "sha1": "373dd50759c260cf343c64901fce9ce93986b31b",
+   "size": 714
   },
   {
    "id": "2068609533336",
@@ -286743,6 +286757,13 @@
    "size": 1594650269
   },
   {
+   "id": "2483287321975",
+   "modified": "2026-09-23T03:43:17-07:00",
+   "path": "visual_imagery/derivatives/2-kit_con_to_fif/sub-022/kit2fiff_log.txt",
+   "sha1": "b5dc173124da8b836be18a4d22b093bc3d129843",
+   "size": 1424
+  },
+  {
    "id": "2357696144684",
    "modified": "2026-07-20T02:24:08-07:00",
    "path": "visual_imagery/derivatives/2-kit_con_to_fif/sub-022/sub-022_acq-points_headshape_edited.txt",
@@ -286750,11 +286771,25 @@
    "size": 217
   },
   {
+   "id": "2483293739758",
+   "modified": "2026-09-23T03:33:07-07:00",
+   "path": "visual_imagery/derivatives/2-kit_con_to_fif/sub-022/sub-022_task-VI_split-2_desc-rawkit_meg_raw.fif",
+   "sha1": "dfc367990af9bbb63ac29aeefb592a0b7960a88d",
+   "size": 1430203961
+  },
+  {
+   "id": "2483307241852",
+   "modified": "2026-09-23T03:43:17-07:00",
+   "path": "visual_imagery/derivatives/2-kit_con_to_fif/sub-022/sub-022_task-VWM_split-4_desc-rawkit_meg_raw.fif",
+   "sha1": "ba862c2cbeab65578b000c9ba7ef798160dbd133",
+   "size": 1585434377
+  },
+  {
    "id": "2068672187105",
-   "modified": "2026-06-07T00:21:20-07:00",
+   "modified": "2026-09-23T03:43:46-07:00",
    "path": "visual_imagery/derivatives/5-kit_compute_events_single_channel/auto_events_index.csv",
-   "sha1": "7e812fa02ace21e022cb812b9d1c433d761e9ac0",
-   "size": 4735
+   "sha1": "26b2ef435daa8444ce230539043dd97ebda5bd35",
+   "size": 575
   },
   {
    "id": "2068675811553",
@@ -286970,6 +287005,20 @@
    "id": "2357657411420",
    "modified": "2026-07-20T02:12:44-07:00",
    "path": "visual_imagery/derivatives/5-kit_compute_events_single_channel/config_20260720_171244.yml",
+   "sha1": "b17af8fed01a71299aba11da04327de13d47a44e",
+   "size": 260
+  },
+  {
+   "id": "2483283515566",
+   "modified": "2026-09-23T03:34:35-07:00",
+   "path": "visual_imagery/derivatives/5-kit_compute_events_single_channel/config_20260923_143435.yml",
+   "sha1": "8cefb56d7637e1b15c00fba0886993b4b9e9d409",
+   "size": 259
+  },
+  {
+   "id": "2483301654082",
+   "modified": "2026-09-23T03:43:24-07:00",
+   "path": "visual_imagery/derivatives/5-kit_compute_events_single_channel/config_20260923_144324.yml",
    "sha1": "b17af8fed01a71299aba11da04327de13d47a44e",
    "size": 260
   },
@@ -287791,6 +287840,48 @@
    "path": "visual_imagery/derivatives/5-kit_compute_events_single_channel/sub-021/sub-021_task-VWM_split-4_desc-autopulses_events_detail.tsv",
    "sha1": "59723dfc9dafaed35917f26c1f598ccf60f54cfe",
    "size": 52614
+  },
+  {
+   "id": "2483286083530",
+   "modified": "2026-09-23T03:34:37-07:00",
+   "path": "visual_imagery/derivatives/5-kit_compute_events_single_channel/sub-022/figures/sub-022_task-VI_split-2_desc-stimplot.pdf",
+   "sha1": "f6c4f7000118643af6e1de6a74599c1f2a49698d",
+   "size": 18912
+  },
+  {
+   "id": "2483295013394",
+   "modified": "2026-09-23T03:43:26-07:00",
+   "path": "visual_imagery/derivatives/5-kit_compute_events_single_channel/sub-022/figures/sub-022_task-VWM_split-4_desc-stimplot.pdf",
+   "sha1": "a0cda5a6179dd00ba2b551f56d0028711ffeda66",
+   "size": 24784
+  },
+  {
+   "id": "2483283117595",
+   "modified": "2026-09-23T03:34:55-07:00",
+   "path": "visual_imagery/derivatives/5-kit_compute_events_single_channel/sub-022/sub-022_task-VI_split-2_desc-autopulses_events.eve",
+   "sha1": "019e717c15cff3d394703e1aed8ac47b849d4dd9",
+   "size": 8678
+  },
+  {
+   "id": "2483292109530",
+   "modified": "2026-09-23T03:34:55-07:00",
+   "path": "visual_imagery/derivatives/5-kit_compute_events_single_channel/sub-022/sub-022_task-VI_split-2_desc-autopulses_events_detail.tsv",
+   "sha1": "a896ca01b9667f97cdd480ba86284794672c23e2",
+   "size": 32869
+  },
+  {
+   "id": "2483300821956",
+   "modified": "2026-09-23T03:43:46-07:00",
+   "path": "visual_imagery/derivatives/5-kit_compute_events_single_channel/sub-022/sub-022_task-VWM_split-4_desc-autopulses_events.eve",
+   "sha1": "367814bb992216d674703292ff460ead73d3846b",
+   "size": 13931
+  },
+  {
+   "id": "2483303411932",
+   "modified": "2026-09-23T03:43:46-07:00",
+   "path": "visual_imagery/derivatives/5-kit_compute_events_single_channel/sub-022/sub-022_task-VWM_split-4_desc-autopulses_events_detail.tsv",
+   "sha1": "ae74256db733479bd9e5297854b8cf409759f1a2",
+   "size": 52544
   },
   {
    "id": "2111447574173",
@@ -293589,7 +293680,7 @@
    "size": 1434
   }
  ],
- "fingerprint": "bb617010f173d4b43b125cb296949eb26bd0965dc6c1aa2ebf5de8dfcc582726",
- "generated": "2026-09-14T23:21:07+00:00",
- "n_files": 41941
+ "fingerprint": "b706e4277ca7931742f15522b5d968421fc87686c6952726528d478cc9bc3424",
+ "generated": "2026-09-24T20:35:10+00:00",
+ "n_files": 41954
 }
