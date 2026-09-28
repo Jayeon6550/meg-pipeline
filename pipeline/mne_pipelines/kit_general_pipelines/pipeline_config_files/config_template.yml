@@ -51,7 +51,7 @@ kit2fiff:
     # Minimum fractional RMS reduction required (0.5 = 50% better fit).
     min_improvement_rel: 0.5
 
-# FreeSurfer anatomical reconstruction (stage 8, Linux/HPC only)
+# FreeSurfer anatomical reconstruction (stage 8, Linux/WSL/HPC)
 freesurfer:
   enabled: true
   # null -> <bids_root>/derivatives/freesurfer/subjects
@@ -59,10 +59,10 @@ freesurfer:
   # Leave these null when FreeSurfer setup populated the environment.
   freesurfer_home: null
   license_file: null
-  # Concurrent subjects. null -> FREESURFER_JOBS, or on Slurm
-  # floor(SLURM_CPUS_PER_TASK / threads_per_subject), otherwise 1.
+  # null -> auto-plan against available CPUs and RAM; explicit value overrides.
   jobs: null
-  threads_per_subject: 1
+  # null -> auto-plan from available CPUs; 1 disables OpenMP.
+  threads_per_subject: null
   # Existing recon-all.done subjects are skipped unless force is true.
   force: false
   # Validate inputs and write the audit without launching recon-all.

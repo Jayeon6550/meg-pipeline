@@ -83,16 +83,31 @@ freesurfer:
   subjects_dir: null       # default: derivatives/freesurfer/subjects
   freesurfer_home: null    # use environment or auto-discover a Linux install
   license_file: null       # use FS_LICENSE when null
-  jobs: null               # Slurm allocation / threads, otherwise 1
-  threads_per_subject: 1
+  jobs: null               # auto-plan from available CPU/RAM; number overrides
+  threads_per_subject: null # auto-plan from available CPUs; 1 disables OpenMP
   force: false
   dry_run: false
 ```
 
-CLI values such as `--jobs 4 --threads 4` remain available as per-job HPC
-overrides. `jobs` is the number of simultaneous subjects and
-`threads_per_subject` controls OpenMP threads inside each `recon-all`. Set both
-according to CPU and memory allocation because each reconstruction can use
+For the VS Code Windows/WSL launch entry, set `MEG_DATA` in the environment
+before opening VS Code to the directory that contains the dataset folder (for
+example, the parent of `kidlang`). The launch uses the currently selected
+Python interpreter. It defaults to the `Ubuntu-22.04` WSL distro; set
+`FREESURFER_WSL_DISTRO` before opening VS Code if FreeSurfer is installed in a
+different distro. On Linux/HPC, launch the Python script directly.
+
+When both values are `null`, the runner detects the CPU and memory available to
+the current process at launch, including Linux affinity/cgroup and Slurm
+allocation limits where present. The plan is recalculated on every computer
+and run; no CPU count or RAM total is tied to the development machine. It leaves
+one CPU and at least 10% (or 2 GiB) of RAM available. The memory budget allows
+8 GiB for the first subject and 4 GiB for each additional concurrent subject, following
+[FreeSurfer's system requirements](https://surfer.nmr.mgh.harvard.edu/fswiki/SystemRequirements).
+It keeps one CPU free, then spreads the remaining CPUs across as many
+memory-safe subject jobs as possible. A single selected subject can use most
+available CPUs through `recon-all -openmp`; with multiple subjects the runner
+combines subject jobs and OpenMP threads to keep CPU use high. Use `--jobs` /
+`--threads` or the YAML values to override the plan. recon-all can use
 substantial RAM.
 
 The script resumes incomplete FreeSurfer subjects. It skips an existing subject

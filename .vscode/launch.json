@@ -190,11 +190,11 @@
             }
         },
         {
-            // Runs the Python controller on Windows, which forwards execution into Ubuntu-22.04 WSL.
+            // Runs the Python controller on Windows, which forwards execution into the configured WSL distro.
             "name": "(Kidlang) FreeSurfer reconstruction",
             "type": "debugpy",
             "request": "launch",
-            "python": "C:\\Users\\hz3752\\AppData\\Local\\mne-python\\1.10.2_0\\python.exe",
+            "python": "${command:python.interpreterPath}",
             "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-freesurfer_reconstruction_script.py",
             "console": "integratedTerminal",
             "args": [
@@ -202,8 +202,7 @@
                 "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
             ],
             "env": {
-                "MEG_DATA": "C:\\Users\\hz3752\\Box\\MEG\\Data",
-                "FREESURFER_WSL_DISTRO": "Ubuntu-22.04"
+                "MEG_DATA": "${env:MEG_DATA}"
             }
         },
         {
@@ -211,7 +210,7 @@
             "name": "(Kidlang) FreeSurfer reconstruction - FORCE configured subjects",
             "type": "debugpy",
             "request": "launch",
-            "python": "C:\\Users\\hz3752\\AppData\\Local\\mne-python\\1.10.2_0\\python.exe",
+            "python": "${command:python.interpreterPath}",
             "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-freesurfer_reconstruction_script.py",
             "console": "integratedTerminal",
             "args": [
@@ -220,8 +219,7 @@
                 "--force"
             ],
             "env": {
-                "MEG_DATA": "C:\\Users\\hz3752\\Box\\MEG\\Data",
-                "FREESURFER_WSL_DISTRO": "Ubuntu-22.04"
+                "MEG_DATA": "${env:MEG_DATA}"
             }
         }
     ]

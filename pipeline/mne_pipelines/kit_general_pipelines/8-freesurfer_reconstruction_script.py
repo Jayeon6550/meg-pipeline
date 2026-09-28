@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 import os
 import re
 import shlex
@@ -29,6 +30,10 @@ from typing import Any, Iterable
 SCRIPT_NAME = "8-freesurfer_reconstruction_script"
 SCRIPT_VERSION = "2.0"
 DEFAULT_WSL_DISTRO = "Ubuntu-22.04"
+MEMORY_GIB_PER_ADDITIONAL_SUBJECT = 4.0
+MIN_SINGLE_RECON_MEMORY_GIB = 8.0
+MEMORY_RESERVE_FRACTION = 0.10
+MIN_MEMORY_RESERVE_GIB = 2.0
 WINDOWS_PATH_RE = re.compile(r"^([A-Za-z]):[\\/](.*)$")
 SUBJECT_RE = re.compile(r"^sub-[A-Za-z0-9]+$")
 SUCCESS_RE = re.compile(r"recon-all.*(?:finished without error|exited without errors)", re.I)
@@ -66,6 +71,7 @@ SUMMARY_FIELDS = (
     "message",
     "parallel_jobs",
     "threads_per_subject",
+    "resource_plan",
     "hostname",
     "slurm_job_id",
     "slurm_array_task_id",
@@ -99,7 +105,7 @@ def _windows_path_argument(value: str) -> str:
 def _dispatch_windows_to_wsl(argv: list[str]) -> int:
     """Bridge a local debugpy launch into WSL without doing work on Windows."""
     wsl = shutil.which("wsl.exe") or "wsl.exe"
-    distro = os.environ.get("FREESURFER_WSL_DISTRO", DEFAULT_WSL_DISTRO)
+    distro = os.environ.get("FREESURFER_WSL_DISTRO") or DEFAULT_WSL_DISTRO
     script_path = _windows_to_wsl_path(str(Path(__file__).resolve()))
     try:
         cwd = _windows_to_wsl_path(str(Path.cwd().resolve()))
@@ -226,6 +232,218 @@ def _positive_int(name: str, value: Any, default: int) -> int:
     return parsed
 
 
+def _file_integer(path: Path) -> int | None:
+    try:
+        return int(path.read_text(encoding="ascii").strip())
+    except (OSError, ValueError):
+        return None
+
+
+def _cgroup_directories(controller: str) -> list[Path]:
+    """Return the current cgroup and its ancestors for a v1 or v2 controller."""
+    process_paths: dict[str, str] = {}
+    try:
+        for line in Path("/proc/self/cgroup").read_text(encoding="ascii").splitlines():
+            hierarchy, controllers, path = line.split(":", 2)
+            if hierarchy == "0" and not controllers:
+                process_paths["unified"] = path
+            else:
+                for item in controllers.split(","):
+                    process_paths[item] = path
+    except (OSError, ValueError):
+        pass
+
+    result: list[Path] = []
+    try:
+        mount_lines = Path("/proc/self/mountinfo").read_text(encoding="ascii").splitlines()
+    except OSError:
+        mount_lines = []
+    for line in mount_lines:
+        try:
+            before, after = line.split(" - ", 1)
+            mount_fields = before.split()
+            fs_fields = after.split()
+            fs_type = fs_fields[0]
+            if fs_type == "cgroup2":
+                cgroup_path = process_paths.get("unified")
+            else:
+                if fs_type != "cgroup":
+                    continue
+                options = set(fs_fields[2].split(","))
+                cgroup_path = process_paths.get(controller)
+                if controller not in options:
+                    continue
+            if cgroup_path is None:
+                continue
+
+            unescape = lambda value: re.sub(
+                r"\\([0-7]{3})", lambda match: chr(int(match.group(1), 8)), value
+            )
+            mount_root = unescape(mount_fields[3]).rstrip("/") or "/"
+            mount_point = Path(unescape(mount_fields[4]))
+            if cgroup_path == mount_root:
+                relative = ""
+            elif mount_root == "/" and cgroup_path.startswith("/"):
+                relative = cgroup_path.lstrip("/")
+            elif cgroup_path.startswith(mount_root + "/"):
+                relative = cgroup_path[len(mount_root) + 1 :]
+            else:
+                continue
+
+            current = mount_point / relative
+            while current == mount_point or mount_point in current.parents:
+                if current not in result:
+                    result.append(current)
+                if current == mount_point:
+                    break
+                current = current.parent
+        except (IndexError, ValueError):
+            continue
+
+    if result:
+        return result
+    if controller == "cpu":
+        return [Path("/sys/fs/cgroup"), Path("/sys/fs/cgroup/cpu")]
+    if controller == "memory":
+        return [Path("/sys/fs/cgroup"), Path("/sys/fs/cgroup/memory")]
+    return []
+
+
+def _available_cpu_count() -> int:
+    """Respect Linux CPU affinity and cgroup quotas when available."""
+    try:
+        count = len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        count = os.cpu_count() or 1
+
+    quota_counts: list[int] = []
+    for directory in _cgroup_directories("cpu"):
+        try:
+            quota, period = (directory / "cpu.max").read_text(encoding="ascii").split()[:2]
+            if quota != "max" and int(period) > 0:
+                quota_counts.append(max(1, math.floor(int(quota) / int(period))))
+        except (OSError, ValueError):
+            quota = _file_integer(directory / "cpu.cfs_quota_us")
+            period = _file_integer(directory / "cpu.cfs_period_us")
+            if quota is not None and quota > 0 and period:
+                quota_counts.append(max(1, math.floor(quota / period)))
+    if quota_counts:
+        count = min(count, *quota_counts)
+    return max(1, count)
+
+
+def _available_memory_gib() -> tuple[float | None, float | None]:
+    """Return available and total memory, including visible cgroup limits."""
+    values: dict[str, int] = {}
+    try:
+        for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
+            key, value = line.split(":", 1)
+            if key in {"MemTotal", "MemAvailable"}:
+                values[key] = int(value.strip().split()[0]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    total_bytes = values.get("MemTotal")
+    available_bytes = values.get("MemAvailable")
+
+    cgroup_limits: list[int] = []
+    cgroup_available: list[int] = []
+    for directory in _cgroup_directories("memory"):
+        limit = _file_integer(directory / "memory.max")
+        if limit is None:
+            limit = _file_integer(directory / "memory.limit_in_bytes")
+        if limit is None or not 0 < limit < 1_000_000_000_000_000:
+            continue
+        cgroup_limits.append(limit)
+        usage = _file_integer(directory / "memory.current")
+        if usage is None:
+            usage = _file_integer(directory / "memory.usage_in_bytes")
+        cgroup_available.append(max(0, limit - usage) if usage is not None else limit)
+    if cgroup_limits:
+        cgroup_limit = min(cgroup_limits)
+        total_bytes = cgroup_limit if total_bytes is None else min(total_bytes, cgroup_limit)
+        cgroup_free = min(cgroup_available)
+        available_bytes = cgroup_free if available_bytes is None else min(available_bytes, cgroup_free)
+
+    gib = 1024 ** 3
+    available_gib = available_bytes / gib if available_bytes is not None else None
+    total_gib = total_bytes / gib if total_bytes is not None else None
+    return available_gib, total_gib
+
+
+def _parallelism_plan(
+    subject_count: int,
+    jobs_override: Any,
+    threads_override: Any,
+) -> tuple[int, int, str]:
+    detected_cpus = _available_cpu_count()
+    slurm_cpus = os.environ.get("SLURM_CPUS_PER_TASK", "")
+    cpu_capacity = min(detected_cpus, int(slurm_cpus)) if slurm_cpus.isdigit() and int(slurm_cpus) > 0 else detected_cpus
+    reserved_cpus = 1 if cpu_capacity > 1 else 0
+    usable_cpus = max(1, cpu_capacity - reserved_cpus)
+
+    available_gib, total_gib = _available_memory_gib()
+    slurm_memory_mb = os.environ.get("SLURM_MEM_PER_NODE", "")
+    if not slurm_memory_mb.isdigit():
+        slurm_memory_cpu_mb = os.environ.get("SLURM_MEM_PER_CPU", "")
+        if slurm_memory_cpu_mb.isdigit() and slurm_cpus.isdigit():
+            slurm_memory_mb = str(int(slurm_memory_cpu_mb) * int(slurm_cpus))
+    if slurm_memory_mb.isdigit() and int(slurm_memory_mb) > 0:
+        slurm_memory_gib = int(slurm_memory_mb) / 1024
+        available_gib = slurm_memory_gib if available_gib is None else min(available_gib, slurm_memory_gib)
+        total_gib = slurm_memory_gib if total_gib is None else min(total_gib, slurm_memory_gib)
+
+    if available_gib is None:
+        memory_jobs = usable_cpus
+        memory_description = "memory capacity unavailable"
+    else:
+        reserve_gib = max(MIN_MEMORY_RESERVE_GIB, (total_gib or available_gib) * MEMORY_RESERVE_FRACTION)
+        usable_memory_gib = max(0.0, available_gib - reserve_gib)
+        if usable_memory_gib < MIN_SINGLE_RECON_MEMORY_GIB:
+            memory_jobs = 1
+            memory_note = f"; below {MIN_SINGLE_RECON_MEMORY_GIB:g} GiB for one recon, limiting to one"
+        else:
+            memory_jobs = 1 + int(
+                (usable_memory_gib - MIN_SINGLE_RECON_MEMORY_GIB) // MEMORY_GIB_PER_ADDITIONAL_SUBJECT
+            )
+            memory_note = ""
+        memory_description = (
+            f"{available_gib:.1f} GiB available, reserving {reserve_gib:.1f} GiB, "
+            f"budgeting {MIN_SINGLE_RECON_MEMORY_GIB:g} GiB for the first subject and "
+            f"{MEMORY_GIB_PER_ADDITIONAL_SUBJECT:g} GiB for each additional one{memory_note}"
+        )
+
+    subject_limit = max(1, min(subject_count, usable_cpus, memory_jobs))
+    explicit_jobs = jobs_override not in (None, "")
+    explicit_threads = threads_override not in (None, "")
+    jobs_value = _positive_int("jobs", jobs_override, 1) if explicit_jobs else None
+    threads_value = _positive_int("threads", threads_override, 1) if explicit_threads else None
+
+    if explicit_jobs and explicit_threads:
+        jobs, threads = jobs_value, threads_value
+    elif explicit_jobs:
+        jobs = jobs_value
+        active_jobs = max(1, min(jobs, subject_count))
+        threads = max(1, usable_cpus // active_jobs)
+    elif explicit_threads:
+        threads = threads_value
+        jobs = max(1, min(subject_limit, usable_cpus // threads))
+    else:
+        jobs = subject_limit
+        threads = max(1, usable_cpus // jobs)
+
+    if explicit_jobs and explicit_threads:
+        mode = "explicit"
+    elif explicit_jobs or explicit_threads:
+        mode = "partly configured"
+    else:
+        mode = "automatic"
+    details = (
+        f"{mode}: {jobs} subject job(s) x {threads} thread(s); "
+        f"{detected_cpus} CPU(s) detected, reserving {reserved_cpus}; {memory_description}"
+    )
+    return jobs, threads, details
+
+
 @dataclass(frozen=True)
 class RunSettings:
     config_path: Path
@@ -236,6 +454,7 @@ class RunSettings:
     license_file: Path | None
     jobs: int
     threads: int
+    resource_plan: str
     force: bool
     dry_run: bool
     subjects: tuple[str, ...]
@@ -333,16 +552,21 @@ def _load_settings(args: argparse.Namespace) -> tuple[RunSettings | None, bool]:
     if license_file is None and Path("/home/license.txt").is_file():
         license_file = Path("/home/license.txt")
 
-    threads = _positive_int(
-        "threads",
-        args.threads or freesurfer.get("threads_per_subject") or os.environ.get("FREESURFER_THREADS_PER_SUBJECT"),
-        1,
-    )
-    configured_jobs = args.jobs or freesurfer.get("jobs") or os.environ.get("FREESURFER_JOBS")
+    configured_threads = args.threads
+    if configured_threads in (None, ""):
+        configured_threads = freesurfer.get("threads_per_subject")
+    if configured_threads in (None, ""):
+        configured_threads = os.environ.get("FREESURFER_THREADS_PER_SUBJECT")
+    configured_jobs = args.jobs
     if configured_jobs in (None, ""):
-        slurm_cpus = os.environ.get("SLURM_CPUS_PER_TASK", "")
-        configured_jobs = max(1, int(slurm_cpus) // threads) if slurm_cpus.isdigit() and int(slurm_cpus) > 0 else 1
-    jobs = _positive_int("jobs", configured_jobs, 1)
+        configured_jobs = freesurfer.get("jobs")
+    if configured_jobs in (None, ""):
+        configured_jobs = os.environ.get("FREESURFER_JOBS")
+    jobs, threads, resource_plan = _parallelism_plan(
+        subject_count=len(subjects),
+        jobs_override=configured_jobs,
+        threads_override=configured_threads,
+    )
 
     return (
         RunSettings(
@@ -354,6 +578,7 @@ def _load_settings(args: argparse.Namespace) -> tuple[RunSettings | None, bool]:
             license_file=license_file,
             jobs=jobs,
             threads=threads,
+            resource_plan=resource_plan,
             force=args.force or _truthy(freesurfer.get("force"), False),
             dry_run=args.dry_run or _truthy(freesurfer.get("dry_run"), False),
             subjects=subjects,
@@ -609,6 +834,7 @@ def _process_subject(
         "message": message,
         "parallel_jobs": settings.jobs,
         "threads_per_subject": settings.threads,
+        "resource_plan": settings.resource_plan,
         "hostname": settings.hostname,
         "slurm_job_id": settings.slurm_job_id,
         "slurm_array_task_id": settings.slurm_array_task_id,
@@ -643,6 +869,7 @@ def _write_metadata(path: Path, settings: RunSettings, run_id: str, config_snaps
         "subjects": ";".join(settings.subjects),
         "parallel_jobs": settings.jobs,
         "threads_per_subject": settings.threads,
+        "resource_plan": settings.resource_plan,
         "force": settings.force,
         "dry_run": settings.dry_run,
         "hostname": settings.hostname,
@@ -707,6 +934,7 @@ def _run(args: argparse.Namespace, original_argv: list[str]) -> int:
     print(f"Subjects from config: {len(settings.subjects)} ({', '.join(settings.subjects)})")
     print(f"Parallel jobs:    {settings.jobs}")
     print(f"Threads/subject:  {settings.threads}")
+    print(f"Resource plan:    {settings.resource_plan}")
     print(f"FreeSurfer:       {freesurfer_version}")
     print(f"Force rerun:      {settings.force}")
     print(f"Dry run:          {settings.dry_run}")

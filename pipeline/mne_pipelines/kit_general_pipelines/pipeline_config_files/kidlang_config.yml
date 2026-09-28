@@ -54,7 +54,7 @@ freesurfer:
   freesurfer_home: null
   license_file: null
   jobs: null
-  threads_per_subject: 1
+  threads_per_subject: null # auto-plan from available CPUs
   force: false
   dry_run: false
 

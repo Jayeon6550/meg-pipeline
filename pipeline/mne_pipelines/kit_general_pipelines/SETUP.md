@@ -244,7 +244,7 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
 | `ScannerError: while scanning a double-quoted scalar` on YAML load | Backslash in a double-quoted Windows path | See the Windows path note in §6. Use forward slashes or single quotes. |
 | `vtk` install error from pip on Linux | Missing OpenGL headers | Either install `libgl1-mesa-glx` (Debian/Ubuntu) or switch to the conda path. |
 | `tlmgr: command not found` during PDF render | LaTeX not installed | `quarto install tinytex` |
-| `n_jobs > 1` is slower than serial | BLAS thread oversubscription | Already auto-mitigated by the runner (sets `OMP_NUM_THREADS=1` for workers); if you still see it, manually export those vars before launching. |
+| `n_jobs > 1` is slower than serial | BLAS thread oversubscription | The runner sets thread counts from `freesurfer.threads_per_subject`; reduce this value or set it to `1` to disable FreeSurfer OpenMP threads. |
 | Reports show old data after a rerun | Quarto freeze cache | Delete `<bids_root>/derivatives/pipeline_report/.quarto/_freeze/` and rerun the script. |
 
 If the report itself fails to render, the full Quarto stderr is in `<bids_root>/derivatives/pipeline_report/render_log_<timestamp>.txt`. The numbered scripts continue even if the render fails (unless you set `reports.fail_on_error: true`).
