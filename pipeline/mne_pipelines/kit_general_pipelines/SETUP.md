@@ -216,9 +216,8 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
         sub-*/ ... .eve  *.tsv
     6-kit_evoked_response_single_channel/
         epochs_evoked_summary.csv
-    freesurfer/
-        subjects/sub-*/                         ← recon-all outputs (SUBJECTS_DIR)
     8-freesurfer_reconstruction_script/
+        subjects/sub-*/                         ← recon-all outputs (SUBJECTS_DIR)
         freesurfer_summary.csv                  ← latest per-subject audit
         runs/<run-id>/
             freesurfer_summary.csv

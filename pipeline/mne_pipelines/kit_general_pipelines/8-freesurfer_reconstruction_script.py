@@ -11,6 +11,7 @@ import argparse
 import csv
 import math
 import os
+import queue
 import re
 import shlex
 import shutil
@@ -28,7 +29,7 @@ from typing import Any, Iterable
 
 
 SCRIPT_NAME = "8-freesurfer_reconstruction_script"
-SCRIPT_VERSION = "2.0"
+SCRIPT_VERSION = "2.1"
 DEFAULT_WSL_DISTRO = "Ubuntu-22.04"
 MEMORY_GIB_PER_ADDITIONAL_SUBJECT = 4.0
 MIN_SINGLE_RECON_MEMORY_GIB = 8.0
@@ -540,7 +541,7 @@ def _load_settings(args: argparse.Namespace) -> tuple[RunSettings | None, bool]:
         bids_root,
     )
     if subjects_dir is None:
-        subjects_dir = bids_root / "derivatives" / "freesurfer" / "subjects"
+        subjects_dir = bids_root / "derivatives" / SCRIPT_NAME / "subjects"
 
     fs_home = _resolve_freesurfer_home(args.freesurfer_home or freesurfer.get("freesurfer_home"), config_path)
     license_file = _resolve_path(
@@ -670,6 +671,92 @@ def _completion_status(subject_dir: Path) -> tuple[bool, str]:
     return True, "done marker, successful final log line, no error marker, and all required outputs verified"
 
 
+def _active_freesurfer_pids(subject: str, fs_subject_dir: Path) -> list[int]:
+    """Find FreeSurfer worker processes associated with this subject on Linux."""
+    subject_path = fs_subject_dir.resolve()
+    active: list[int] = []
+    for process_dir in Path("/proc").glob("[0-9]*"):
+        if not process_dir.name.isdigit() or int(process_dir.name) == os.getpid():
+            continue
+        try:
+            raw_command = (process_dir / "cmdline").read_bytes()
+            command_parts = [part.decode("utf-8", errors="replace") for part in raw_command.split(b"\0") if part]
+            if not command_parts:
+                continue
+            command = " ".join(command_parts)
+            executable_names = {Path(part).name for part in command_parts[:3]}
+            is_freesurfer = any(
+                name.startswith(("recon-all", "mri_", "mris_", "talairach", "surf2surf", "asegstats"))
+                for name in executable_names
+            )
+            if not is_freesurfer:
+                continue
+            try:
+                cwd = Path(os.readlink(process_dir / "cwd")).resolve()
+            except OSError:
+                cwd = None
+            cwd_in_subject = cwd is not None and (cwd == subject_path or subject_path in cwd.parents)
+            if subject in command or str(subject_path) in command or cwd_in_subject:
+                active.append(int(process_dir.name))
+        except OSError:
+            continue
+    return active
+
+
+def _prepare_subject_locks(subject: str, fs_subject_dir: Path) -> tuple[bool, str]:
+    """Reject active/remote locks and clear same-host stale FreeSurfer locks."""
+    scripts_dir = fs_subject_dir / "scripts"
+    markers = sorted(scripts_dir.glob("IsRunning*"))
+    if not markers:
+        return True, ""
+
+    local_hosts = {
+        socket.gethostname().split(".", 1)[0].lower(),
+        socket.getfqdn().split(".", 1)[0].lower(),
+    }
+    cleaned: list[str] = []
+    for marker in markers:
+        try:
+            lines = marker.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError as exc:
+            return False, f"Could not read FreeSurfer running marker {marker}: {exc}"
+        fields = {}
+        for line in lines:
+            key, separator, value = line.strip().partition(" ")
+            if separator:
+                fields[key] = value.strip()
+        host = fields.get("HOST", "").split(".", 1)[0].lower()
+        if not host or host not in local_hosts:
+            return False, f"FreeSurfer marker {marker.name} belongs to host {fields.get('HOST') or 'unknown'}; confirm it is inactive before removing it"
+        try:
+            process_id = int(fields.get("PROCESSID", ""))
+        except ValueError:
+            return False, f"FreeSurfer marker {marker.name} has no valid process ID; confirm it is inactive before removing it"
+
+        active_pids = _active_freesurfer_pids(subject, fs_subject_dir)
+        if active_pids:
+            return False, f"FreeSurfer is already active for {subject} (PID(s): {', '.join(map(str, active_pids))}); leaving {marker.name} in place"
+        process_dir = Path("/proc") / str(process_id)
+        if process_dir.exists():
+            try:
+                process_command = (process_dir / "cmdline").read_bytes()
+            except OSError as exc:
+                return False, f"Cannot verify PID {process_id} from {marker.name}; leaving the marker in place ({exc})"
+            if not process_command:
+                return False, f"PID {process_id} from {marker.name} still exists; leaving the marker in place"
+            process_text = process_command.replace(b"\0", b" ").decode("utf-8", errors="replace")
+            if "recon-all" in process_text or subject in process_text or str(fs_subject_dir.resolve()) in process_text:
+                return False, f"PID {process_id} from {marker.name} may still be processing {subject}; leaving the marker in place"
+
+        try:
+            marker.unlink()
+            cleaned.append(marker.name)
+        except OSError as exc:
+            return False, f"Could not remove stale FreeSurfer marker {marker}: {exc}"
+
+    return True, f"Removed stale FreeSurfer lock marker(s): {', '.join(cleaned)}"
+
+
 def _command_for_subject(subject: str, t1_path: Path, fs_subject_dir: Path, settings: RunSettings) -> tuple[list[str], str]:
     if (fs_subject_dir / "mri" / "orig" / "001.mgz").is_file():
         action = "rerun_complete" if (fs_subject_dir / "scripts" / "recon-all.done").is_file() else "resume"
@@ -702,20 +789,81 @@ def _handle_signal(_signum: int, _frame: Any) -> None:
     raise KeyboardInterrupt
 
 
-def _run_logged(command: list[str], env: dict[str, str], log_stream: Any, settings: RunSettings) -> int:
+def _run_logged(
+    command: list[str],
+    env: dict[str, str],
+    log_stream: Any,
+    settings: RunSettings,
+    subject: str,
+) -> int:
     full_command = _freesurfer_command(command, settings)
     process = subprocess.Popen(
         full_command,
-        stdout=log_stream,
+        stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         env=env,
         start_new_session=(os.name == "posix"),
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        bufsize=1,
     )
     with _PROCESS_LOCK:
         _ACTIVE_PROCESSES.add(process)
+
+    output_queue: queue.Queue[str | None] = queue.Queue()
+
+    def collect_output() -> None:
+        assert process.stdout is not None
+        try:
+            for line in process.stdout:
+                output_queue.put(line)
+        finally:
+            output_queue.put(None)
+
+    reader = threading.Thread(target=collect_output, name=f"{subject}-recon-all-output", daemon=True)
+    reader.start()
+    started = time.monotonic()
+    last_output = started
     try:
+        while True:
+            try:
+                line = output_queue.get(timeout=30)
+            except queue.Empty:
+                now = time.monotonic()
+                elapsed = int(now - started)
+                idle = int(now - last_output)
+                print(
+                    f"[{subject}] Still running ({elapsed // 60}m {elapsed % 60:02d}s elapsed; "
+                    f"no new FreeSurfer output for {idle}s).",
+                    flush=True,
+                )
+                continue
+            if line is None:
+                break
+            log_stream.write(line)
+            log_stream.flush()
+            last_output = time.monotonic()
+            message = line.rstrip("\r\n")
+            if message:
+                print(f"[{subject}] {message}", flush=True)
+        reader.join()
         return process.wait()
+    except BaseException:
+        if process.poll() is None:
+            try:
+                if os.name == "posix":
+                    os.killpg(process.pid, signal.SIGTERM)
+                else:
+                    process.terminate()
+            except (OSError, ProcessLookupError):
+                pass
+            process.wait()
+        raise
     finally:
+        reader.join(timeout=5)
+        if process.stdout is not None:
+            process.stdout.close()
         with _PROCESS_LOCK:
             _ACTIVE_PROCESSES.discard(process)
 
@@ -778,28 +926,36 @@ def _process_subject(
                     status, exit_code = "dry_run", 0
                     message = "Command validated but not executed"
                 else:
-                    with pipeline_log.open("w", encoding="utf-8") as log_stream:
-                        log_stream.write(
-                            f"run_id={run_id}\nsubject={subject}\nt1={t1_path}\naction={action}\n"
-                            f"started_utc={start_text}\ncommand={command_text}\n\n"
-                        )
-                        log_stream.flush()
-                        try:
-                            exit_code = _run_logged(command, env, log_stream, settings)
-                        except OSError as exc:
-                            exit_code = 127
-                            log_stream.write(f"\nCould not start recon-all: {exc}\n")
-                    if exit_code == 0:
-                        verified, completion_message = _completion_status(fs_subject_dir)
-                        if verified:
-                            status = "success"
-                            message = f"Verified complete: {completion_message}"
-                        else:
-                            status, exit_code = "failed", 1
-                            message = "recon-all exited 0 but completion verification failed: " + completion_message
+                    lock_ready, lock_message = _prepare_subject_locks(subject, fs_subject_dir)
+                    if not lock_ready:
+                        status, exit_code, message = "failed", 1, lock_message
                     else:
-                        status = "failed"
-                        message = f"recon-all exited {exit_code}; inspect pipeline and recon-all logs"
+                        print(f"[{subject}] Starting FreeSurfer ({action}); live output follows.", flush=True)
+                        with pipeline_log.open("w", encoding="utf-8") as log_stream:
+                            log_stream.write(
+                                f"run_id={run_id}\nsubject={subject}\nt1={t1_path}\naction={action}\n"
+                                f"started_utc={start_text}\ncommand={command_text}\n"
+                                f"lock_check={lock_message or 'no stale lock markers'}\n\n"
+                            )
+                            log_stream.flush()
+                            try:
+                                exit_code = _run_logged(command, env, log_stream, settings, subject)
+                            except OSError as exc:
+                                exit_code = 127
+                                log_stream.write(f"\nCould not start recon-all: {exc}\n")
+                        if exit_code == 0:
+                            verified, completion_message = _completion_status(fs_subject_dir)
+                            if verified:
+                                status = "success"
+                                message = f"Verified complete: {completion_message}"
+                            else:
+                                status, exit_code = "failed", 1
+                                message = "recon-all exited 0 but completion verification failed: " + completion_message
+                        else:
+                            status = "failed"
+                            message = f"recon-all exited {exit_code}; inspect pipeline and recon-all logs"
+                        if lock_message:
+                            message = f"{lock_message}; {message}"
 
     elapsed = round(time.monotonic() - started_clock, 3)
     end_text = _utc_now()

@@ -50,7 +50,7 @@ kit2fiff:
 
 freesurfer:
   enabled: true
-  subjects_dir: null
+  subjects_dir: null # default: derivatives/8-freesurfer_reconstruction_script/subjects
   freesurfer_home: null
   license_file: null
   jobs: null

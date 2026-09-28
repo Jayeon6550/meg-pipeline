@@ -80,7 +80,7 @@ settings are also in the YAML:
 ```yaml
 freesurfer:
   enabled: true
-  subjects_dir: null       # default: derivatives/freesurfer/subjects
+  subjects_dir: null       # default: derivatives/8-freesurfer_reconstruction_script/subjects
   freesurfer_home: null    # use environment or auto-discover a Linux install
   license_file: null       # use FS_LICENSE when null
   jobs: null               # auto-plan from available CPU/RAM; number overrides
@@ -121,9 +121,11 @@ per-run summary, metadata, and per-subject logs under
 `derivatives/8-freesurfer_reconstruction_script/runs/`; the latest summary is
 also copied to `derivatives/8-freesurfer_reconstruction_script/freesurfer_summary.csv`.
 FreeSurfer reconstructions default to
-`derivatives/freesurfer/subjects`; override this with `--subjects-dir` or the
-config's `freesurfer.subjects_dir`. Each run also saves the resolved config as
-`runs/<run-id>/config.yml`.
+`derivatives/8-freesurfer_reconstruction_script/subjects`; override this with
+`--subjects-dir` or the config's `freesurfer.subjects_dir`. Each run also saves
+the resolved config as `runs/<run-id>/config.yml`. During reconstruction, live
+FreeSurfer output is printed with a subject prefix while the full output is
+saved to that run's subject log; a quiet job reports a heartbeat every 30 seconds.
 
 ---
 

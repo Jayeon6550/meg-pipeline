@@ -54,7 +54,7 @@ kit2fiff:
 # FreeSurfer anatomical reconstruction (stage 8, Linux/WSL/HPC)
 freesurfer:
   enabled: true
-  # null -> <bids_root>/derivatives/freesurfer/subjects
+  # null -> <bids_root>/derivatives/8-freesurfer_reconstruction_script/subjects
   subjects_dir: null
   # Leave these null when FreeSurfer setup populated the environment.
   freesurfer_home: null
