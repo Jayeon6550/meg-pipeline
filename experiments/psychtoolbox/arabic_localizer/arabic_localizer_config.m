@@ -1,0 +1,75 @@
+function cfg = arabic_localizer_config(mode)
+%ARABIC_LOCALIZER_CONFIG Return settings for one supported run mode.
+%
+% production  Full MEG run. DataPixx required; full screen; 120 Hz checked.
+% nohardware  Full run without DataPixx (for timing rehearsal).
+% debug       Short, windowed run without DataPixx; visible trigger patch.
+
+if nargin < 1 || isempty(mode)
+    mode = "production";
+end
+mode = lower(strtrim(string(mode)));
+validModes = ["production", "nohardware", "debug"];
+if ~isscalar(mode) || ~ismember(mode, validModes)
+    error('ArabicLocalizer:InvalidMode', ...
+        'Mode must be production, nohardware, or debug.');
+end
+
+cfg = struct();
+cfg.codeVersion = 'arabic_localizer_meg_v1';
+cfg.mode = char(mode);
+
+% Experimental design: 80 unique items, once in each of two passes.
+cfg.nPasses = 2;
+cfg.maxConditionRun = 3;
+cfg.itemsPerCondition = Inf;
+
+% Visual timing and layout.  The SEEG source task requested a 60 Hz display,
+% but the MEG VPixx/PROPixx project runs at 120 Hz.  Durations stay defined
+% in seconds: at 120 Hz the 1 s stimulus and blank each occupy nominally 120
+% refreshes, and the 2 s pre-run baseline occupies nominally 240 refreshes.
+cfg.stimulusSeconds = 1.0;
+cfg.blankSeconds = 1.0;
+cfg.preRunBlankSeconds = 2.0;
+cfg.endScreenSeconds = 2.0;
+cfg.textureSizePx = 500;
+cfg.nominalViewingDistanceCm = 60;
+% Preserve the source SEEG protocol: discard PNG alpha channels and present
+% the stored RGB image as an opaque square on the black background.
+cfg.ignoreImageAlpha = true;
+cfg.backgroundColor = [0 0 0];
+cfg.textColor = [255 255 255];
+cfg.triggerPulseFrames = 1;
+cfg.timingToleranceFrames = 1;
+
+% Production must use the MEG project's measured 120 Hz refresh.  A trigger
+% pulse is one measured refresh (nominally 8.33 ms), not the 16.67 ms frame
+% duration of the SEEG setup.
+cfg.fullScreen = true;
+cfg.windowSizePx = [1200 800];
+cfg.skipSyncTests = false;
+cfg.expectedRefreshHz = 120;
+cfg.refreshToleranceHz = 0.5;
+cfg.requireExpectedRefresh = true;
+cfg.abortOnTimingViolation = true;
+
+% DataPixx is enabled only after the operator leaves the introduction page.
+cfg.useDataPixx = true;
+cfg.triggerRectSizePx = 1;
+cfg.autosaveEveryTrials = 10;
+
+switch mode
+    case "nohardware"
+        cfg.useDataPixx = false;
+        cfg.requireExpectedRefresh = false;
+    case "debug"
+        cfg.useDataPixx = false;
+        cfg.fullScreen = false;
+        cfg.skipSyncTests = true;
+        cfg.requireExpectedRefresh = false;
+        cfg.abortOnTimingViolation = false;
+        cfg.itemsPerCondition = 2;
+        cfg.triggerRectSizePx = 50;
+        cfg.endScreenSeconds = 1.0;
+end
+end
