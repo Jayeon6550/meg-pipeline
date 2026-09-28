@@ -3,20 +3,21 @@ function cfg = arabic_localizer_config(mode)
 %
 % production  Full MEG run. DataPixx required; full screen; 120 Hz checked.
 % nohardware  Full run without DataPixx (for timing rehearsal).
-% debug       Short, windowed run without DataPixx; visible trigger patch.
+% debug       Short windowed rehearsal; no DataPixx; PsychHID keyboard used.
+% visual      Short auto-starting visual preview; no DataPixx or PsychHID.
 
 if nargin < 1 || isempty(mode)
     mode = "production";
 end
 mode = lower(strtrim(string(mode)));
-validModes = ["production", "nohardware", "debug"];
+validModes = ["production", "nohardware", "debug", "visual"];
 if ~isscalar(mode) || ~ismember(mode, validModes)
     error('ArabicLocalizer:InvalidMode', ...
-        'Mode must be production, nohardware, or debug.');
+        'Mode must be production, nohardware, debug, or visual.');
 end
 
 cfg = struct();
-cfg.codeVersion = 'arabic_localizer_meg_v1';
+cfg.codeVersion = 'arabic_localizer_meg_v1.1';
 cfg.mode = char(mode);
 
 % Experimental design: 80 unique items, once in each of two passes.
@@ -55,6 +56,10 @@ cfg.abortOnTimingViolation = true;
 
 % DataPixx is enabled only after the operator leaves the introduction page.
 cfg.useDataPixx = true;
+cfg.usePsychtoolboxScreen = true;
+cfg.usePsychHIDKeyboardQueue = true;
+cfg.autoStartDelaySeconds = NaN;
+cfg.visualTriggerPreviewSeconds = NaN;
 cfg.triggerRectSizePx = 1;
 cfg.autosaveEveryTrials = 10;
 
@@ -64,6 +69,24 @@ switch mode
         cfg.requireExpectedRefresh = false;
     case "debug"
         cfg.useDataPixx = false;
+        cfg.fullScreen = false;
+        cfg.skipSyncTests = true;
+        cfg.requireExpectedRefresh = false;
+        cfg.abortOnTimingViolation = false;
+        cfg.itemsPerCondition = 2;
+        cfg.triggerRectSizePx = 50;
+        cfg.endScreenSeconds = 1.0;
+    case "visual"
+        % Local preview for computers without DataPixx or a working
+        % Psychtoolbox MEX. It uses a standard MATLAB figure, auto-starts,
+        % and can be interrupted by closing that preview window.
+        cfg.useDataPixx = false;
+        cfg.usePsychtoolboxScreen = false;
+        cfg.usePsychHIDKeyboardQueue = false;
+        cfg.autoStartDelaySeconds = 1.5;
+        % A normal MATLAB figure cannot display a reliable 8.33 ms pulse.
+        % Hold the enlarged patch long enough to inspect its placement/color.
+        cfg.visualTriggerPreviewSeconds = 0.25;
         cfg.fullScreen = false;
         cfg.skipSyncTests = true;
         cfg.requireExpectedRefresh = false;

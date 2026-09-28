@@ -1,8 +1,10 @@
 function main(subjectId, mode)
 %MAIN Run the Arabic language localizer in the KIT MEG laboratory.
 %
-% Production (DataPixx required, full screen, 120 Hz):
+% Interactive launcher (production selected by default):
 %   main
+%
+% Direct production launch (DataPixx required, full screen, 120 Hz):
 %   main('P001')
 %
 % Full rehearsal without DataPixx:
@@ -11,12 +13,15 @@ function main(subjectId, mode)
 % Short windowed rehearsal (16 presentations, visible trigger patch):
 %   main('TEST', 'debug')
 %
+% Local visual preview without DataPixx, PsychHID, or Screen (auto-starting):
+%   main('TEST', 'visual')
+%
 % Headless manifest/randomization test:
 %   main([], 'validate')
 %
 % The participant passively views Arabic words, Arabic nonwords, faces, and
-% houses.  No participant response is required.  SPACE is the operator's
-% start key; ESC or Q aborts safely and writes a recovery snapshot.
+% houses.  No participant response is required.  Interactive modes use SPACE
+% to start and ESC/Q to abort.  Visual mode auto-starts without keyboard I/O.
 
 if nargin < 1
     subjectId = [];
@@ -29,6 +34,14 @@ mode = normalizeMode(mode);
 if mode == "validate"
     self_test();
     return
+end
+
+if isempty(subjectId)
+    [subjectId, mode] = promptForRunSetup(mode);
+    if isempty(subjectId)
+        fprintf('Arabic language localizer cancelled before startup.\n');
+        return
+    end
 end
 
 cfg = arabic_localizer_config(mode);
@@ -44,11 +57,6 @@ manifest = readtable(manifestPath, 'TextType', 'string', ...
     'Encoding', 'UTF-8', 'VariableNamingRule', 'preserve');
 manifestReport = validate_arabic_localizer_manifest(manifest, projectRoot);
 
-subjectId = getSubjectId(subjectId);
-if isempty(subjectId)
-    fprintf('Arabic language localizer cancelled before startup.\n');
-    return
-end
 [subjectId, safeSubjectId] = validateSubjectId(subjectId);
 
 runTimestamp = char(datetime('now', ...
@@ -105,6 +113,7 @@ window = [];
 textureHandles = [];
 currentTrial = 0;
 errorReport = '';
+keyboardCleanupRequired = false;
 
 try
     diary(files.consoleLog);
@@ -134,6 +143,10 @@ try
 
     fprintf('  Presentations: %d\n', height(schedule));
     fprintf('  DataPixx requested: %d\n', cfg.useDataPixx);
+    fprintf('  Psychtoolbox Screen requested: %d\n', ...
+        cfg.usePsychtoolboxScreen);
+    fprintf('  PsychHID keyboard queue: %d\n', ...
+        cfg.usePsychHIDKeyboardQueue);
     fprintf('  Console log: %s\n\n', files.consoleLog);
 
     saveExperimentSnapshot(files, 'initialized', cfg, runInfo, displayInfo, ...
@@ -141,12 +154,50 @@ try
         rngStateBeforeSchedule, rngStateAfterSchedule, currentTrial, ...
         errorReport);
 
+    if ~cfg.usePsychtoolboxScreen
+        % The local visual preview deliberately stays outside Psychtoolbox.
+        % This makes it usable on development computers where Screen or
+        % PsychHID cannot load because their native dependencies are absent.
+        [schedule, displayInfo, runInfo, currentTrial, previewError] = ...
+            runMatlabFigurePreview(schedule, projectRoot, cfg, ...
+            triggerMap, runInfo);
+        if ~isempty(previewError)
+            throw(previewError);
+        end
+
+        saveExperimentSnapshot(files, 'final', cfg, runInfo, displayInfo, ...
+            hardwareInfo, triggerMap, manifestReport, manifest, schedule, ...
+            rngStateBeforeSchedule, rngStateAfterSchedule, currentTrial, '');
+
+        fprintf('\nArabic language localizer visual preview finished.\n');
+        fprintf('  Presentations: %d\n', height(schedule));
+        fprintf('  Timing: illustrative MATLAB-figure timing only\n');
+        fprintf('  MAT snapshot: %s\n', files.final.mat);
+        fprintf('  Trial CSV: %s\n', files.final.trials);
+        fprintf('  Events TSV: %s\n', files.final.events);
+        fprintf('  Events JSON: %s\n', files.final.eventsJson);
+        fprintf('  Console log: %s\n\n', files.consoleLog);
+        clear consoleLogGuard
+        return
+    end
+
+    preparePsychtoolboxRuntime(cfg);
     assertPsychtoolboxAvailable(cfg);
-    % Feature level 1 unifies key names but deliberately retains the 0--255
-    % RGB range required by the lab's documented pixel-mode trigger values.
-    PsychDefaultSetup(1);
-    configureKeyboard();
-    ListenChar(-1);
+    if cfg.usePsychHIDKeyboardQueue
+        % Level 1 unifies key names while retaining the 0--255 RGB range.
+        PsychDefaultSetup(1);
+        % From this point onward, cleanup may safely call PsychHID helpers.
+        % Keeping this false when AssertOpenGL fails avoids misleading
+        % secondary libusb warnings during recovery from a Screen failure.
+        keyboardCleanupRequired = true;
+        configureKeyboard();
+        ListenChar(-1);
+    else
+        % Level 0 validates Screen/OpenGL without touching keyboard helpers.
+        PsychDefaultSetup(0);
+        fprintf(['PsychHID keyboard input disabled; visual preview will ' ...
+            'auto-start after %.1f s.\n'], cfg.autoStartDelaySeconds);
+    end
     HideCursor();
 
     if cfg.useDataPixx
@@ -215,7 +266,7 @@ try
     for trial = 1:height(schedule)
         currentTrial = trial;
         schedule.status(trial) = "running";
-        checkForAbort();
+        checkForAbort(cfg);
 
         triggerRgb = [schedule.trigger_rgb_r(trial), ...
             schedule.trigger_rgb_g(trial), schedule.trigger_rgb_b(trial)];
@@ -311,7 +362,7 @@ try
                 manifest, schedule, rngStateBeforeSchedule, ...
                 rngStateAfterSchedule, currentTrial, '');
         end
-        checkForAbort();
+        checkForAbort(cfg);
     end
 
     finalBlankEndTarget = schedule.planned_blank_onset(end) + ...
@@ -343,7 +394,8 @@ try
 
     showEndScreen(window, triggerRect, schedule, runInfo, displayInfo, cfg);
     WaitSecs(cfg.endScreenSeconds);
-    cleanupExperiment(window, textureHandles, displayInfo, cfg);
+    cleanupExperiment(window, textureHandles, displayInfo, cfg, ...
+        keyboardCleanupRequired);
 
     timingMisses = sum(~schedule.stimulus_timing_ok) + ...
         sum(~schedule.blank_timing_ok) + ...
@@ -379,14 +431,20 @@ catch ME
         fprintf(2, 'Could not write %s recovery snapshot: %s\n', ...
             saveKind, saveError.message);
     end
-    cleanupExperiment(window, textureHandles, displayInfo, cfg);
+    cleanupExperiment(window, textureHandles, displayInfo, cfg, ...
+        keyboardCleanupRequired);
     if strcmp(ME.identifier, 'ArabicLocalizer:UserAbort')
         if recoverySaved
-            fprintf(['\nRun aborted by ESC or Q. Recovery data saved ' ...
-                'to:\n  %s\n\n'], files.abort.mat);
+            if cfg.usePsychtoolboxScreen
+                abortReason = 'ESC or Q';
+            else
+                abortReason = 'closing the visual preview window';
+            end
+            fprintf(['\nRun aborted by %s. Recovery data saved ' ...
+                'to:\n  %s\n\n'], abortReason, files.abort.mat);
         else
-            fprintf(2, ['\nRun aborted by ESC or Q, but the recovery ' ...
-                'snapshot could not be saved.\n\n']);
+            fprintf(2, ['\nRun aborted, but the recovery snapshot ' ...
+                'could not be saved.\n\n']);
         end
         clear consoleLogGuard
         return
@@ -399,23 +457,317 @@ end
 
 function mode = normalizeMode(mode)
 mode = lower(strtrim(string(mode)));
-validModes = ["production", "nohardware", "debug", "validate"];
+validModes = ["production", "nohardware", "debug", "visual", "validate"];
 if ~isscalar(mode) || ~ismember(mode, validModes)
     error('ArabicLocalizer:InvalidMode', ...
-        'Mode must be production, nohardware, debug, or validate.');
+        ['Mode must be production, nohardware, debug, visual, ' ...
+        'or validate.']);
 end
 end
 
-function subjectId = getSubjectId(subjectId)
-if nargin >= 1 && ~isempty(subjectId)
-    return
+function [subjectId, mode] = promptForRunSetup(defaultMode)
+% Present all safe run presets before any hardware or output is initialized.
+%
+% The presets deliberately keep coupled safety settings together.  For
+% example, selecting visual preview switches the display backend as well as
+% DataPixx and keyboard input; the GUI does not offer unsafe arbitrary mixes.
+if ~usejava('desktop')
+    error('ArabicLocalizer:InteractiveLauncherUnavailable', ...
+        ['The setup window requires interactive desktop MATLAB. For an ' ...
+        'automated or headless run, pass both values explicitly, for ' ...
+        'example main(''TEST'', ''visual'').']);
 end
-answer = inputdlg({'Subject ID'}, 'MEG Arabic Language Localizer', ...
-    1, {'P001'});
-if isempty(answer)
+
+modeValues = {'production', 'nohardware', 'debug', 'visual'};
+modeLabels = { ...
+    'Production | DataPixx ON | full screen | 120 Hz', ...
+    'Full rehearsal | DataPixx OFF | full screen', ...
+    'Short PTB debug | DataPixx OFF | windowed', ...
+    'Local visual preview | no DataPixx or PTB MEX'};
+defaultIndex = find(strcmp(modeValues, char(defaultMode)), 1);
+if isempty(defaultIndex)
+    defaultIndex = 1;
+end
+
+subjectId = [];
+mode = string(modeValues{defaultIndex});
+accepted = false;
+figureWidth = 720;
+figureHeight = 560;
+background = [0.94 0.94 0.94];
+
+launcher = figure( ...
+    'Name', 'MEG Arabic Language Localizer', ...
+    'Tag', 'ArabicLocalizerLauncher', ...
+    'NumberTitle', 'off', ...
+    'MenuBar', 'none', ...
+    'ToolBar', 'none', ...
+    'WindowStyle', 'modal', ...
+    'Resize', 'off', ...
+    'Visible', 'off', ...
+    'Color', background, ...
+    'Units', 'pixels', ...
+    'Position', [100 100 figureWidth figureHeight], ...
+    'CloseRequestFcn', @cancelLauncher, ...
+    'KeyPressFcn', @handleLauncherKey);
+movegui(launcher, 'center');
+
+uicontrol(launcher, ...
+    'Style', 'text', ...
+    'Units', 'pixels', ...
+    'Position', [30 510 660 32], ...
+    'BackgroundColor', background, ...
+    'ForegroundColor', [0.08 0.08 0.08], ...
+    'FontName', 'Arial', ...
+    'FontSize', 18, ...
+    'FontWeight', 'bold', ...
+    'HorizontalAlignment', 'center', ...
+    'String', 'Arabic Language Localizer');
+uicontrol(launcher, ...
+    'Style', 'text', ...
+    'Units', 'pixels', ...
+    'Position', [45 466 630 36], ...
+    'BackgroundColor', background, ...
+    'ForegroundColor', [0.2 0.2 0.2], ...
+    'FontName', 'Arial', ...
+    'FontSize', 10, ...
+    'HorizontalAlignment', 'center', ...
+    'String', ['Choose a validated preset. Production is the default; ' ...
+    'the details below show exactly which hardware is used.']);
+
+uicontrol(launcher, ...
+    'Style', 'text', ...
+    'Units', 'pixels', ...
+    'Position', [50 421 135 24], ...
+    'BackgroundColor', background, ...
+    'FontName', 'Arial', ...
+    'FontSize', 11, ...
+    'HorizontalAlignment', 'left', ...
+    'String', 'Subject ID');
+subjectEdit = uicontrol(launcher, ...
+    'Style', 'edit', ...
+    'Tag', 'ArabicLocalizerSubjectId', ...
+    'Units', 'pixels', ...
+    'Position', [190 418 480 31], ...
+    'BackgroundColor', [1 1 1], ...
+    'FontName', 'Arial', ...
+    'FontSize', 11, ...
+    'HorizontalAlignment', 'left', ...
+    'String', '');
+
+uicontrol(launcher, ...
+    'Style', 'text', ...
+    'Units', 'pixels', ...
+    'Position', [50 371 135 24], ...
+    'BackgroundColor', background, ...
+    'FontName', 'Arial', ...
+    'FontSize', 11, ...
+    'HorizontalAlignment', 'left', ...
+    'String', 'Run preset');
+modePopup = uicontrol(launcher, ...
+    'Style', 'popupmenu', ...
+    'Tag', 'ArabicLocalizerMode', ...
+    'Units', 'pixels', ...
+    'Position', [190 368 480 31], ...
+    'BackgroundColor', [1 1 1], ...
+    'FontName', 'Arial', ...
+    'FontSize', 10, ...
+    'String', modeLabels, ...
+    'Value', defaultIndex, ...
+    'Callback', @refreshModeDetails);
+
+detailsPanel = uipanel(launcher, ...
+    'Title', 'Selected preset', ...
+    'Units', 'pixels', ...
+    'Position', [50 120 620 220], ...
+    'BackgroundColor', background, ...
+    'FontName', 'Arial', ...
+    'FontSize', 10, ...
+    'FontWeight', 'bold');
+detailsText = uicontrol(detailsPanel, ...
+    'Style', 'text', ...
+    'Units', 'pixels', ...
+    'Position', [18 12 582 180], ...
+    'BackgroundColor', background, ...
+    'ForegroundColor', [0.08 0.08 0.08], ...
+    'FontName', 'Consolas', ...
+    'FontSize', 10, ...
+    'HorizontalAlignment', 'left');
+
+uicontrol(launcher, ...
+    'Style', 'text', ...
+    'Units', 'pixels', ...
+    'Position', [50 82 620 24], ...
+    'BackgroundColor', background, ...
+    'ForegroundColor', [0.25 0.25 0.25], ...
+    'FontName', 'Arial', ...
+    'FontSize', 9, ...
+    'HorizontalAlignment', 'center', ...
+    'String', ['Passive task: the participant never uses a response ' ...
+    'button. SPACE/ESC/Q are operator controls where listed.']);
+
+startButton = uicontrol(launcher, ...
+    'Style', 'pushbutton', ...
+    'Tag', 'ArabicLocalizerStart', ...
+    'Units', 'pixels', ...
+    'Position', [390 30 180 36], ...
+    'FontName', 'Arial', ...
+    'FontSize', 11, ...
+    'FontWeight', 'bold', ...
+    'String', 'Start selected run', ...
+    'Callback', @acceptLauncher);
+uicontrol(launcher, ...
+    'Style', 'pushbutton', ...
+    'Tag', 'ArabicLocalizerCancel', ...
+    'Units', 'pixels', ...
+    'Position', [580 30 90 36], ...
+    'FontName', 'Arial', ...
+    'FontSize', 10, ...
+    'String', 'Cancel', ...
+    'Callback', @cancelLauncher);
+
+refreshModeDetails();
+set(launcher, 'Visible', 'on');
+drawnow;
+uicontrol(subjectEdit);
+uiwait(launcher);
+if isgraphics(launcher, 'figure')
+    delete(launcher);
+end
+if ~accepted
     subjectId = [];
+    mode = string(modeValues{defaultIndex});
+end
+
+    function refreshModeDetails(varargin)
+        selectedMode = modeValues{get(modePopup, 'Value')};
+        set(detailsText, 'String', launcherModeDetails(selectedMode));
+        set(startButton, 'String', launcherModeActionLabel(selectedMode));
+    end
+
+    function acceptLauncher(varargin)
+        try
+            [validatedSubject, ~] = validateSubjectId( ...
+                get(subjectEdit, 'String'));
+        catch validationError
+            errordlg(validationError.message, 'Invalid subject ID', 'modal');
+            uicontrol(subjectEdit);
+            return
+        end
+        subjectId = validatedSubject;
+        mode = string(modeValues{get(modePopup, 'Value')});
+        accepted = true;
+        set(startButton, 'Enable', 'off');
+        uiresume(launcher);
+    end
+
+    function cancelLauncher(varargin)
+        accepted = false;
+        if isgraphics(launcher, 'figure')
+            uiresume(launcher);
+        end
+    end
+
+    function handleLauncherKey(~, event)
+        if ismember(event.Key, {'return', 'enter'})
+            acceptLauncher();
+        elseif strcmp(event.Key, 'escape')
+            cancelLauncher();
+        end
+    end
+end
+
+function details = launcherModeDetails(mode)
+cfg = arabic_localizer_config(mode);
+if isfinite(cfg.itemsPerCondition)
+    nPresentations = cfg.nPasses * 4 * cfg.itemsPerCondition;
 else
-    subjectId = answer{1};
+    nPresentations = 160;
+end
+plannedSeconds = cfg.preRunBlankSeconds + nPresentations * ...
+    (cfg.stimulusSeconds + cfg.blankSeconds);
+if plannedSeconds >= 60
+    runLength = sprintf('%d min %d s', floor(plannedSeconds / 60), ...
+        round(mod(plannedSeconds, 60)));
+else
+    runLength = sprintf('%d s', round(plannedSeconds));
+end
+
+if cfg.usePsychtoolboxScreen
+    screenDescription = 'ON';
+    if cfg.fullScreen
+        displayDescription = 'Psychtoolbox, full screen';
+    else
+        displayDescription = 'Psychtoolbox, windowed';
+    end
+else
+    screenDescription = 'OFF';
+    displayDescription = 'standard MATLAB figure, windowed';
+end
+
+if ~cfg.usePsychtoolboxScreen
+    timingDescription = 'illustrative; never validated';
+elseif cfg.requireExpectedRefresh
+    timingDescription = sprintf('%.0f Hz required; strict checks', ...
+        cfg.expectedRefreshHz);
+elseif cfg.abortOnTimingViolation
+    timingDescription = 'refresh relaxed; PTB interval checks remain';
+else
+    timingDescription = 'synchronization relaxed; logged only';
+end
+
+switch mode
+    case 'production'
+        modeNote = 'COLLECTION MODE - use only in the prepared MEG room.';
+    case 'nohardware'
+        modeNote = 'Full rehearsal without hardware trigger emission.';
+    case 'debug'
+        modeNote = ['Short PTB rehearsal with a visible 50 x 50 ' ...
+            'trigger patch.'];
+    case 'visual'
+        modeNote = 'Content check that needs no Psychtoolbox MEX files.';
+    otherwise
+        error('ArabicLocalizer:InvalidMode', ...
+            'No launcher description exists for mode %s.', mode);
+end
+if cfg.usePsychHIDKeyboardQueue
+    keyboardDescription = 'ON (SPACE / ESC / Q)';
+else
+    keyboardDescription = 'OFF (auto-start; close window to abort)';
+end
+details = sprintf([ ...
+    'CONFIGURED USE (dependencies are checked after Start)\n\n' ...
+    'DataPixx / VPixx trigger requested : %s\n' ...
+    'Psychtoolbox Screen requested      : %s\n' ...
+    'PsychHID keyboard requested        : %s\n' ...
+    'Display                  : %s\n' ...
+    'Schedule                 : %d presentations (~%s)\n' ...
+    'Timing                   : %s\n\n%s'], ...
+    launcherOnOff(cfg.useDataPixx), screenDescription, ...
+    keyboardDescription, displayDescription, nPresentations, runLength, ...
+    timingDescription, modeNote);
+end
+
+function label = launcherModeActionLabel(mode)
+switch mode
+    case 'production'
+        label = 'Start production run';
+    case 'nohardware'
+        label = 'Start full rehearsal';
+    case 'debug'
+        label = 'Start PTB debug';
+    case 'visual'
+        label = 'Start visual preview';
+    otherwise
+        label = 'Start selected run';
+end
+end
+
+function value = launcherOnOff(enabled)
+if enabled
+    value = 'ON';
+else
+    value = 'OFF';
 end
 end
 
@@ -463,7 +815,11 @@ schedule = table(false(0, 1), false(0, 1), zeros(0, 1), ...
 end
 
 function assertPsychtoolboxAvailable(cfg)
-requiredFunctions = {'Screen', 'PsychDefaultSetup', 'KbQueueCreate', 'GetSecs'};
+requiredFunctions = {'Screen', 'PsychDefaultSetup', 'GetSecs', 'WaitSecs'};
+if cfg.usePsychHIDKeyboardQueue
+    requiredFunctions = [requiredFunctions, ...
+        {'KbQueueCreate', 'KbQueueCheck', 'KbQueueFlush'}];
+end
 for index = 1:numel(requiredFunctions)
     if isempty(which(requiredFunctions{index}))
         error('ArabicLocalizer:MissingPsychtoolbox', ...
@@ -475,6 +831,26 @@ if cfg.useDataPixx && isempty(which('Datapixx'))
     error('ArabicLocalizer:MissingDataPixx', ...
         'Production mode requires the Datapixx MATLAB function.');
 end
+end
+
+function preparePsychtoolboxRuntime(cfg)
+% Make native GStreamer/libusb dependencies visible to the PTB MEX loader.
+%
+% Psychtoolbox normally calls PsychStartup from the user's MATLAB startup.m.
+% Some otherwise valid installations omit that hook.  Calling it here is
+% safe and avoids requiring a machine-wide DLL copy: on Windows it prepends
+% the installed GStreamer bin directory and PTB's bundled 64-bit libusb
+% directory to this MATLAB process's PATH.  The pure figure preview returns
+% before this function, so visual mode remains independent of Psychtoolbox.
+if ~cfg.usePsychtoolboxScreen
+    return
+end
+if isempty(which('PsychStartup'))
+    error('ArabicLocalizer:MissingPsychtoolboxStartup', ...
+        ['Psychtoolbox Screen was requested, but PsychStartup is not on ' ...
+        'the MATLAB path. Repair the Psychtoolbox installation.']);
+end
+PsychStartup();
 end
 
 function hardwareInfo = initialHardwareInfo(cfg)
@@ -565,6 +941,14 @@ end
 function hardwareInfo = emergencyQuiesceTriggers(window, cfg, hardwareInfo)
 % Clear a possibly asserted trigger before slower recovery-file writes.
 hardwareInfo.emergency_quiesce_attempted = true;
+if ~cfg.usePsychtoolboxScreen
+    % A MATLAB-figure preview never asserted a hardware or pixel trigger.
+    % Avoid touching even GetSecs/Screen here: their MEX dependencies may be
+    % the reason this preview mode was selected in the first place.
+    hardwareInfo.emergency_quiesce_time = NaN;
+    hardwareInfo.emergency_quiesce_succeeded = true;
+    return
+end
 try
     hardwareInfo.emergency_quiesce_time = GetSecs();
 catch
@@ -710,21 +1094,321 @@ function textureHandles = preloadTextures(window, manifest, projectRoot, cfg)
 textureHandles = zeros(height(manifest), 1);
 for row = 1:height(manifest)
     assetPath = fullfile(projectRoot, char(manifest.asset_file(row)));
-    imageData = imread(assetPath);
-    if ismatrix(imageData)
-        imageData = repmat(imageData, 1, 1, 3);
-    elseif size(imageData, 3) == 4
-        if ~cfg.ignoreImageAlpha
-            error('ArabicLocalizer:UnsupportedAlphaMask', ...
-                ['Alpha-mask presentation has not been validated for this ' ...
-                'protocol. Set ignoreImageAlpha=true to preserve the ' ...
-                'confirmed SEEG behavior.']);
-        end
-        % The confirmed protocol matches the SEEG task: ignore alpha and use
-        % only the stored RGB channels, so face/house images remain square.
-        imageData = imageData(:, :, 1:3);
-    end
+    imageData = readStimulusImage(assetPath, cfg);
     textureHandles(row) = Screen('MakeTexture', window, imageData);
+end
+end
+
+function imageData = readStimulusImage(assetPath, cfg)
+% Load the RGB values shared by the MEG run and local figure preview.
+imageData = imread(assetPath);
+if ismatrix(imageData)
+    imageData = repmat(imageData, 1, 1, 3);
+elseif size(imageData, 3) == 4
+    if ~cfg.ignoreImageAlpha
+        error('ArabicLocalizer:UnsupportedAlphaMask', ...
+            ['Alpha-mask presentation has not been validated for this ' ...
+            'protocol. Set ignoreImageAlpha=true to preserve the ' ...
+            'confirmed SEEG behavior.']);
+    end
+    % The confirmed protocol matches the SEEG task: ignore alpha and use
+    % only the stored RGB channels, so face/house images remain square.
+    imageData = imageData(:, :, 1:3);
+end
+end
+
+function [schedule, displayInfo, runInfo, currentTrial, previewError] = ...
+        runMatlabFigurePreview(schedule, projectRoot, cfg, triggerMap, runInfo)
+% Show a timing-relaxed preview using only standard MATLAB graphics.
+%
+% This path intentionally avoids every Psychtoolbox and DataPixx function.
+% It is for checking stimulus content, order, scaling, black intervals, and
+% trigger-patch placement on a development computer.  A MATLAB figure is not
+% synchronized to vertical blanking, so none of its timing flags are marked
+% valid and its saved output must never be treated as MEG acquisition data.
+
+displayInfo = struct();
+displayInfo.backend = 'matlab_figure_preview';
+displayInfo.timing_valid = false;
+displayInfo.measured_fps = NaN;
+displayInfo.nominal_fps = NaN;
+displayInfo.ifi = NaN;
+displayInfo.expected_refresh_hz = cfg.expectedRefreshHz;
+displayInfo.full_screen = false;
+displayInfo.skip_sync_tests = true;
+displayInfo.trigger_preview_seconds = cfg.visualTriggerPreviewSeconds;
+
+runInfo.preview_backend = displayInfo.backend;
+runInfo.preview_timing_valid = false;
+currentTrial = 0;
+previewError = [];
+
+try
+    % Read every selected stimulus before starting the preview clock.  Disk
+    % access therefore cannot lengthen an otherwise regular image/blank cycle.
+    previewImages = cell(height(schedule), 1);
+    for trial = 1:height(schedule)
+        assetPath = fullfile(projectRoot, ...
+            char(schedule.asset_file(trial)));
+        previewImages{trial} = readStimulusImage(assetPath, cfg);
+    end
+
+    screenSize = get(groot, 'ScreenSize');
+    figureWidth = min(cfg.windowSizePx(1), max(640, screenSize(3) - 100));
+    figureHeight = min(cfg.windowSizePx(2), max(480, screenSize(4) - 100));
+    figureLeft = screenSize(1) + max(0, floor( ...
+        (screenSize(3) - figureWidth) / 2));
+    figureBottom = screenSize(2) + max(0, floor( ...
+        (screenSize(4) - figureHeight) / 2));
+
+    previewFigure = figure( ...
+        'Name', 'Arabic language localizer | local visual preview', ...
+        'NumberTitle', 'off', ...
+        'MenuBar', 'none', ...
+        'ToolBar', 'none', ...
+        'WindowStyle', 'normal', ...
+        'Resize', 'off', ...
+        'Color', double(cfg.backgroundColor) / 255, ...
+        'Units', 'pixels', ...
+        'Position', [figureLeft figureBottom figureWidth figureHeight], ...
+        'CloseRequestFcn', @(source, ~) delete(source));
+    figureGuard = onCleanup(@() closeMatlabPreview(previewFigure));
+
+    displayedTextureSize = min([cfg.textureSizePx, ...
+        figureWidth - 2 * cfg.triggerRectSizePx, figureHeight - 100]);
+    stimulusLeft = floor((figureWidth - displayedTextureSize) / 2);
+    stimulusBottom = floor((figureHeight - displayedTextureSize) / 2);
+    stimulusAxes = axes('Parent', previewFigure, ...
+        'Units', 'pixels', ...
+        'Position', [stimulusLeft stimulusBottom ...
+        displayedTextureSize displayedTextureSize], ...
+        'Visible', 'off', ...
+        'YDir', 'reverse', ...
+        'DataAspectRatio', [1 1 1]);
+    stimulusImage = image(stimulusAxes, previewImages{1});
+    set(stimulusAxes, 'XLim', [0.5 size(previewImages{1}, 2) + 0.5], ...
+        'YLim', [0.5 size(previewImages{1}, 1) + 0.5]);
+    set(stimulusImage, 'Visible', 'off');
+
+    instructionText = uicontrol(previewFigure, ...
+        'Style', 'text', ...
+        'Units', 'pixels', ...
+        'Position', [75 floor(figureHeight / 2) - 145 ...
+        figureWidth - 150 290], ...
+        'BackgroundColor', double(cfg.backgroundColor) / 255, ...
+        'ForegroundColor', double(cfg.textColor) / 255, ...
+        'FontName', 'Arial', ...
+        'FontSize', 18, ...
+        'HorizontalAlignment', 'center', ...
+        'String', sprintf([ ...
+        'ARABIC LANGUAGE LOCALIZER\n\n' ...
+        'LOCAL VISUAL PREVIEW\n' ...
+        'No DataPixx, PsychHID, or Psychtoolbox Screen is used.\n\n' ...
+        '%d presentations; starting automatically in %.1f seconds.\n' ...
+        'Close this window to stop and save an abort snapshot.\n\n' ...
+        'Timing in this MATLAB figure is illustrative only.'], ...
+        height(schedule), cfg.autoStartDelaySeconds));
+
+    triggerPatch = uipanel(previewFigure, ...
+        'Units', 'pixels', ...
+        'Position', [1 figureHeight - cfg.triggerRectSizePx ...
+        cfg.triggerRectSizePx cfg.triggerRectSizePx], ...
+        'BorderType', 'none', ...
+        'BackgroundColor', double(triggerMap.offRgb) / 255);
+
+    displayInfo.window_rect = [figureLeft figureBottom ...
+        figureLeft + figureWidth figureBottom + figureHeight];
+    displayInfo.width_px = figureWidth;
+    displayInfo.height_px = figureHeight;
+    displayInfo.stimulus_rect = [stimulusLeft stimulusBottom ...
+        stimulusLeft + displayedTextureSize ...
+        stimulusBottom + displayedTextureSize];
+    displayInfo.trigger_rect = [0 0 cfg.triggerRectSizePx ...
+        cfg.triggerRectSizePx];
+    displayInfo.source_texture_size_px = [size(previewImages{1}, 2), ...
+        size(previewImages{1}, 1)];
+    displayInfo.displayed_texture_size_px = displayedTextureSize;
+
+    drawnow;
+    previewWait(previewFigure, cfg.autoStartDelaySeconds);
+    set(instructionText, 'Visible', 'off');
+
+    % Start the two-second black baseline with the same channel-228 RGB used
+    % by production.  Only the preview duration of the visible square is
+    % exaggerated; the baseline and trial cadence retain protocol durations.
+    previewClock = tic;
+    setPreviewPatch(triggerPatch, triggerMap.runStart.rgb);
+    drawnow;
+    runInfo.run_start_trigger_onset = toc(previewClock);
+    runInfo.run_start_trigger_drawn = true;
+    runInfo.run_start_trigger_emitted = false;
+    previewWaitUntil(previewFigure, previewClock, ...
+        runInfo.run_start_trigger_onset + cfg.visualTriggerPreviewSeconds);
+    setPreviewPatch(triggerPatch, triggerMap.offRgb);
+    drawnow;
+    runInfo.run_start_trigger_off = toc(previewClock);
+    runInfo.run_start_trigger_pulse_duration = ...
+        runInfo.run_start_trigger_off - runInfo.run_start_trigger_onset;
+    runInfo.run_start_trigger_pulse_timing_ok = false;
+    runInfo.first_planned_stimulus_onset = ...
+        runInfo.run_start_trigger_onset + cfg.preRunBlankSeconds;
+
+    presentationOffsets = (0:height(schedule) - 1)' * ...
+        (cfg.stimulusSeconds + cfg.blankSeconds);
+    schedule.planned_stimulus_onset = ...
+        runInfo.first_planned_stimulus_onset + presentationOffsets;
+    schedule.planned_blank_onset = ...
+        schedule.planned_stimulus_onset + cfg.stimulusSeconds;
+
+    for trial = 1:height(schedule)
+        currentTrial = trial;
+        schedule.status(trial) = "running";
+        if trial == 1
+            previewStimulusTarget = ...
+                schedule.planned_stimulus_onset(trial);
+        else
+            % Preserve a full one-second black interval even when ordinary
+            % MATLAB graphics take longer than a vertical-blanked PTB flip.
+            previewStimulusTarget = ...
+                schedule.actual_blank_onset(trial - 1) + cfg.blankSeconds;
+        end
+        previewWaitUntil(previewFigure, previewClock, previewStimulusTarget);
+
+        triggerRgb = [schedule.trigger_rgb_r(trial), ...
+            schedule.trigger_rgb_g(trial), schedule.trigger_rgb_b(trial)];
+        set(stimulusImage, 'CData', previewImages{trial}, 'Visible', 'on');
+        setPreviewPatch(triggerPatch, triggerRgb);
+        set(previewFigure, 'Name', sprintf([ ...
+            'Arabic localizer preview | %d/%d | %s | channel %d | ' ...
+            'RGB [%d %d %d]'], trial, height(schedule), ...
+            char(schedule.condition(trial)), ...
+            schedule.trigger_channel(trial), triggerRgb));
+        drawnow;
+
+        stimulusOnset = toc(previewClock);
+        schedule.actual_stimulus_onset(trial) = stimulusOnset;
+        schedule.actual_relative_stimulus_onset(trial) = ...
+            stimulusOnset - schedule.actual_stimulus_onset(1);
+        schedule.stimulus_onset_error_ms(trial) = 1000 * ...
+            (stimulusOnset - schedule.planned_stimulus_onset(trial));
+        schedule.presented(trial) = true;
+        schedule.trigger_drawn(trial) = true;
+        schedule.trigger_emitted(trial) = false;
+        if trial == 1
+            runInfo.first_actual_stimulus_onset = stimulusOnset;
+        else
+            schedule.actual_blank_duration(trial - 1) = stimulusOnset - ...
+                schedule.actual_blank_onset(trial - 1);
+        end
+
+        previewWaitUntil(previewFigure, previewClock, ...
+            stimulusOnset + cfg.visualTriggerPreviewSeconds);
+        setPreviewPatch(triggerPatch, triggerMap.offRgb);
+        drawnow;
+        schedule.trigger_off_onset(trial) = toc(previewClock);
+        schedule.actual_trigger_pulse_duration(trial) = ...
+            schedule.trigger_off_onset(trial) - stimulusOnset;
+
+        % Likewise, count stimulus duration from when the figure actually
+        % rendered instead of shortening it to catch up with an ideal clock.
+        previewWaitUntil(previewFigure, previewClock, ...
+            stimulusOnset + cfg.stimulusSeconds);
+        set(stimulusImage, 'Visible', 'off');
+        setPreviewPatch(triggerPatch, triggerMap.offRgb);
+        set(previewFigure, 'Name', sprintf( ...
+            'Arabic localizer preview | %d/%d | blank', ...
+            trial, height(schedule)));
+        drawnow;
+        blankOnset = toc(previewClock);
+        schedule.actual_blank_onset(trial) = blankOnset;
+        schedule.blank_onset_error_ms(trial) = 1000 * ...
+            (blankOnset - schedule.planned_blank_onset(trial));
+        schedule.actual_stimulus_duration(trial) = ...
+            blankOnset - stimulusOnset;
+        schedule.status(trial) = "completed";
+    end
+
+    finalBlankEndTarget = schedule.actual_blank_onset(end) + ...
+        cfg.blankSeconds;
+    previewWaitUntil(previewFigure, previewClock, finalBlankEndTarget);
+    finalBlankEnd = toc(previewClock);
+    schedule.actual_blank_duration(end) = finalBlankEnd - ...
+        schedule.actual_blank_onset(end);
+    runInfo.experiment_end = finalBlankEnd;
+    runInfo.actual_stimulus_sequence_seconds = finalBlankEnd - ...
+        schedule.actual_stimulus_onset(1);
+
+    set(previewFigure, 'Name', ...
+        'Arabic language localizer | visual preview finished');
+    set(instructionText, 'String', sprintf([ ...
+        'PREVIEW FINISHED\n\n' ...
+        '%d presentations were shown.\n\n' ...
+        'This checked content and layout only; timing was not validated.'], ...
+        height(schedule)), ...
+        'Visible', 'on');
+    setPreviewPatch(triggerPatch, triggerMap.offRgb);
+    drawnow;
+    previewWait(previewFigure, cfg.endScreenSeconds, true);
+    clear figureGuard
+catch ME
+    % Return partial state to the caller before it writes the normal abort or
+    % crash artifacts.  Throwing inside this helper would discard its outputs.
+    previewError = ME;
+end
+end
+
+function setPreviewPatch(triggerPatch, rgb)
+if ~isgraphics(triggerPatch)
+    error('ArabicLocalizer:UserAbort', ...
+        'The local visual preview window was closed.');
+end
+set(triggerPatch, 'BackgroundColor', double(rgb) / 255);
+end
+
+function previewWait(previewFigure, waitSeconds, closeMeansComplete)
+if nargin < 3
+    closeMeansComplete = false;
+end
+waitClock = tic;
+while toc(waitClock) < waitSeconds
+    if ~isgraphics(previewFigure, 'figure')
+        if closeMeansComplete
+            return
+        end
+        assertPreviewOpen(previewFigure);
+    end
+    pause(min(0.01, max(0, waitSeconds - toc(waitClock))));
+    drawnow;
+    if ~isgraphics(previewFigure, 'figure') && closeMeansComplete
+        return
+    end
+    assertPreviewOpen(previewFigure);
+end
+if ~closeMeansComplete
+    assertPreviewOpen(previewFigure);
+end
+end
+
+function previewWaitUntil(previewFigure, previewClock, targetSeconds)
+while toc(previewClock) < targetSeconds
+    assertPreviewOpen(previewFigure);
+    pause(min(0.01, max(0, targetSeconds - toc(previewClock))));
+    drawnow;
+    assertPreviewOpen(previewFigure);
+end
+assertPreviewOpen(previewFigure);
+end
+
+function assertPreviewOpen(previewFigure)
+if ~isgraphics(previewFigure, 'figure')
+    error('ArabicLocalizer:UserAbort', ...
+        'The local visual preview window was closed.');
+end
+end
+
+function closeMatlabPreview(previewFigure)
+if ~isempty(previewFigure) && isgraphics(previewFigure, 'figure')
+    delete(previewFigure);
 end
 end
 
@@ -738,14 +1422,29 @@ function showStartScreen(window, triggerRect, cfg, nPresentations)
 Screen('FillRect', window, cfg.backgroundColor);
 Screen('TextFont', window, 'Arial');
 Screen('TextSize', window, 32);
+if cfg.usePsychHIDKeyboardQueue
+    setupMessage = ['Operator: confirm that KIT recording is running and ' ...
+        'the participant is ready.'];
+    controlMessage = sprintf([ ...
+        'Press SPACE on the stimulus computer to start.\n' ...
+        'ESC or Q aborts safely.']);
+else
+    setupMessage = sprintf([ ...
+        'LOCAL VISUAL PREVIEW\n' ...
+        'DataPixx and PsychHID keyboard input are disabled.']);
+    controlMessage = sprintf([ ...
+        'Starting automatically in %.1f seconds.\n' ...
+        'Use Ctrl+C in MATLAB to stop the preview.'], ...
+        cfg.autoStartDelaySeconds);
+end
 message = sprintf([ ...
-    'MEG ARABIC LANGUAGE LOCALIZER\n\n' ...
-    'Operator: confirm that KIT recording is running and the participant is ready.\n\n' ...
+    'ARABIC LANGUAGE LOCALIZER\n\n' ...
+    '%s\n\n' ...
     'The task is passive; the participant does not press a button.\n' ...
     '%d presentations (%.1f minutes after the pre-run baseline).\n\n' ...
-    'Press SPACE on the stimulus computer to start.\n' ...
-    'ESC or Q aborts safely.'], nPresentations, ...
-    nPresentations * (cfg.stimulusSeconds + cfg.blankSeconds) / 60);
+    '%s'], setupMessage, nPresentations, ...
+    nPresentations * (cfg.stimulusSeconds + cfg.blankSeconds) / 60, ...
+    controlMessage);
 DrawFormattedText(window, message, 'center', 'center', cfg.textColor, ...
     90, [], [], 1.25);
 Screen('FillRect', window, cfg.backgroundColor, triggerRect);
@@ -753,6 +1452,11 @@ Screen('Flip', window);
 end
 
 function waitForOperatorStartOrAbort(cfg)
+if ~cfg.usePsychHIDKeyboardQueue
+    WaitSecs(cfg.autoStartDelaySeconds);
+    return
+end
+
 if strcmp(cfg.mode, 'debug') && ...
         strcmp(getenv('ARABIC_LOCALIZER_AUTOSTART'), '1')
     WaitSecs(0.5);
@@ -803,7 +1507,10 @@ callTime = GetSecs();
 returnTime = GetSecs();
 end
 
-function checkForAbort()
+function checkForAbort(cfg)
+if ~cfg.usePsychHIDKeyboardQueue
+    return
+end
 [pressed, firstPress] = KbQueueCheck();
 if pressed && (firstPress(KbName('ESCAPE')) > 0 || ...
         firstPress(KbName('q')) > 0)
@@ -895,8 +1602,14 @@ Screen('FillRect', window, cfg.backgroundColor, triggerRect);
 Screen('Flip', window);
 end
 
-function cleanupExperiment(window, textureHandles, displayInfo, cfg)
+function cleanupExperiment(window, textureHandles, displayInfo, cfg, ...
+        keyboardCleanupRequired)
 % Idempotent best-effort cleanup used by success, abort, and crash paths.
+if ~cfg.usePsychtoolboxScreen
+    % The preview figure owns its own onCleanup guard.  Do not call any PTB
+    % MEX during recovery on a computer where those MEX files cannot load.
+    return
+end
 if cfg.useDataPixx
     try
         if ~isempty(window)
@@ -932,18 +1645,20 @@ try
     Priority(0);
 catch
 end
-try
-    RestrictKeysForKbCheck([]);
-catch
-end
-try
-    KbQueueStop();
-    KbQueueRelease();
-catch
-end
-try
-    ListenChar(0);
-catch
+if cfg.usePsychHIDKeyboardQueue && keyboardCleanupRequired
+    try
+        RestrictKeysForKbCheck([]);
+    catch
+    end
+    try
+        KbQueueStop();
+        KbQueueRelease();
+    catch
+    end
+    try
+        ListenChar(0);
+    catch
+    end
 end
 try
     ShowCursor();
