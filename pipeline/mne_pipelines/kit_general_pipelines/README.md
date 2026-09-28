@@ -30,7 +30,7 @@ System tools (Quarto, optional LaTeX) are described in §4 of `SETUP.md`.
 | 5 | `5-kit_compute_events_single_channel.py` *(or `5-a-...STI014.py`)* | filtered `.fif` | `5-kit_compute_events_single_channel/sub-*/*_events.eve`, `*_events_detail.tsv`, stim plots |
 | 6 | `6-kit_evoked_response_single_channel.py` | filtered `.fif` + `.eve` | `6-kit_evoked_response_single_channel/epochs_evoked_summary.csv` + per-event-type `_epo.fif` / `_ave.fif` |
 | 7 | `7-kit_mri_coreg.py` | step-2 `.fif` + per-subject MRI | manual GUI; produces a `*-trans.fif` file |
-| 8 | `8-freesurfer_reconstruction_script.sh` | `sub-*/anat/*_T1w.nii[.gz]` | `freesurfer/subjects/sub-*` + `8-freesurfer_reconstruction_script/freesurfer_summary.csv` |
+| 8 | `8-freesurfer_reconstruction_script.py` | `sub-*/anat/*_T1w.nii[.gz]` | `freesurfer/subjects/sub-*` + `8-freesurfer_reconstruction_script/freesurfer_summary.csv` |
 
 Run Python stages 1–7 in numerical order against the **same YAML config**:
 
@@ -60,28 +60,28 @@ file. Outputs go under `derivatives/2-kit_con_to_fif_manual/`. Manual mode is
 serial and ignores `kit2fiff.n_jobs`. See
 `pipeline_config_files/config_template.yml` for a complete example.
 
-### FreeSurfer reconstruction on Linux/HPC
+### FreeSurfer reconstruction on WSL or Linux/HPC
 
-Stage 8 is a standalone Bash job so it can run directly on a machine or HPC
-node with FreeSurfer installed. It discovers all BIDS `sub-*` directories and
-requires exactly one T1 image at `sub-<label>/anat/*_T1w.nii` or `.nii.gz`:
+Stage 8 is a Python job. On this Windows setup, the VS Code launch entry forwards
+the run into Ubuntu-22.04 on WSL, where FreeSurfer is installed. The Python
+runner also works directly on Linux/HPC. It requires exactly one T1 image at
+`sub-<label>/anat/*_T1w.nii` or `.nii.gz` for each selected subject:
 
 ```bash
-source /path/to/freesurfer/SetUpFreeSurfer.sh
-
-bash 8-freesurfer_reconstruction_script.sh \
-  -c pipeline_config_files/kidlang_config_file.yml
+python3 8-freesurfer_reconstruction_script.py \
+  -c pipeline_config_files/kidlang_config.yml
 ```
 
-The BIDS root is derived from the config's `project` block, and the global
-`subjects.include` / `subjects.exclude` selection is respected. Stage-specific
+The BIDS root and subject selection come from the YAML `project` and `subjects`
+blocks. The launch entry does not pass subject IDs. An empty `subjects.include`
+processes all BIDS subjects; `subjects.exclude` is always applied. Stage-specific
 settings are also in the YAML:
 
 ```yaml
 freesurfer:
   enabled: true
   subjects_dir: null       # default: derivatives/freesurfer/subjects
-  freesurfer_home: null    # use environment when null
+  freesurfer_home: null    # use environment or auto-discover a Linux install
   license_file: null       # use FS_LICENSE when null
   jobs: null               # Slurm allocation / threads, otherwise 1
   threads_per_subject: 1
@@ -95,10 +95,13 @@ overrides. `jobs` is the number of simultaneous subjects and
 according to CPU and memory allocation because each reconstruction can use
 substantial RAM.
 
-The script resumes incomplete FreeSurfer subjects and skips subjects containing
-`scripts/recon-all.done`. Use `--force` to rerun a completed subject without
-deleting it, `--dry-run` to validate discovery and resource settings, and
-`--subjects` / `--exclude` for optional subsets. Every invocation writes a
+The script resumes incomplete FreeSurfer subjects. It skips an existing subject
+only when `scripts/recon-all.done` exists, `recon-all.error` does not, the final
+recon-all log records a successful completion, and all required MRI, surface,
+annotation, and statistics outputs are nonempty. Use `--force` to rerun a
+verified subject without deleting it, or `--dry-run` to validate discovery and
+resource settings. Select subjects through `subjects.include` / `subjects.exclude`
+in the config. Every invocation writes a
 per-run summary, metadata, and per-subject logs under
 `derivatives/8-freesurfer_reconstruction_script/runs/`; the latest summary is
 also copied to `derivatives/8-freesurfer_reconstruction_script/freesurfer_summary.csv`.

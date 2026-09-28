@@ -180,8 +180,8 @@ python $SCRIPTS_DIR/5-kit_compute_events_single_channel.py       -c $CONFIG
 python $SCRIPTS_DIR/6-kit_evoked_response_single_channel.py      -c $CONFIG
 python $SCRIPTS_DIR/7-kit_mri_coreg.py                           -c $CONFIG
 
-# Run on Linux/HPC after loading FreeSurfer; choose jobs/threads for the allocation.
-bash $SCRIPTS_DIR/8-freesurfer_reconstruction_script.sh \
+# Stage 8 runs its FreeSurfer commands in Linux/WSL; choose jobs/threads for the allocation.
+python3 $SCRIPTS_DIR/8-freesurfer_reconstruction_script.py \
     -c $CONFIG
 ```
 

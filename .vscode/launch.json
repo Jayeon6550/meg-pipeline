@@ -8,12 +8,12 @@
             "name": "(Kidlang) CON TO FIF Manual Alignment",
             "type": "debugpy",
             "request": "launch",
-            "python": "C:\\Users\\hz3752\\AppData\\Local\\miniconda3\\envs\\neurowaves\\python.exe",
+            "python": "C:\\Users\\hz3752\\AppData\\Local\\mne-python\\1.10.2_0\\python.exe",
             "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif_manual.py",
             "console": "integratedTerminal",
             "args": [
                 "-c",
-                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_manual_coreg.yml",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
                 "--overwrite"
             ],
             "env": {
@@ -29,7 +29,7 @@
             "console": "integratedTerminal",
             "args": [
                 "-c",
-                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_file.yml"
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
             ],
             "env": {
                 "PYTHONPATH": "${workspaceFolder}"
@@ -71,7 +71,7 @@
             "console": "integratedTerminal",
             "args": [
                 "-c",
-                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_file.yml"
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
             ],
             "env": {
                 "PYTHONPATH": "${workspaceFolder}"
@@ -85,7 +85,7 @@
             "console": "integratedTerminal",
             "args": [
                 "-c",
-                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_file.yml"
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
             ],
             "env": {
                 "PYTHONPATH": "${workspaceFolder}"
@@ -187,6 +187,41 @@
             ],
             "env": {
                 "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            // Runs the Python controller on Windows, which forwards execution into Ubuntu-22.04 WSL.
+            "name": "(Kidlang) FreeSurfer reconstruction",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "C:\\Users\\hz3752\\AppData\\Local\\mne-python\\1.10.2_0\\python.exe",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-freesurfer_reconstruction_script.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+            ],
+            "env": {
+                "MEG_DATA": "C:\\Users\\hz3752\\Box\\MEG\\Data",
+                "FREESURFER_WSL_DISTRO": "Ubuntu-22.04"
+            }
+        },
+        {
+            // Intentionally reruns recon-all for every subject selected in the config.
+            "name": "(Kidlang) FreeSurfer reconstruction - FORCE configured subjects",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "C:\\Users\\hz3752\\AppData\\Local\\mne-python\\1.10.2_0\\python.exe",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-freesurfer_reconstruction_script.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
+                "--force"
+            ],
+            "env": {
+                "MEG_DATA": "C:\\Users\\hz3752\\Box\\MEG\\Data",
+                "FREESURFER_WSL_DISTRO": "Ubuntu-22.04"
             }
         }
     ]
