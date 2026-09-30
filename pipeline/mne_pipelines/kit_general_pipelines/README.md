@@ -23,7 +23,7 @@ System tools (Quarto, optional LaTeX) are described in §4 of `SETUP.md`.
 
 | # | Script | Reads | Writes (under `<bids_root>/derivatives/`) |
 |---|---|---|---|
-| 1 | `1-kit_count_sanity_check_single_channel.py` | raw `.con`, `events.csv` | `1-kit_count_sanity_check_single_channel/sanity_check_overview.csv` |
+| 1 | `1-kit_count_sanity_check_single_channel.py` | raw `.con`, `events.tsv` (preferred) or legacy `events.csv` | `1-kit_count_sanity_check_single_channel/sanity_check_overview.csv` |
 | 2 | `2-kit_con_to_fif.py` | `.con`, `.mrk`, ELP, HSP | `2-kit_con_to_fif/sub-*/*_desc-rawkit_raw.fif` + per-CON coreg PNGs |
 | 3 | `3-kit_fif_plot_headshape_sensor_alignment.py` | step-2 `.fif` | `3-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png` |
 | 4 | `4-kit_apply_filters.py` | step-2 `.fif` | `4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif` |
