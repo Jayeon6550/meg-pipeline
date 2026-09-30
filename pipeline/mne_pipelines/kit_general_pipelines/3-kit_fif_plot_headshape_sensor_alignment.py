@@ -8,6 +8,8 @@ import matplotlib.pyplot as plt
 import pyvista
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    BidsSelection,
+    parse_bids_entities_from_name,
     resolve_kit2fiff_derivative_root,
 )
 
@@ -45,6 +47,7 @@ def main():
     with open(config_path, "r") as f:
         CFG = yaml.safe_load(f) or {}
     print(f"Loaded config from: {config_path.resolve()}")
+    selection = BidsSelection.from_config(CFG)
 
     # Resolve dataset root
     proj_cfg = CFG.get("project", {}) or {}
@@ -84,9 +87,16 @@ def main():
         yaml.dump(CFG, f, default_flow_style=False)
     print(f"Saved copy of config to: {config_save_path}")
 
-    # Find all .fif files in kit2fiff
-    # We look for files ending in .fif
-    fif_files = list(kit2fiff_dir.rglob("*.fif"))
+    # Apply the same top-level subject selection as the other MEG stages.
+    subject_cfg = CFG.get("subjects", {}) or {}
+    include = {str(value) for value in subject_cfg.get("include") or []}
+    exclude = {str(value) for value in subject_cfg.get("exclude") or []}
+    fif_files = []
+    for path in kit2fiff_dir.rglob("*.fif"):
+        subject = parse_bids_entities_from_name(path).get("subject")
+        if (selection.matches(path) and (not include or subject in include)
+                and subject not in exclude):
+            fif_files.append(path)
     
     if not fif_files:
         print("No .fif files found to plot.")

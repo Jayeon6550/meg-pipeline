@@ -38,9 +38,11 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
     render_pipeline_report,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
     get_kit2fiff_coreg_mode,
+    pair_selected_mrks_per_con,
 )
 
 
@@ -52,77 +54,6 @@ def _safe_int(value, default=0):
         return default if value is None else int(str(value))
     except Exception:
         return default
-
-
-def _none_if_empty(value):
-    return None if value in (None, "", [], {}) else value
-
-
-def _sort_by_entity(matches, entity_key):
-    return sorted(
-        matches,
-        key=lambda match: _safe_int(match.entities.get(entity_key), 0),
-    )
-
-
-def _sort_cons_by_run_split(con_matches):
-    return sorted(
-        con_matches,
-        key=lambda match: (
-            _safe_int(match.entities.get("run"), 0),
-            _safe_int(match.entities.get("split"), 0),
-        ),
-    )
-
-
-def _pair_mrks_per_con(con_matches, mrk_matches):
-    """Apply the same before/after MRK pairing policy as the automatic step."""
-    cons_sorted = _sort_cons_by_run_split(con_matches)
-    mrks_sorted = _sort_by_entity(mrk_matches, "acquisition")
-    mrk_paths = [Path(match.fpath) for match in mrks_sorted]
-    n_con = len(cons_sorted)
-    n_mrk = len(mrk_paths)
-    ideal = n_mrk == n_con + 1
-
-    per_con_mrks = []
-    per_con_warnings = []
-    for index in range(n_con):
-        if index < n_mrk - 1:
-            per_con_mrks.append([mrk_paths[index], mrk_paths[index + 1]])
-        elif n_mrk:
-            per_con_mrks.append([mrk_paths[-1]])
-        else:
-            per_con_mrks.append([])
-
-        if ideal:
-            warning = ""
-        elif n_mrk == 0:
-            warning = "no_mrk: subject has zero marker files"
-        elif n_mrk == 1 and n_con > 1:
-            warning = (
-                f"single_mrk_for_{n_con}_cons: only one MRK available; "
-                "the same MRK is used for every CON file"
-            )
-        elif n_mrk < n_con + 1:
-            if index < n_mrk - 1:
-                warning = (
-                    f"non_ideal_mrk_count: n_mrk={n_mrk}, n_con={n_con} "
-                    f"(ideal would be n_mrk={n_con + 1})"
-                )
-            else:
-                warning = (
-                    "non_ideal_mrk_count_trailing_con: only "
-                    f"mrk[{n_mrk - 1}] used for this CON (no paired 'after' "
-                    f"MRK available); n_mrk={n_mrk}, n_con={n_con}"
-                )
-        else:
-            warning = (
-                f"non_ideal_mrk_count: n_mrk={n_mrk} > n_con+1={n_con + 1}; "
-                f"only the first {n_con + 1} MRKs are used"
-            )
-        per_con_warnings.append(warning)
-
-    return cons_sorted, per_con_mrks, per_con_warnings
 
 
 def _write_edited_points(points_path: Path, out_dir: Path) -> Path:
@@ -417,11 +348,7 @@ def _process_subject(
     subject: str,
     bids_root: str,
     derivative_root: Path,
-    sessions,
-    tasks,
-    runs,
-    splits,
-    processings,
+    selection: BidsSelection,
     kit_cfg: Mapping,
     overwrite: bool,
 ) -> list[dict]:
@@ -432,29 +359,25 @@ def _process_subject(
     print(f"{prefix} Subject: {subject}")
     print("=" * 70)
 
-    raw_matches = find_matching_paths(
+    all_raw_matches = find_matching_paths(
         bids_root,
         datatypes=C.DATATYPE,
         subjects=subject,
-        sessions=sessions,
-        tasks=tasks,
-        runs=runs,
-        splits=splits,
-        processings=tuple(processings) if processings else None,
         extensions=tuple(C.MEG_EXTENSIONS),
-    )
-    if not raw_matches:
-        print(f"{prefix} No MEG files found.")
+    ) or []
+    if not any(selection.matches(path) for path in all_raw_matches):
+        print(f"{prefix} No MEG files matching bids_selection.")
         return rows
 
     mrk_matches = find_matching_paths(
         bids_root,
         datatypes=C.DATATYPE,
         subjects=subject,
-        sessions=sessions,
         extensions=tuple(C.HEAD_POSITION_INDICATOR_EXTENSIONS),
+    ) or []
+    cons, per_con_mrks, warnings = pair_selected_mrks_per_con(
+        all_raw_matches, mrk_matches, selection
     )
-    cons, per_con_mrks, warnings = _pair_mrks_per_con(raw_matches, mrk_matches)
 
     subject_root = derivative_root / f"sub-{subject}"
     subject_root.mkdir(parents=True, exist_ok=True)
@@ -657,14 +580,10 @@ def main():
     subjects = sorted(
         subject for subject in (include or all_subjects) if subject not in exclude
     )
-    print(f"Subjects to process ({len(subjects)}): {subjects}")
 
-    selection = config.get("bids_selection", {}) or {}
-    sessions = _none_if_empty(selection.get("sessions"))
-    tasks = _none_if_empty(selection.get("tasks"))
-    runs = _none_if_empty(selection.get("runs"))
-    splits = _none_if_empty(selection.get("splits"))
-    processings = _none_if_empty(selection.get("processings"))
+    selection = BidsSelection.from_config(config)
+    subjects = selection.filter_subjects(subjects)
+    print(f"Subjects to process ({len(subjects)}): {subjects}")
 
     kit_cfg = config.get("kit2fiff", {}) or {}
     if _safe_int(kit_cfg.get("n_jobs", 1), 1) != 1:
@@ -685,11 +604,7 @@ def main():
             subject,
             str(bids_root),
             derivative_root,
-            sessions,
-            tasks,
-            runs,
-            splits,
-            processings,
+            selection,
             kit_cfg,
             args.overwrite,
         )

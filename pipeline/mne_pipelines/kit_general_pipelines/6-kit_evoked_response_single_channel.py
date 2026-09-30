@@ -5,7 +5,6 @@
 import argparse
 import os
 from pathlib import Path
-import re
 from datetime import datetime
 import yaml
 import pandas as pd
@@ -14,8 +13,10 @@ import mne
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
+    parse_bids_entities_from_name,
     resolve_kit2fiff_derivative_root,
 )
 
@@ -31,39 +32,6 @@ def _append_subject_log(sub_log_path: Path, lines: list[str]):
     with open(sub_log_path, "a", encoding="utf-8") as f:
         for ln in lines:
             f.write(ln.rstrip() + "\n")
-
-_BIDS_ENTITY_RE = re.compile(
-    r"(sub-[^_]+)|"
-    r"(ses-[^_]+)|"
-    r"(task-[^_]+)|"
-    r"(acq-[^_]+)|"
-    r"(run-[^_]+)|"
-    r"(proc-[^_]+)|"
-    r"(rec-[^_]+)|"
-    r"(split-[^_.]+)"
-)
-
-def _parse_entities_from_name(name: str) -> dict:
-    ent = {}
-    for m in _BIDS_ENTITY_RE.findall(name):
-        token = next(t for t in m if t)
-        k, v = token.split("-", 1)
-        ent[{"sub": "subject", "ses": "session", "task": "task", "acq": "acq",
-             "run": "run", "proc": "proc", "rec": "rec", "split": "split"}[k]] = v
-    return ent
-
-def _match_selection(entities: dict, sel: dict) -> bool:
-    def ok(key, vals):
-        if not vals:
-            return True
-        return str(entities.get(key)) in set(map(str, vals))
-    return (
-        ok("session", sel.get("sessions")) and
-        ok("task",    sel.get("tasks")) and
-        ok("run",     sel.get("runs")) and
-        ok("split",   sel.get("splits")) and
-        ok("proc",    sel.get("processings"))
-    )
 
 def _events_basename_from_entities(ent: dict, events_desc: str) -> str:
     # replicate triggers_to_events filename assembly (ordering & prefixes)
@@ -137,7 +105,7 @@ def main():
     exclude = set(sub_cfg.get("exclude") or [])
 
     # Optional BIDS selectors
-    sel = CFG.get("bids_selection", {}) or {}
+    selection = BidsSelection.from_config(CFG)
 
     # Events desc used when writing .eve
     events_cfg = CFG.get("events", {}) or {}
@@ -195,6 +163,7 @@ def main():
         sub_dirs += [p for p in SRC_KIT2FIFF.glob("sub-*") if p.is_dir()]
     subjects_all = sorted({p.name.replace("sub-", "") for p in sub_dirs})
     subjects = sorted(s for s in (include or subjects_all) if s not in exclude)
+    subjects = selection.filter_subjects(subjects)
     print(f"Subjects to process ({len(subjects)}): {subjects}")
 
     summary_rows = []
@@ -204,26 +173,33 @@ def main():
         print(f"Subject: {sub}")
         print("=" * 70)
 
-        # Pick subject source (prefer filtered)
-        sub_src = (SRC_FILTERED / f"sub-{sub}") if (SRC_FILTERED / f"sub-{sub}").exists() else (SRC_KIT2FIFF / f"sub-{sub}")
-        if not sub_src.exists():
-            print(f"No FIFFs found for sub-{sub}; skipping.")
-            continue
-
-        fif_files = sorted(sub_src.rglob("*.fif"))
+        # Pick each selected recording once. A filtered copy takes precedence
+        # over its KIT-to-FIFF source; other selected recordings still fall back.
+        filtered_subject = SRC_FILTERED / f"sub-{sub}"
+        kit_subject = SRC_KIT2FIFF / f"sub-{sub}"
+        selected_files = {}
+        for source_root in (kit_subject, filtered_subject):
+            if not source_root.exists():
+                continue
+            for path in sorted(source_root.rglob("*.fif")):
+                if path.stem.rsplit("-", 1)[-1].isdigit() or not selection.matches(path):
+                    continue  # MNE reads split part files through the base FIF.
+                entities = parse_bids_entities_from_name(path)
+                recording_key = tuple(
+                    entities.get(key)
+                    for key in ("subject", "session", "task", "acq", "run", "proc", "rec", "split")
+                )
+                selected_files[recording_key] = path
+        fif_files = sorted(selected_files.values())
         if not fif_files:
-            print(f"No FIFF files under {sub_src}; skipping.")
+            print(f"No FIFF files matching bids_selection for sub-{sub}; skipping.")
             continue
 
         sub_out_root = OUT_ROOT / f"sub-{sub}"
         sub_log = sub_out_root / "epochs_evoked_log.txt"
 
         for fif_path in fif_files:
-            base = fif_path.stem
-            ent = _parse_entities_from_name(base)
-
-            if not _match_selection(ent, sel):
-                continue
+            ent = parse_bids_entities_from_name(fif_path)
 
             out_dir = sub_out_root
             eve_dir = EVE_ROOT / f"sub-{sub}"

@@ -8,7 +8,7 @@ project:
 
 subjects:
   # If empty (or missing), process ALL subjects found in the BIDS root
-  include: ["Y0312"]
+  include: []
   # Always skip these (useful to omit pilot/bad subs)
   exclude: []
 
@@ -19,9 +19,14 @@ plots:
 bids_selection:
   sessions: [] # e.g., ["01", "02"]
   tasks: [] # e.g., ["language"]
-  runs: [] # e.g., [1, 2]
+  runs: [] # e.g., ["01", "02"]; labels must match the filename exactly
   splits: [] # e.g., ["01","02"] to constrain splits
+  # [] = all; [null] = files without proc; [CALMnoisereduction] = CALM only.
+  # [null, CALMnoisereduction] selects both.
   processings: []
+  # Exclude any matching BIDS entity, e.g. {processings: [CALMnoisereduction]}.
+  # [null] excludes files without that entity.
+  exclude: {}
 
 # KIT to FIF conversion parameters
 kit2fiff:
@@ -50,6 +55,9 @@ kit2fiff:
 
 freesurfer:
   enabled: true
+  # No T1w image: use fsaverage in stage 7 instead of running recon-all.
+  # This never replaces a present T1w whose reconstruction failed.
+  missing_anat: fsaverage
   subjects_dir: null # default: derivatives/8-freesurfer_reconstruction_script/subjects
   freesurfer_home: null
   license_file: null
@@ -57,6 +65,10 @@ freesurfer:
   threads_per_subject: null # auto-plan from available CPUs
   force: false
   dry_run: false
+  # If FreeSurfer reports FOV > 256, retry that subject with -cw256.
+  # Archives a cached oversized mri/orig.mgz so FreeSurfer rebuilds the crop.
+  # This crops the conformed MRI; inspect mri/orig.mgz for full head coverage.
+  auto_cw256: true
 
 events:
   find_events:
@@ -94,8 +106,8 @@ reports:
     5-kit_compute_events_single_channel: true
     6-kit_evoked_response_single_channel: true
     7-kit_mri_coreg: true
-  formats: ["html"]   # any subset of ["html", "pdf"]
-  fail_on_error: false       # if true, a failing quarto raises in the   # Where the rendered report (and the Quarto cache) gets written.
+  formats: ["html"] # any subset of ["html", "pdf"]
+  fail_on_error: false # if true, a failing quarto raises in the   # Where the rendered report (and the Quarto cache) gets written.
   # If null (default), the workspace is <bids_root>/derivatives/pipeline_report/
   # so the source scripts directory stays clean.
   output_dir: null

@@ -5,7 +5,6 @@
 import argparse
 import os
 from pathlib import Path
-import re
 from datetime import datetime
 import yaml
 import pandas as pd
@@ -14,8 +13,10 @@ import mne
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
+    parse_bids_entities_from_name,
     resolve_kit2fiff_derivative_root,
 )
 
@@ -32,33 +33,6 @@ def _append_subject_log(sub_log_path: Path, lines: list[str]):
     with open(sub_log_path, "a", encoding="utf-8") as f:
         for ln in lines:
             f.write(ln.rstrip() + "\n")
-
-_BIDS_ENTITY_RE = re.compile(
-    r"(sub-[^_]+)|"
-    r"(ses-[^_]+)|"
-    r"(task-[^_]+)|"
-    r"(acq-[^_]+)|"
-    r"(run-[^_]+)|"
-    r"(proc-[^_]+)|"
-    r"(rec-[^_]+)|"
-    r"(split-[^_.]+)"
-)
-
-def _parse_entities_from_name(name: str) -> dict:
-    """
-    Parse BIDS-like key-value pairs from a base filename.
-    Returns dict with keys among: subject, session, task, acq, run, proc, rec, split
-    """
-    ent = {}
-    for m in _BIDS_ENTITY_RE.findall(name):
-        token = next(t for t in m if t)  # pick the matched group
-        key, val = token.split("-", 1)
-        key_map = {
-            "sub": "subject", "ses": "session", "task": "task", "acq": "acq",
-            "run": "run", "proc": "proc", "rec": "rec", "split": "split"
-        }
-        ent[key_map[key]] = val
-    return ent
 
 def _safe_float(x, default=None):
     try:
@@ -79,25 +53,6 @@ def _compute_harmonics(line_freq: float, sfreq: float) -> np.ndarray:
     if kmax <= 0:
         return np.array([])
     return np.array([k * line_freq for k in range(1, kmax + 1)], dtype=float)
-
-def _match_selection(entities: dict, sel: dict) -> bool:
-    """
-    Apply optional selection filters (sessions/tasks/runs/splits/procs).
-    If a selector list is None or empty -> no filter on that key.
-    """
-    def ok(key, vals):
-        if not vals:
-            return True
-        v = entities.get(key)
-        # Runs/splits/proc in filenames are strings; treat comparison as strings
-        return v in set(map(str, vals))
-    return (
-        ok("session", sel.get("sessions")) and
-        ok("task",    sel.get("tasks")) and
-        ok("run",     sel.get("runs")) and
-        ok("split",   sel.get("splits")) and
-        ok("proc",    sel.get("processings"))
-    )
 
 # -------------------------------
 # Main
@@ -147,7 +102,7 @@ def main():
     exclude = set(sub_cfg.get("exclude") or [])
 
     # Optional selection (sessions/tasks/runs/splits/processings)
-    sel = CFG.get("bids_selection", {}) or {}
+    selection = BidsSelection.from_config(CFG)
 
     # Filtering parameters (with defaults)
     filt_cfg = CFG.get("filters", {}) or {}
@@ -187,6 +142,7 @@ def main():
     # Subject list = subdirs in kit2fiff unless include is specified
     subjects_all = sorted(p.name.replace("sub-", "") for p in SRC_ROOT.glob("sub-*") if p.is_dir())
     subjects = sorted(s for s in (include or subjects_all) if s not in exclude)
+    subjects = selection.filter_subjects(subjects)
     print(f"Subjects to process ({len(subjects)}): {subjects}")
 
     for sub in subjects:
@@ -210,11 +166,12 @@ def main():
         sub_log = sub_out_root / "filter_log.txt"
 
         for fif_path in fif_files:
-            base = fif_path.stem
-            ent = _parse_entities_from_name(base)
+            if fif_path.stem.rsplit("-", 1)[-1].isdigit():
+                continue  # MNE loads split parts through the base FIF.
+            ent = parse_bids_entities_from_name(fif_path)
 
             # Apply selectors from YAML if provided
-            if not _match_selection(ent, sel):
+            if not selection.matches(ent):
                 continue
 
             # Determine output directory (mirror session structure if present)

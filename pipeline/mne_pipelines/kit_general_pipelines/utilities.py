@@ -1,4 +1,5 @@
 import sys
+import re
 
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
@@ -64,6 +65,270 @@ KIT2FIFF_DERIVATIVE_NAMES = {
 }
 
 
+_SELECTION_ENTITY_TAGS = {
+    "sub": "subject",
+    "ses": "session",
+    "task": "task",
+    "acq": "acq",
+    "run": "run",
+    "proc": "proc",
+    "rec": "rec",
+    "space": "space",
+    "split": "split",
+    "desc": "description",
+}
+_SELECTION_ENTITY_RE = re.compile(
+    r"(?:^|_)(sub|ses|task|acq|run|proc|rec|space|split|desc)-([^_.]+)"
+)
+
+_SELECTION_ENTITY_KEYS = {
+    "subjects": ("subject", "sub"),
+    "sessions": ("session", "ses"),
+    "tasks": ("task",),
+    "acquisitions": ("acquisition", "acq"),
+    "runs": ("run",),
+    "processings": ("processing", "proc"),
+    "recordings": ("recording", "rec"),
+    "spaces": ("space",),
+    "splits": ("split",),
+    "descriptions": ("description", "desc"),
+}
+
+
+def parse_bids_entities_from_name(path: str | Path) -> dict[str, str]:
+    """Read selection entities from a BIDS-style derivative filename."""
+    path = Path(path)
+    entities = {
+        _SELECTION_ENTITY_TAGS[match.group(1)]: match.group(2)
+        for match in _SELECTION_ENTITY_RE.finditer(path.name)
+    }
+    for entity, prefix in (("subject", "sub-"), ("session", "ses-")):
+        if entity not in entities:
+            for part in reversed(path.parts[:-1]):
+                if part.startswith(prefix):
+                    entities[entity] = part[len(prefix):]
+                    break
+    return entities
+
+
+def _selection_values(value) -> tuple[str | None, ...] | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, Mapping):
+        raise ValueError("BIDS selector values must be a scalar or list, not a mapping")
+    values = value if isinstance(value, (list, tuple, set)) else (value,)
+    if not values:
+        return None
+    return tuple(None if item is None else str(item) for item in values)
+
+
+@dataclass(frozen=True)
+class BidsSelection:
+    """The shared ``bids_selection`` rules for raw and derivative MEG files.
+
+    A missing or empty selector means all values. A list containing YAML
+    ``null`` matches files where that BIDS entity is absent. Exclusions win
+    over inclusions and are applied after the MNE-BIDS file search.
+    """
+
+    subjects: tuple[str | None, ...] | None = None
+    sessions: tuple[str | None, ...] | None = None
+    tasks: tuple[str | None, ...] | None = None
+    acquisitions: tuple[str | None, ...] | None = None
+    runs: tuple[str | None, ...] | None = None
+    processings: tuple[str | None, ...] | None = None
+    recordings: tuple[str | None, ...] | None = None
+    spaces: tuple[str | None, ...] | None = None
+    splits: tuple[str | None, ...] | None = None
+    descriptions: tuple[str | None, ...] | None = None
+    exclude: Mapping[str, tuple[str | None, ...] | None] = field(default_factory=dict)
+
+    @classmethod
+    def from_config(cls, config: Mapping | None) -> "BidsSelection":
+        values = (config or {}).get("bids_selection")
+        if values is None:
+            values = {}
+        if not isinstance(values, Mapping):
+            raise ValueError("bids_selection must be a YAML mapping")
+        unknown_includes = set(values) - set(_SELECTION_ENTITY_KEYS) - {"exclude"}
+        if unknown_includes:
+            raise ValueError(
+                "Unknown bids_selection criteria: "
+                + ", ".join(sorted(str(key) for key in unknown_includes))
+            )
+        excluded = values.get("exclude")
+        if excluded is None:
+            excluded = {}
+        if not isinstance(excluded, Mapping):
+            raise ValueError("bids_selection.exclude must be a YAML mapping")
+        unknown = set(excluded) - set(_SELECTION_ENTITY_KEYS)
+        if unknown:
+            raise ValueError(
+                "Unknown bids_selection.exclude criteria: "
+                + ", ".join(sorted(str(key) for key in unknown))
+            )
+        included = {
+            key: _selection_values(values.get(key))
+            for key in _SELECTION_ENTITY_KEYS
+        }
+        included["exclude"] = {
+            key: _selection_values(excluded.get(key))
+            for key in _SELECTION_ENTITY_KEYS
+        }
+        return cls(**included)
+
+    def matches(
+        self,
+        candidate: Mapping | str | Path,
+        *,
+        keys: tuple[str, ...] | None = None,
+    ) -> bool:
+        """Match a MNE-BIDS path, entity mapping, or derivative filename."""
+        if isinstance(candidate, Mapping):
+            entities = candidate
+        else:
+            entities = getattr(candidate, "entities", None)
+            if entities is None:
+                entities = parse_bids_entities_from_name(candidate)
+
+        for key in _SELECTION_ENTITY_KEYS if keys is None else keys:
+            entity_keys = _SELECTION_ENTITY_KEYS[key]
+            value = next(
+                (entities[key] for key in entity_keys if entities.get(key) not in (None, "")),
+                None,
+            )
+            value = None if value in (None, "") else str(value)
+            included = getattr(self, key)
+            excluded = self.exclude.get(key)
+            if included is not None and value not in included:
+                return False
+            if excluded is not None and value in excluded:
+                return False
+        return True
+
+    def find_matching_paths(self, root: str | Path, **kwargs):
+        """Query positive values, then match missing entities and exclusions."""
+        entity_filters = {}
+        for key in _SELECTION_ENTITY_KEYS:
+            values = self.mne_filter(key)
+            if values is not None and key not in kwargs:
+                entity_filters[key] = values
+        matches = find_matching_paths(root, **kwargs, **entity_filters) or []
+        return [path for path in matches if self.matches(path)]
+
+    def mne_filter(self, key: str) -> tuple[str, ...] | None:
+        """Return values MNE-BIDS can query, omitting missing-entity choices."""
+        values = getattr(self, key)
+        return None if values is None or None in values else values
+
+    def filter_subjects(self, subjects):
+        """Apply MEG subject inclusion and exclusion before a stage's loop."""
+        return [
+            subject for subject in subjects
+            if self.matches({"subject": subject}, keys=("subjects",))
+        ]
+
+
+def pair_selected_mrks_per_con(con_matches, mrk_matches, selection: BidsSelection):
+    """Pair markers with physical CON recordings before selecting variants.
+
+    Processing variants of one recording share its marker window. Each session
+    is paired independently so an excluded recording cannot shift later pairs.
+    """
+    def numeric_entity(value):
+        try:
+            return int(str(value))
+        except (TypeError, ValueError):
+            return 0
+
+    groups = {}
+    for con in con_matches:
+        entities = con.entities
+        key = tuple(entities.get(name) for name in (
+            "subject", "session", "task", "acquisition", "run",
+            "recording", "space", "split",
+        ))
+        groups.setdefault(key, []).append(con)
+
+    selected_sessions = {
+        key[1]
+        for key, variants in groups.items()
+        if any(selection.matches(con) for con in variants)
+    }
+    all_sessions = {key[1] for key in groups}
+    cons, per_con_mrks, warnings = [], [], []
+    for session in sorted(selected_sessions, key=lambda value: (value is not None, str(value))):
+        session_keys = sorted(
+            (key for key in groups if key[1] == session),
+            key=lambda key: (
+                numeric_entity(key[4]), numeric_entity(key[7]),
+                numeric_entity(key[3]),
+                tuple(str(value) for value in key[2:]),
+            ),
+        )
+        markers = [
+            marker for marker in mrk_matches
+            if marker.entities.get("session") == session
+        ]
+        if session is not None and not markers and len(all_sessions) == 1:
+            # A single session may use subject-level marker files.
+            markers = [
+                marker for marker in mrk_matches
+                if marker.entities.get("session") is None
+            ]
+        markers = sorted(
+            markers,
+            key=lambda marker: (
+                numeric_entity(marker.entities.get("acquisition")),
+                str(marker.fpath),
+            ),
+        )
+        marker_paths = [Path(marker.fpath) for marker in markers]
+        n_con, n_mrk = len(session_keys), len(marker_paths)
+        ideal = n_mrk == n_con + 1
+        for index, key in enumerate(session_keys):
+            if index < n_mrk - 1:
+                paired = marker_paths[index:index + 2]
+            elif n_mrk:
+                paired = [marker_paths[-1]]
+            else:
+                paired = []
+
+            if ideal:
+                warning = ""
+            elif n_mrk == 0:
+                warning = "no_mrk: subject has zero marker files"
+            elif n_mrk == 1 and n_con > 1:
+                warning = (
+                    f"single_mrk_for_{n_con}_cons: only one MRK available; "
+                    "the same MRK is used for every CON file"
+                )
+            elif n_mrk < n_con + 1 and index >= n_mrk - 1:
+                warning = (
+                    f"non_ideal_mrk_count_trailing_con: only mrk[{n_mrk - 1}] "
+                    f"used for this CON (no paired 'after' MRK available); "
+                    f"n_mrk={n_mrk}, n_con={n_con}"
+                )
+            elif n_mrk < n_con + 1:
+                warning = (
+                    f"non_ideal_mrk_count: n_mrk={n_mrk}, n_con={n_con} "
+                    f"(ideal would be n_mrk={n_con + 1})"
+                )
+            else:
+                warning = (
+                    f"non_ideal_mrk_count: n_mrk={n_mrk} > n_con+1={n_con + 1}; "
+                    f"only the first {n_con + 1} MRKs are used"
+                )
+
+            for con in sorted(groups[key], key=lambda path: str(path.fpath)):
+                if selection.matches(con):
+                    cons.append(con)
+                    per_con_mrks.append(paired)
+                    warnings.append(warning)
+
+    return cons, per_con_mrks, warnings
+
+
 def get_kit2fiff_coreg_mode(config: Mapping | None) -> str:
     """Return the configured KIT sensor-to-head coregistration mode.
 
@@ -120,6 +385,9 @@ def build_fif_output_name_from_entities(entities: dict, desc: str) -> str:
     parts = []
     for key in _BIDS_ENTITY_ORDER:
         val = entities.get(key)
+        if val in (None, ""):
+            # BIDSPath uses long keys; filename parsers use their BIDS tags.
+            val = entities.get(_ENTITY_ALIASES.get(key, ""))
         if val is None or val == "":
             continue
         tag = _ENTITY_TAG[key]
@@ -157,6 +425,12 @@ _ENTITY_TAG = {
     "split": "split",
     "recording": "rec",
     "space": "space",
+    "processing": "proc",
+}
+
+_ENTITY_ALIASES = {
+    "acquisition": "acq",
+    "recording": "rec",
     "processing": "proc",
 }
 

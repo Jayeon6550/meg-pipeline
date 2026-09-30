@@ -29,7 +29,7 @@ from typing import Any, Iterable
 
 
 SCRIPT_NAME = "8-freesurfer_reconstruction_script"
-SCRIPT_VERSION = "2.1"
+SCRIPT_VERSION = "2.5"
 DEFAULT_WSL_DISTRO = "Ubuntu-22.04"
 MEMORY_GIB_PER_ADDITIONAL_SUBJECT = 4.0
 MIN_SINGLE_RECON_MEMORY_GIB = 8.0
@@ -38,6 +38,11 @@ MIN_MEMORY_RESERVE_GIB = 2.0
 WINDOWS_PATH_RE = re.compile(r"^([A-Za-z]):[\\/](.*)$")
 SUBJECT_RE = re.compile(r"^sub-[A-Za-z0-9]+$")
 SUCCESS_RE = re.compile(r"recon-all.*(?:finished without error|exited without errors)", re.I)
+WIDE_FOV_RE = re.compile(r"ERROR!\s*FOV\s*=\s*([0-9.]+)\s*>\s*256", re.I)
+RECON_TERMINAL_RE = re.compile(
+    r"recon-all.*(?:exited with ERRORS|finished without error|exited without errors)", re.I
+)
+RECON_START_RE = re.compile(r"recon-all\s+-sd\s+.*\s-subjid\s+", re.I)
 REQUIRED_OUTPUTS = (
     "mri/orig/001.mgz",
     "mri/T1.mgz",
@@ -58,6 +63,8 @@ SUMMARY_FIELDS = (
     "start_time_utc",
     "end_time_utc",
     "subject",
+    "mri_source",
+    "mri_subject",
     "t1_path",
     "subjects_dir",
     "freesurfer_subject_dir",
@@ -77,6 +84,7 @@ SUMMARY_FIELDS = (
     "slurm_job_id",
     "slurm_array_task_id",
     "freesurfer_version",
+    "reconstruction_versions",
 )
 
 _ACTIVE_PROCESSES: set[subprocess.Popen[Any]] = set()
@@ -458,6 +466,8 @@ class RunSettings:
     resource_plan: str
     force: bool
     dry_run: bool
+    auto_cw256: bool
+    missing_anat: str
     subjects: tuple[str, ...]
     hostname: str
     slurm_job_id: str
@@ -482,6 +492,17 @@ def _resolve_freesurfer_home(config_value: Any, config_path: Path) -> Path | Non
     return None
 
 
+def _t1_candidates(subject_dir: Path) -> list[Path]:
+    """Find a subject's T1w image at the subject or BIDS session level."""
+    anat_dirs = [subject_dir / "anat", *subject_dir.glob("ses-*/anat")]
+    return sorted(
+        path
+        for anat_dir in anat_dirs
+        for pattern in ("*_T1w.nii", "*_T1w.nii.gz")
+        for path in anat_dir.glob(pattern)
+    )
+
+
 def _load_settings(args: argparse.Namespace) -> tuple[RunSettings | None, bool]:
     config_path = Path(args.config).expanduser().resolve()
     if not config_path.is_file():
@@ -492,6 +513,9 @@ def _load_settings(args: argparse.Namespace) -> tuple[RunSettings | None, bool]:
         raise ValueError("freesurfer must be a YAML mapping")
     if not _truthy(freesurfer.get("enabled"), False):
         return None, False
+    missing_anat = str(freesurfer.get("missing_anat") or "fsaverage").strip().lower()
+    if missing_anat not in {"error", "fsaverage"}:
+        raise ValueError("freesurfer.missing_anat must be 'error' or 'fsaverage'")
 
     project = config.get("project", {}) or {}
     if not isinstance(project, dict):
@@ -563,8 +587,9 @@ def _load_settings(args: argparse.Namespace) -> tuple[RunSettings | None, bool]:
         configured_jobs = freesurfer.get("jobs")
     if configured_jobs in (None, ""):
         configured_jobs = os.environ.get("FREESURFER_JOBS")
+    recon_subject_count = sum(len(_t1_candidates(bids_root / subject)) == 1 for subject in subjects)
     jobs, threads, resource_plan = _parallelism_plan(
-        subject_count=len(subjects),
+        subject_count=recon_subject_count,
         jobs_override=configured_jobs,
         threads_override=configured_threads,
     )
@@ -582,6 +607,8 @@ def _load_settings(args: argparse.Namespace) -> tuple[RunSettings | None, bool]:
             resource_plan=resource_plan,
             force=args.force or _truthy(freesurfer.get("force"), False),
             dry_run=args.dry_run or _truthy(freesurfer.get("dry_run"), False),
+            auto_cw256=_truthy(freesurfer.get("auto_cw256"), False),
+            missing_anat=missing_anat,
             subjects=subjects,
             hostname=socket.getfqdn() or socket.gethostname(),
             slurm_job_id=os.environ.get("SLURM_JOB_ID", ""),
@@ -642,6 +669,21 @@ def _run_version(settings: RunSettings, env: dict[str, str]) -> str:
     return version
 
 
+def _reconstruction_versions(recon_log: Path) -> str:
+    """Return FreeSurfer builds recorded by recon-all for this subject."""
+    versions: list[str] = []
+    try:
+        with recon_log.open("r", encoding="utf-8", errors="replace") as stream:
+            for line in stream:
+                if line.startswith("build-stamp.txt:"):
+                    version = line.partition(":")[2].strip()
+                    if version and version not in versions:
+                        versions.append(version)
+    except OSError:
+        pass
+    return "; ".join(versions)
+
+
 def _completion_status(subject_dir: Path) -> tuple[bool, str]:
     scripts = subject_dir / "scripts"
     done_file = scripts / "recon-all.done"
@@ -669,6 +711,33 @@ def _completion_status(subject_dir: Path) -> tuple[bool, str]:
     if issues:
         return False, "; ".join(issues)
     return True, "done marker, successful final log line, no error marker, and all required outputs verified"
+
+
+def _wide_fov_error(log_path: Path, *, require_terminal: bool = False) -> str | None:
+    """Return the FOV only when the latest recon-all attempt failed for it."""
+    try:
+        with log_path.open("rb") as stream:
+            stream.seek(0, os.SEEK_END)
+            stream.seek(max(0, stream.tell() - 1_048_576))
+            tail = stream.read().decode("utf-8", errors="replace")
+    except OSError:
+        return None
+    lines = tail.splitlines()
+    start_lines = [index for index, line in enumerate(lines) if RECON_START_RE.search(line)]
+    if start_lines:
+        lines = lines[start_lines[-1]:]
+    terminal_lines = [index for index, line in enumerate(lines) if RECON_TERMINAL_RE.search(line)]
+    if terminal_lines:
+        latest = terminal_lines[-1]
+        if SUCCESS_RE.search(lines[latest]):
+            return None
+        lines = lines[:latest + 1]
+    elif require_terminal:
+        return None
+    else:
+        lines = lines[-60:]
+    matches = list(WIDE_FOV_RE.finditer("\n".join(lines)))
+    return matches[-1].group(1) if matches else None
 
 
 def _active_freesurfer_pids(subject: str, fs_subject_dir: Path) -> list[int]:
@@ -757,16 +826,42 @@ def _prepare_subject_locks(subject: str, fs_subject_dir: Path) -> tuple[bool, st
     return True, f"Removed stale FreeSurfer lock marker(s): {', '.join(cleaned)}"
 
 
-def _command_for_subject(subject: str, t1_path: Path, fs_subject_dir: Path, settings: RunSettings) -> tuple[list[str], str]:
+def _command_for_subject(
+    subject: str,
+    t1_path: Path,
+    fs_subject_dir: Path,
+    settings: RunSettings,
+    *,
+    complete: bool,
+    cw256: bool,
+) -> tuple[list[str], str]:
     if (fs_subject_dir / "mri" / "orig" / "001.mgz").is_file():
-        action = "rerun_complete" if (fs_subject_dir / "scripts" / "recon-all.done").is_file() else "resume"
+        action = "rerun_complete" if complete else "resume"
         command = ["recon-all", "-sd", str(settings.subjects_dir), "-subjid", subject, "-all"]
     else:
         action = "fresh"
         command = ["recon-all", "-sd", str(settings.subjects_dir), "-subjid", subject, "-i", str(t1_path), "-all"]
     if settings.threads > 1:
         command.extend(["-openmp", str(settings.threads)])
+    if cw256:
+        command.append("-cw256")
+        action += "_cw256"
     return command, action
+
+
+def _archive_uncropped_orig(fs_subject_dir: Path, run_id: str) -> Path | None:
+    """Let recon-all rebuild a cached, oversized orig.mgz with -cw256."""
+    orig = fs_subject_dir / "mri" / "orig.mgz"
+    if not orig.exists() and not orig.is_symlink():
+        return None
+    if not orig.is_file():
+        raise OSError(f"Cannot archive non-file FreeSurfer output: {orig}")
+    backup = fs_subject_dir / "scripts" / "nw_cw256_backups" / f"{run_id}_orig.mgz"
+    backup.parent.mkdir(parents=True, exist_ok=True)
+    if backup.exists() or backup.is_symlink():
+        raise FileExistsError(f"Refusing to overwrite existing FreeSurfer backup: {backup}")
+    orig.rename(backup)
+    return backup
 
 
 def _stop_active_processes(announce: bool = True) -> None:
@@ -889,7 +984,6 @@ def _process_subject(
     start_text = _utc_now()
     started_clock = time.monotonic()
     subject_dir = settings.bids_root / subject
-    anat_dir = subject_dir / "anat"
     fs_subject_dir = settings.subjects_dir / subject
     done_file = fs_subject_dir / "scripts" / "recon-all.done"
     recon_log = fs_subject_dir / "scripts" / "recon-all.log"
@@ -902,58 +996,156 @@ def _process_subject(
     t1_path: Path | None = None
     command: list[str] = []
     command_text = ""
+    mri_source = "none"
+    mri_subject = ""
 
+    candidates = _t1_candidates(subject_dir) if subject_dir.is_dir() else []
+    complete, completion_message = _completion_status(fs_subject_dir)
     if not subject_dir.is_dir():
         status, message = "missing_subject_dir", f"Subject directory not found: {subject_dir}"
-    elif not anat_dir.is_dir():
-        status, message = "missing_t1", f"Anatomical directory not found: {anat_dir}"
-    else:
-        candidates = sorted([*anat_dir.glob("*_T1w.nii"), *anat_dir.glob("*_T1w.nii.gz")])
-        if not candidates:
-            status, message = "missing_t1", f"No *_T1w.nii or *_T1w.nii.gz found in {anat_dir}"
-        elif len(candidates) > 1:
-            status, message = "ambiguous_t1", "Multiple T1w files found: " + "; ".join(map(str, candidates))
+    elif complete and not settings.force:
+        status, action, exit_code = "skipped_complete", "skip", 0
+        mri_source, mri_subject = "individual", subject
+        t1_path = candidates[0] if len(candidates) == 1 else None
+        message = f"Verified complete: {completion_message}"
+    elif complete and not candidates:
+        status, message = "missing_t1", (
+            "Cannot force-rerun a verified individual reconstruction without its source T1w image"
+        )
+    elif not candidates:
+        if settings.missing_anat == "fsaverage":
+            status, action, exit_code = "template_fsaverage", "use_template", 0
+            mri_source, mri_subject = "fsaverage", "fsaverage"
+            message = f"No T1w image found under {subject_dir}; use fsaverage for manual coregistration, without recon-all"
         else:
+            status, message = "missing_t1", f"No T1w image found under {subject_dir}"
+    elif len(candidates) > 1:
+        status, message = "ambiguous_t1", "Multiple T1w files found: " + "; ".join(map(str, candidates))
+    else:
+        if len(candidates) == 1:
             t1_path = candidates[0]
-            complete, completion_message = _completion_status(fs_subject_dir)
-            if complete and not settings.force:
-                status, action, exit_code = "skipped_complete", "skip", 0
-                message = f"Verified complete: {completion_message}"
-            else:
-                command, action = _command_for_subject(subject, t1_path, fs_subject_dir, settings)
+            mri_source, mri_subject = "individual", subject
+            if t1_path is not None:
+                cw256_fov = (
+                    _wide_fov_error(recon_log, require_terminal=True)
+                    if settings.auto_cw256 and not complete else None
+                )
+                command, action = _command_for_subject(
+                    subject, t1_path, fs_subject_dir, settings,
+                    complete=complete, cw256=cw256_fov is not None,
+                )
                 command_text = shlex.join(command)
                 if settings.dry_run:
                     status, exit_code = "dry_run", 0
                     message = "Command validated but not executed"
+                    if cw256_fov is not None and (fs_subject_dir / "mri" / "orig.mgz").exists():
+                        message += "; cached mri/orig.mgz would be archived before -cw256"
                 else:
                     lock_ready, lock_message = _prepare_subject_locks(subject, fs_subject_dir)
                     if not lock_ready:
                         status, exit_code, message = "failed", 1, lock_message
                     else:
+                        if cw256_fov is not None:
+                            print(
+                                f"[{subject}] Previous recon-all log reports FOV={cw256_fov} > 256; "
+                                "using -cw256. Inspect mri/orig.mgz after reconstruction.",
+                                flush=True,
+                            )
                         print(f"[{subject}] Starting FreeSurfer ({action}); live output follows.", flush=True)
+                        retried_cw256 = False
+                        retry_issue = ""
+                        startup_issue = ""
                         with pipeline_log.open("w", encoding="utf-8") as log_stream:
                             log_stream.write(
                                 f"run_id={run_id}\nsubject={subject}\nt1={t1_path}\naction={action}\n"
+                                f"mri_source={mri_source}\nmri_subject={mri_subject}\n"
+                                f"run_freesurfer_version={freesurfer_version}\n"
                                 f"started_utc={start_text}\ncommand={command_text}\n"
                                 f"lock_check={lock_message or 'no stale lock markers'}\n\n"
                             )
                             log_stream.flush()
                             try:
+                                if cw256_fov is not None:
+                                    archived = _archive_uncropped_orig(fs_subject_dir, run_id)
+                                    if archived is not None:
+                                        notice = f"Archived cached mri/orig.mgz to {archived} so -cw256 can rebuild it"
+                                        print(f"[{subject}] {notice}", flush=True)
+                                        log_stream.write(f"cw256_orig_backup={archived}\n")
+                                        log_stream.flush()
                                 exit_code = _run_logged(command, env, log_stream, settings, subject)
+                                if exit_code != 0 and settings.auto_cw256 and "-cw256" not in command:
+                                    current_fov = _wide_fov_error(pipeline_log)
+                                    if current_fov is not None:
+                                        print(
+                                            f"[{subject}] FreeSurfer reported FOV={current_fov} > 256; "
+                                            "retrying once with -cw256. Inspect mri/orig.mgz afterwards.",
+                                            flush=True,
+                                        )
+                                        retry_ready, retry_lock_message = _prepare_subject_locks(
+                                            subject, fs_subject_dir
+                                        )
+                                        if retry_ready:
+                                            archived = _archive_uncropped_orig(fs_subject_dir, run_id)
+                                            if archived is not None:
+                                                notice = f"Archived cached mri/orig.mgz to {archived} so -cw256 can rebuild it"
+                                                print(f"[{subject}] {notice}", flush=True)
+                                                log_stream.write(f"cw256_orig_backup={archived}\n")
+                                                log_stream.flush()
+                                            command, _ = _command_for_subject(
+                                                subject, t1_path, fs_subject_dir, settings,
+                                                complete=False, cw256=True,
+                                            )
+                                            action += "_cw256_retry"
+                                            command_text = shlex.join(command)
+                                            cw256_fov = current_fov
+                                            retried_cw256 = True
+                                            log_stream.write(
+                                                f"\nRetrying after FOV={current_fov} > 256\n"
+                                                f"retry_command={command_text}\n"
+                                                f"retry_lock_check={retry_lock_message or 'no stale lock markers'}\n\n"
+                                            )
+                                            log_stream.flush()
+                                            exit_code = _run_logged(command, env, log_stream, settings, subject)
+                                        else:
+                                            retry_issue = retry_lock_message
                             except OSError as exc:
                                 exit_code = 127
-                                log_stream.write(f"\nCould not start recon-all: {exc}\n")
+                                startup_issue = f"Could not prepare or start recon-all: {exc}"
+                                log_stream.write(f"\n{startup_issue}\n")
                         if exit_code == 0:
                             verified, completion_message = _completion_status(fs_subject_dir)
                             if verified:
                                 status = "success"
                                 message = f"Verified complete: {completion_message}"
+                                if cw256_fov is not None:
+                                    message += (
+                                        f"; used -cw256 after FOV={cw256_fov} > 256; "
+                                        "inspect mri/orig.mgz to confirm the full head is visible"
+                                    )
                             else:
                                 status, exit_code = "failed", 1
                                 message = "recon-all exited 0 but completion verification failed: " + completion_message
                         else:
                             status = "failed"
-                            message = f"recon-all exited {exit_code}; inspect pipeline and recon-all logs"
+                            current_fov = _wide_fov_error(pipeline_log)
+                            if startup_issue:
+                                message = startup_issue
+                            elif retry_issue:
+                                message = f"FOV retry could not start: {retry_issue}"
+                            elif retried_cw256:
+                                message = f"recon-all exited {exit_code} after -cw256 retry; inspect logs"
+                            elif current_fov is not None and not settings.auto_cw256:
+                                message = (
+                                    f"recon-all exited {exit_code}: FOV={current_fov} > 256; "
+                                    "set freesurfer.auto_cw256: true to permit a cropped retry"
+                                )
+                            elif current_fov is not None:
+                                message = (
+                                    f"recon-all exited {exit_code}: FOV={current_fov} > 256 "
+                                    "despite -cw256; inspect logs and image geometry"
+                                )
+                            else:
+                                message = f"recon-all exited {exit_code}; inspect pipeline and recon-all logs"
                         if lock_message:
                             message = f"{lock_message}; {message}"
 
@@ -962,13 +1154,21 @@ def _process_subject(
     if not pipeline_log.exists():
         pipeline_log.write_text(
             f"run_id={run_id}\nsubject={subject}\nt1={t1_path or ''}\naction={action}\n"
+            f"mri_source={mri_source}\nmri_subject={mri_subject}\n"
+            f"run_freesurfer_version={freesurfer_version}\n"
             f"started_utc={start_text}\ncommand={command_text}\n",
             encoding="utf-8",
         )
+    reconstruction_versions = (
+        "not applicable" if mri_source != "individual"
+        else _reconstruction_versions(recon_log) or "unknown"
+    )
     with pipeline_log.open("a", encoding="utf-8") as log_stream:
         log_stream.write(
             f"\nfinished_utc={end_text}\nstatus={status}\nexit_code={exit_code}\n"
-            f"elapsed_seconds={elapsed}\nmessage={message}\n"
+            f"elapsed_seconds={elapsed}\n"
+            f"reconstruction_versions={reconstruction_versions}\n"
+            f"message={message}\n"
         )
     row = {
         "run_id": run_id,
@@ -976,16 +1176,18 @@ def _process_subject(
         "start_time_utc": start_text,
         "end_time_utc": end_text,
         "subject": subject,
+        "mri_source": mri_source,
+        "mri_subject": mri_subject,
         "t1_path": str(t1_path or ""),
         "subjects_dir": str(settings.subjects_dir),
-        "freesurfer_subject_dir": str(fs_subject_dir),
+        "freesurfer_subject_dir": str(fs_subject_dir) if mri_source == "individual" else "",
         "status": status,
         "action": action,
         "exit_code": exit_code,
         "elapsed_seconds": elapsed,
-        "recon_all_log": str(recon_log),
+        "recon_all_log": str(recon_log) if mri_source == "individual" else "",
         "pipeline_log": str(pipeline_log),
-        "completion_marker": str(done_file),
+        "completion_marker": str(done_file) if mri_source == "individual" else "",
         "command": command_text,
         "message": message,
         "parallel_jobs": settings.jobs,
@@ -994,10 +1196,13 @@ def _process_subject(
         "hostname": settings.hostname,
         "slurm_job_id": settings.slurm_job_id,
         "slurm_array_task_id": settings.slurm_array_task_id,
-        "freesurfer_version": freesurfer_version,
+        "freesurfer_version": "not used (fsaverage template)" if mri_source == "fsaverage" else freesurfer_version,
+        "reconstruction_versions": reconstruction_versions,
     }
     _csv_row(result_csv, row)
     print(f"[{subject}] status={status} action={action} elapsed={elapsed:g}s", flush=True)
+    if status in {"failed", "template_fsaverage"} or "cw256" in action:
+        print(f"[{subject}] {message}", flush=True)
     return row
 
 
@@ -1028,6 +1233,8 @@ def _write_metadata(path: Path, settings: RunSettings, run_id: str, config_snaps
         "resource_plan": settings.resource_plan,
         "force": settings.force,
         "dry_run": settings.dry_run,
+        "auto_cw256": settings.auto_cw256,
+        "missing_anat": settings.missing_anat,
         "hostname": settings.hostname,
         "slurm_job_id": settings.slurm_job_id,
         "slurm_array_task_id": settings.slurm_array_task_id,
@@ -1049,8 +1256,12 @@ def _run(args: argparse.Namespace, original_argv: list[str]) -> int:
 
     settings.subjects_dir.mkdir(parents=True, exist_ok=True)
     env = _base_environment(settings)
-    freesurfer_version = "not checked (dry-run)"
-    if not settings.dry_run or settings.freesurfer_home is not None or shutil.which("recon-all"):
+    recon_candidates = sum(
+        len(_t1_candidates(settings.bids_root / subject)) == 1
+        for subject in settings.subjects
+    )
+    freesurfer_version = "not used (no subjects with a single T1w image)" if not recon_candidates else "not checked (dry-run)"
+    if recon_candidates and (not settings.dry_run or settings.freesurfer_home is not None or shutil.which("recon-all")):
         try:
             freesurfer_version = _run_version(settings, env)
         except (FileNotFoundError, RuntimeError, subprocess.TimeoutExpired) as exc:
@@ -1080,7 +1291,7 @@ def _run(args: argparse.Namespace, original_argv: list[str]) -> int:
             f"SLURM_CPUS_PER_TASK={slurm_cpus}.",
             file=sys.stderr,
         )
-    if not settings.dry_run and not settings.license_file:
+    if recon_candidates and not settings.dry_run and not settings.license_file:
         print("WARNING: no FS_LICENSE or license.txt was found; recon-all may fail its license check.", file=sys.stderr)
 
     print(f"FreeSurfer batch run {run_id}")
@@ -1091,9 +1302,11 @@ def _run(args: argparse.Namespace, original_argv: list[str]) -> int:
     print(f"Parallel jobs:    {settings.jobs}")
     print(f"Threads/subject:  {settings.threads}")
     print(f"Resource plan:    {settings.resource_plan}")
-    print(f"FreeSurfer:       {freesurfer_version}")
+    print(f"Run FreeSurfer:   {freesurfer_version}")
+    print(f"Missing T1w:     {settings.missing_anat} (fsaverage is a template, not a recon-all output)")
     print(f"Force rerun:      {settings.force}")
     print(f"Dry run:          {settings.dry_run}")
+    print(f"Auto FOV crop:    {settings.auto_cw256} (retry with -cw256 only for FOV > 256)")
 
     signal.signal(signal.SIGINT, _handle_signal)
     signal.signal(signal.SIGTERM, _handle_signal)
@@ -1128,12 +1341,13 @@ def _run(args: argparse.Namespace, original_argv: list[str]) -> int:
     _atomic_csv(latest_summary, rows)
     failed = [row for row in rows if int(row["exit_code"]) != 0]
     status_counts = {status: sum(row["status"] == status for row in rows) for status in (
-        "success", "skipped_complete", "dry_run", "failed", "missing_t1", "missing_subject_dir", "ambiguous_t1"
+        "success", "skipped_complete", "template_fsaverage", "dry_run", "failed", "missing_t1", "missing_subject_dir", "ambiguous_t1"
     )}
     metadata_tail = {
         "finished_utc": _utc_now(),
         "success_count": status_counts["success"],
         "skipped_complete_count": status_counts["skipped_complete"],
+        "template_fsaverage_count": status_counts["template_fsaverage"],
         "dry_run_count": status_counts["dry_run"],
         "failed_count": status_counts["failed"],
         "missing_input_count": status_counts["missing_t1"] + status_counts["missing_subject_dir"],
@@ -1145,16 +1359,21 @@ def _run(args: argparse.Namespace, original_argv: list[str]) -> int:
     print(f"Wrote summary table: {run_summary}")
     print(f"Updated latest summary: {latest_summary}")
     print(
-        "success={success} skipped_complete={skipped_complete} dry_run={dry_run} "
+        "success={success} skipped_complete={skipped_complete} template_fsaverage={template_fsaverage} dry_run={dry_run} "
         "failed={failed} missing={missing} ambiguous={ambiguous}".format(
             success=status_counts["success"],
             skipped_complete=status_counts["skipped_complete"],
+            template_fsaverage=status_counts["template_fsaverage"],
             dry_run=status_counts["dry_run"],
             failed=status_counts["failed"],
             missing=status_counts["missing_t1"] + status_counts["missing_subject_dir"],
             ambiguous=status_counts["ambiguous_t1"],
         )
     )
+    if failed:
+        print("Failed subjects:", flush=True)
+        for row in failed:
+            print(f"  {row['subject']}: {row['message']}", flush=True)
     return 1 if failed else 0
 
 

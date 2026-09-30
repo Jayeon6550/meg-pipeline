@@ -20,6 +20,9 @@ events: # Used when executing kit_compute_events_single_channel.py
 bids_selection:
   sessions: []    # e.g., ["01", "02"]
   tasks: ["VWM","VI"]       # e.g., ["language"]
-  runs: []        # e.g., [1, 2]
+  runs: []        # e.g., ["01", "02"]; labels must match the filename exactly
   splits: []         # e.g., ["01","02"] to constrain splits
+  # [] = all; [null] = files without proc; named labels match proc exactly.
   processings: []
+  # e.g. {processings: [CALMnoisereduction], tasks: [rest]}; [null] excludes missing.
+  exclude: {}

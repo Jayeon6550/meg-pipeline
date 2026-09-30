@@ -16,12 +16,13 @@ import matplotlib.pyplot as plt
 matplotlib.use("Agg")
 
 
-from mne_bids import find_matching_paths, get_entity_vals
+from mne_bids import get_entity_vals
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 mne.viz.set_browser_backend("matplotlib")
 
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     bids_name_from_entities,
     resolve_events_pair_with_joint_fallback,
@@ -86,13 +87,11 @@ include = sub_cfg.get("include") or []
 exclude = set(sub_cfg.get("exclude") or [])
 all_subjects = get_entity_vals(bids_root, entity_key="subject")
 subjects = sorted(s for s in (include or all_subjects) if s not in exclude)
-print(f"Subjects to process ({len(subjects)}): {subjects}")
 
 # Optional filters
-sel = CFG.get("bids_selection", {}) or {}
-sessions = sel.get("sessions") or None
-tasks    = sel.get("tasks") or None
-runs     = sel.get("runs") or None
+selection = BidsSelection.from_config(CFG)
+subjects = selection.filter_subjects(subjects)
+print(f"Subjects to process ({len(subjects)}): {subjects}")
 
 # Output root
 script_name = Path(__file__).stem
@@ -119,13 +118,10 @@ for sub in subjects:
     print(f"Subject: {sub}")
     print("="*70)
 
-    raw_matches = find_matching_paths(
+    raw_matches = selection.find_matching_paths(
         bids_root,
         datatypes=C.DATATYPE,
         subjects=sub,
-        sessions=sessions,
-        tasks=tasks,
-        runs=runs,
         extensions=tuple(C.MEG_EXTENSIONS),
     )
     if not raw_matches:

@@ -19,6 +19,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     NYUAD_KIT_CONSTANTS as C,
+    BidsSelection,
     resolve_kit2fiff_derivative_root,
 )
 
@@ -57,6 +58,7 @@ def main():
     
     with open(config_path, "r") as f:
         CFG = yaml.safe_load(f) or {}
+    selection = BidsSelection.from_config(CFG)
 
     # --- Resolve BIDS Root ---
     proj_cfg = CFG.get("project", {}) or {}
@@ -106,7 +108,8 @@ def main():
                 if p.is_dir() and p.name.startswith("sub-"):
                     found_subs.append(p.name.replace("sub-", ""))
         subjects = sorted(s for s in found_subs if s not in exclude)
-        
+    subjects = selection.filter_subjects(subjects)
+
     print(f"Subjects to process: {subjects}")
 
     # --- Event Params ---
@@ -127,7 +130,9 @@ def main():
             continue
 
         # Find .fif files recursively
-        fif_files = sorted(sub_dir.rglob("*.fif"))
+        fif_files = sorted(
+            path for path in sub_dir.rglob("*.fif") if selection.matches(path)
+        )
         
         if not fif_files:
             print(f"  No FIF files found in {sub_dir}")

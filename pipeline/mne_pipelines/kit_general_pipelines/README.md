@@ -29,10 +29,13 @@ System tools (Quarto, optional LaTeX) are described in §4 of `SETUP.md`.
 | 4 | `4-kit_apply_filters.py` | step-2 `.fif` | `4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif` |
 | 5 | `5-kit_compute_events_single_channel.py` *(or `5-a-...STI014.py`)* | filtered `.fif` | `5-kit_compute_events_single_channel/sub-*/*_events.eve`, `*_events_detail.tsv`, stim plots |
 | 6 | `6-kit_evoked_response_single_channel.py` | filtered `.fif` + `.eve` | `6-kit_evoked_response_single_channel/epochs_evoked_summary.csv` + per-event-type `_epo.fif` / `_ave.fif` |
-| 7 | `7-kit_mri_coreg.py` | step-2 `.fif` + per-subject MRI | manual GUI; produces a `*-trans.fif` file |
-| 8 | `8-freesurfer_reconstruction_script.py` | `sub-*/anat/*_T1w.nii[.gz]` | `freesurfer/subjects/sub-*` + `8-freesurfer_reconstruction_script/freesurfer_summary.csv` |
+| 7 | `7-kit_mri_coreg.py` | step-2 `.fif` + reconstructed MRI or `fsaverage` template | manual GUI; save a separate `*-trans.fif` per MEG subject |
+| 8 | `8-freesurfer_reconstruction_script.py` | `sub-*/anat/*_T1w.nii[.gz]`, when present | `8-freesurfer_reconstruction_script/subjects/sub-*` + `freesurfer_summary.csv`; records template fallback when T1w is absent |
 
-Run Python stages 1–7 in numerical order against the **same YAML config**:
+Run stages 1–6 against the **same YAML config**. Run stage 8 before stage 7
+for subject-specific MRI coregistration; stage 7 checks the completed FreeSurfer
+output. Stage 7 uses `fsaverage` when there is no T1w or verified individual
+reconstruction. This is the default missing-anatomy policy.
 
 ```bash
 python <stage_script>.py -c pipeline_config_files/<your_dataset>_config_file.yml
@@ -40,7 +43,8 @@ python <stage_script>.py -c pipeline_config_files/<your_dataset>_config_file.yml
 
 Each Python stage writes a timestamped copy of the config it used into its own
 output folder. The standalone FreeSurfer stage records its command-line options,
-host, scheduler allocation, and FreeSurfer version in `run_metadata.txt`.
+host, scheduler allocation, and the FreeSurfer version available to that run in
+`run_metadata.txt`.
 
 Stage 2 is selected with `kit2fiff.coreg.mode`:
 
@@ -64,8 +68,8 @@ serial and ignores `kit2fiff.n_jobs`. See
 
 Stage 8 is a Python job. On this Windows setup, the VS Code launch entry forwards
 the run into Ubuntu-22.04 on WSL, where FreeSurfer is installed. The Python
-runner also works directly on Linux/HPC. It requires exactly one T1 image at
-`sub-<label>/anat/*_T1w.nii` or `.nii.gz` for each selected subject:
+runner also works directly on Linux/HPC. It uses exactly one T1 image at
+`sub-<label>/anat/*_T1w.nii` or `.nii.gz` when present:
 
 ```bash
 python3 8-freesurfer_reconstruction_script.py \
@@ -80,6 +84,7 @@ settings are also in the YAML:
 ```yaml
 freesurfer:
   enabled: true
+  missing_anat: fsaverage   # or error; template is used only if no T1w exists
   subjects_dir: null       # default: derivatives/8-freesurfer_reconstruction_script/subjects
   freesurfer_home: null    # use environment or auto-discover a Linux install
   license_file: null       # use FS_LICENSE when null
@@ -126,16 +131,49 @@ FreeSurfer reconstructions default to
 the resolved config as `runs/<run-id>/config.yml`. During reconstruction, live
 FreeSurfer output is printed with a subject prefix while the full output is
 saved to that run's subject log; a quiet job reports a heartbeat every 30 seconds.
+Each subject log and summary row records the run's FreeSurfer version and the
+build stamps found in that subject's `recon-all.log`. The report displays both,
+so previously completed or resumed subjects retain their actual reconstruction
+version history even if the installed version later changes.
+If FreeSurfer reports a field of view above 256, the kidlang config's
+`freesurfer.auto_cw256: true` resumes that subject with `-cw256` (or retries
+once when the error occurs during a fresh run). Before the retry, the script
+preserves a cached oversized `mri/orig.mgz` under the subject's
+`scripts/nw_cw256_backups/` directory so FreeSurfer recreates it with the crop.
+The source T1 and `mri/orig/001.mgz` remain in place. [FreeSurfer crops](https://surfer.nmr.mgh.harvard.edu/fswiki/Edits#cw256) the conformed
+image to a 256 field of view; inspect each affected subject's `mri/orig.mgz`
+to confirm the whole head remains visible. This option is off unless enabled
+in the config. A batch with any failed subjects writes its summary and exits with
+code 1; the console lists the failed subjects and reasons.
+
+### Subjects without a T1w image
+
+The default `freesurfer.missing_anat: fsaverage` uses the shared `fsaverage`
+MRI template only for subjects with no subject-level or session-level T1w image
+and no verified individual reconstruction. Set it to `error` to stop when
+neither an individual reconstruction nor a T1w image is available.
+Stage 8 records `template_fsaverage` for them and does not run `recon-all` or
+pretend a subject-specific reconstruction exists. Stage 7 opens the manual MNE
+coregistration GUI with `fsaverage` and the subject's MEG data. It uses a
+Windows-readable template, fetching one under
+`derivatives/7-kit_mri_coreg/subjects/fsaverage` if the FreeSurfer copy is
+inaccessible to the GUI. Save a distinct `sub-<label>-trans.fif` for each MEG
+subject; do not reuse a transform or overwrite the shared template fiducials.
+Use the template directory printed by stage 7 together with that transform in
+later source analysis. Inspect the head shape alignment in the GUI. An adult
+template may fit a child's head poorly and may need scaling. A subject with a
+present T1w and a failed FreeSurfer run is still treated as an incomplete
+individual reconstruction.
 
 ---
 
 ## The YAML config
 
-One file controls every stage. The full schema and per-key documentation are in the config itself (see [`pipeline_config_files/config_template.yml`](pipeline_config_files/config_template.yml) and [`pipeline_config_files/kidlang_config_file.yml`](pipeline_config_files/kidlang_config_file.yml) for working examples). The top-level blocks are:
+One file controls every stage. The full schema and per-key documentation are in the config itself (see [`pipeline_config_files/config_template.yml`](pipeline_config_files/config_template.yml) and [`pipeline_config_files/kidlang_config.yml`](pipeline_config_files/kidlang_config.yml) for working examples). The top-level blocks are:
 
 - `project` — dataset name and where it lives (`root_override` or `root_env`).
 - `subjects` — `include` / `exclude` lists; empty `include` means "all subjects".
-- `bids_selection` — optional filters on `sessions`, `tasks`, `runs`, `splits`, `processings`.
+- `bids_selection` — optional include and exclude filters for BIDS filename entities in MEG stages 1–7.
 - `kit2fiff` — KIT→FIF stim-channel decoding (`stim`, `slope`, `stimthresh`, `stim_code`), coregistration selection (`coreg.mode`: `automatic` or `manual`), **subject-level parallelism** for automatic mode (`n_jobs`), and the automatic **conservative drop policy** (`coreg.min_improvement_abs_mm`, `coreg.min_improvement_rel`).
 - `filters` — notch + bandpass settings for stage 4.
 - `events` — event-detection parameters for stage 5 / 5-a.
@@ -143,6 +181,44 @@ One file controls every stage. The full schema and per-key documentation are in 
 - `freesurfer` — stage-8 enable switch, paths, subject-level jobs, per-subject threads, resume/force behavior, and dry-run mode.
 - `plots` — stim plot output settings.
 - `reports` — switch for the auto-rendered HTML + PDF report (`enabled`, `scripts.<name>`, `formats`, `output_dir`, `fail_on_error`).
+
+To select only MEG files without a `proc-...` filename entity, use:
+
+```yaml
+bids_selection:
+  processings: [null]
+```
+
+An empty list (`[]`) selects every processing label, including files with no
+`proc` entity. Use `processings: [CALMnoisereduction]` for that label alone, or
+`processings: [null, CALMnoisereduction]` for both. These rules apply to MEG
+recordings in stages 1–7, including their derivative FIF files. Stage 8 uses
+the anatomical T1 image and subject selection, so it does not use the MEG
+processing selector. A scalar `processings: null` is unfiltered; use `[null]`
+to select the missing entity.
+
+To keep all MEG recordings except CALM processed files and the `rest` task:
+
+```yaml
+bids_selection:
+  exclude:
+    processings: [CALMnoisereduction]
+    tasks: [rest]
+```
+
+Top-level entries in `bids_selection` include matching values; the nested
+`exclude` entries reject them. The supported keys in either place are
+`subjects`, `sessions`, `tasks`, `acquisitions`, `runs`, `processings`,
+`recordings`, `spaces`, `splits`, and `descriptions`. Values within one list
+are alternatives. A file is rejected if it matches any excluded value in
+any field, even when it also matches an include value. For example,
+`exclude: {processings: [CALMnoisereduction]}` still includes files with no
+`proc` entity, whereas `exclude: {processings: [null]}` rejects those files.
+An empty or omitted exclusion list rejects nothing. The separate top-level
+`subjects.include` / `subjects.exclude` controls the subject loop in all
+stages, including anatomical stage 8; `bids_selection.subjects` applies only
+to MEG files. Run and split labels match the filename exactly, so use quoted
+values such as `"01"` for `run-01`.
 
 ---
 
@@ -159,9 +235,9 @@ After every successful Python stage, the pipeline re-renders a Quarto report. By
 
 The report includes a glossary, per-step explanations, the actual configuration that was used, summary tables, and visualizations (sensor-headshape alignment, automatic-mode before/after coregistration optimization, stim plots, etc.). It is **incremental** — each section appears only if its source data exists — so re-rendering after a new step simply adds that section.
 
-The standalone FreeSurfer shell stage does not require Python or Quarto on the
-compute node. Its summary is included the next time the report is rendered by
-one of the Python stages or manually.
+The standalone FreeSurfer Python stage does not require Quarto on the compute
+node. Its summary is included the next time the report is rendered by another
+pipeline stage or manually.
 
 See [`report_generation/README.md`](report_generation/README.md) for details on the runner and how to render the report manually.
 

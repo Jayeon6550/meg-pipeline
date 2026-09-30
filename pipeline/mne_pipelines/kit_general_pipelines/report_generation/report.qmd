@@ -1113,8 +1113,8 @@ if bids_root and os.path.exists(bids_root):
         display(Markdown(""))
         display(Markdown(
             "## What this step does\n\n"
-            "For each BIDS subject, this stage locates exactly one anatomical "
-            "T1-weighted image under `sub-*/anat/` and runs FreeSurfer "
+            "For each BIDS subject with exactly one anatomical T1-weighted image "
+            "under `sub-*/anat/`, this stage runs FreeSurfer "
             "`recon-all -all`. FreeSurfer creates the cortical surfaces, "
             "segmentation volumes, parcellations, and anatomical coordinate "
             "systems needed for later MRI/MEG source modelling. Subjects are "
@@ -1126,7 +1126,12 @@ if bids_root and os.path.exists(bids_root):
             "the required MRI, surface, annotation, and statistics outputs. "
             "Incomplete FreeSurfer directories are resumed without deleting "
             "the subject. Use the explicit force option to rerun a verified "
-            "completion."
+            "completion. With `freesurfer.missing_anat: fsaverage`, "
+            "subjects with neither a T1w image nor a completed individual "
+            "reconstruction are marked as template users without "
+            "running `recon-all`; each still needs its own manual MEG-to-template "
+            "coregistration transform in stage 7. A present T1w with a failed "
+            "reconstruction is never replaced by the template automatically."
         ))
         display(Markdown(""))
 
@@ -1137,6 +1142,17 @@ if bids_root and os.path.exists(bids_root):
 
         try:
             df_fs = pd.read_csv(fs_summary_csv)
+            if "freesurfer_version" in df_fs.columns:
+                run_versions = sorted({
+                    str(value).strip()
+                    for value in df_fs["freesurfer_version"].dropna()
+                    if str(value).strip() and not str(value).startswith("not used")
+                })
+                if run_versions:
+                    display(Markdown(
+                        "**FreeSurfer version available to the latest run:** "
+                        + ", ".join(f"`{version}`" for version in run_versions)
+                    ))
             status_counts = (
                 df_fs["status"].fillna("unknown").value_counts().to_dict()
                 if "status" in df_fs.columns else {}
@@ -1164,13 +1180,23 @@ if bids_root and os.path.exists(bids_root):
 
             report_columns = [
                 col for col in [
-                    "subject", "status", "action", "elapsed_hours",
-                    "exit_code", "t1_path", "recon_output_dir",
+                    "subject", "mri_source", "mri_subject", "status", "action", "elapsed_hours",
+                    "exit_code", "freesurfer_version", "reconstruction_versions",
+                    "t1_path", "freesurfer_subject_dir",
                     "recon_all_log", "pipeline_log", "message",
                 ] if col in df_fs.columns
             ]
             display(Markdown("## Per-subject reconstruction audit"))
-            display(Markdown(_md_table(df_fs[report_columns])))
+            if "reconstruction_versions" in df_fs.columns:
+                display(Markdown(
+                    "`reconstruction_versions` lists the FreeSurfer builds recorded "
+                    "in each subject's `recon-all.log`. A resumed subject may list "
+                    "more than one build; `unknown` means no build stamp was found."
+                ))
+            audit_table = df_fs[report_columns].rename(columns={
+                "freesurfer_version": "run_freesurfer_version",
+            })
+            display(Markdown(_md_table(audit_table)))
             fs_summary_fixed = fs_summary_csv.replace('\\', '/')
             display(Markdown(
                 f"Full machine-readable summary: `{fs_summary_fixed}`"

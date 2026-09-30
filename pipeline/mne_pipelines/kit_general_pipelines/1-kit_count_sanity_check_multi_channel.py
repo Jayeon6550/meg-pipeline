@@ -18,12 +18,13 @@ import mne
 import numpy as np
 import pandas as pd
 import yaml
-from mne_bids import find_matching_paths, get_entity_vals
+from mne_bids import get_entity_vals
 
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import (
     render_pipeline_report,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     _glyph,
     resolve_events_pair_with_joint_fallback,
@@ -261,12 +262,10 @@ def main():
     exclude = set(subjects_cfg.get("exclude") or [])
     all_subjects = get_entity_vals(str(bids_root), entity_key="subject") or []
     subjects = sorted(s for s in (include or all_subjects) if s not in exclude)
-    print(f"Subjects to process ({len(subjects)}): {subjects}")
 
-    selection = cfg.get("bids_selection", {}) or {}
-    sessions = selection.get("sessions") or None
-    tasks = selection.get("tasks") or None
-    runs = selection.get("runs") or None
+    selection = BidsSelection.from_config(cfg)
+    subjects = selection.filter_subjects(subjects)
+    print(f"Subjects to process ({len(subjects)}): {subjects}")
 
     script_name = Path(__file__).stem
     derivative_root = bids_root / "derivatives" / script_name
@@ -284,13 +283,10 @@ def main():
         print("=" * 70)
 
         try:
-            raw_matches = find_matching_paths(
+            raw_matches = selection.find_matching_paths(
                 str(bids_root),
                 datatypes=C.DATATYPE,
                 subjects=subject,
-                sessions=sessions,
-                tasks=tasks,
-                runs=runs,
                 extensions=tuple(C.MEG_EXTENSIONS),
             ) or []
         except Exception as exc:

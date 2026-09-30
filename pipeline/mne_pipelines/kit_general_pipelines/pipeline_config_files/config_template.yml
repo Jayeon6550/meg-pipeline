@@ -15,11 +15,21 @@ subjects:
 
 # Optional selection filters (empty => all)
 bids_selection:
+  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stage 8
   sessions: [] # e.g., ["01", "02"]
   tasks: [] # e.g., ["language"]
-  runs: [] # e.g., [1, 2]
+  acquisitions: [] # e.g., ["highres"] (acq-...)
+  runs: [] # e.g., ["01", "02"]; labels must match the filename exactly
+  recordings: [] # e.g., ["head"] (rec-...)
+  spaces: [] # e.g., ["head"] (space-...)
   splits: [] # e.g., ["01","02"] to constrain splits
+  # [] = all; [null] = files without proc; [CALMnoisereduction] = CALM only.
+  # [null, CALMnoisereduction] selects both.
   processings: []
+  descriptions: [] # e.g., ["rawkit"] (desc-... in derivatives)
+  # Exclude any matching value. [null] excludes files missing that entity.
+  # e.g., {processings: [CALMnoisereduction], tasks: [rest]}
+  exclude: {}
 
 # KIT to FIF conversion parameters (automatic or manual stage 2)
 kit2fiff:
@@ -54,6 +64,9 @@ kit2fiff:
 # FreeSurfer anatomical reconstruction (stage 8, Linux/WSL/HPC)
 freesurfer:
   enabled: true
+  # fsaverage = use template in manual coregistration; error = report missing T1w.
+  # A failed reconstruction with an existing T1w never falls back automatically.
+  missing_anat: fsaverage
   # null -> <bids_root>/derivatives/8-freesurfer_reconstruction_script/subjects
   subjects_dir: null
   # Leave these null when FreeSurfer setup populated the environment.
@@ -67,6 +80,10 @@ freesurfer:
   force: false
   # Validate inputs and write the audit without launching recon-all.
   dry_run: false
+  # Retry only FOV > 256 failures with -cw256 (also handles a prior failed run).
+  # Archives a cached oversized mri/orig.mgz so FreeSurfer rebuilds the crop.
+  # Cropping requires checking mri/orig.mgz for full head coverage afterwards.
+  auto_cw256: false
 
 filters: # Used when executing kit_apply_filters.py
   notch:
