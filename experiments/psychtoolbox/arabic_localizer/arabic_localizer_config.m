@@ -17,7 +17,7 @@ if ~isscalar(mode) || ~ismember(mode, validModes)
 end
 
 cfg = struct();
-cfg.codeVersion = 'arabic_localizer_meg_v1.1';
+cfg.codeVersion = 'arabic_localizer_meg_v1.3';
 cfg.mode = char(mode);
 
 % Experimental design: 80 unique items, once in each of two passes.
@@ -40,6 +40,9 @@ cfg.nominalViewingDistanceCm = 60;
 cfg.ignoreImageAlpha = true;
 cfg.backgroundColor = [0 0 0];
 cfg.textColor = [255 255 255];
+cfg.fixationColor = [180 180 180];
+cfg.fixationCrossSizePx = 24;
+cfg.fixationCrossThicknessPx = 4;
 cfg.triggerPulseFrames = 1;
 cfg.timingToleranceFrames = 1;
 

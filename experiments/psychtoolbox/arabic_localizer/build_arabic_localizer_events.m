@@ -1,12 +1,12 @@
 function [events, sidecar] = build_arabic_localizer_events( ...
         schedule, runInfo, cfg, triggerMap)
-%BUILD_ARABIC_LOCALIZER_EVENTS Build conversion-ready event table and metadata.
+%BUILD_ARABIC_LOCALIZER_EVENTS Build trigger-event staging table and metadata.
 %
 % The stimulus computer cannot know the MEG file's acquisition time or sample
-% indices.  Consequently, ONSET and SAMPLE are written as the BIDS missing
-% value "n/a" and must be replaced from the recorded trigger stream during
-% preprocessing.  VALUE is the integer event ID used by MNE-BIDS; for this
-% single-channel protocol it deliberately equals the KIT trigger channel.
+% indices. ONSET is deliberately an empty cell for later alignment to the
+% recorded MEG trigger stream; SAMPLE remains "n/a" until then. This staging
+% file must have onset filled before BIDS validation. VALUE is the integer
+% event ID used by MNE-BIDS and equals the KIT trigger channel.
 
 requiredScheduleColumns = {'presented', 'trigger_emitted', ...
     'presentation_index', 'condition', 'trigger_channel', ...
@@ -19,13 +19,14 @@ if ~isempty(missingColumns)
         strjoin(missingColumns, ', '));
 end
 
-presentedRows = find(schedule.presented);
-includeRunStart = isfinite(runInfo.run_start_trigger_onset);
-nEvents = numel(presentedRows) + double(includeRunStart);
+triggerRows = find(schedule.presented & schedule.trigger_emitted);
+includeRunStart = runInfo.run_start_trigger_emitted && ...
+    isfinite(runInfo.run_start_trigger_onset);
+nEvents = numel(triggerRows) + double(includeRunStart);
 
 % The lab's BIDS 1.8 conversion requires onset and duration first.  The
 % following trial_type/value/sample ordering also matches MNE-BIDS output.
-onset = repmat("n/a", nEvents, 1);
+onset = strings(nEvents, 1);
 duration = repmat("n/a", nEvents, 1);
 trialType = strings(nEvents, 1);
 value = zeros(nEvents, 1);
@@ -47,23 +48,23 @@ if includeRunStart
     hardwareEmitted(writeRow) = runInfo.run_start_trigger_emitted;
 end
 
-if ~isempty(presentedRows)
-    targetRows = writeRow + (1:numel(presentedRows));
-    measuredDurations = schedule.actual_stimulus_duration(presentedRows);
+if ~isempty(triggerRows)
+    targetRows = writeRow + (1:numel(triggerRows));
+    measuredDurations = schedule.actual_stimulus_duration(triggerRows);
     measuredRows = isfinite(measuredDurations);
     duration(targetRows(measuredRows)) = ...
         compose('%.9f', measuredDurations(measuredRows));
-    trialType(targetRows) = string(schedule.condition(presentedRows));
-    value(targetRows) = schedule.trigger_channel(presentedRows);
-    channel(targetRows) = schedule.trigger_channel(presentedRows);
+    trialType(targetRows) = string(schedule.condition(triggerRows));
+    value(targetRows) = schedule.trigger_channel(triggerRows);
+    channel(targetRows) = schedule.trigger_channel(triggerRows);
     stimFile(targetRows) = bidsStimulusPaths( ...
-        schedule.asset_file(presentedRows));
-    stimulusId(targetRows) = string(schedule.stimulus_id(presentedRows));
+        schedule.asset_file(triggerRows));
+    stimulusId(targetRows) = string(schedule.stimulus_id(triggerRows));
     presentationIndex(targetRows) = ...
-        schedule.presentation_index(presentedRows);
+        schedule.presentation_index(triggerRows);
     plannedDuration(targetRows) = cfg.stimulusSeconds;
     hardwareEmitted(targetRows) = ...
-        schedule.trigger_emitted(presentedRows);
+        schedule.trigger_emitted(triggerRows);
 end
 
 events = table(onset, duration, trialType, value, sample, channel, ...
@@ -89,8 +90,8 @@ metadata.TriggerMode = triggerMap.mode;
 metadata.onset = struct( ...
     'LongName', 'Event onset', ...
     'Description', ['Seconds from the first sample in the corresponding ' ...
-    'MEG recording. The experiment writes n/a; preprocessing must fill ' ...
-    'this field from the recorded trigger stream.'], ...
+    'MEG recording. The experiment leaves this column empty; fill it ' ...
+    'from the recorded trigger stream before BIDS validation.'], ...
     'Units', 's');
 metadata.duration = struct( ...
     'LongName', 'Event duration', ...
@@ -102,7 +103,7 @@ metadata.trial_type = struct( ...
     'LongName', 'Event category', ...
     'Description', 'Experimental condition or run-start marker.', ...
     'Levels', struct( ...
-    'run_start', 'Start of the pre-run black baseline.', ...
+    'run_start', 'Start of the pre-run fixation baseline.', ...
     'arabic_word', 'Arabic word image.', ...
     'arabic_nonword', 'Pronounceable Arabic nonword image.', ...
     'face', 'Face image.', ...

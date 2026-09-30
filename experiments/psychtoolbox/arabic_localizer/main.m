@@ -48,16 +48,18 @@ cfg = arabic_localizer_config(mode);
 triggerMap = meg_trigger_map();
 projectRoot = fileparts(mfilename('fullpath'));
 manifestPath = fullfile(projectRoot, 'stimuli', 'stimulus_manifest.csv');
-dataDir = fullfile(projectRoot, 'data');
-logDir = fullfile(projectRoot, 'logs');
-ensureDirectory(dataDir);
-ensureDirectory(logDir);
-
-manifest = readtable(manifestPath, 'TextType', 'string', ...
-    'Encoding', 'UTF-8', 'VariableNamingRule', 'preserve');
-manifestReport = validate_arabic_localizer_manifest(manifest, projectRoot);
-
 [subjectId, safeSubjectId] = validateSubjectId(subjectId);
+filenameSubject = safeSubjectId;
+if startsWith(filenameSubject, "sub-", 'IgnoreCase', true)
+    filenameSubject = extractAfter(filenameSubject, 4);
+end
+if strlength(filenameSubject) == 0
+    error('ArabicLocalizer:InvalidSubjectId', ...
+        'subjectId must contain an ID after the optional sub- prefix.');
+end
+dataDir = fullfile(projectRoot, 'data', ['sub-' char(filenameSubject)]);
+logDir = dataDir;
+ensureDirectory(dataDir);
 
 runTimestamp = char(datetime('now', ...
     'Format', 'yyyyMMdd''T''HHmmssSSS'));
@@ -66,10 +68,6 @@ runToken = lower(regexprep(runToken, '[^A-Za-z0-9]', ''));
 if numel(runToken) > 8
     runToken = runToken(end - 7:end);
 end
-filenameSubject = safeSubjectId;
-if startsWith(filenameSubject, "sub-", 'IgnoreCase', true)
-    filenameSubject = extractAfter(filenameSubject, 4);
-end
 runBaseName = sprintf('sub-%s_task-arabiclocalizer_mode-%s_%s_%s', ...
     char(filenameSubject), cfg.mode, runTimestamp, runToken);
 files = outputFiles(dataDir, logDir, runBaseName);
@@ -77,6 +75,8 @@ reserveConsoleLog(files.consoleLog);
 
 % These placeholders let a schedule-generation failure still write a crash
 % snapshot, a header-only event table/sidecar, and the per-run console log.
+manifest = table();
+manifestReport = struct();
 schedule = emptyRecoverySchedule();
 rngStateBeforeSchedule = rng;
 rngStateAfterSchedule = rng;
@@ -126,6 +126,12 @@ try
     fprintf('  Subject: %s\n', subjectId);
     fprintf('  Mode: %s\n', cfg.mode);
     fprintf('  Code version: %s\n', cfg.codeVersion);
+    fprintf('  Subject data folder: %s\n', dataDir);
+
+    manifest = readtable(manifestPath, 'TextType', 'string', ...
+        'Encoding', 'UTF-8', 'VariableNamingRule', 'preserve');
+    manifestReport = validate_arabic_localizer_manifest( ...
+        manifest, projectRoot);
 
     % Save the RNG state immediately before schedule generation.  Together
     % with the realized schedule, this makes randomization auditable.  This
@@ -205,6 +211,11 @@ try
     end
 
     [window, windowRect, displayInfo] = openExperimentWindow(cfg);
+    fprintf('Stimulus display: PTB Screen %d, %d x %d at %.3f Hz.\n', ...
+        displayInfo.screen_number, displayInfo.width_px, ...
+        displayInfo.height_px, displayInfo.measured_fps);
+    fixationRects = fixationCrossRects(windowRect, cfg);
+    displayInfo.fixation_rects = fixationRects;
     triggerRect = [0 0 cfg.triggerRectSizePx cfg.triggerRectSizePx];
     displayInfo.trigger_rect = triggerRect;
     textureHandles = preloadTextures(window, manifest, projectRoot, cfg);
@@ -224,19 +235,20 @@ try
         WaitSecs(0.1);
     end
 
-    % Mark the start of the two-second pre-run black baseline on channel 228.
-    drawBlankFrame(window, triggerRect, triggerMap.runStart.rgb, cfg);
+    % Mark the start of the two-second pre-run fixation baseline on channel 228.
+    drawBlankFrame(window, triggerRect, triggerMap.runStart.rgb, ...
+        fixationRects, cfg);
     [runStartVbl, ~, ~, ~, ~, ~] = flipAtTarget(window, 0, ...
         displayInfo.ifi);
-    runInfo.run_start_trigger_onset = runStartVbl;
-    runInfo.run_start_trigger_drawn = true;
-    runInfo.run_start_trigger_emitted = cfg.useDataPixx;
-
-    drawBlankFrame(window, triggerRect, triggerMap.offRgb, cfg);
+    drawBlankFrame(window, triggerRect, triggerMap.offRgb, ...
+        fixationRects, cfg);
     runStartOffTarget = runStartVbl + ...
         cfg.triggerPulseFrames * displayInfo.ifi;
     [runStartOffVbl, ~, ~, ~, ~, ~] = flipAtTarget(window, ...
         runStartOffTarget, displayInfo.ifi);
+    runInfo.run_start_trigger_onset = runStartVbl;
+    runInfo.run_start_trigger_drawn = true;
+    runInfo.run_start_trigger_emitted = cfg.useDataPixx;
     runInfo.run_start_trigger_off = runStartOffVbl;
     runInfo.run_start_trigger_pulse_duration = runStartOffVbl - runStartVbl;
     runInfo.run_start_trigger_pulse_timing_ok = timingWithinFrames( ...
@@ -270,14 +282,30 @@ try
 
         triggerRgb = [schedule.trigger_rgb_r(trial), ...
             schedule.trigger_rgb_g(trial), schedule.trigger_rgb_b(trial)];
+        trialTexture = textureHandles(schedule.manifest_index(trial));
+        plannedStimulusOnset = schedule.planned_stimulus_onset(trial);
         drawStimulusFrame(window, ...
-            textureHandles(schedule.manifest_index(trial)), ...
+            trialTexture, ...
             destinationRect, triggerRect, triggerRgb, cfg);
         Screen('DrawingFinished', window);
         [stimulusVbl, stimulusOnsetTime, stimulusFlipTime, missed, ...
                 stimulusFlipCall, stimulusFlipReturn] = ...
-            flipAtTarget(window, schedule.planned_stimulus_onset(trial), ...
+            flipAtTarget(window, plannedStimulusOnset, ...
             displayInfo.ifi);
+
+        % Clear the trigger on the next refresh before updating the MATLAB
+        % trial table. Table assignments and timing checks can take longer
+        % than the 8.33 ms available for a one-frame pulse.
+        triggerOffDrawStart = GetSecs();
+        drawStimulusFrame(window, trialTexture, ...
+            destinationRect, triggerRect, triggerMap.offRgb, cfg);
+        Screen('DrawingFinished', window);
+        triggerOffDrawingFinished = GetSecs();
+        triggerOffTarget = stimulusVbl + ...
+            cfg.triggerPulseFrames * displayInfo.ifi;
+        [triggerOffVbl, ~, ~, triggerOffMissed, ...
+                triggerOffFlipCall, triggerOffFlipReturn] = ...
+            flipAtTarget(window, triggerOffTarget, displayInfo.ifi);
 
         schedule.actual_stimulus_onset(trial) = stimulusVbl;
         schedule.stimulus_onset_time(trial) = stimulusOnsetTime;
@@ -296,6 +324,35 @@ try
         schedule.actual_relative_stimulus_onset(trial) = ...
             stimulusVbl - runInfo.first_actual_stimulus_onset;
 
+        schedule.trigger_off_draw_start_time(trial) = triggerOffDrawStart;
+        schedule.trigger_off_drawing_finished_time(trial) = ...
+            triggerOffDrawingFinished;
+        schedule.trigger_off_flip_call_time(trial) = triggerOffFlipCall;
+        schedule.trigger_off_flip_return_time(trial) = triggerOffFlipReturn;
+        schedule.trigger_off_onset(trial) = triggerOffVbl;
+        schedule.trigger_off_flip_missed(trial) = triggerOffMissed;
+        schedule.actual_trigger_pulse_duration(trial) = ...
+            triggerOffVbl - stimulusVbl;
+        schedule.trigger_pulse_timing_ok(trial) = timingWithinFrames( ...
+            schedule.actual_trigger_pulse_duration(trial), ...
+            cfg.triggerPulseFrames * displayInfo.ifi, ...
+            displayInfo.ifi, 0.5);
+        if ~schedule.trigger_pulse_timing_ok(trial)
+            fprintf(2, ['Trigger-off diagnostic: redraw %.3f ms; ' ...
+                'off Flip called %.3f ms after stimulus onset ' ...
+                '(%.3f ms after on Flip returned); missed %.3f ms.\n'], ...
+                1000 * (triggerOffDrawingFinished - ...
+                triggerOffDrawStart), ...
+                1000 * (triggerOffFlipCall - stimulusVbl), ...
+                1000 * (triggerOffFlipCall - stimulusFlipReturn), ...
+                1000 * triggerOffMissed);
+        end
+        enforceTimingOrAbort(cfg, ...
+            schedule.trigger_pulse_timing_ok(trial), 'trigger pulse', trial, ...
+            schedule.actual_trigger_pulse_duration(trial), ...
+            cfg.triggerPulseFrames * displayInfo.ifi, ...
+            0.5 * displayInfo.ifi);
+
         if trial > 1
             schedule.actual_blank_duration(trial - 1) = stimulusVbl - ...
                 schedule.actual_blank_onset(trial - 1);
@@ -309,31 +366,8 @@ try
                 cfg.blankSeconds, displayInfo.ifi);
         end
 
-        % Schedule the trigger clear for the next 120 Hz refresh while
-        % redrawing the same stimulus.  The image stays visible continuously.
-        drawStimulusFrame(window, ...
-            textureHandles(schedule.manifest_index(trial)), ...
-            destinationRect, triggerRect, triggerMap.offRgb, cfg);
-        Screen('DrawingFinished', window);
-        triggerOffTarget = stimulusVbl + ...
-            cfg.triggerPulseFrames * displayInfo.ifi;
-        [triggerOffVbl, ~, ~, triggerOffMissed, ~, ~] = ...
-            flipAtTarget(window, triggerOffTarget, displayInfo.ifi);
-        schedule.trigger_off_onset(trial) = triggerOffVbl;
-        schedule.trigger_off_flip_missed(trial) = triggerOffMissed;
-        schedule.actual_trigger_pulse_duration(trial) = ...
-            triggerOffVbl - stimulusVbl;
-        schedule.trigger_pulse_timing_ok(trial) = timingWithinFrames( ...
-            schedule.actual_trigger_pulse_duration(trial), ...
-            cfg.triggerPulseFrames * displayInfo.ifi, ...
-            displayInfo.ifi, 0.5);
-        enforceTimingOrAbort(cfg, ...
-            schedule.trigger_pulse_timing_ok(trial), 'trigger pulse', trial, ...
-            schedule.actual_trigger_pulse_duration(trial), ...
-            cfg.triggerPulseFrames * displayInfo.ifi, ...
-            0.5 * displayInfo.ifi);
-
-        drawBlankFrame(window, triggerRect, triggerMap.offRgb, cfg);
+        drawBlankFrame(window, triggerRect, triggerMap.offRgb, ...
+            fixationRects, cfg);
         [blankVbl, blankOnsetTime, blankFlipTime, blankMissed, ...
                 blankFlipCall, blankFlipReturn] = ...
             flipAtTarget(window, schedule.planned_blank_onset(trial), ...
@@ -907,6 +941,10 @@ schedule.stimulus_onset_error_ms = NaN(nTrials, 1);
 schedule.trigger_expected = repmat(logical(cfg.useDataPixx), nTrials, 1);
 schedule.trigger_drawn = false(nTrials, 1);
 schedule.trigger_emitted = false(nTrials, 1);
+schedule.trigger_off_draw_start_time = NaN(nTrials, 1);
+schedule.trigger_off_drawing_finished_time = NaN(nTrials, 1);
+schedule.trigger_off_flip_call_time = NaN(nTrials, 1);
+schedule.trigger_off_flip_return_time = NaN(nTrials, 1);
 schedule.trigger_off_onset = NaN(nTrials, 1);
 schedule.trigger_off_flip_missed = NaN(nTrials, 1);
 schedule.actual_trigger_pulse_duration = NaN(nTrials, 1);
@@ -1122,7 +1160,7 @@ function [schedule, displayInfo, runInfo, currentTrial, previewError] = ...
 % Show a timing-relaxed preview using only standard MATLAB graphics.
 %
 % This path intentionally avoids every Psychtoolbox and DataPixx function.
-% It is for checking stimulus content, order, scaling, black intervals, and
+% It is for checking stimulus content, order, scaling, fixation intervals, and
 % trigger-patch placement on a development computer.  A MATLAB figure is not
 % synchronized to vertical blanking, so none of its timing flags are marked
 % valid and its saved output must never be treated as MEG acquisition data.
@@ -1215,6 +1253,23 @@ try
         cfg.triggerRectSizePx cfg.triggerRectSizePx], ...
         'BorderType', 'none', ...
         'BackgroundColor', double(triggerMap.offRgb) / 255);
+    fixationHorizontal = uipanel(previewFigure, ...
+        'Units', 'pixels', ...
+        'Position', [(figureWidth - cfg.fixationCrossSizePx) / 2 ...
+        (figureHeight - cfg.fixationCrossThicknessPx) / 2 ...
+        cfg.fixationCrossSizePx cfg.fixationCrossThicknessPx], ...
+        'BorderType', 'none', ...
+        'BackgroundColor', double(cfg.fixationColor) / 255, ...
+        'Visible', 'off');
+    fixationVertical = uipanel(previewFigure, ...
+        'Units', 'pixels', ...
+        'Position', [(figureWidth - cfg.fixationCrossThicknessPx) / 2 ...
+        (figureHeight - cfg.fixationCrossSizePx) / 2 ...
+        cfg.fixationCrossThicknessPx cfg.fixationCrossSizePx], ...
+        'BorderType', 'none', ...
+        'BackgroundColor', double(cfg.fixationColor) / 255, ...
+        'Visible', 'off');
+    fixationPanels = [fixationHorizontal fixationVertical];
 
     displayInfo.window_rect = [figureLeft figureBottom ...
         figureLeft + figureWidth figureBottom + figureHeight];
@@ -1233,10 +1288,11 @@ try
     previewWait(previewFigure, cfg.autoStartDelaySeconds);
     set(instructionText, 'Visible', 'off');
 
-    % Start the two-second black baseline with the same channel-228 RGB used
+    % Start the two-second fixation baseline with the same channel-228 RGB used
     % by production.  Only the preview duration of the visible square is
     % exaggerated; the baseline and trial cadence retain protocol durations.
     previewClock = tic;
+    set(fixationPanels, 'Visible', 'on');
     setPreviewPatch(triggerPatch, triggerMap.runStart.rgb);
     drawnow;
     runInfo.run_start_trigger_onset = toc(previewClock);
@@ -1267,7 +1323,7 @@ try
             previewStimulusTarget = ...
                 schedule.planned_stimulus_onset(trial);
         else
-            % Preserve a full one-second black interval even when ordinary
+            % Preserve a full one-second fixation interval even when ordinary
             % MATLAB graphics take longer than a vertical-blanked PTB flip.
             previewStimulusTarget = ...
                 schedule.actual_blank_onset(trial - 1) + cfg.blankSeconds;
@@ -1276,6 +1332,7 @@ try
 
         triggerRgb = [schedule.trigger_rgb_r(trial), ...
             schedule.trigger_rgb_g(trial), schedule.trigger_rgb_b(trial)];
+        set(fixationPanels, 'Visible', 'off');
         set(stimulusImage, 'CData', previewImages{trial}, 'Visible', 'on');
         setPreviewPatch(triggerPatch, triggerRgb);
         set(previewFigure, 'Name', sprintf([ ...
@@ -1314,6 +1371,7 @@ try
         previewWaitUntil(previewFigure, previewClock, ...
             stimulusOnset + cfg.stimulusSeconds);
         set(stimulusImage, 'Visible', 'off');
+        set(fixationPanels, 'Visible', 'on');
         setPreviewPatch(triggerPatch, triggerMap.offRgb);
         set(previewFigure, 'Name', sprintf( ...
             'Arabic localizer preview | %d/%d | blank', ...
@@ -1346,6 +1404,7 @@ try
         'This checked content and layout only; timing was not validated.'], ...
         height(schedule)), ...
         'Visible', 'on');
+    set(fixationPanels, 'Visible', 'off');
     setPreviewPatch(triggerPatch, triggerMap.offRgb);
     drawnow;
     previewWait(previewFigure, cfg.endScreenSeconds, true);
@@ -1418,13 +1477,23 @@ destinationRect = CenterRectOnPointd( ...
     [0 0 textureSizePx textureSizePx], centerX, centerY);
 end
 
+function rects = fixationCrossRects(windowRect, cfg)
+[centerX, centerY] = RectCenter(windowRect);
+halfSize = cfg.fixationCrossSizePx / 2;
+halfThickness = cfg.fixationCrossThicknessPx / 2;
+% Each column is a rectangle; drawing both uses one Screen call.
+rects = [centerX - halfSize, centerX - halfThickness; ...
+    centerY - halfThickness, centerY - halfSize; ...
+    centerX + halfSize, centerX + halfThickness; ...
+    centerY + halfThickness, centerY + halfSize];
+end
+
 function showStartScreen(window, triggerRect, cfg, nPresentations)
 Screen('FillRect', window, cfg.backgroundColor);
 Screen('TextFont', window, 'Arial');
 Screen('TextSize', window, 32);
 if cfg.usePsychHIDKeyboardQueue
-    setupMessage = ['Operator: confirm that KIT recording is running and ' ...
-        'the participant is ready.'];
+    setupMessage = ['Keep your eyes centered on the cross at all times until experimetn is over.'];
     controlMessage = sprintf([ ...
         'Press SPACE on the stimulus computer to start.\n' ...
         'ESC or Q aborts safely.']);
@@ -1441,6 +1510,7 @@ message = sprintf([ ...
     'ARABIC LANGUAGE LOCALIZER\n\n' ...
     '%s\n\n' ...
     'The task is passive; the participant does not press a button.\n' ...
+    'Keep your gaze near the center between images.\n' ...
     '%d presentations (%.1f minutes after the pre-run baseline).\n\n' ...
     '%s'], setupMessage, nPresentations, ...
     nPresentations * (cfg.stimulusSeconds + cfg.blankSeconds) / 60, ...
@@ -1490,8 +1560,9 @@ Screen('DrawTexture', window, texture, [], destinationRect);
 Screen('FillRect', window, triggerRgb, triggerRect);
 end
 
-function drawBlankFrame(window, triggerRect, triggerRgb, cfg)
+function drawBlankFrame(window, triggerRect, triggerRgb, fixationRects, cfg)
 Screen('FillRect', window, cfg.backgroundColor);
+Screen('FillRect', window, cfg.fixationColor, fixationRects);
 Screen('FillRect', window, triggerRgb, triggerRect);
 end
 
@@ -1566,8 +1637,7 @@ save(paths.mat, 'snapshot');
 writetable(schedule, paths.trials, 'Encoding', 'UTF-8');
 [events, eventsSidecar] = build_arabic_localizer_events( ...
     schedule, runInfo, cfg, triggerMap);
-writetable(events, paths.events, 'FileType', 'text', ...
-    'Delimiter', '\t', 'Encoding', 'UTF-8');
+write_arabic_localizer_events(events, paths.events);
 writeJsonFile(paths.eventsJson, eventsSidecar);
 end
 
