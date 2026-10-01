@@ -165,12 +165,27 @@ def _populate_gui_model(
     hsp_file: Path,
 ):
     """Load all source paths into an old or new mne-kit-gui model."""
-    model.sqd_file = str(con_file.resolve())
-    model.markers.mrk1.file = str(mrk_files[0].resolve())
+    # GUI file pickers may return forward slashes on Windows. Use that valid
+    # representation for preloaded paths so the display stays consistent.
+    model.sqd_file = con_file.resolve().as_posix()
+    model.markers.mrk1.file = mrk_files[0].resolve().as_posix()
     if len(mrk_files) > 1:
-        model.markers.mrk2.file = str(mrk_files[1].resolve())
-    model.fid_file = str(fid_file.resolve())
-    model.hsp_file = str(hsp_file.resolve())
+        model.markers.mrk2.file = mrk_files[1].resolve().as_posix()
+    model.fid_file = fid_file.resolve().as_posix()
+    model.hsp_file = hsp_file.resolve().as_posix()
+    for index, source in enumerate((model.markers.mrk1, model.markers.mrk2)):
+        if index >= len(mrk_files):
+            break
+        points = np.asarray(source.points)
+        if points.shape != (5, 3) or not np.isfinite(points).all() or not np.any(points):
+            raise RuntimeError(
+                f"GUI did not load marker points from {mrk_files[index]}"
+            )
+        print(
+            f"[manual] Preloaded marker {index + 1}: "
+            f"{mrk_files[index].resolve().as_posix()} (5 points)",
+            flush=True,
+        )
 
 
 @contextmanager
@@ -304,8 +319,11 @@ def _run_manual_gui(
     from mne_kit_gui._kit2fiff_gui import Kit2FiffFrame, Kit2FiffModel
 
     model = Kit2FiffModel(show_gui=True, **settings)
-    _populate_gui_model(model, con_file, mrk_files, fid_file, hsp_file)
     frame = Kit2FiffFrame(model=model)
+    # This panel listens for marker-point changes. Instantiate it before
+    # setting marker files so its 3D point objects receive the initial load.
+    _ = frame.marker_panel
+    _populate_gui_model(model, con_file, mrk_files, fid_file, hsp_file)
     with _prefilled_save_dialog(out_path):
         frame.configure_traits()
     return model

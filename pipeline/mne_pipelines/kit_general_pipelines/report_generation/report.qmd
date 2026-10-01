@@ -798,7 +798,10 @@ if bids_root and os.path.exists(bids_root):
         "sanity_check_overview.csv",
         "This script checks trigger counts when the experiment uses multiple "
         "trigger channels. Review each recording's count and mismatch fields "
-        "before using its events downstream. It does not compare event order.",
+        "before using its events downstream. It does not compare event order. "
+        "The configured onset delay groups channel rises into one event; "
+        "held channels, noncoactive codes, and late falling-only changes need signal review and "
+        "prevent an overall PASS.",
     )
 
     # ---------------------------------------------------------
@@ -1275,7 +1278,12 @@ if bids_root and os.path.exists(bids_root):
         "Multi-channel events",
         "auto_events_index.csv",
         "This script derives event onsets from multiple KIT trigger channels. "
-        "Review the saved event counts, output paths, and status for each recording.",
+        "Review the saved event counts, output paths, and status for each recording. "
+        "The onset-delay setting can split adjacent events even without an "
+        "all-channel idle gap. Review warnings for held channels, noncoactive "
+        "codes, or late falling-only changes, which can leave the intended "
+        "code uncertain. Rows with these conditions have a review-required "
+        "status; this does not stop stage 6 from reading their event files.",
         relevant_keys=["events", "plots"],
     )
 
@@ -1783,6 +1791,7 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `filters.bandpass.kwargs` | Optional keyword arguments passed to MNE's `raw.filter`. |
 | `events.desc` | `desc-` label written by stage 5 and expected by stage 6. All stage-5 variants use this YAML value unless their `--desc` CLI option overrides it. Without a YAML value, the STI 014 variant defaults to `sti014` and the others to `autopulses`. Set this field to match a CLI override before running stage 6. |
 | `events.source` | Stage 6 event branch: `single_channel`, `multi_channel`, `sti014`, or `legacy`. `null` searches them all and skips a recording when more than one branch matches. |
+| `events.multi_channel.max_onset_skew_ms` | Maximum delay in milliseconds from the first channel rising edge to later rising edges grouped into the same binary-coded event. Default `2.0`; `0` groups only edges in the same sample. Used by stages 1 and 5. A later rise starts a new event even if another channel remains high. Review overlap warnings and rerun stage 5 with `--overwrite` after changing this value. |
 | `events.find_events.stim_channel` | Channel used for detection by the STI 014 event script, for example `STI 014`. |
 | `events.find_events.shortest_event` | Minimum event length in samples passed to `mne.find_events` by the STI 014 event script. |
 | `events.find_events.min_duration` | Minimum event duration in seconds passed to `mne.find_events` by the STI 014 event script. |

@@ -19,6 +19,10 @@ import yaml
 from mne_bids import get_entity_vals
 mne.viz.set_browser_backend("matplotlib")
 
+from pipeline.mne_pipelines.kit_general_pipelines.multi_channel_events import (
+    combine_binary_channel_intervals,
+    max_onset_skew_ms_from_config,
+)
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import (
     render_pipeline_report,
 )
@@ -35,7 +39,6 @@ _MAD_MULTIPLIER = 12.0
 _HYSTERESIS_FRACTION = 0.8
 _MIN_WIDTH_MS = 3.0
 _MIN_DISTANCE_MS = 6.0
-_MERGE_GAP_MS = 2.0
 
 
 def _normalise_trigger_mode(value) -> str:
@@ -142,73 +145,6 @@ def _detect_channel_intervals(raw, channel: str, sfreq: float):
     return intervals, high, low, invalid_n
 
 
-def _combine_channel_intervals(channel_intervals, n_samples: int, sfreq: float):
-    """Combine per-channel intervals into simultaneous binary trigger events."""
-    n_channels = len(C.trigger_channels_MNE)
-    active = np.zeros((n_channels, n_samples), dtype=bool)
-    for row, intervals in enumerate(channel_intervals):
-        for interval in intervals:
-            start = max(0, min(n_samples, int(interval["start"])))
-            end = max(start, min(n_samples, int(interval["end"])))
-            active[row, start:end] = True
-
-    weights = (1 << np.arange(n_channels, dtype=np.int64))[:, None]
-    code_at_sample = np.sum(active.astype(np.int64) * weights, axis=0)
-    occupied = code_at_sample != 0
-    if not occupied.any():
-        return [], code_at_sample
-
-    # Merge only tiny all-zero gaps caused by edge jitter across channels.
-    edge = np.diff(np.r_[False, occupied, False].astype(np.int8))
-    starts = np.flatnonzero(edge == 1)
-    ends = np.flatnonzero(edge == -1)
-    merge_gap = max(0, int(round(_MERGE_GAP_MS * sfreq / 1000.0)))
-    runs = []
-    for start, end in zip(starts.tolist(), ends.tolist()):
-        if runs and start - runs[-1][1] <= merge_gap:
-            runs[-1][1] = end
-        else:
-            runs.append([start, end])
-
-    events = []
-    for start, end in runs:
-        codes = code_at_sample[start:end]
-        codes = codes[codes != 0]
-        if codes.size == 0:
-            continue
-        unique, counts = np.unique(codes, return_counts=True)
-        modal_codes = set(unique[counts == counts.max()].tolist())
-        # Small onset/offset skew can create transient intermediate codes.
-        # Use the most prevalent non-zero code and break ties by first occurrence.
-        event_code = next(int(code) for code in codes if int(code) in modal_codes)
-        contributing_intervals = [
-            interval
-            for intervals in channel_intervals
-            for interval in intervals
-            if interval["start"] < end and interval["end"] > start
-        ]
-        event_channels = [
-            C.trigger_channels_MNE[index]
-            for index in range(n_channels)
-            if event_code & (1 << index)
-        ]
-        events.append({
-            "sample": int(start),
-            "end_sample": int(end),
-            "onset_s": float(start / sfreq),
-            "width_ms": float((end - start) * 1000.0 / sfreq),
-            "event_id": event_code,
-            "active_channels": int(event_code.bit_count()),
-            "trigger_channels": ",".join(event_channels),
-            "n_codes_during_event": int(np.unique(codes).size),
-            "amp_max": max((p["amp_max"] for p in contributing_intervals), default=0.0),
-            "amp_mean": float(np.mean([p["amp_mean"] for p in contributing_intervals]))
-            if contributing_intervals else 0.0,
-        })
-
-    return events, code_at_sample
-
-
 def _build_output_entities(raw_match):
     entities = {k: v for k, v in (getattr(raw_match, "entities", None) or {}).items() if v}
 
@@ -266,6 +202,8 @@ def main():
         raise FileNotFoundError(f"Config file not found: {config_path}")
     with config_path.open("r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f) or {}
+    max_onset_skew_ms = max_onset_skew_ms_from_config(cfg)
+    print(f"Maximum multi-channel onset delay: {max_onset_skew_ms:g} ms")
     args.desc = args.desc or str((cfg.get("events") or {}).get("desc") or "autopulses")
 
     project_cfg = cfg.get("project", {}) or {}
@@ -484,10 +422,31 @@ def main():
                     index_rows.append(record)
                     continue
 
-                detected_events, _ = _combine_channel_intervals(
-                    channel_intervals, int(raw.n_times), sfreq
+                detected_events, _ = combine_binary_channel_intervals(
+                    channel_intervals, int(raw.n_times), sfreq, max_onset_skew_ms
                 )
                 for event in detected_events:
+                    event_code = event.pop("code")
+                    start, end = event["sample"], event["end_sample"]
+                    contributing_intervals = [
+                        interval
+                        for intervals in channel_intervals
+                        for interval in intervals
+                        if interval["start"] < end and interval["end"] > start
+                    ]
+                    event["event_id"] = event_code
+                    event["trigger_channels"] = ",".join(
+                        channel for index, channel in enumerate(C.trigger_channels_MNE)
+                        if event_code & (1 << index)
+                    )
+                    event["amp_max"] = max(
+                        (interval["amp_max"] for interval in contributing_intervals),
+                        default=0.0,
+                    )
+                    event["amp_mean"] = (
+                        float(np.mean([interval["amp_mean"] for interval in contributing_intervals]))
+                        if contributing_intervals else 0.0
+                    )
                     # MNE event samples include the Raw sample offset. Keep
                     # onset_s relative to the beginning of this recording.
                     event["sample"] += raw.first_samp
@@ -511,7 +470,31 @@ def main():
                 if any(event["n_codes_during_event"] > 1 for event in detected_events):
                     warnings.append(
                         "Some events contained transient code changes across channel edges; "
-                        "the most prevalent non-zero code was used."
+                        "the code was built from channels that rose within each onset group."
+                    )
+                held_onset_events = sum(
+                    event["held_channels_at_onset"] > 0 for event in detected_events
+                )
+                noncoactive_event_codes = sum(
+                    event["grouped_bits_never_coactive"] for event in detected_events
+                )
+                late_falling_transitions = sum(
+                    event["late_falling_code_transitions"] for event in detected_events
+                )
+                if held_onset_events:
+                    warnings.append(
+                        f"{held_onset_events} event(s) began while an earlier trigger "
+                        "channel remained high; review their codes in the raw signals."
+                    )
+                if late_falling_transitions:
+                    warnings.append(
+                        f"{late_falling_transitions} late code transition(s) had no new "
+                        "rising edge; these may be offset skew or unresolved events."
+                    )
+                if noncoactive_event_codes:
+                    warnings.append(
+                        f"{noncoactive_event_codes} grouped event code(s) were never "
+                        "simultaneously present in the channels; review the onset delay."
                     )
 
                 events_array = np.asarray([
@@ -540,7 +523,8 @@ def main():
                     record["detail_tsv"] = str(tsv_path) if tsv_path.is_file() else ""
                     record["n_events"] = ""
                     record["comments"] = (
-                        "Complete output pair already exists"
+                        "Complete output pair already exists; pass --overwrite to apply "
+                        "the current onset-delay setting"
                         if complete_pair else "Partial or empty output pair; pass --overwrite to rebuild it"
                     )
                     record["warnings"] = " | ".join(warnings)
@@ -550,6 +534,7 @@ def main():
 
                 detail_df = pd.DataFrame(detected_events)
                 detail_df.insert(0, "sfreq", sfreq)
+                detail_df.insert(0, "max_onset_skew_ms", max_onset_skew_ms)
                 detail_df["trigger_code_binary"] = detail_df["event_id"].map(
                     lambda code: format(int(code), f"0{len(C.trigger_channels_MNE)}b")
                 )
@@ -578,13 +563,26 @@ def main():
                     print(f"WARNING: {warning}")
 
                 record.update({
-                    "status": "created",
+                    "status": (
+                        "created_review_required"
+                        if held_onset_events or noncoactive_event_codes or late_falling_transitions
+                        else "created"
+                    ),
                     "events_eve": str(eve_path),
                     "detail_tsv": str(tsv_path),
                     "n_events": len(events_array),
+                    "applied_max_onset_skew_ms": max_onset_skew_ms,
+                    "held_onset_events": held_onset_events,
+                    "noncoactive_event_codes": noncoactive_event_codes,
+                    "late_falling_code_transitions": late_falling_transitions,
                     "event_id_mapping": json.dumps(event_id, sort_keys=True),
                     "warnings": " | ".join(warnings),
-                    "comments": "Events created from combined binary trigger states",
+                    "comments": (
+                        "Events created; ambiguous trigger codes or falling-only "
+                        "changes require review before downstream use"
+                        if held_onset_events or noncoactive_event_codes or late_falling_transitions
+                        else "Events created from combined binary trigger states"
+                    ),
                 })
                 index_rows.append(record)
 
@@ -597,6 +595,7 @@ def main():
 
     index_path = derivative_root / "auto_events_index.csv"
     index_df = pd.DataFrame(index_rows)
+    index_df["configured_max_onset_skew_ms"] = max_onset_skew_ms
     index_df["mne_version"] = mne.__version__
     index_df.to_csv(index_path, index=False)
     print(f"\nWrote events index: {index_path}")

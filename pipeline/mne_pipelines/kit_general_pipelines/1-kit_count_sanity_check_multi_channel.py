@@ -20,6 +20,10 @@ import pandas as pd
 import yaml
 from mne_bids import get_entity_vals
 
+from pipeline.mne_pipelines.kit_general_pipelines.multi_channel_events import (
+    combine_binary_channel_intervals,
+    max_onset_skew_ms_from_config,
+)
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import (
     render_pipeline_report,
 )
@@ -38,7 +42,6 @@ _MAD_MULTIPLIER = 12.0
 _HYSTERESIS_FRACTION = 0.8
 _MIN_WIDTH_MS = 3.0
 _MIN_DISTANCE_MS = 6.0
-_MERGE_GAP_MS = 2.0
 
 
 def _normalise_trigger_mode(value) -> str:
@@ -165,59 +168,6 @@ def _detect_channel_intervals(raw, channel: str, sfreq: float):
     return intervals, high, low, {"n": len(intervals), "invalid_samples": invalid_n}
 
 
-def _combine_channel_intervals(channel_intervals, channel_names, n_samples, sfreq):
-    """Combine simultaneous channel pulses into one event per non-zero code."""
-    n_channels = len(channel_names)
-    active = np.zeros((n_channels, n_samples), dtype=bool)
-    for row, intervals in enumerate(channel_intervals):
-        for interval in intervals:
-            start = max(0, min(n_samples, int(interval["start"])))
-            end = max(start, min(n_samples, int(interval["end"])))
-            active[row, start:end] = True
-
-    weights = (1 << np.arange(n_channels, dtype=np.int64))[:, None]
-    code_at_sample = np.sum(active.astype(np.int64) * weights, axis=0)
-    occupied = code_at_sample != 0
-    if not occupied.any():
-        return [], code_at_sample
-
-    # Build contiguous non-zero runs, then merge only very short all-zero gaps
-    # that can result from small edge jitter between physical trigger channels.
-    edge = np.diff(np.r_[False, occupied, False].astype(np.int8))
-    starts = np.flatnonzero(edge == 1)
-    ends = np.flatnonzero(edge == -1)
-    merge_gap = max(0, int(round(_MERGE_GAP_MS * sfreq / 1000.0)))
-    runs = []
-    for start, end in zip(starts.tolist(), ends.tolist()):
-        if runs and start - runs[-1][1] <= merge_gap:
-            runs[-1][1] = end
-        else:
-            runs.append([start, end])
-
-    events = []
-    for start, end in runs:
-        codes = code_at_sample[start:end]
-        codes = codes[codes != 0]
-        if codes.size == 0:
-            continue
-        unique, counts = np.unique(codes, return_counts=True)
-        max_count = int(counts.max())
-        modal_codes = set(unique[counts == max_count].tolist())
-        # In ties, use the first occurring code for deterministic onset labeling.
-        event_code = next(int(code) for code in codes if int(code) in modal_codes)
-        events.append({
-            "sample": int(start),
-            "end_sample": int(end),
-            "onset_s": float(start / sfreq),
-            "width_ms": float((end - start) * 1000.0 / sfreq),
-            "code": event_code,
-            "active_channels": int(event_code.bit_count()),
-            "n_codes_during_event": int(np.unique(codes).size),
-        })
-
-    return events, code_at_sample
-
-
 def main():
     parser = argparse.ArgumentParser(
         description="Run a sanity multi-channel trigger count check for a KIT MEG dataset."
@@ -234,7 +184,9 @@ def main():
         raise FileNotFoundError(f"Config file not found: {config_path}")
     with config_path.open("r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f) or {}
+    max_onset_skew_ms = max_onset_skew_ms_from_config(cfg)
     print(f"Loaded config from: {config_path.resolve()}")
+    print(f"Maximum multi-channel onset delay: {max_onset_skew_ms:g} ms")
 
     project_cfg = cfg.get("project", {}) or {}
     root_override = project_cfg.get("root_override")
@@ -320,6 +272,10 @@ def main():
                 "trigger_mode": "",
                 "expected_events": None,
                 "detected_events": None,
+                "max_onset_skew_ms": max_onset_skew_ms,
+                "held_onset_events": 0,
+                "noncoactive_event_codes": 0,
+                "late_falling_code_transitions": 0,
                 "count_match": False,
                 "pass": False,
                 "warnings": "",
@@ -401,14 +357,23 @@ def main():
                             "they were interpolated for detection."
                         )
                 threshold_df = pd.DataFrame(threshold_rows)
-                detected_events, _ = _combine_channel_intervals(
+                detected_events, _ = combine_binary_channel_intervals(
                     channel_intervals,
-                    C.trigger_channels_MNE,
                     int(raw.n_times),
                     sfreq,
+                    max_onset_skew_ms,
                 )
                 detected_count = int(len(detected_events))
                 result["detected_events"] = detected_count
+                result["held_onset_events"] = sum(
+                    event["held_channels_at_onset"] > 0 for event in detected_events
+                )
+                result["noncoactive_event_codes"] = sum(
+                    event["grouped_bits_never_coactive"] for event in detected_events
+                )
+                result["late_falling_code_transitions"] = sum(
+                    event["late_falling_code_transitions"] for event in detected_events
+                )
                 result["count_match"] = bool(detected_count == expected_count)
 
                 if detected_count == 0:
@@ -420,8 +385,25 @@ def main():
 
                 event_df = pd.DataFrame(detected_events, columns=[
                     "sample", "end_sample", "onset_s", "width_ms", "code",
-                    "active_channels", "n_codes_during_event",
+                    "active_channels", "n_codes_during_event", "held_channels_at_onset",
+                    "observed_code_at_last_onset", "grouped_bits_never_coactive",
+                    "late_falling_code_transitions",
                 ])
+                if result["held_onset_events"]:
+                    warnings.append(
+                        f"{result['held_onset_events']} event(s) began while an earlier trigger "
+                        "channel remained high; review their codes in the raw signals."
+                    )
+                if result["late_falling_code_transitions"]:
+                    warnings.append(
+                        f"{result['late_falling_code_transitions']} late code transition(s) "
+                        "had no new rising edge; these may be offset skew or unresolved events."
+                    )
+                if result["noncoactive_event_codes"]:
+                    warnings.append(
+                        f"{result['noncoactive_event_codes']} grouped event code(s) were "
+                        "never simultaneously present in the channels; review the onset delay."
+                    )
                 if detected_events and all(event["active_channels"] == 1 for event in detected_events):
                     warnings.append(
                         "Every detected event has only one active trigger bit; this may be a "
@@ -439,6 +421,9 @@ def main():
                     and not missing_channels
                     and not has_mode_warning
                     and invalid_samples_total == 0
+                    and result["held_onset_events"] == 0
+                    and result["noncoactive_event_codes"] == 0
+                    and result["late_falling_code_transitions"] == 0
                 )
                 result["pass"] = bool(pass_flag)
                 result["warnings"] = " | ".join(warnings)
@@ -477,8 +462,12 @@ def main():
                     f"Events scope: {scope}",
                     f"TriggerMode: {trigger_mode_raw}",
                     f"Sampling frequency: {sfreq}",
+                    f"Maximum multi-channel onset delay (ms): {max_onset_skew_ms}",
                     f"Expected events (non-empty table rows): {expected_count}",
                     f"Detected combined events: {detected_count}",
+                    f"Events starting with held channels: {result['held_onset_events']}",
+                    f"Grouped codes never simultaneously observed: {result['noncoactive_event_codes']}",
+                    f"Late falling-only code transitions: {result['late_falling_code_transitions']}",
                     f"Count match: {result['count_match']}",
                     "",
                     "[Thresholds and pulse counts by channel]",
@@ -504,11 +493,14 @@ def main():
 
     summary_columns = [
         "subject", "file", "trigger_mode", "expected_events",
-        "detected_events", "count_match", "pass", "warnings", "comments",
+        "detected_events", "max_onset_skew_ms", "held_onset_events",
+        "noncoactive_event_codes",
+        "late_falling_code_transitions", "count_match", "pass", "warnings", "comments",
         "log_file", "mne_version",
     ]
     summary_df = pd.DataFrame(summary_records).reindex(columns=summary_columns)
     summary_out = derivative_root / "sanity_check_overview.csv"
+    summary_df["max_onset_skew_ms"] = max_onset_skew_ms
     summary_df["mne_version"] = mne.__version__
     summary_df.to_csv(summary_out, index=False)
     print(f"\nWrote summary table: {summary_out}")

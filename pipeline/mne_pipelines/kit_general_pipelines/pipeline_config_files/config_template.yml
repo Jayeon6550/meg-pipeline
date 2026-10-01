@@ -108,6 +108,12 @@ events: # Event extraction and the event files used by stage 6
   # skips recordings with ambiguous matches. Pin one branch when needed:
   # single_channel | multi_channel | sti014 | legacy.
   source: null
+  multi_channel:
+    # Maximum delay between the first and later channel rising edges of one
+    # binary-coded event. A later onset starts another event, even if another
+    # channel stays high. Stages 1 and 5 use the same value. Set 0 to group
+    # only same-sample onsets. Review ambiguous codes when channels overlap.
+    max_onset_skew_ms: 2.0
 
 epoching: # Used when executing kit_evoked_response_single_channel.py
   # Global defaults (used when an event code is not listed below)

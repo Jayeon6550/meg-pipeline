@@ -114,6 +114,18 @@ stage 6. `events.source` can select `single_channel`, `multi_channel`,
 `sti014`, or `legacy`. With `source: null`, stage 6 searches all branches and
 skips a recording if more than one event file matches.
 
+For binary-coded multi-channel triggers, `events.multi_channel.max_onset_skew_ms`
+sets the maximum delay between channel rising edges that make one event. Stages
+1 and 5 both use this value (default `2.0` ms). A later rise begins another
+event even when a previous channel is still high. Check overlap, noncoactive
+code, and falling-edge warnings against the trigger traces, because some codes
+can remain ambiguous. The event code combines channels that rose within the
+configured interval, even when their pulses did not overlap.
+A change caused only by falling edges cannot identify a new event reliably.
+Review-required status is advisory; stage 6 can read the generated event file.
+After changing the setting, rerun stage 5 with `--overwrite` to replace existing
+event files.
+
 `bids_selection.descriptions` selects `desc-` labels in the current stage's
 input files. Stages write new descriptions in their derivatives, so a single
 label does not persist as a selection across the full pipeline.
