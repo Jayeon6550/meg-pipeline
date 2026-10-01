@@ -71,6 +71,30 @@ file. Outputs go under `derivatives/2-kit_con_to_fif_manual/`. Manual mode is
 serial and ignores `kit2fiff.n_jobs`. See
 `pipeline_config_files/config_template.yml` for a complete example.
 
+For a new project, copy the template config, set `project.name` to its dataset
+folder name, and set `project.root_env` or `project.root_override` to the parent
+folder. Use the VS Code launch entry **KIT to FIF Manual Alignment (choose
+config)** and enter that YAML path, or run the manual script with `-c`. Select
+a Python interpreter with `mne-kit-gui` installed. The script creates
+`coreg_rms_overview.csv`, a 300 dpi PNG, and an SVG in the project's
+`derivatives/2-kit_con_to_fif_manual/` folder on its first run, even before any
+FIF is saved. It rebuilds them from that project's verified saved FIF records
+after each GUI window closes and at the end of every run. This includes later
+resume runs, so the overview grows as recordings are saved. The report shows
+the same project-specific plot. Existing FIFs are skipped by default; use
+`--overwrite` only when intentionally replacing one.
+
+The overview plots each recording's final-fit coregistration RMS against the
+pre/post HPI coil displacement measured from the two marker sources selected
+in the GUI. Displacement is the root mean square of the 3D distances between
+corresponding marker positions, in millimetres, using only coil indices checked
+in both sources. This is a marker-based estimate of head-position change
+between the two marker acquisitions, not an exact measure of head motion during
+the MEG recording. A recording with only one source, a nonideal marker pair, or
+an older marker-selection sidecar without the displacement value appears in an
+`Unavailable` strip of the plot. Its final-fit RMS remains visible there; no
+displacement value is inferred.
+
 ### FreeSurfer reconstruction on WSL or Linux/HPC
 
 Stage 8 is a Python job. On this Windows setup, the VS Code launch entry forwards

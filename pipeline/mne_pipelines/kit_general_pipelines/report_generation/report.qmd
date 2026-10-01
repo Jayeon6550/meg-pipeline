@@ -13,6 +13,7 @@ import os
 import json
 import hashlib
 import re
+import shutil
 import mne
 import mne_bids
 from html import escape as html_escape
@@ -126,7 +127,21 @@ def _stage7_provenance_matches(row):
 
 def _report_image_path(path):
     """Use a path Quarto can read from its temporary render directory."""
-    return os.path.relpath(_local_artifact_path(path), os.getcwd()).replace("\\", "/")
+    local_path = _local_artifact_path(path)
+    try:
+        return os.path.relpath(local_path, os.getcwd()).replace("\\", "/")
+    except ValueError:
+        # Windows cannot form a relative path between different drives.
+        # Quarto embeds HTML resources and reads this copy when making a PDF.
+        asset_dir = os.path.join(os.getcwd(), "report_assets")
+        os.makedirs(asset_dir, exist_ok=True)
+        source_name = os.path.basename(local_path)
+        key = hashlib.sha256(
+            os.path.normcase(os.path.abspath(local_path)).encode("utf-8")
+        ).hexdigest()[:12]
+        staged_path = os.path.join(asset_dir, f"{key}-{source_name}")
+        shutil.copy2(local_path, staged_path)
+        return os.path.relpath(staged_path, os.getcwd()).replace("\\", "/")
 
 
 def display_processing_mne_version(summary_path, stage_label):
@@ -862,12 +877,28 @@ if bids_root and os.path.exists(bids_root):
                 "This run used `kit2fiff.coreg.mode: manual`. For every `.con` "
                 "recording, the pipeline opened the MNE KIT-to-FIFF GUI with "
                 "the CON, paired marker file(s), cleaned ELP file, and HSP file "
-                "already loaded. The operator inspected the 3-D alignment and "
-                "could change marker usage, ordering, or interpolation. Closing "
-                "operator saved the FIFF explicitly in the GUI and then closed "
-                "it. The saved FIF belongs in the manual step-2 derivative tree.\n\n"
-                "For these rows, `coreg_decision` is **MANUAL**, "
-                "`coreg_dropped` lists coils deselected in the GUI, and "
+                "already loaded. On the left, the marker-source controls "
+                "governed the combination fit and source preference used to "
+                "derive marker positions. An unchecked left-side source coil "
+                "is not necessarily absent from the derived marker set. On "
+                "the right, the separate **Use mrk** controls chose which "
+                "derived coil positions entered the final "
+                "device-to-head fit. For example, turning off coil 0 in source "
+                "marker 1 and leaving coil 0 on in source marker 2 means the "
+                "derived coil 0 after the combination transform comes from "
+                "source 2; coil 0 still enters the fit if the right-side "
+                "**Use mrk 0** remains on. To remove coil 0 from that fit, "
+                "the operator must turn off right-side **Use mrk 0**. The "
+                "operator inspected "
+                "the 3-D alignment, saved the FIFF explicitly in the GUI, and "
+                "then closed it. The saved FIF belongs in the manual step-2 "
+                "derivative tree. Each successful manual save also writes a "
+                "per-FIF `_marker_selection.json` sidecar so a later skipped "
+                "run can retain the recorded GUI selection.\n\n"
+                "The `source_marker_*` and `marker_combination_method` columns "
+                "record the left-side source selection. `coreg_used` and "
+                "`coreg_dropped` record the independent right-side fit selection. "
+                "For these rows, `coreg_decision` is **MANUAL** and "
                 "`coreg_chosen_rms_mm` is the residual RMS of the accepted fit."
             ))
         else:
@@ -887,12 +918,17 @@ if bids_root and os.path.exists(bids_root):
         # ---------- How to read RMS ----------
         display(Markdown(
             "\n\n## How to read the RMS values\n\n"
-            "RMS is the *Root Mean Square* of the per-coil distance between where the MEG sensors localize each HPI coil and where the Polhemus digitizer put it, in millimetres. Practical ranges for the KIT system at NYUAD:\n\n"
-            "- **&lt; 2 mm**: excellent. Clean coil placement and digitization; transform is reliable.\n"
-            "- **2 to 5 mm**: normal. Polhemus and HPI noise alone get you here. Sources will localize accurately.\n"
-            "- **5 to 10 mm**: investigate. Usually one coil shifted between the digitization and the marker measurement; the optimizer's \"drop one\" search often rescues this band.\n"
-            "- **&gt; 10 mm**: something is wrong. Likely a mismatched MRK/ELP pair, a swapped fiducial label, or a coil that fell off. Don't trust the source localization for that subject without investigating.\n\n"
-            "**Note:** the RMS reported here is the *Fit Registration Error (FRE)*: error on the points used to compute the transform. Source localization errors elsewhere on the brain (the *Target Registration Error*, TRE) are typically larger than FRE."
+            "RMS is the *Root Mean Square* of the distances, in millimetres, "
+            "between the MEG-localized marker coils and the digitized coil "
+            "positions after the device-to-head transform. It is computed "
+            "over the coils selected for the final fit and is a *fit "
+            "registration error* (FRE), not a measure of source localization "
+            "accuracy. A lower RMS can also result from fitting fewer coils.\n\n"
+            "Review each value alongside the number of coils used, marker "
+            "file pairing, digitization, the stage 3 sensor and headshape "
+            "alignment, and the later MRI coregistration. A recording high "
+            "relative to its cohort warrants inspection of its marker "
+            "selection and geometry; it is not an automatic failure."
         ))
         display(Markdown(""))
 
@@ -917,6 +953,10 @@ if bids_root and os.path.exists(bids_root):
             "| `subject` / `session` / `run` / `split` | BIDS entities identifying the recording |\n"
             "| `con_path` | The raw KIT `.con` file that was converted |\n"
             "| `mrk_paths` | The marker file(s) paired with this `.con` (`;`-separated). One or two files; see the MRK-pairing policy below. |\n"
+            "| `source_marker_1_file` / `source_marker_2_file` | Marker file loaded into each left-side GUI source slot (manual mode) |\n"
+            "| `source_marker_1_checked` / `source_marker_2_checked` | Coil indices checked in each left-side marker source; these control combination behavior (manual mode) |\n"
+            "| `source_marker_1_unchecked` / `source_marker_2_unchecked` | Coil indices unchecked in each left-side marker source; they may still be present in the derived marker set and final fit. With one enabled source, the GUI copies all five points regardless of these checkboxes (manual mode). |\n"
+            "| `marker_combination_method` | How the selected left-side marker sources were combined into the marker positions supplied to the fit (manual mode) |\n"
             "| `hsp_path` | The Polhemus headshape file |\n"
             "| `elp_points_edited` | The cleaned ELP file produced from the Polhemus points file |\n"
             "| `fif_out` | The output `.fif` file written for downstream steps |\n"
@@ -924,7 +964,12 @@ if bids_root and os.path.exists(bids_root):
             "| `error` | Reason for non-success (empty when `status=success`) |\n"
             "| `warning` | Non-fatal data-quality warning (e.g. unusual MRK count vs CON count) |\n"
             "| `coreg_decision` | `MANUAL`, `KEEP-ALL`, `DROP`, `FAILED`, or empty (when skipped before coreg ran) |\n"
-            "| `coreg_dropped` | The list of dropped coil indices, e.g. `[]` or `[2]` |\n"
+            "| `coreg_used` | Coil indices enabled in the right-side **Use mrk** controls for the final fit (manual mode) |\n"
+            "| `coreg_dropped` | Coil indices excluded from the final fit, e.g. `[]` or `[2]`; in manual mode this reflects the right-side **Use mrk** controls, not either left-side source selection |\n"
+            "| `selection_captured_at` | Time the manual GUI marker-source and final-fit selections were captured |\n"
+            "| `prepost_marker_displacement_mm` | RMS shift of before/after HPI coil positions in MEG device space, using indices checked in both GUI marker sources (manual mode) |\n"
+            "| `prepost_marker_coils` | Shared checked coil indices used for that before/after displacement (manual mode) |\n"
+            "| `prepost_marker_displacement_reason` | Reason the before/after displacement is unavailable, when that value is blank (manual mode) |\n"
             "| `coreg_all_rms_mm` | RMS in mm using all 5 coils |\n"
             "| `coreg_chosen_rms_mm` | RMS in mm of the attempt actually chosen |\n"
             "| `coreg_improvement_mm` | `all − chosen` in mm; 0 when KEEP-ALL |\n"
@@ -932,7 +977,7 @@ if bids_root and os.path.exists(bids_root):
             "| `coreg_plot` | path to the PNG showing the **chosen** (after-drop) coreg result |\n"
             "| `coreg_plot_all` | path to the **all-coils** (before-drop) PNG; only set when a coil was actually dropped, so you can visually compare to `coreg_plot` |\n"
             "| `coreg_info` | human-readable decision string |\n\n"
-            "**MRK-pairing policy** (governs the contents of `mrk_paths`): For *n* CON files and *m* MRK files, the ideal case is *m = n + 1* (one marker measurement before each run plus a final \"after\" measurement). CON *i* is then paired with markers `[i, i+1]` and the optimizer averages them. When *m* &lt; *n + 1*, the policy falls back to pairing what's available and records a `warning` in the summary."
+            "**MRK-pairing policy** (governs the contents of `mrk_paths`): For *n* CON files and *m* MRK files, the ideal case is *m = n + 1* (one marker measurement before each run plus a final \"after\" measurement). CON *i* is then paired with markers `[i, i+1]`. Automatic mode averages the paired marker files; manual mode loads them into separate GUI source slots for the operator to select and combine. When *m* &lt; *n + 1*, the policy falls back to pairing what's available and records a `warning` in the summary."
         ))
         display(Markdown(""))
         # Display Config Info for conversion
@@ -954,6 +999,108 @@ if bids_root and os.path.exists(bids_root):
                 display(Markdown("\n\nThe latest run selected no recordings.\n\n"))
             else:
                 display(Markdown(_md_table(df_log)))
+
+            if coreg_mode == "manual":
+                overview_png = _local_artifact_path(os.path.join(
+                    kit2fiff_dir, "coreg_rms_overview.png"
+                ))
+                overview_csv = _local_artifact_path(os.path.join(
+                    kit2fiff_dir, "coreg_rms_overview.csv"
+                ))
+                try:
+                    overview_current = (
+                        os.path.isfile(overview_png)
+                        and os.path.getmtime(overview_png)
+                        >= os.path.getmtime(summary_csv)
+                    )
+                except OSError:
+                    overview_current = False
+                if overview_current:
+                    plot_url = _report_image_path(overview_png)
+                    display(Markdown(
+                        "\n\n### Manual coregistration RMS overview\n\n"
+                        "Each labeled point is one recording. The horizontal "
+                        "value is the final-fit residual RMS of selected HPI "
+                        "coils after the device-to-head fit. It compares "
+                        "transformed KIT marker positions with digitized coil "
+                        "positions; it is not an RMS over the full laser-scanned "
+                        "headshape. The vertical value is the RMS shift of "
+                        "before/after HPI coil positions in MEG device space, "
+                        "using coils checked in both GUI marker sources. That "
+                        "shift is a proxy for change at the coil locations and "
+                        "can include coil movement and measurement error. It "
+                        "does not measure motion throughout the recording. "
+                        "Recordings without a saved, usable before/after pair "
+                        "appear in the separate unavailable strip. A statistical "
+                        "high-RMS cutoff is shown only when at least "
+                        "10 participants have verified final-fit RMS values "
+                        "and the median "
+                        "absolute deviation (MAD) is above zero. It is the "
+                        "median of participant medians plus 3 × 1.4826 × MAD. "
+                        "This cutoff is a review cue, not a pass/fail rule.\n\n"
+                        f"![Manual device-to-head coregistration RMS](<{plot_url}>)\n\n"
+                    ))
+                    display(Markdown(r"""
+
+#### How the plot values are calculated
+
+**Horizontal axis: final-fit residual RMS.** Let $F$ be the HPI coil indices enabled in the GUI's right-side **Use mrk** controls. For coil $i$, $\mathbf{m}_i$ is the derived KIT marker position in MEG device space, $\mathbf{e}_i$ is its digitized ELP position in head space, and $T$ is the device-to-head transform saved in the FIF. The calculation uses coordinates in metres and converts the result to millimetres:
+
+$$
+\mathrm{RMS}_{\mathrm{fit}}=1000\sqrt{\frac{1}{|F|}\sum_{i\in F}\left\|T(\mathbf{m}_i)-\mathbf{e}_i\right\|_2^2}\quad\mathrm{mm}.
+$$
+
+This is the residual between selected HPI coils after fitting the transform. The laser-scanned headshape is displayed for visual inspection, but its surface points do not enter this RMS.
+
+**Vertical axis: pre/post HPI coil displacement.** Let $C$ be the intersection of coil indices checked in both left-side marker sources. The actual source positions at the time of the GUI save are $\mathbf{p}_{\mathrm{pre},i}$ and $\mathbf{p}_{\mathrm{post},i}$, both in MEG device space. The plotted before/after value is:
+
+$$
+D_{\mathrm{pre/post}}=1000\sqrt{\frac{1}{|C|}\sum_{i\in C}\left\|\mathbf{p}_{\mathrm{post},i}-\mathbf{p}_{\mathrm{pre},i}\right\|_2^2}\quad\mathrm{mm}.
+$$
+
+This value is recorded only for two distinct, ideally paired marker acquisitions with at least three shared checked, noncollinear coils. A coil unchecked in source 1 is excluded from $C$ even if it remains checked in source 2; it can still enter $F$ if **Use mrk** is checked on the right. The displacement measures change at the coil locations between two acquisitions. Coil slippage and measurement error can contribute, and movement during the recording is not measured. Existing saves without a recorded displacement remain in the plot's unavailable panel.
+
+When the plot shows a red review line, it is a cohort-relative RMS cutoff. First take the median final-fit RMS within each participant, $M_s$. Across participants, let $M=\operatorname{median}_s(M_s)$ and $\mathrm{MAD}=\operatorname{median}_s|M_s-M|$. The line is at:
+
+$$
+M+3(1.4826)\,\mathrm{MAD}.
+$$
+
+The line appears only with at least ten participants and a positive MAD. It marks recordings to inspect; it is not an absolute quality threshold.
+
+"""))
+                    try:
+                        if (
+                            os.path.isfile(overview_csv)
+                            and os.path.getmtime(overview_csv)
+                            >= os.path.getmtime(summary_csv)
+                        ):
+                            overview_df = pd.read_csv(
+                                overview_csv, dtype=str, keep_default_na=False
+                            )
+                            flag_column = "high_relative_to_cohort"
+                            audit_columns = [
+                                "subject", "recording_id", "rms_mm",
+                                "prepost_marker_displacement_mm",
+                                "n_final_fit_coils",
+                            ]
+                            if {flag_column, *audit_columns}.issubset(overview_df.columns):
+                                flagged = overview_df[flag_column].str.strip().str.lower().isin(
+                                    ("true", "1", "yes")
+                                )
+                                if flagged.any():
+                                    display(Markdown(
+                                        "\n\n#### Recordings high relative to this cohort\n\n"
+                                        "These rows crossed the plot's statistical "
+                                        "cutoff and merit inspection; this is not "
+                                        "an absolute quality threshold.\n\n"
+                                        + _md_table(overview_df.loc[flagged, audit_columns])
+                                        + "\n\n"
+                                    ))
+                    except (OSError, ValueError, pd.errors.ParserError):
+                        display(Markdown(
+                            "\n\nThe RMS overview table could not be read.\n\n"
+                        ))
             
             # ---------------------------------------------------------
             # Coregistration Optimization Plots (from 2-kit_con_to_fif)

@@ -13,8 +13,24 @@
             "console": "integratedTerminal",
             "args": [
                 "-c",
-                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
-                "--overwrite"
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "KIT to FIF Manual Alignment (choose config)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif_manual.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${input:manualKitConfigPath}"
             ],
             "env": {
                 "PYTHONPATH": "${workspaceFolder}",
@@ -221,6 +237,13 @@
             "env": {
                 "MEG_DATA": "${env:MEG_DATA}"
             }
+        }
+    ],
+    "inputs": [
+        {
+            "id": "manualKitConfigPath",
+            "type": "promptString",
+            "description": "Path to the project YAML config for manual KIT-to-FIF"
         }
     ]
 }

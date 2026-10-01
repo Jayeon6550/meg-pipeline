@@ -14,9 +14,12 @@ recording is opened. Each FIF is saved only when the operator uses Save FIFF.
 from __future__ import annotations
 
 import argparse
+from ast import literal_eval
 from contextlib import contextmanager
 from datetime import datetime
 from inspect import signature
+import json
+import math
 import os
 from pathlib import Path
 from typing import Mapping, Sequence
@@ -35,6 +38,9 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from pipeline.mne_pipelines.kit_general_pipelines.coreg_rms_overview import (
+    write_coreg_rms_overview,
+)
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import (
     render_pipeline_report,
 )
@@ -48,6 +54,20 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
 
 
 DESC_TAG = "rawkit"
+MANUAL_SUMMARY_COLUMNS = [
+    "timestamp", "subject", "session", "run", "split", "con_path",
+    "mrk_paths", "hsp_path", "elp_points_edited", "fif_out", "status",
+    "error", "warning", "source_marker_1_file", "source_marker_1_checked",
+    "source_marker_1_unchecked", "source_marker_2_file",
+    "source_marker_2_checked", "source_marker_2_unchecked",
+    "marker_combination_method", "selection_captured_at",
+    "coreg_decision", "coreg_used", "coreg_dropped",
+    "coreg_all_rms_mm", "coreg_chosen_rms_mm", "coreg_improvement_mm",
+    "coreg_improvement_rel", "coreg_plot", "coreg_plot_all", "coreg_info",
+    "prepost_marker_displacement_mm", "prepost_marker_coils",
+    "prepost_marker_displacement_reason",
+    "mne_version",
+]
 
 
 def _safe_int(value, default=0):
@@ -270,8 +290,9 @@ def _run_manual_gui(
     hsp_file: Path,
     out_path: Path,
     kit_cfg: Mapping,
+    pairing_warning: str,
 ):
-    """Show the original preloaded GUI and block until the user closes it."""
+    """Show the preloaded GUI and return settings used for a completed save."""
     try:
         from mne_kit_gui import kit2fiff
     except ImportError as exc:
@@ -306,11 +327,13 @@ def _run_manual_gui(
         app = QApplication.instance()
         if app is None:
             raise RuntimeError("mne-kit-gui did not initialize a Qt application")
-        with _prefilled_save_dialog(out_path):
+        with _prefilled_save_dialog(out_path), _capture_gui_saves(
+            model, out_path, mrk_files, pairing_warning
+        ) as saved:
             frame.raise_()
             frame.activateWindow()
             _qt_app_exec(app)
-        return model
+        return saved
 
     # Released Traits/Mayavi implementation (including mne-kit-gui 1.3.0).
     from mne_kit_gui._backend import _check_backend
@@ -324,12 +347,14 @@ def _run_manual_gui(
     # setting marker files so its 3D point objects receive the initial load.
     _ = frame.marker_panel
     _populate_gui_model(model, con_file, mrk_files, fid_file, hsp_file)
-    with _prefilled_save_dialog(out_path):
+    with _prefilled_save_dialog(out_path), _capture_gui_saves(
+        model, out_path, mrk_files, pairing_warning
+    ) as saved:
         frame.configure_traits()
-    return model
+    return saved
 
 
-def _manual_fit_metrics(model):
+def _manual_fit_metrics(model, transform=None):
     """Return selected/dropped coils and RMS for the GUI's final transform."""
     used = sorted(int(index) for index in model.use_mrk)
     dropped = sorted(set(range(5)) - set(used))
@@ -338,15 +363,344 @@ def _manual_fit_metrics(model):
 
     marker_points = np.asarray(model.mrk, dtype=float)[used]
     elp_points = np.asarray(model.elp, dtype=float)[used]
-    transformed = apply_trans(np.asarray(model.dev_head_trans), marker_points)
+    if transform is None:
+        transform = model.dev_head_trans
+    transformed = apply_trans(np.asarray(transform), marker_points)
     distances = np.linalg.norm(transformed - elp_points, axis=1)
     rms_mm = float(np.sqrt(np.mean(distances**2)) * 1000.0)
     return used, dropped, rms_mm
 
 
+def _prepost_marker_displacement(markers, expected_files, pairing_warning):
+    """Measure the before/after shift of shared HPI coils in device space."""
+    result = {
+        "prepost_marker_displacement_mm": "",
+        "prepost_marker_coils": "",
+        "prepost_marker_displacement_reason": "",
+    }
+
+    def unavailable(reason):
+        result["prepost_marker_displacement_reason"] = reason
+        return result
+
+    if pairing_warning:
+        return unavailable("nonideal_con_mrk_pairing")
+    if len(expected_files) != 2:
+        return unavailable("two_distinct_prepost_markers_required")
+    before, after = markers.mrk1, markers.mrk2
+    if not (before.enabled and after.enabled and before.file and after.file):
+        return unavailable("both_marker_sources_must_be_enabled")
+    actual_paths = (Path(before.file).resolve(), Path(after.file).resolve())
+    expected_paths = tuple(Path(path).resolve() for path in expected_files)
+    if actual_paths[0] == actual_paths[1]:
+        return unavailable("two_distinct_prepost_markers_required")
+    if actual_paths != expected_paths:
+        return unavailable("gui_marker_sources_differ_from_paired_files")
+    common = sorted(set(before.use) & set(after.use) & set(range(5)))
+    if len(common) < 3:
+        return unavailable("fewer_than_three_shared_checked_coils")
+    before_points = np.asarray(before.points, dtype=float)
+    after_points = np.asarray(after.points, dtype=float)
+    if (
+        before_points.shape != (5, 3)
+        or after_points.shape != (5, 3)
+        or not np.isfinite(before_points).all()
+        or not np.isfinite(after_points).all()
+    ):
+        return unavailable("invalid_marker_coordinates")
+    for points in (before_points, after_points):
+        selected = points[common]
+        if np.linalg.matrix_rank(selected - selected.mean(axis=0)) < 2:
+            return unavailable("shared_coils_are_collinear")
+    displacement = after_points[common] - before_points[common]
+    result["prepost_marker_displacement_mm"] = round(
+        float(np.sqrt(np.mean(np.sum(displacement**2, axis=1))) * 1000.0),
+        3,
+    )
+    result["prepost_marker_coils"] = str(common)
+    return result
+
+
+def _manual_selection_snapshot(model, raw, expected_files, pairing_warning):
+    """Record both source-marker choices and the final fit used by a RawKIT."""
+    markers = model.markers
+    result = {"selection_captured_at": _timestamp()}
+    for source_number, source in enumerate((markers.mrk1, markers.mrk2), start=1):
+        prefix = f"source_marker_{source_number}"
+        marker_file = str(source.file or "")
+        used = sorted(int(index) for index in source.use) if marker_file else []
+        result[f"{prefix}_file"] = marker_file
+        result[f"{prefix}_checked"] = str(used) if marker_file else ""
+        result[f"{prefix}_unchecked"] = (
+            str(sorted(set(range(5)) - set(used))) if marker_file else ""
+        )
+
+    if markers.mrk1.enabled and markers.mrk2.enabled:
+        result["marker_combination_method"] = str(markers.mrk3.method)
+    elif markers.mrk1.enabled:
+        result["marker_combination_method"] = "Source 1 only"
+    elif markers.mrk2.enabled:
+        result["marker_combination_method"] = "Source 2 only"
+    else:
+        result["marker_combination_method"] = "No marker source"
+    try:
+        result.update(_prepost_marker_displacement(
+            markers, expected_files, pairing_warning
+        ))
+    except (OSError, TypeError, ValueError, np.linalg.LinAlgError) as exc:
+        result.update(
+            prepost_marker_displacement_mm="",
+            prepost_marker_coils="",
+            prepost_marker_displacement_reason=(
+                f"displacement_calculation_failed_{type(exc).__name__}"
+            ),
+        )
+    used = sorted(int(index) for index in model.use_mrk)
+    dropped = sorted(set(range(5)) - set(used))
+    result.update(
+        coreg_decision="MANUAL",
+        coreg_used=str(used),
+        coreg_dropped=str(dropped),
+    )
+    try:
+        saved_transform = raw.info.get("dev_head_t")
+        transform = saved_transform["trans"] if saved_transform is not None else None
+        _, _, rms_mm = _manual_fit_metrics(model, transform)
+        rms_text = "unavailable" if rms_mm is None else f"{rms_mm:.3f} mm"
+        result["coreg_chosen_rms_mm"] = (
+            "" if rms_mm is None else round(rms_mm, 3)
+        )
+        result["coreg_info"] = (
+            f"Manual GUI fit; final used coils={used}; final dropped={dropped}; "
+            f"RMS={rms_text}"
+        )
+    except Exception as exc:
+        result["coreg_info"] = (
+            f"Manual GUI fit; final used coils={used}; final dropped={dropped}; "
+            f"RMS unavailable ({type(exc).__name__}: {exc})"
+        )
+    return result
+
+
+@contextmanager
+def _capture_gui_saves(
+    model, expected_path: Path, expected_marker_files, pairing_warning
+):
+    """Keep the GUI settings associated with a successfully saved FIF.
+
+    The GUI creates RawKIT when Save FIFF is clicked and writes it after the
+    dialog closes, often on a worker thread. Reading the GUI model only after
+    its window closes could record later checkbox changes instead.
+    """
+    original_get_raw = type(model).get_raw
+    saved = {"fields": None, "errors": [], "sidecar_written": False}
+    expected_path = expected_path.resolve()
+
+    def captured_get_raw(current_model, *args, **kwargs):
+        raw = original_get_raw(current_model, *args, **kwargs)
+        if current_model is not model:
+            return raw
+        try:
+            fields = _manual_selection_snapshot(
+                model, raw, expected_marker_files, pairing_warning
+            )
+            original_save = raw.save
+
+            def captured_save(*save_args, **save_kwargs):
+                destination = (
+                    save_args[0] if save_args else save_kwargs.get("fname")
+                )
+                try:
+                    expected_save = (
+                        destination is not None
+                        and Path(destination).resolve() == expected_path
+                    )
+                except (OSError, TypeError, ValueError):
+                    expected_save = False
+                if expected_save:
+                    saved["fields"] = None
+                    saved["sidecar_written"] = False
+                result = original_save(*save_args, **save_kwargs)
+                try:
+                    if expected_save:
+                        saved["fields"] = fields
+                        try:
+                            _write_marker_selection_sidecar(expected_path, fields)
+                            saved["sidecar_written"] = True
+                        except OSError as exc:
+                            saved["errors"].append(
+                                f"marker_selection_sidecar_write_failed: {exc}"
+                            )
+                        displacement_text = (
+                            f"{fields['prepost_marker_displacement_mm']} mm"
+                            if fields["prepost_marker_displacement_mm"] != ""
+                            else "unavailable "
+                            f"({fields['prepost_marker_displacement_reason']})"
+                        )
+                        print(
+                            "[manual] Saved marker choices: "
+                            f"source 1 unchecked={fields['source_marker_1_unchecked']}, "
+                            f"source 2 unchecked={fields['source_marker_2_unchecked']}, "
+                            f"final fit excluded={fields['coreg_dropped']}; "
+                            f"pre/post HPI displacement={displacement_text}",
+                            flush=True,
+                        )
+                except Exception as exc:
+                    saved["errors"].append(
+                        f"marker_selection_save_capture_failed: {type(exc).__name__}: {exc}"
+                    )
+                return result
+
+            raw.save = captured_save
+        except Exception as exc:
+            saved["errors"].append(
+                f"marker_selection_capture_failed: {type(exc).__name__}: {exc}"
+            )
+        return raw
+
+    type(model).get_raw = captured_get_raw
+    try:
+        yield saved
+    finally:
+        type(model).get_raw = original_get_raw
+
+
+def _marker_selection_sidecar(out_path: Path) -> Path:
+    return out_path.with_name(f"{out_path.stem}_marker_selection.json")
+
+
+def _write_marker_selection_sidecar(out_path: Path, fields: Mapping):
+    """Keep selection provenance when later runs skip this existing FIF."""
+    stat = out_path.stat()
+    sidecar = _marker_selection_sidecar(out_path)
+    temporary = sidecar.with_name(f"{sidecar.name}.tmp")
+    payload = {
+        "fif_size_bytes": stat.st_size,
+        "fif_mtime_ns": stat.st_mtime_ns,
+        "selection": dict(fields),
+    }
+    with open(temporary, "w", encoding="utf-8") as sidecar_file:
+        json.dump(payload, sidecar_file, indent=2)
+        sidecar_file.write("\n")
+    os.replace(temporary, sidecar)
+
+
+def _read_marker_selection_sidecar(out_path: Path):
+    sidecar = _marker_selection_sidecar(out_path)
+    if not sidecar.exists():
+        return None, ""
+    try:
+        with open(sidecar, "r", encoding="utf-8") as sidecar_file:
+            payload = json.load(sidecar_file)
+        stat = out_path.stat()
+        if (
+            payload.get("fif_size_bytes") != stat.st_size
+            or payload.get("fif_mtime_ns") != stat.st_mtime_ns
+        ):
+            return None, "marker_selection_sidecar_does_not_match_fif"
+        fields = payload["selection"]
+        if not isinstance(fields, dict) or fields.get("coreg_decision") != "MANUAL":
+            raise ValueError("invalid manual marker selection")
+        allowed = _empty_coreg_fields()
+        return {key: value for key, value in fields.items() if key in allowed}, ""
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        return None, f"marker_selection_sidecar_unreadable: {exc}"
+
+
+def _refresh_coreg_rms_overview(derivative_root: Path):
+    """Rebuild the cohort view from all verified per-FIF marker records."""
+    records = []
+    unverified = 0
+    for fif_path in sorted(derivative_root.rglob("*.fif")):
+        selection, _ = _read_marker_selection_sidecar(fif_path)
+        if not selection:
+            base_stem, separator, split_number = fif_path.stem.rpartition("-")
+            if (
+                separator and split_number.isdigit()
+                and fif_path.with_name(f"{base_stem}.fif").is_file()
+            ):
+                # MNE may split one large Raw into base.fif, base-1.fif, ...
+                # The sidecar belongs to the primary, not to every chunk.
+                continue
+            unverified += 1
+            continue
+        try:
+            rms_mm = float(selection["coreg_chosen_rms_mm"])
+            if not math.isfinite(rms_mm) or rms_mm < 0:
+                raise ValueError("RMS must be finite and nonnegative")
+            relative_parts = fif_path.relative_to(derivative_root).parts
+            subject = next(
+                part for part in relative_parts if part.startswith("sub-")
+            )
+        except (KeyError, TypeError, ValueError, StopIteration):
+            unverified += 1
+            continue
+        try:
+            used_coils = literal_eval(str(selection.get("coreg_used", "")))
+            n_coils = (
+                len(used_coils)
+                if isinstance(used_coils, (list, tuple))
+                and all(isinstance(index, int) for index in used_coils)
+                else ""
+            )
+        except (SyntaxError, ValueError):
+            n_coils = ""
+        displacement_reason = selection.get(
+            "prepost_marker_displacement_reason", ""
+        )
+        try:
+            displacement_mm = float(
+                selection["prepost_marker_displacement_mm"]
+            )
+            if not math.isfinite(displacement_mm) or displacement_mm < 0:
+                raise ValueError("displacement must be finite and nonnegative")
+        except (KeyError, TypeError, ValueError):
+            displacement_mm = ""
+            if not displacement_reason:
+                displacement_reason = "not_recorded_at_gui_save"
+        records.append({
+            "subject": subject,
+            "recording_id": fif_path.stem,
+            "fif_out": str(fif_path),
+            "rms_mm": rms_mm,
+            "n_final_fit_coils": n_coils,
+            "coreg_dropped": selection.get("coreg_dropped", ""),
+            "source_marker_1_unchecked": selection.get(
+                "source_marker_1_unchecked", ""
+            ),
+            "source_marker_2_unchecked": selection.get(
+                "source_marker_2_unchecked", ""
+            ),
+            "selection_captured_at": selection.get("selection_captured_at", ""),
+            "prepost_marker_displacement_mm": displacement_mm,
+            "prepost_marker_coils": selection.get("prepost_marker_coils", ""),
+            "prepost_marker_displacement_reason": displacement_reason,
+        })
+    overview = write_coreg_rms_overview(records, derivative_root, unverified)
+    print(
+        "[manual] RMS overview: "
+        f"{overview['recordings']} recordings across "
+        f"{overview['participants']} participants; "
+        f"{overview['high_relative']} high relative RMS; "
+        f"{overview['unverified_fifs']} FIF without verified RMS. "
+        f"Plot: {overview['png']}",
+        flush=True,
+    )
+    return overview
+
+
 def _empty_coreg_fields():
     return {
+        "source_marker_1_file": "",
+        "source_marker_1_checked": "",
+        "source_marker_1_unchecked": "",
+        "source_marker_2_file": "",
+        "source_marker_2_checked": "",
+        "source_marker_2_unchecked": "",
+        "marker_combination_method": "",
+        "selection_captured_at": "",
         "coreg_decision": "",
+        "coreg_used": "",
         "coreg_dropped": "",
         "coreg_all_rms_mm": "",
         "coreg_chosen_rms_mm": "",
@@ -355,6 +709,9 @@ def _empty_coreg_fields():
         "coreg_plot": "",
         "coreg_plot_all": "",
         "coreg_info": "",
+        "prepost_marker_displacement_mm": "",
+        "prepost_marker_coils": "",
+        "prepost_marker_displacement_reason": "",
     }
 
 
@@ -480,6 +837,17 @@ def _process_subject(
                 error="output_exists_use_overwrite",
                 fif_out=str(out_path),
             )
+            stored_selection, sidecar_warning = _read_marker_selection_sidecar(
+                out_path
+            )
+            if stored_selection:
+                base_row.update(stored_selection)
+            elif not sidecar_warning:
+                sidecar_warning = "marker_selection_not_recorded_for_existing_fif"
+            if sidecar_warning:
+                base_row["warning"] = " | ".join(
+                    part for part in (pairing_warning, sidecar_warning) if part
+                )
             rows.append(base_row)
             print(f"{prefix} Output already exists; skipping: {out_path}")
             continue
@@ -490,50 +858,67 @@ def _process_subject(
             previous_output = (stat.st_size, stat.st_mtime_ns)
 
         try:
-            model = _run_manual_gui(
+            saved = _run_manual_gui(
                 con_file,
                 mrk_files,
                 edited_points_path,
                 hsp_path,
                 out_path,
                 kit_cfg,
+                pairing_warning,
             )
             current_output = None
             if out_path.exists():
                 stat = out_path.stat()
                 current_output = (stat.st_size, stat.st_mtime_ns)
 
-            if current_output is not None and current_output != previous_output:
-                try:
-                    used, dropped, rms_mm = _manual_fit_metrics(model)
-                    rms_text = "unavailable" if rms_mm is None else f"{rms_mm:.3f} mm"
-                    coreg_fields = dict(
-                        coreg_decision="MANUAL",
-                        coreg_dropped=str(dropped),
-                        coreg_chosen_rms_mm=(
-                            "" if rms_mm is None else round(rms_mm, 3)
-                        ),
-                        coreg_info=(
-                            f"Manual GUI fit; used coils={used}; dropped={dropped}; "
-                            f"RMS={rms_text}"
-                        ),
-                    )
-                except Exception as exc:
-                    coreg_fields = dict(
-                        coreg_decision="MANUAL",
-                        coreg_info=f"Manual GUI fit; metrics unavailable: {exc}",
-                    )
-                    base_row["warning"] = " | ".join(part for part in (
-                        pairing_warning,
-                        f"manual_fit_metrics_unavailable: {type(exc).__name__}: {exc}",
-                    ) if part)
+            if saved["fields"] is not None and current_output is not None:
                 base_row.update(
                     status="success",
                     error="",
                     fif_out=str(out_path),
-                    **coreg_fields,
+                    **saved["fields"],
                 )
+                if not saved["sidecar_written"]:
+                    try:
+                        _write_marker_selection_sidecar(out_path, saved["fields"])
+                    except OSError as exc:
+                        base_row["warning"] = " | ".join(
+                            part for part in (
+                                base_row["warning"],
+                                f"marker_selection_sidecar_write_failed: {exc}",
+                            ) if part
+                        )
+                try:
+                    _refresh_coreg_rms_overview(derivative_root)
+                except Exception as exc:
+                    base_row["warning"] = " | ".join(
+                        part for part in (
+                            base_row["warning"],
+                            f"coreg_rms_overview_failed: {type(exc).__name__}: {exc}",
+                        ) if part
+                    )
+                    print(f"{prefix} RMS overview could not update: {exc}")
                 print(f"{prefix} GUI saved manually coregistered FIF: {out_path}")
+            elif current_output is not None and current_output != previous_output:
+                base_row.update(
+                    status="error",
+                    error="changed_fif_without_confirmed_gui_save",
+                    fif_out=str(out_path),
+                    coreg_decision="MANUAL",
+                    coreg_info="Manual GUI fit; saved marker choices unavailable",
+                )
+                base_row["warning"] = " | ".join(
+                    part for part in (
+                        pairing_warning,
+                        *saved["errors"],
+                        "saved_marker_choices_unavailable",
+                    ) if part
+                )
+                print(
+                    f"{prefix} FIF changed without a confirmed GUI save: "
+                    f"{out_path}"
+                )
             else:
                 base_row.update(
                     status="not_saved",
@@ -564,6 +949,30 @@ def _process_subject(
             log_lines.append(f"  WARN: {base_row['warning']}")
         if base_row["coreg_info"]:
             log_lines.append(f"  COREG: {base_row['coreg_info']}")
+        if base_row["selection_captured_at"]:
+            for source_number in (1, 2):
+                key = f"source_marker_{source_number}"
+                if base_row[f"{key}_file"]:
+                    log_lines.append(
+                        f"  SOURCE MARKER {source_number}: "
+                        f"file={base_row[f'{key}_file']} "
+                        f"checked={base_row[f'{key}_checked']} "
+                        f"unchecked={base_row[f'{key}_unchecked']}"
+                    )
+            log_lines.append(
+                f"  COMBINATION: {base_row['marker_combination_method']}"
+            )
+            log_lines.append(
+                f"  FINAL FIT: used={base_row['coreg_used']} "
+                f"excluded={base_row['coreg_dropped']} "
+                f"captured_at={base_row['selection_captured_at']}"
+            )
+            log_lines.append(
+                "  PRE/POST HPI DISPLACEMENT: "
+                f"{base_row['prepost_marker_displacement_mm']} mm "
+                f"coils={base_row['prepost_marker_coils']} "
+                f"unavailable_reason={base_row['prepost_marker_displacement_reason']}"
+            )
         log_lines.append("")
         _append_subject_log(subject_log, log_lines)
 
@@ -580,7 +989,8 @@ def main():
     parser.add_argument(
         "--config",
         "-c",
-        default="pipeline_config_files/config_template.yml",
+        default=Path(__file__).resolve().parent
+        / "pipeline_config_files" / "config_template.yml",
         help="YAML config whose kit2fiff.coreg.mode is 'manual'",
     )
     parser.add_argument(
@@ -608,7 +1018,7 @@ def main():
     if project.get("root_override"):
         root = Path(project["root_override"]).expanduser()
     else:
-        root_env = project.get("root_env", "MEG_DATA")
+        root_env = project.get("root_env") or "MEG_DATA"
         root_value = os.getenv(root_env)
         if not root_value:
             raise EnvironmentError(
@@ -618,7 +1028,17 @@ def main():
     if not root.is_absolute():
         root = config_path.resolve().parent / root
     root = root.resolve()
-    bids_root = root / project["name"]
+    project_name = project.get("name")
+    if not isinstance(project_name, str) or not project_name.strip():
+        raise ValueError("project.name must name the dataset folder")
+    if Path(project_name).name != project_name or project_name in (".", ".."):
+        raise ValueError("project.name must be one dataset folder name")
+    bids_root = root / project_name
+    if not bids_root.is_dir():
+        raise FileNotFoundError(
+            f"Dataset folder does not exist: {bids_root}. "
+            "Check project.name and project.root_env or project.root_override."
+        )
     print(f"Resolved BIDS root: {bids_root}")
 
     subject_cfg = config.get("subjects", {}) or {}
@@ -647,6 +1067,19 @@ def main():
         yaml.dump(config, config_file, default_flow_style=False)
     print(f"Saved copy of config to: {config_copy}")
 
+    summary_csv = derivative_root / "kit2fiff_summary.csv"
+    if not summary_csv.exists():
+        pd.DataFrame(columns=MANUAL_SUMMARY_COLUMNS).to_csv(
+            summary_csv, index=False
+        )
+
+    try:
+        _refresh_coreg_rms_overview(derivative_root)
+    except Exception as exc:
+        raise RuntimeError(
+            f"Could not initialize the project's RMS overview in {derivative_root}"
+        ) from exc
+
     results = [
         _process_subject(
             subject,
@@ -659,20 +1092,20 @@ def main():
         for subject in subjects
     ]
     rows = [row for subject_rows in results for row in subject_rows]
-    summary_csv = derivative_root / "kit2fiff_summary.csv"
     if rows:
         summary_df = pd.DataFrame(rows)
     else:
-        summary_df = pd.DataFrame(columns=[
-            "timestamp", "subject", "session", "run", "split", "con_path",
-            "mrk_paths", "hsp_path", "elp_points_edited", "fif_out", "status",
-            "error", "warning", "coreg_decision", "coreg_dropped",
-            "coreg_all_rms_mm", "coreg_chosen_rms_mm", "coreg_improvement_mm",
-            "coreg_improvement_rel", "coreg_plot", "coreg_plot_all", "coreg_info",
-        ])
+        summary_df = pd.DataFrame(columns=MANUAL_SUMMARY_COLUMNS)
     summary_df["mne_version"] = mne.__version__
     summary_df.to_csv(summary_csv, index=False)
     print(f"Wrote summary table: {summary_csv} ({len(summary_df)} rows)")
+
+    try:
+        _refresh_coreg_rms_overview(derivative_root)
+    except Exception as exc:
+        raise RuntimeError(
+            f"Could not update the project's RMS overview in {derivative_root}"
+        ) from exc
 
     render_pipeline_report(config, config_path, script_name)
     print("Done.")
