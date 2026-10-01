@@ -1,8 +1,9 @@
 # kit_filter_from_config.py
 # Load FIFF from derivatives/kit2fiff, apply line-notch (C.LINE_FREQUENCY and harmonics) and band-pass,
-# save to <BIDS_ROOT>/derivatives/filtered_data with desc-filtered_data.
+# save to <BIDS_ROOT>/derivatives/4-kit_apply_filters with desc-filtered.
 
 import argparse
+import json
 import os
 from pathlib import Path
 from datetime import datetime
@@ -16,11 +17,12 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
+    current_summary_output_paths,
     parse_bids_entities_from_name,
     resolve_kit2fiff_derivative_root,
 )
 
-DESC_TAG = "filtered_data"  # desc-filtered_data in output filenames
+DESC_TAG = "filtered"  # BIDS labels cannot contain underscores.
 
 # -------------------------------
 # Helpers
@@ -54,6 +56,14 @@ def _compute_harmonics(line_freq: float, sfreq: float) -> np.ndarray:
         return np.array([])
     return np.array([k * line_freq for k in range(1, kmax + 1)], dtype=float)
 
+
+def _file_identity(path: Path) -> dict:
+    stat = path.stat()
+    return {
+        "path": str(path.resolve()), "size": stat.st_size,
+        "mtime_ns": stat.st_mtime_ns,
+    }
+
 # -------------------------------
 # Main
 # -------------------------------
@@ -64,7 +74,7 @@ def main():
     parser.add_argument(
         "--config", "-c",
         type=str,
-        default="pipeline_config_files/config_template.yml",
+        default=str(Path(__file__).resolve().parent / "pipeline_config_files" / "config_template.yml"),
         help="Path to YAML config (default: pipeline_config_files/config_template.yml)"
     )
     parser.add_argument(
@@ -84,13 +94,18 @@ def main():
     proj_cfg = CFG.get("project", {}) or {}
     root_override = proj_cfg.get("root_override")
     if root_override:
-        root = Path(root_override).expanduser()
+        root = Path(os.path.expandvars(str(root_override))).expanduser()
+        if not root.is_absolute():
+            root = cfg_path.resolve().parent / root
     else:
         root_env = proj_cfg.get("root_env", "MEG_DATA")
         env_val = os.getenv(root_env)
         if not env_val:
             raise EnvironmentError(f"{root_env} is not set and project.root_override not provided.")
-        root = Path(env_val)
+        root = Path(env_val).expanduser()
+    if not root.is_absolute():
+        root = cfg_path.resolve().parent / root
+    root = root.resolve()
 
     project_name = proj_cfg["name"]
     bids_root = str(root / project_name)
@@ -117,11 +132,24 @@ def main():
     l_freq = _safe_float(bp_cfg.get("l_freq", 1.0), 1.0)
     h_freq = _safe_float(bp_cfg.get("h_freq", 40.0), 40.0)
     bp_kwargs = bp_cfg.get("kwargs", {}) or {}  # allow method='fir', phase, fir_window, etc.
+    filter_settings = {
+        "notch_enabled": notch_enabled,
+        "notch_freqs": custom_notch_freqs,
+        "notch_kwargs": notch_kwargs,
+        "line_frequency": C.LINE_FREQUENCY,
+        "bandpass_l_freq": l_freq,
+        "bandpass_h_freq": h_freq,
+        "bandpass_kwargs": bp_kwargs,
+        "mne_version": mne.__version__,
+    }
 
     # Inputs live in the automatic or manual step-2 tree selected by config.
     SRC_ROOT = resolve_kit2fiff_derivative_root(bids_root, CFG)
     if not SRC_ROOT.exists():
         raise FileNotFoundError(f"Source derivatives not found: {SRC_ROOT}")
+    current_inputs = current_summary_output_paths(
+        SRC_ROOT, "kit2fiff_summary.csv", "fif_out"
+    )
 
     # Outputs go here
     script_name = Path(__file__).stem
@@ -156,7 +184,10 @@ def main():
             continue
 
         # Find all .fif files recursively under this subject
-        fif_files = sorted(sub_src.rglob("*.fif"))
+        fif_files = sorted(
+            path for path in sub_src.rglob("*.fif")
+            if current_inputs is None or path.resolve() in current_inputs
+        )
         if not fif_files:
             print(f"No FIFF files under {sub_src}; skipping.")
             continue
@@ -180,13 +211,45 @@ def main():
                 out_dir = out_dir / f"ses-{ent['session']}"
             out_dir.mkdir(parents=True, exist_ok=True)
 
-            # Build output filename using entities and desc 'filtered_data'
-            # If you have the helper, reuse it; else build minimal
+            # Preserve recording entities and use a valid BIDS desc label.
             fname_out = build_fif_output_name_from_entities(ent, DESC_TAG)
             out_path = out_dir / fname_out
+            provenance_path = out_path.with_suffix(out_path.suffix + ".json")
 
             if out_path.exists() and not args.overwrite:
-                print(f"  Exists → {out_path.name} (skip; use --overwrite to replace)")
+                existing_raw = None
+                try:
+                    if not out_path.is_file() or out_path.stat().st_size == 0:
+                        raise ValueError("file is missing or empty")
+                    provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
+                    if (
+                        provenance.get("input") != _file_identity(fif_path)
+                        or provenance.get("output") != _file_identity(out_path)
+                        or provenance.get("settings") != filter_settings
+                    ):
+                        raise ValueError("filter provenance differs from current input or settings")
+                    existing_raw = mne.io.read_raw_fif(
+                        out_path, preload=False, verbose=False
+                    )
+                    existing_status, existing_error = "skipped", ""
+                    print(f"  Exists → {out_path.name} (skip; use --overwrite to replace)")
+                except Exception as exc:
+                    existing_status = "error"
+                    existing_error = f"existing_output_unverified: {type(exc).__name__}: {exc}; use --overwrite"
+                    print(f"  Existing filtered FIF cannot be reused: {out_path} ({exc})")
+                finally:
+                    if existing_raw is not None:
+                        existing_raw.close()
+                summary_rows.append({
+                    "timestamp": _ts(), "subject": ent.get("subject", sub),
+                    "session": ent.get("session", ""), "task": ent.get("task", ""),
+                    "run": ent.get("run", ""), "split": ent.get("split", ""),
+                    "proc": ent.get("proc", ""), "in_fif": str(fif_path),
+                    "out_fif": str(out_path), "notch_enabled": notch_enabled,
+                    "line_freq": getattr(C, "LINE_FREQUENCY", None),
+                    "bandpass_l_freq": l_freq, "bandpass_h_freq": h_freq,
+                    "status": existing_status, "error": existing_error,
+                })
                 continue
 
             print(f"\n--- Filtering ---")
@@ -195,36 +258,42 @@ def main():
 
             status = "success"
             err_msg = ""
-
-            raw = mne.io.read_raw_fif(fif_path, preload=True, verbose=False)
+            raw = None
+            operation = "reading input"
             try:
+                raw = mne.io.read_raw_fif(fif_path, preload=True, verbose=False)
                 # Notch filter (line frequency + harmonics)
                 if notch_enabled:
+                    operation = "notch filtering"
                     if custom_notch_freqs:
                         freqs = np.array(custom_notch_freqs, dtype=float)
                     else:
                         freqs = _compute_harmonics(float(C.LINE_FREQUENCY), float(raw.info["sfreq"]))
                     if freqs.size:
                         raw.notch_filter(freqs=freqs, verbose=False, **notch_kwargs)
-
-            except Exception as e:
-                status = "error"
-                err_msg = str(e)
-                print(f"Error notchfiltering {fif_path}: {e}")
-
-            try:
                 # Band-pass filter
+                operation = "band-pass filtering"
                 raw.filter(l_freq=l_freq, h_freq=h_freq, verbose=False, **bp_kwargs)
-
+                operation = "saving output"
+                raw.save(out_path, overwrite=True)
+                operation = "saving filter provenance"
+                provenance_path.write_text(
+                    json.dumps({
+                        "input": _file_identity(fif_path),
+                        "output": _file_identity(out_path),
+                        "settings": filter_settings,
+                    }, indent=2, sort_keys=True) + "\n",
+                    encoding="utf-8",
+                )
             except Exception as e:
                 status = "error"
-                err_msg = str(e)
-                print(f"Error bandpassfiltering {fif_path}: {e}")
-
-            # Save
-            raw.save(out_path, overwrite=True)
-            raw.close()
-            print(f"Saved filtered FIFF: {out_path}")
+                err_msg = f"{operation}: {e}"
+                print(f"Error {err_msg} for {fif_path}")
+            finally:
+                if raw is not None:
+                    raw.close()
+            if status == "success":
+                print(f"Saved filtered FIFF: {out_path}")
 
             # Summary row
             summary_rows.append({
@@ -260,11 +329,14 @@ def main():
 
     # Root summary
     summary_csv = OUT_ROOT / "filter_summary.csv"
-    if summary_rows:
-        pd.DataFrame(summary_rows).to_csv(summary_csv, index=False)
-        print(f"\nWrote summary table: {summary_csv}")
-    else:
-        print("\nNo files filtered; summary not created (no rows).")
+    summary_df = pd.DataFrame(summary_rows, columns=[
+        "timestamp", "subject", "session", "task", "run", "split", "proc",
+        "in_fif", "out_fif", "notch_enabled", "line_freq", "bandpass_l_freq",
+        "bandpass_h_freq", "status", "error",
+    ])
+    summary_df["mne_version"] = mne.__version__
+    summary_df.to_csv(summary_csv, index=False)
+    print(f"\nWrote summary table: {summary_csv} ({len(summary_rows)} rows)")
 
     render_pipeline_report(CFG, cfg_path, Path(__file__).stem)
     print("Done.")

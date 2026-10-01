@@ -8,7 +8,7 @@
 # Then run any of the numbered scripts:
 #
 #     python pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py \
-#         -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_file.yml
+#         -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml
 #
 # See SETUP.md in this folder for the full setup walkthrough.
 

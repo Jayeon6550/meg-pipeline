@@ -71,6 +71,10 @@ freesurfer:
   auto_cw256: true
 
 events:
+  desc: sti014 # matches stage 5-a's default --desc output label
+  # Stage 6 reads events from this branch when it runs. null searches all
+  # branches and skips a recording if matching event files are ambiguous.
+  source: sti014
   find_events:
     stim_channel: "STI 014"
     shortest_event: 1 # 1 sample minimum to count as event
@@ -81,9 +85,9 @@ events:
 # ---------------------------------------------------------------------------
 # After a pipeline script finishes successfully it can re-render the Quarto
 # report at pipeline/mne_pipelines/kit_general_pipelines/report_generation/.
-# The report itself is incremental (each section is gated on the presence of
-# its summary CSV under <bids_root>/derivatives/<script_name>/), so running
-# multiple scripts and re-rendering simply adds the new sections.
+# The report is incremental: each section uses its available stage summary or
+# saved plot audit under <bids_root>/derivatives/. Stage 7 writes a manual MRI
+# coregistration audit; stage 8 writes an anatomical reconstruction audit.
 #
 # Gating rules:
 #   - reports.enabled: false                  -> never render (master switch)
@@ -98,16 +102,21 @@ reports:
   quarto_path: null # optional path to a Quarto executable; null = auto-detect
   scripts:
     1-kit_count_sanity_check_single_channel: true
+    1-kit_count_sanity_check_multi_channel: true
     2-kit_con_to_fif: true
     2-kit_con_to_fif_manual: true
     3-kit_fif_plot_headshape_sensor_alignment: true
     4-kit_apply_filters: true
     5-a-kit_compute_events_STI014: true
+    5-kit_compute_events_multi_channel: true
     5-kit_compute_events_single_channel: true
     6-kit_evoked_response_single_channel: true
     7-kit_mri_coreg: true
+    8-freesurfer_reconstruction_script: true
+    report_template_refresh: true # refresh command/watch trigger
   formats: ["html"] # any subset of ["html", "pdf"]
-  fail_on_error: false # if true, a failing quarto raises in the   # Where the rendered report (and the Quarto cache) gets written.
+  fail_on_error: false # if true, a failing Quarto render raises in the pipeline script
+  # Where the rendered report and render logs get written.
   # If null (default), the workspace is <bids_root>/derivatives/pipeline_report/
   # so the source scripts directory stays clean.
   output_dir: null

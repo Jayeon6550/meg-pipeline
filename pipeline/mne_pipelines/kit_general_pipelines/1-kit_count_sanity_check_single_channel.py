@@ -59,7 +59,10 @@ else:
     env_val = os.getenv(root_env)
     if not env_val:
         raise EnvironmentError(f"{root_env} is not set and project.root_override not provided.")
-    root = Path(env_val)
+    root = Path(env_val).expanduser()
+if not root.is_absolute():
+    root = config_path.resolve().parent / root
+root = root.resolve()
 
 project_name = proj_cfg["name"]
 bids_root = str(root / project_name)
@@ -119,14 +122,26 @@ for sub in subjects:
     print(f"Subject: {sub}")
     print("="*70)
 
-    raw_matches = selection.find_matching_paths(
-        bids_root,
-        datatypes=C.DATATYPE,
-        subjects=sub,
-        extensions=tuple(C.MEG_EXTENSIONS),
-    )
+    try:
+        raw_matches = selection.find_matching_paths(
+            bids_root,
+            datatypes=C.DATATYPE,
+            subjects=sub,
+            extensions=tuple(C.MEG_EXTENSIONS),
+        )
+    except Exception as exc:
+        summary_records.append({
+            "subject": sub, "file": "", "pass": False,
+            "comments": f"MEG file search failed: {type(exc).__name__}: {exc}",
+        })
+        print(f"Could not search MEG files for sub-{sub}: {exc}")
+        continue
     if not raw_matches:
         print(f"No MEG files found for sub-{sub}.")
+        summary_records.append({
+            "subject": sub, "file": "", "pass": False,
+            "comments": "No MEG files found for selected subject",
+        })
         continue
 
     for raw_match in raw_matches:
@@ -154,8 +169,18 @@ for sub in subjects:
             continue
 
         # Load TriggerMode from the EXACT SAME scope JSON
-        with open(events_json_path, "r") as jf:
-            metadata_events = json.load(jf)
+        try:
+            with open(events_json_path, "r", encoding="utf-8") as jf:
+                metadata_events = json.load(jf)
+            if not isinstance(metadata_events, dict):
+                raise ValueError("Events JSON must contain an object")
+        except (OSError, ValueError, TypeError) as exc:
+            summary_records.append({
+                "subject": sub, "file": str(raw_path), "pass": False,
+                "comments": f"Invalid events JSON: {type(exc).__name__}: {exc}",
+            })
+            print(f"Could not read events JSON for {raw_path}: {exc}")
+            continue
 
         trigger_mode = str(metadata_events.get("TriggerMode", "")).strip().lower().replace("-", "_").replace(" ", "_")
         if trigger_mode != "single_channel":
@@ -169,40 +194,82 @@ for sub in subjects:
 
         print("Sanity check of data with single-channel trigger.")
 
-        RAW_DATA = mne.io.read_raw_kit(raw_path, preload=False, verbose=False)
+        try:
+            RAW_DATA = mne.io.read_raw_kit(raw_path, preload=False, verbose=False)
+        except Exception as exc:
+            summary_records.append({
+                "subject": sub, "file": str(raw_path), "pass": False,
+                "comments": f"Could not read KIT data: {type(exc).__name__}: {exc}",
+            })
+            print(f"Could not read KIT data for {raw_path}: {exc}")
+            continue
         sep = "\t" if str(events_table_path).lower().endswith(".tsv") else ","
-        events_data = pd.read_csv(events_table_path, sep=sep)
+        try:
+            events_data = pd.read_csv(events_table_path, sep=sep)
+        except pd.errors.EmptyDataError:
+            events_data = pd.DataFrame(columns=["channel"])
+        except (OSError, ValueError, pd.errors.ParserError) as exc:
+            summary_records.append({
+                "subject": sub, "file": str(raw_path), "pass": False,
+                "comments": f"Could not read events table: {type(exc).__name__}: {exc}",
+            })
+            RAW_DATA.close()
+            continue
+        if "channel" not in events_data.columns:
+            summary_records.append({
+                "subject": sub, "file": str(raw_path), "pass": False,
+                "comments": "Events table is missing the required channel column",
+            })
+            print("Events table is missing the required channel column; skipping run.")
+            RAW_DATA.close()
+            continue
 
-        ok_channels = events_data["channel"].isin(C.trigger_channels_KIT).all()
+        ok_channels = bool(events_data["channel"].isin(C.trigger_channels_KIT).all())
+        if not ok_channels:
+            print("Events table contains a channel outside the configured KIT trigger channels.")
         print(f"Events channel membership OK: {ok_channels}")
 
         # Detect pulses
         sfreq = RAW_DATA.info['sfreq']
         detected_rows, threshold_log = [], []
-        for ch_mne in C.trigger_channels_MNE:
-            if ch_mne not in RAW_DATA.ch_names:
-                print(f"Warning: {ch_mne} missing; skipping.")
-                continue
+        try:
+            for ch_mne in C.trigger_channels_MNE:
+                if ch_mne not in RAW_DATA.ch_names:
+                    print(f"Warning: {ch_mne} missing; skipping.")
+                    continue
 
-            pulses, thr_hi, thr_lo, metrics = detect_pulses_on_channel(
-                RAW_DATA, ch_mne, baseline_s=(0.0, 10.0)
-            )
-            threshold_log.append({"channel_mne": ch_mne, "thr_hi": thr_hi, "thr_lo": thr_lo, "n": len(pulses)})
+                pulses, thr_hi, thr_lo, metrics = detect_pulses_on_channel(
+                    RAW_DATA, ch_mne, baseline_s=(0.0, 10.0)
+                )
+                threshold_log.append({"channel_mne": ch_mne, "thr_hi": thr_hi, "thr_lo": thr_lo, "n": len(pulses)})
 
-            for m in metrics:
-                detected_rows.append({
-                    "sample": m["start"],
-                    "onset": m["start"] / sfreq,
-                    "end_sample": m["end"],
-                    "width_samp": m["width_samp"],
-                    "width_ms": m["width_ms"],
-                    "amp_max": m["amp_max"],
-                    "amp_mean": m["amp_mean"],
-                    "channel_mne": ch_mne,
-                    "channel": C.KIT_from_MNE[ch_mne],
-                })
+                for m in metrics:
+                    detected_rows.append({
+                        "sample": m["start"],
+                        "onset": m["start"] / sfreq,
+                        "end_sample": m["end"],
+                        "width_samp": m["width_samp"],
+                        "width_ms": m["width_ms"],
+                        "amp_max": m["amp_max"],
+                        "amp_mean": m["amp_mean"],
+                        "channel_mne": ch_mne,
+                        "channel": C.KIT_from_MNE[ch_mne],
+                    })
+        except Exception as exc:
+            summary_records.append({
+                "subject": sub, "file": str(raw_path), "pass": False,
+                "comments": f"Pulse detection failed: {type(exc).__name__}: {exc}",
+            })
+            print(f"Pulse detection failed for {raw_path}: {exc}")
+            RAW_DATA.close()
+            continue
 
-        detected_df = pd.DataFrame(detected_rows).sort_values("sample").reset_index(drop=True)
+        detected_columns = [
+            "sample", "onset", "end_sample", "width_samp", "width_ms",
+            "amp_max", "amp_mean", "channel_mne", "channel",
+        ]
+        detected_df = pd.DataFrame(detected_rows, columns=detected_columns)
+        detected_df = detected_df.sort_values("sample").reset_index(drop=True)
         thr_df = pd.DataFrame(threshold_log)
         print("\nThreshold summary per channel (hi/lo & detections):")
         print(thr_df)
@@ -241,7 +308,13 @@ for sub in subjects:
 
         # Final PASS/FAIL: both counts and row-order sequence must match
         counts_ok = (counts_compare["diff"] == 0).all()
-        pass_flag = counts_ok and row_order_ok
+        pass_flag = (
+            bool(ok_channels)
+            and len(events_ref) > 0
+            and len(detected_df) > 0
+            and bool(counts_ok)
+            and bool(row_order_ok)
+        )
         print(f"\n=== FINAL RESULT: {'PASS ' + _glyph(True) if pass_flag else 'FAIL ' + _glyph(False)} ===")
 
         # -----------------------------
@@ -355,16 +428,24 @@ for sub in subjects:
             "detected_events": int(len(seq_det_time)),
             "counts_match": bool(counts_ok),
             "row_order_match": bool(row_order_ok),
+            "reference_channels_valid": bool(ok_channels),
             "pass": bool(pass_flag),
             "log_file": str(log_file)
         })
+        RAW_DATA.close()
 
 
 # -------------------------------
 # Root-level summary table
 # -------------------------------
-summary_df = pd.DataFrame(summary_records)
+summary_columns = [
+    "subject", "file", "trigger_mode", "csv_events", "detected_events",
+    "counts_match", "row_order_match", "reference_channels_valid", "pass",
+    "log_file", "comments", "mne_version",
+]
+summary_df = pd.DataFrame(summary_records).reindex(columns=summary_columns)
 summary_out = DERIV_ROOT / "sanity_check_overview.csv"
+summary_df["mne_version"] = mne.__version__
 summary_df.to_csv(summary_out, index=False)
 print(f"\nWrote summary table: {summary_out}")
 render_pipeline_report(CFG, config_path, Path(__file__).stem)

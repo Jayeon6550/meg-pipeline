@@ -15,14 +15,17 @@ render_pipeline_report(CFG, config_path, Path(__file__).stem)
 The runner:
 
 1. Resolves the BIDS root from `project.root_override` / `project.root_env` + `project.name`.
-2. Creates a workspace at `<bids_root>/derivatives/pipeline_report/` (overridable via `reports.output_dir` in the YAML).
-3. Copies `report.qmd` and `_quarto.yml` into the workspace.
+   Relative parent paths are resolved from the YAML config's directory.
+2. Creates a workspace at `<bids_root>/derivatives/pipeline_report/` (overridable via `reports.output_dir` in the YAML; a relative override is resolved from the BIDS root).
+3. Copies `report.qmd` and `_quarto.yml` into a fresh temporary directory beside the workspace.
 4. Exports `KIT_PIPELINE_CONFIG_PATH=<abs config path>` to the subprocess.
-5. Invokes `quarto render report.qmd` from the workspace. If Quarto is not on
+5. Invokes `quarto render report.qmd` from the temporary directory using the
+   pipeline Python for Jupyter, then publishes
+   the result only after all requested formats succeed. If Quarto is not on
    `PATH`, it automatically falls back to `conda run` in the registered
    `neurowaves` environment.
 
-All Quarto artifacts — the `.quarto/` cache, the `_output/report.html`, the `_output/report.pdf`, and `render_log_<timestamp>.txt` — land **inside the workspace**, never in this source directory. Re-rendering after each pipeline step incrementally fills in the report's sections.
+The published `_output/report.html`, `_output/report.pdf`, and `render_log_<timestamp>.txt` live **inside the workspace**, never in this source directory. Temporary Quarto caches are removed after rendering. A failed render keeps the last published report. Re-rendering after each pipeline step incrementally fills in the report's sections. Set `QUARTO_PYTHON` before launching a stage to select a different report interpreter.
 
 ## Prerequisites
 
@@ -30,25 +33,42 @@ See **[`../SETUP.md`](../SETUP.md)** for the full cross-platform installation wa
 
 - **Quarto**, either on PATH or installed in the registered `neurowaves` Conda
   environment. For PDF output, also run `quarto install tinytex` once.
-- The `neurowaves` Python env (conda recipe in [`../environment.yml`](../environment.yml), pip recipe in [`../requirements.txt`](../requirements.txt)). Papermill is **not** required — the qmd reads its config path from the `KIT_PIPELINE_CONFIG_PATH` env var, not from Quarto's `-P` flag.
+- The `neurowaves` Python env (conda recipe in [`../environment.yml`](../environment.yml), pip recipe in [`../requirements.txt`](../requirements.txt)). Papermill is not required because the qmd reads its config path from `KIT_PIPELINE_CONFIG_PATH`.
 
 The `requirements.txt` *in this folder* is a minimal report-only subset; the parent `../requirements.txt` is the authoritative dependency list for the whole pipeline.
 
-## Manual rendering (outside the pipeline)
+## Refreshing existing reports after a template change
 
-If you want to render the report by hand, set the env var and run quarto directly:
+Run these commands from the repository root. The report-only command calls the
+same runner as the numbered stages and does not rerun MEG processing:
 
 ```bash
-# bash / zsh
-export KIT_PIPELINE_CONFIG_PATH="/abs/path/to/pipeline_config_files/kidlang_config_file.yml"
-conda run -n neurowaves quarto render report.qmd
+# Refresh each enabled dataset config that already has a rendered report.
+python -m pipeline.mne_pipelines.kit_general_pipelines.report_generation.refresh
 
-# Windows PowerShell
-$env:KIT_PIPELINE_CONFIG_PATH = "C:\path\to\pipeline_config_files\kidlang_config_file.yml"
-conda run -n neurowaves quarto render report.qmd
+# Select one or more datasets explicitly (repeat --config as needed).
+python -m pipeline.mne_pipelines.kit_general_pipelines.report_generation.refresh --config pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml
+
+# Keep the command running while editing the template.
+python -m pipeline.mne_pipelines.kit_general_pipelines.report_generation.refresh --watch
 ```
 
-Without the env var, the qmd falls back to `../pipeline_config_files/config_template.yml`.
+An explicit config must point to an existing dataset, but its report does not
+need to exist yet. Automatic discovery only refreshes existing reports and
+skips disabled configs. The command compares fingerprints of `report.qmd`,
+`_quarto.yml`, the dataset config, visible stage summaries, stage configuration
+snapshots, and saved plots. Plot size and modification time are used so a watch
+poll does not reread every image. It records a freshness stamp only after a successful render with
+all configured output formats present. `--watch` checks every two seconds,
+waits briefly for edits to settle, and refreshes only when an input changes.
+Stop it with Ctrl+C. The dataset root still comes from `project.root_env` or
+`project.root_override` in each config.
+
+The workspace also includes VS Code tasks **Watch Quarto reports** and
+**Refresh Quarto reports now**. The watcher is configured to start when the
+workspace opens; VS Code may ask you to allow automatic tasks once. It runs
+while that editor workspace is open. The one-shot task is available from
+**Terminal → Run Task**.
 
 ## YAML knobs
 
@@ -59,9 +79,18 @@ reports:
   quarto_path: null             # optional explicit executable path
   scripts:
     1-kit_count_sanity_check_single_channel: true
+    1-kit_count_sanity_check_multi_channel: true
     2-kit_con_to_fif: true
     2-kit_con_to_fif_manual: true
-    ...
+    3-kit_fif_plot_headshape_sensor_alignment: true
+    4-kit_apply_filters: true
+    5-a-kit_compute_events_STI014: true
+    5-kit_compute_events_multi_channel: true
+    5-kit_compute_events_single_channel: true
+    6-kit_evoked_response_single_channel: true
+    7-kit_mri_coreg: true
+    8-freesurfer_reconstruction_script: true
+    report_template_refresh: true
   formats: ["html", "pdf"]      # any subset
   fail_on_error: false          # if true, a render failure raises in the pipeline
   output_dir: null              # null = <bids_root>/derivatives/pipeline_report
@@ -69,7 +98,22 @@ reports:
 
 ## Features
 - **Dataset Report**: auto-generated BIDS summary via `mne_bids.make_report`.
-- **Per-step explanations**: every section opens with plain-English background on the abbreviations, file formats, coordinate frames, and metrics used.
+- **Configuration view**: the active YAML and saved stage snapshots are available in collapsible panels in HTML. A field guide at the end explains the template settings.
+- **Reference guide**: MEG background and the glossary appear after the results, with links near the beginning.
+- **Per-step explanations**: each processing section explains how to interpret its results.
+- **Portable HTML**: saved PNG and SVG plots are embedded in the HTML report. PDF stimulus plots are identified by their derivative path and should be opened from the dataset.
 - **Coregistration optimization**: shows kept-vs-dropped coils per recording, with the chosen RMS, the "drop policy" decision, and the visualization PNG.
 - **FreeSurfer reconstruction audit**: reports per-subject T1 input, run/resume/skip action, status, duration, output directory, and log paths from the latest stage-8 run.
-- **Incremental**: each section is gated on the existence of its summary CSV. Re-rendering after any pipeline step adds (or refreshes) that section.
+- **Incremental**: processing sections appear in numeric script order when their relevant outputs are available, regardless of execution time. Re-rendering after a pipeline step adds or refreshes those sections. Stage 3 uses its latest alignment audit to show only plots whose source FIF still matches; older reports without an audit label their images as unverified. Stage 7 shows the saved participant transforms and rechecks readability and saved input provenance before displaying a current status.
+
+For stage 6, set `events.desc` to the label emitted by the chosen stage-5
+script. Each stage-5 variant uses this YAML value unless its `--desc` option
+overrides it. Without a YAML value, STI 014 defaults to `sti014`; the other
+variants default to `autopulses`. Match a CLI override in YAML before running
+stage 6. `events.source` can select `single_channel`, `multi_channel`,
+`sti014`, or `legacy`. With `source: null`, stage 6 searches all branches and
+skips a recording if more than one event file matches.
+
+`bids_selection.descriptions` selects `desc-` labels in the current stage's
+input files. Stages write new descriptions in their derivatives, so a single
+label does not persist as a selection across the full pipeline.

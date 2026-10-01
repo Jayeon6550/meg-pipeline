@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import importlib.util
 import math
 import os
 import queue
@@ -19,6 +20,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -139,8 +141,9 @@ def _dispatch_windows_to_wsl(argv: list[str]) -> int:
         if item in path_options:
             wsl_argv.append(item)
             translate_next = True
-        elif item.startswith("--config="):
-            wsl_argv.append("--config=" + _windows_path_argument(item.split("=", 1)[1]))
+        elif any(item.startswith(option + "=") for option in path_options if option.startswith("--")):
+            option, value = item.split("=", 1)
+            wsl_argv.append(option + "=" + _windows_path_argument(value))
         else:
             wsl_argv.append(item)
 
@@ -159,16 +162,35 @@ def _dispatch_windows_to_wsl(argv: list[str]) -> int:
         value = os.environ.get(key)
         if value:
             env_assignments.append(f"{key}={value}")
+    # WSL receives this through its explicit `env` command, so the host alone
+    # renders the report after the child has written its final summary.
+    env_assignments.append("KIT_PIPELINE_REPORT_ON_HOST=1")
 
     command = [wsl, "-d", distro, "--cd", cwd, "--exec", "env"]
     command.extend(env_assignments)
     command.extend(["python3", script_path, *wsl_argv])
     print(f"Launching {SCRIPT_NAME} in WSL distro {distro}...", flush=True)
     try:
-        return subprocess.call(command)
+        reconstruction_rc = subprocess.call(command)
     except FileNotFoundError as exc:
         print(f"ERROR: Could not start WSL ({exc}).", file=sys.stderr)
         return 2
+    if reconstruction_rc not in (0, 1):
+        return reconstruction_rc
+    args = _parser().parse_args(argv)
+    config_path = Path(args.config).expanduser().resolve()
+    try:
+        config = _load_yaml(config_path)
+        if not _truthy((config.get("freesurfer") or {}).get("enabled"), False):
+            return reconstruction_rc
+        report_rc = _render_stage8_report(
+            config_path,
+            Path(args.bids_root).expanduser().resolve() if args.bids_root else None,
+        )
+    except Exception as exc:
+        print(f"WARNING: Could not refresh the stage 8 report: {exc}", file=sys.stderr)
+        return reconstruction_rc
+    return reconstruction_rc or report_rc
 
 
 def _utc_now() -> str:
@@ -227,6 +249,57 @@ def _load_yaml(path: Path) -> dict[str, Any]:
     if not isinstance(result, dict):
         raise ValueError(f"Pipeline config must contain a YAML mapping: {path}")
     return result
+
+
+def _render_stage8_report(config_path: Path, effective_bids_root: Path | None) -> int:
+    """Refresh the report after a summary is durable, preserving recon status."""
+    config = _load_yaml(config_path)
+    reports = config.get("reports") or {}
+    fail_on_error = _truthy(reports.get("fail_on_error"), False)
+    report_config_path = config_path
+    render_config = config
+    temporary_path = None
+    try:
+        if effective_bids_root is not None:
+            # The report reads its BIDS root from the YAML itself. Stage 8 may
+            # have resolved a CLI override or translated a Windows path in WSL.
+            import yaml
+
+            effective = dict(config)
+            project = dict(config.get("project") or {})
+            project["root_override"] = str(effective_bids_root.parent)
+            project["name"] = effective_bids_root.name
+            effective["project"] = project
+            render_config = effective
+            report_dir = effective_bids_root / "derivatives" / SCRIPT_NAME
+            report_dir.mkdir(parents=True, exist_ok=True)
+            handle, temporary_name = tempfile.mkstemp(
+                prefix="report_config_", suffix=".yml", dir=report_dir
+            )
+            temporary_path = Path(temporary_name)
+            with os.fdopen(handle, "w", encoding="utf-8") as stream:
+                yaml.safe_dump(effective, stream, sort_keys=False)
+            report_config_path = temporary_path
+
+        runner_path = Path(__file__).resolve().parent / "report_generation" / "runner.py"
+        spec = importlib.util.spec_from_file_location("kit_pipeline_report_runner", runner_path)
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"Could not load report runner from {runner_path}")
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+        report_rc = runner.render_pipeline_report(render_config, report_config_path, SCRIPT_NAME)
+        if report_rc != 0:
+            print(f"WARNING: Stage 8 report render returned {report_rc}.", file=sys.stderr)
+        return 2 if report_rc != 0 and fail_on_error else 0
+    except Exception as exc:
+        print(f"WARNING: Stage 8 report render failed: {exc}", file=sys.stderr)
+        return 2 if fail_on_error else 0
+    finally:
+        if temporary_path is not None:
+            try:
+                temporary_path.unlink(missing_ok=True)
+            except OSError as exc:
+                print(f"WARNING: Could not remove temporary report config: {exc}", file=sys.stderr)
 
 
 def _positive_int(name: str, value: Any, default: int) -> int:
@@ -698,8 +771,11 @@ def _completion_status(subject_dir: Path) -> tuple[bool, str]:
         lines = log_file.read_text(encoding="utf-8", errors="replace").splitlines()[-100:]
     except OSError:
         lines = []
-    if not any(SUCCESS_RE.search(line) for line in lines):
-        issues.append("no successful completion line in the last 100 recon-all log lines")
+    last_terminal = next(
+        (line for line in reversed(lines) if RECON_TERMINAL_RE.search(line)), None
+    )
+    if last_terminal is None or not SUCCESS_RE.search(last_terminal):
+        issues.append("latest recon-all terminal log line is not successful")
     for relative in REQUIRED_OUTPUTS:
         output = subject_dir / relative
         try:
@@ -1374,7 +1450,10 @@ def _run(args: argparse.Namespace, original_argv: list[str]) -> int:
         print("Failed subjects:", flush=True)
         for row in failed:
             print(f"  {row['subject']}: {row['message']}", flush=True)
-    return 1 if failed else 0
+    report_rc = 0
+    if os.environ.get("KIT_PIPELINE_REPORT_ON_HOST") != "1":
+        report_rc = _render_stage8_report(settings.config_path, settings.bids_root)
+    return 1 if failed else report_rc
 
 
 def _parser() -> argparse.ArgumentParser:

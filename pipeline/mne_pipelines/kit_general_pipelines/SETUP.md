@@ -29,7 +29,8 @@ The pipeline scripts also import only stdlib + the packages above. No exotic dep
 
 Before installing anything:
 
-- **Git** to clone this repo (any recent version).
+- **Git** and access to the private repository. Request access at
+  `nyuad.meg@nyu.edu` before cloning.
 - **Disk space**: ~3 GB for the full conda env (mostly MNE + VTK).
 - **Admin rights are NOT required** if you install conda in your user directory and Quarto via `quarto install tinytex`.
 
@@ -151,13 +152,16 @@ quarto check
 The pipeline is driven by a single YAML config per dataset. There is one already prepared for the KidLang study:
 
 ```
-pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_file.yml
+pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml
 ```
 
 Open it and either:
 
 - Set `project.root_override` to the absolute path of the folder *containing* your BIDS dataset folder (e.g. `D:/MEG_Data` if your BIDS dataset lives at `D:/MEG_Data/kidlang/`). **Watch the YAML quoting on Windows paths** — see the note below.
 - Or set the `MEG_DATA` environment variable to that path, in which case `root_override` can be left `null`.
+
+Relative `root_override` or `MEG_DATA` paths are resolved from the YAML file's
+directory, independently of the shell's current directory.
 
 > **Windows path note:** YAML's double-quoted strings interpret `\` as an escape character, so `root_override: "D:\MEG_Data"` will fail to parse. Use any of these instead:
 > ```yaml
@@ -170,24 +174,31 @@ Then run any of the numbered scripts in order:
 
 ```bash
 SCRIPTS_DIR=pipeline/mne_pipelines/kit_general_pipelines
-CONFIG=$SCRIPTS_DIR/pipeline_config_files/kidlang_config_file.yml
+CONFIG=$SCRIPTS_DIR/pipeline_config_files/kidlang_config.yml
 
 python $SCRIPTS_DIR/1-kit_count_sanity_check_single_channel.py -c $CONFIG
 python $SCRIPTS_DIR/2-kit_con_to_fif.py                         -c $CONFIG
 python $SCRIPTS_DIR/3-kit_fif_plot_headshape_sensor_alignment.py -c $CONFIG
 python $SCRIPTS_DIR/4-kit_apply_filters.py                       -c $CONFIG
-python $SCRIPTS_DIR/5-kit_compute_events_single_channel.py       -c $CONFIG
+python $SCRIPTS_DIR/5-a-kit_compute_events_STI014.py              -c $CONFIG
 python $SCRIPTS_DIR/6-kit_evoked_response_single_channel.py      -c $CONFIG
-python $SCRIPTS_DIR/7-kit_mri_coreg.py                           -c $CONFIG
 
-# Stage 8 runs its FreeSurfer commands in Linux/WSL; choose jobs/threads for the allocation.
-python3 $SCRIPTS_DIR/8-freesurfer_reconstruction_script.py \
+# Stage 8 runs recon-all in Linux/WSL and plans jobs/threads from current resources.
+python $SCRIPTS_DIR/8-freesurfer_reconstruction_script.py \
     -c $CONFIG
+python $SCRIPTS_DIR/7-kit_mri_coreg.py                           -c $CONFIG
 ```
 
 (On Windows PowerShell substitute `$SCRIPTS_DIR` with the `pipeline\...` path or define your own variable with `$SCRIPTS_DIR = "pipeline\..."`.)
 
-After each successful Python script, the report at `<bids_root>/derivatives/pipeline_report/_output/` is automatically re-rendered with that step's section filled in. Stage 8 writes a standalone CSV audit on the FreeSurfer host; that section appears on the next Python or manual report render.
+With `reports.enabled: true`, the scripts request a report refresh after writing
+their summaries. Stage 8 also writes a standalone CSV audit on the FreeSurfer
+host. If Quarto is unavailable there, refresh the report later on a computer
+with Quarto:
+
+```bash
+python -m pipeline.mne_pipelines.kit_general_pipelines.report_generation.refresh --config $CONFIG
+```
 
 ---
 
@@ -208,6 +219,7 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
             kit2fiff_log.txt
         kit2fiff_summary.csv
     3-kit_fif_plot_headshape_sensor_alignment/
+        alignment_summary.csv
         sub-*/ ... .png
     4-kit_apply_filters/
         ...
@@ -216,6 +228,9 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
         sub-*/ ... .eve  *.tsv
     6-kit_evoked_response_single_channel/
         epochs_evoked_summary.csv
+    7-kit_mri_coreg/
+        coreg_summary.csv
+        sub-*/sub-*-trans.fif                   ← save from the GUI
     8-freesurfer_reconstruction_script/
         subjects/sub-*/                         ← recon-all outputs (SUBJECTS_DIR)
         freesurfer_summary.csv                  ← latest per-subject audit
@@ -243,8 +258,9 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
 | `ScannerError: while scanning a double-quoted scalar` on YAML load | Backslash in a double-quoted Windows path | See the Windows path note in §6. Use forward slashes or single quotes. |
 | `vtk` install error from pip on Linux | Missing OpenGL headers | Either install `libgl1-mesa-glx` (Debian/Ubuntu) or switch to the conda path. |
 | `tlmgr: command not found` during PDF render | LaTeX not installed | `quarto install tinytex` |
-| `n_jobs > 1` is slower than serial | BLAS thread oversubscription | The runner sets thread counts from `freesurfer.threads_per_subject`; reduce this value or set it to `1` to disable FreeSurfer OpenMP threads. |
-| Reports show old data after a rerun | Quarto freeze cache | Delete `<bids_root>/derivatives/pipeline_report/.quarto/_freeze/` and rerun the script. |
+| FreeSurfer uses too much CPU or RAM | The automatic plan is too large for this workload | Set `freesurfer.jobs` and `freesurfer.threads_per_subject` explicitly in the YAML, or use the matching CLI options. |
+| Stage 4 reports `existing_output_unverified` | The source, filter settings, or output changed, or an older output has no provenance file | Rerun stage 4 with `--overwrite` after checking the configured filters. |
+| Reports show old data after a rerun | The report was not refreshed after the source files changed | Run the `report_generation.refresh` command in §6. |
 
 If the report itself fails to render, the full Quarto stderr is in `<bids_root>/derivatives/pipeline_report/render_log_<timestamp>.txt`. The numbered scripts continue even if the render fails (unless you set `reports.fail_on_error: true`).
 
@@ -282,11 +298,12 @@ conda activate neurowaves
 quarto install tinytex
 
 # 4. Point the config at your data.
-#    Edit pipeline_config_files/kidlang_config_file.yml -> project.root_override
+#    Set MEG_DATA to the folder containing kidlang, or edit
+#    pipeline_config_files/kidlang_config.yml -> project.root_override
 
 # 5. Run.
 python pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py \
-    -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_file.yml
+    -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml
 
 # 6. Open the report.
 #    <bids_root>/derivatives/pipeline_report/_output/report.html

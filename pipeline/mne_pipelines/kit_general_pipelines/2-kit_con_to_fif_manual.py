@@ -7,8 +7,8 @@ The GUI's existing ``Save FIFF...`` dialog starts at the pipeline's intended
 output path. The user performs the save in the GUI; this script never creates
 the FIF automatically.
 
-Manual processing is deliberately serial: one GUI is completed and saved
-before the next recording is opened.
+Manual processing is deliberately serial: one GUI is closed before the next
+recording is opened. Each FIF is saved only when the operator uses Save FIFF.
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ import matplotlib
 # incompatible Qt input hook (notably debugpy with PySide6).
 matplotlib.use("Agg")
 
+import mne
 from mne.transforms import apply_trans
 from mne_bids import find_matching_paths, get_entity_vals
 import numpy as np
@@ -75,41 +76,36 @@ def _write_edited_points(points_path: Path, out_dir: Path) -> Path:
 
 def _resolve_hsp_elp_for_scope(bids_root: str, subject: str, session):
     """Resolve session-specific HSP/ELP files, then fall back to subject level."""
-    head_matches = find_matching_paths(
-        bids_root,
-        datatypes=C.DATATYPE,
-        subjects=subject,
-        sessions=[session] if session else None,
-        acquisitions=C.ACQ_LABEL_DIGITIZER_HEAD,
-        extensions=tuple(C.HEADSHAPE_EXTENSIONS),
-    )
-    points_matches = find_matching_paths(
-        bids_root,
-        datatypes=C.DATATYPE,
-        subjects=subject,
-        sessions=[session] if session else None,
-        acquisitions=C.ACQ_LABEL_DIGITIZER_POINTS,
-        extensions=tuple(C.HEADSHAPE_EXTENSIONS),
-    )
-    if not head_matches:
-        head_matches = find_matching_paths(
+    def select_one(acquisition):
+        matches = find_matching_paths(
             bids_root,
             datatypes=C.DATATYPE,
             subjects=subject,
-            acquisitions=C.ACQ_LABEL_DIGITIZER_HEAD,
+            acquisitions=acquisition,
             extensions=tuple(C.HEADSHAPE_EXTENSIONS),
-        )
-    if not points_matches:
-        points_matches = find_matching_paths(
-            bids_root,
-            datatypes=C.DATATYPE,
-            subjects=subject,
-            acquisitions=C.ACQ_LABEL_DIGITIZER_POINTS,
-            extensions=tuple(C.HEADSHAPE_EXTENSIONS),
-        )
-    if not head_matches or not points_matches:
-        return None, None
-    return Path(head_matches[0].fpath), Path(points_matches[0].fpath)
+        ) or []
+        scoped = [
+            match for match in matches
+            if match.entities.get("session") == session
+        ]
+        if not scoped and session is not None:
+            # A file from another session is never a valid fallback.
+            scoped = [
+                match for match in matches
+                if match.entities.get("session") is None
+            ]
+        if len(scoped) > 1:
+            names = ", ".join(str(match.fpath) for match in scoped)
+            raise ValueError(
+                f"Ambiguous {acquisition} digitizer files for sub-{subject}, "
+                f"ses-{session}: {names}"
+            )
+        return Path(scoped[0].fpath) if scoped else None
+
+    return (
+        select_one(C.ACQ_LABEL_DIGITIZER_HEAD),
+        select_one(C.ACQ_LABEL_DIGITIZER_POINTS),
+    )
 
 
 def _timestamp():
@@ -415,14 +411,21 @@ def _process_subject(
             print(f"{prefix} No MRK available for {con_file.name}; skipping.")
             continue
 
-        hsp_path, points_path = _resolve_hsp_elp_for_scope(
-            bids_root, subject, session
-        )
+        try:
+            hsp_path, points_path = _resolve_hsp_elp_for_scope(
+                bids_root, subject, session
+            )
+            digitizer_error = "missing_hsp_or_elp"
+        except ValueError as exc:
+            hsp_path, points_path = None, None
+            digitizer_error = f"ambiguous_hsp_or_elp: {exc}"
         base_row["hsp_path"] = str(hsp_path) if hsp_path else ""
         if not hsp_path or not points_path:
-            base_row["error"] = "missing_hsp_or_elp"
+            base_row["error"] = digitizer_error
+            if digitizer_error.startswith("ambiguous_"):
+                base_row["status"] = "error"
             rows.append(base_row)
-            print(f"{prefix} Missing headshape/points for {con_file.name}; skipping.")
+            print(f"{prefix} {digitizer_error} for {con_file.name}; skipping.")
             continue
 
         cache_key = (session, str(points_path))
@@ -439,6 +442,21 @@ def _process_subject(
             continue
 
         if out_path.exists() and not overwrite:
+            try:
+                if not out_path.is_file() or out_path.stat().st_size == 0:
+                    raise ValueError("file is missing or empty")
+                existing_raw = mne.io.read_raw_fif(
+                    str(out_path), preload=False, verbose=False
+                )
+                existing_raw.close()
+            except Exception as exc:
+                base_row.update(
+                    status="error",
+                    error=f"existing_output_unreadable: {type(exc).__name__}: {exc}; use --overwrite",
+                )
+                rows.append(base_row)
+                print(f"{prefix} Existing FIF is unreadable: {out_path} ({exc})")
+                continue
             base_row.update(
                 status="skipped",
                 error="output_exists_use_overwrite",
@@ -462,25 +480,35 @@ def _process_subject(
                 out_path,
                 kit_cfg,
             )
-            used, dropped, rms_mm = _manual_fit_metrics(model)
-            rms_text = "unavailable" if rms_mm is None else f"{rms_mm:.3f} mm"
-            coreg_fields = dict(
-                coreg_decision="MANUAL",
-                coreg_dropped=str(dropped),
-                coreg_chosen_rms_mm=(
-                    "" if rms_mm is None else round(rms_mm, 3)
-                ),
-                coreg_info=(
-                    f"Manual GUI fit; used coils={used}; dropped={dropped}; "
-                    f"RMS={rms_text}"
-                ),
-            )
             current_output = None
             if out_path.exists():
                 stat = out_path.stat()
                 current_output = (stat.st_size, stat.st_mtime_ns)
 
             if current_output is not None and current_output != previous_output:
+                try:
+                    used, dropped, rms_mm = _manual_fit_metrics(model)
+                    rms_text = "unavailable" if rms_mm is None else f"{rms_mm:.3f} mm"
+                    coreg_fields = dict(
+                        coreg_decision="MANUAL",
+                        coreg_dropped=str(dropped),
+                        coreg_chosen_rms_mm=(
+                            "" if rms_mm is None else round(rms_mm, 3)
+                        ),
+                        coreg_info=(
+                            f"Manual GUI fit; used coils={used}; dropped={dropped}; "
+                            f"RMS={rms_text}"
+                        ),
+                    )
+                except Exception as exc:
+                    coreg_fields = dict(
+                        coreg_decision="MANUAL",
+                        coreg_info=f"Manual GUI fit; metrics unavailable: {exc}",
+                    )
+                    base_row["warning"] = " | ".join(part for part in (
+                        pairing_warning,
+                        f"manual_fit_metrics_unavailable: {type(exc).__name__}: {exc}",
+                    ) if part)
                 base_row.update(
                     status="success",
                     error="",
@@ -492,7 +520,6 @@ def _process_subject(
                 base_row.update(
                     status="not_saved",
                     error="gui_closed_without_saving_expected_fif",
-                    **coreg_fields,
                 )
                 print(
                     f"{prefix} GUI closed without saving the expected FIF: "
@@ -515,8 +542,8 @@ def _process_subject(
             f"  STATUS: {base_row['status']}"
             f"{'  ERR: ' + base_row['error'] if base_row['error'] else ''}",
         ]
-        if pairing_warning:
-            log_lines.append(f"  WARN: {pairing_warning}")
+        if base_row["warning"]:
+            log_lines.append(f"  WARN: {base_row['warning']}")
         if base_row["coreg_info"]:
             log_lines.append(f"  COREG: {base_row['coreg_info']}")
         log_lines.append("")
@@ -569,7 +596,10 @@ def main():
             raise EnvironmentError(
                 f"{root_env} is not set and project.root_override is not provided"
             )
-        root = Path(root_value)
+        root = Path(root_value).expanduser()
+    if not root.is_absolute():
+        root = config_path.resolve().parent / root
+    root = root.resolve()
     bids_root = root / project["name"]
     print(f"Resolved BIDS root: {bids_root}")
 
@@ -613,10 +643,18 @@ def main():
     rows = [row for subject_rows in results for row in subject_rows]
     summary_csv = derivative_root / "kit2fiff_summary.csv"
     if rows:
-        pd.DataFrame(rows).to_csv(summary_csv, index=False)
-        print(f"Wrote summary table: {summary_csv}")
+        summary_df = pd.DataFrame(rows)
     else:
-        print("No recordings were processed; summary not created.")
+        summary_df = pd.DataFrame(columns=[
+            "timestamp", "subject", "session", "run", "split", "con_path",
+            "mrk_paths", "hsp_path", "elp_points_edited", "fif_out", "status",
+            "error", "warning", "coreg_decision", "coreg_dropped",
+            "coreg_all_rms_mm", "coreg_chosen_rms_mm", "coreg_improvement_mm",
+            "coreg_improvement_rel", "coreg_plot", "coreg_plot_all", "coreg_info",
+        ])
+    summary_df["mne_version"] = mne.__version__
+    summary_df.to_csv(summary_csv, index=False)
+    print(f"Wrote summary table: {summary_csv} ({len(summary_df)} rows)")
 
     render_pipeline_report(config, config_path, script_name)
     print("Done.")

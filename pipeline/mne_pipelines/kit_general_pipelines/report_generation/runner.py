@@ -12,15 +12,17 @@ after its summary CSV has been written. This module then:
 
 1. Resolves the BIDS root from the configuration (``project.root_override`` or
    the env var named in ``project.root_env``, joined with ``project.name``).
-2. Creates a render *workspace* at ``<bids_root>/derivatives/pipeline_report/``
+2. Creates a report *workspace* at ``<bids_root>/derivatives/pipeline_report/``
    (or whatever path ``reports.output_dir`` overrides it to).
-3. Copies ``report.qmd`` and ``_quarto.yml`` into the workspace.
+3. Copies ``report.qmd`` and ``_quarto.yml`` into a fresh temporary render
+   directory beside the workspace.
 4. Sets the env var ``KIT_PIPELINE_CONFIG_PATH=<abs config path>`` for the
    subprocess. The qmd reads its config path from this env var, so we don't
    need ``-P`` and we don't depend on ``papermill``.
-5. Runs ``quarto render report.qmd`` from the workspace; output, ``.quarto/``
-   cache, and ``_output/`` all land inside the workspace.
-6. Appends to a timestamped log at ``<workspace>/render_log_<YYYYMMDD_HHMMSS>.txt``.
+5. Runs ``quarto render report.qmd`` from that temporary directory, then
+   publishes ``_output/`` only after all requested formats succeed. A failed
+   render leaves the previous report available.
+6. Writes a timestamped log at ``<workspace>/render_log_<YYYYMMDD_HHMMSS_microseconds>.txt``.
 
 The scripts directory in the repo is therefore never written to by the render;
 all artifacts live under ``derivatives/`` alongside the data.
@@ -59,9 +61,13 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
+import tempfile
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Mapping, Sequence
+from uuid import uuid4
 
 
 # --- Constants -----------------------------------------------------------
@@ -151,10 +157,11 @@ def render_pipeline_report(
             raise RuntimeError(msg)
         return -1
 
+    config_abs = Path(config_path).expanduser().resolve()
     # Resolve BIDS root from the configuration (so the workspace lives next
     # to the data, not in the scripts directory).
     try:
-        workspace = _resolve_workspace(cfg, reports_cfg)
+        workspace = _resolve_workspace(cfg, reports_cfg, config_abs)
     except Exception as e:
         msg = (f"[reports] could not determine workspace directory from "
                f"the configuration: {e}")
@@ -163,132 +170,209 @@ def render_pipeline_report(
             raise RuntimeError(msg) from e
         return -1
 
-    workspace.mkdir(parents=True, exist_ok=True)
-
-    formats = _resolve_formats(reports_cfg.get("formats"))
-
-    # Copy report.qmd into the workspace; write a tailored _quarto.yml that
-    # only declares the formats we'll actually render. We always overwrite
-    # so a stale copy in the workspace can never shadow a newer source.
     try:
-        shutil.copy2(QMD_PATH, workspace / "report.qmd")
-        if QUARTO_YML_PATH.exists():
-            _write_tailored_quarto_yml(
-                QUARTO_YML_PATH,
-                workspace / "_quarto.yml",
-                formats,
-            )
-    except OSError as e:
-        msg = f"[reports] failed to copy qmd/_quarto.yml into workspace: {e}"
+        workspace.mkdir(parents=True, exist_ok=True)
+        formats = _resolve_formats(reports_cfg.get("formats"))
+    except (OSError, ValueError) as exc:
+        msg = f"[reports] invalid workspace or report formats: {exc}"
         print(msg)
         if _truthy(reports_cfg.get("fail_on_error", False)):
-            raise RuntimeError(msg) from e
+            raise RuntimeError(msg) from exc
         return -1
 
-    # Wipe Quarto caches so a previous render's cell output (executed against
-    # an older version of report.qmd) cannot resurface. The first time you saw
-    # this matter: a sanitizer was added to the qmd, but `_freeze/` still
-    # contained pre-sanitizer cell output, which Quarto happily reused and
-    # piped straight into the LaTeX writer -- causing the same `Undefined
-    # control sequence` failure on Windows path strings even after the qmd
-    # was patched. Clearing these directories on every render is cheap and
-    # guarantees a fresh execution against the current qmd.
-    for cache_name in (".quarto", "_freeze", "_output"):
-        cache_path = workspace / cache_name
-        if cache_path.exists():
-            try:
-                shutil.rmtree(cache_path)
-            except OSError as e:
-                print(f"[reports] could not remove {cache_path}: {e} "
-                      f"(continuing anyway; a stale cache may produce "
-                      f"stale output)")
-    # Also remove the intermediate notebook -- Quarto regenerates it each render.
-    stale_ipynb = workspace / "report.quarto_ipynb"
-    if stale_ipynb.exists():
-        try:
-            stale_ipynb.unlink()
-        except OSError:
-            pass
-
-    # `formats` was already resolved above (we used it to tailor _quarto.yml).
+    try:
+        lock_handle = _acquire_workspace_lock(workspace)
+    except (OSError, TimeoutError) as exc:
+        msg = f"[reports] could not acquire render lock in {workspace}: {exc}"
+        print(msg)
+        if _truthy(reports_cfg.get("fail_on_error", False)):
+            raise RuntimeError(msg) from exc
+        return -1
+    # Render in a sibling project directory so a failed template refresh leaves the last
+    # published HTML/PDF in place. This also avoids stale Quarto cell caches.
+    try:
+        staging = Path(tempfile.mkdtemp(prefix="pipeline-report-staging-", dir=workspace.parent))
+    except OSError as exc:
+        lock_handle.close()
+        msg = f"[reports] could not create a temporary render directory: {exc}"
+        print(msg)
+        if _truthy(reports_cfg.get("fail_on_error", False)):
+            raise RuntimeError(msg) from exc
+        return -1
     log_path = workspace / (
-        f"render_log_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
+        f"render_log_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.txt"
     )
-
-    config_abs = Path(config_path).expanduser().resolve()
-
-    # Build the command. Note: we render the *copy* in the workspace, with
-    # cwd=workspace, so Quarto's caches (.quarto/, _freeze/, _output/) all
-    # land inside the workspace -- never in the scripts directory.
-    base_cmd = [*quarto_cmd, "render", "report.qmd"]
-
-    if formats == set(ALL_FORMATS):
-        # Single invocation; Quarto produces every format declared in _quarto.yml
-        cmds: list[list[str]] = [base_cmd]
-    else:
-        cmds = [base_cmd + ["--to", fmt] for fmt in sorted(formats)]
-
-    # The qmd reads CONFIG_PATH_ENV; export it for the subprocess.
-    env = dict(os.environ)
-    env[CONFIG_PATH_ENV] = str(config_abs)
-
-    overall_rc = 0
-    with open(log_path, "a", encoding="utf-8") as log_f:
-        log_f.write(
-            f"# render triggered by {script_name} at "
-            f"{datetime.now().isoformat(timespec='seconds')}\n"
-            f"# workspace : {workspace}\n"
-            f"# qmd source: {QMD_PATH}\n"
-            f"# {CONFIG_PATH_ENV}: {config_abs}\n"
-            f"# formats   : {sorted(formats)}\n"
-        )
-        for cmd in cmds:
-            print(f"[reports] running: {' '.join(cmd)}  (cwd={workspace})")
-            log_f.write(f"$ cd {workspace} && {' '.join(cmd)}\n")
-            log_f.flush()
-            try:
-                proc = subprocess.run(
-                    cmd,
-                    cwd=str(workspace),
-                    env=env,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    text=True,
-                    check=False,
+    try:
+        try:
+            shutil.copy2(QMD_PATH, staging / "report.qmd")
+            if QUARTO_YML_PATH.exists():
+                _write_tailored_quarto_yml(
+                    QUARTO_YML_PATH, staging / "_quarto.yml", formats,
                 )
-            except FileNotFoundError as e:
-                msg = f"[reports] failed to launch quarto: {e}"
-                print(msg)
-                log_f.write(msg + "\n")
-                if _truthy(reports_cfg.get("fail_on_error", False)):
-                    raise RuntimeError(msg) from e
-                return -1
-            log_f.write(proc.stdout or "")
-            log_f.write(f"# exit code: {proc.returncode}\n")
-            if proc.returncode != 0:
-                overall_rc = proc.returncode
-                if _truthy(reports_cfg.get("fail_on_error", False)):
-                    raise RuntimeError(
-                        f"[reports] quarto render failed for {script_name} "
-                        f"(rc={proc.returncode}). See {log_path}."
+        except OSError as exc:
+            msg = f"[reports] failed to stage qmd/_quarto.yml: {exc}"
+            print(msg)
+            if _truthy(reports_cfg.get("fail_on_error", False)):
+                raise RuntimeError(msg) from exc
+            return -1
+
+        base_cmd = [*quarto_cmd, "render", "report.qmd"]
+        cmds = ([base_cmd] if formats == set(ALL_FORMATS) else
+                [base_cmd + ["--to", fmt] for fmt in sorted(formats)])
+        env = dict(os.environ)
+        env[CONFIG_PATH_ENV] = str(config_abs)
+        # The report has no fixed Jupyter kernelspec. Quarto can use the same
+        # Python interpreter that ran the pipeline, which already has MNE and
+        # the other report dependencies installed. Respect an explicit choice.
+        env.setdefault("QUARTO_PYTHON", sys.executable)
+
+        overall_rc = 0
+        with open(log_path, "w", encoding="utf-8") as log_f:
+            log_f.write(
+                f"# render triggered by {script_name} at "
+                f"{datetime.now().isoformat(timespec='seconds')}\n"
+                f"# workspace : {workspace}\n"
+                f"# staging   : {staging}\n"
+                f"# qmd source: {QMD_PATH}\n"
+                f"# {CONFIG_PATH_ENV}: {config_abs}\n"
+                f"# formats   : {sorted(formats)}\n"
+            )
+            for cmd in cmds:
+                print(f"[reports] running: {' '.join(cmd)}  (cwd={staging})")
+                log_f.write(f"$ cd {staging} && {' '.join(cmd)}\n")
+                log_f.flush()
+                try:
+                    proc = subprocess.run(
+                        cmd,
+                        cwd=str(staging),
+                        env=env,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        text=True,
+                        check=False,
                     )
+                except FileNotFoundError as exc:
+                    msg = f"[reports] failed to launch quarto: {exc}"
+                    print(msg)
+                    log_f.write(msg + "\n")
+                    if _truthy(reports_cfg.get("fail_on_error", False)):
+                        raise RuntimeError(msg) from exc
+                    return -1
+                log_f.write(proc.stdout or "")
+                log_f.write(f"# exit code: {proc.returncode}\n")
+                if proc.returncode != 0:
+                    overall_rc = proc.returncode
+                    if _truthy(reports_cfg.get("fail_on_error", False)):
+                        raise RuntimeError(
+                            f"[reports] quarto render failed for {script_name} "
+                            f"(rc={proc.returncode}). See {log_path}."
+                        )
 
-    # Report what landed where.
-    output_dir = workspace / "_output"
-    if overall_rc == 0:
-        print(f"[reports] render complete; log: {log_path}")
-        for fmt in sorted(formats):
-            candidate = output_dir / f"report.{fmt}"
-            if candidate.exists():
-                print(f"[reports]   wrote: {candidate}")
-    else:
-        print(f"[reports] render finished with errors (rc={overall_rc}); "
-              f"log: {log_path}")
+            staged_output = staging / "_output"
+            if overall_rc == 0:
+                missing = [fmt for fmt in formats if not (staged_output / f"report.{fmt}").is_file()]
+                if missing:
+                    overall_rc = 1
+                    log_f.write(f"# missing rendered format(s): {missing}\n")
+            if overall_rc == 0:
+                try:
+                    _publish_output(staged_output, workspace)
+                except OSError as exc:
+                    overall_rc = 1
+                    log_f.write(f"# publish error: {exc}\n")
+                    if _truthy(reports_cfg.get("fail_on_error", False)):
+                        raise RuntimeError(f"[reports] could not publish report: {exc}") from exc
+                else:
+                    for name in ("report.qmd", "_quarto.yml"):
+                        source = staging / name
+                        if source.is_file():
+                            try:
+                                shutil.copy2(source, workspace / name)
+                            except OSError as exc:
+                                log_f.write(f"# could not copy {name} into workspace: {exc}\n")
+                                print(f"[reports] warning: could not copy {name} into workspace: {exc}")
 
-    return overall_rc
+        output_dir = workspace / "_output"
+        if overall_rc == 0:
+            print(f"[reports] render complete; log: {log_path}")
+            for fmt in sorted(formats):
+                print(f"[reports]   wrote: {output_dir / f'report.{fmt}'}")
+        else:
+            print(f"[reports] render finished with errors (rc={overall_rc}); "
+                  f"last published report preserved; log: {log_path}")
+        return overall_rc
+    finally:
+        try:
+            _remove_render_directory(staging, workspace.parent, "pipeline-report-staging-")
+        except (OSError, ValueError) as exc:
+            print(f"[reports] warning: could not remove temporary render directory {staging}: {exc}")
+        finally:
+            lock_handle.close()
 
 
 # --- Internals -----------------------------------------------------------
+def _acquire_workspace_lock(workspace: Path):
+    """Serialize renders from pipeline stages and the template watcher."""
+    handle = (workspace / ".render.lock").open("a+b")
+    try:
+        handle.seek(0, os.SEEK_END)
+        if handle.tell() == 0:
+            handle.write(b"\0")
+            handle.flush()
+        deadline = time.monotonic() + 600
+        announced = False
+        while True:
+            handle.seek(0)
+            try:
+                if os.name == "nt":
+                    import msvcrt  # pylint: disable=import-outside-toplevel
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl  # pylint: disable=import-outside-toplevel
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return handle
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"Timed out waiting for report render lock in {workspace}")
+                if not announced:
+                    print(f"[reports] waiting for another render in {workspace}")
+                    announced = True
+                time.sleep(0.5)
+    except BaseException:
+        handle.close()
+        raise
+
+
+def _remove_render_directory(path: Path, parent: Path, prefix: str) -> None:
+    """Delete only a generated child directory of the expected parent."""
+    if not os.path.lexists(path):
+        return
+    if path.resolve().parent != parent.resolve() or not path.name.startswith(prefix):
+        raise ValueError(f"Refusing to remove unexpected report directory: {path}")
+    shutil.rmtree(path)
+
+
+def _publish_output(staged_output: Path, workspace: Path) -> None:
+    """Keep the previous report until the new output is ready to publish."""
+    output = workspace / "_output"
+    previous = workspace / f".previous-output-{uuid4().hex}"
+    moved_previous = False
+    if os.path.lexists(output):
+        output.rename(previous)
+        moved_previous = True
+    try:
+        staged_output.rename(output)
+    except OSError:
+        if moved_previous:
+            previous.rename(output)
+        raise
+    if moved_previous:
+        try:
+            _remove_render_directory(previous, workspace, ".previous-output-")
+        except (OSError, ValueError) as exc:
+            print(f"[reports] warning: could not remove previous output backup {previous}: {exc}")
+
+
 def _resolve_quarto_command(reports_cfg: Mapping) -> list[str] | None:
     """Return a runnable Quarto command without requiring it on ``PATH``.
 
@@ -403,25 +487,27 @@ def _find_conda_executable(env_prefix: Path) -> Path | None:
     return None
 
 
-def _resolve_workspace(cfg: Mapping, reports_cfg: Mapping) -> Path:
+def _resolve_workspace(
+    cfg: Mapping, reports_cfg: Mapping, config_path: Path
+) -> Path:
     """
     Where the render runs and where its outputs land.
 
     Resolution order:
-      1. ``reports.output_dir`` if explicitly set in the YAML -> used verbatim.
+      1. ``reports.output_dir`` if explicitly set in the YAML. Relative paths
+         are resolved from the BIDS root.
       2. Otherwise: ``<bids_root>/derivatives/pipeline_report/``, where
          ``bids_root`` is computed the same way the pipeline scripts compute it
          (``project.root_override`` or ``$<project.root_env>``, joined with
-         ``project.name``).
+          ``project.name``). Relative ``project.root_override`` values are
+          resolved from the directory containing the YAML config.
     """
-    explicit = reports_cfg.get("output_dir")
-    if explicit:
-        return Path(str(explicit)).expanduser().resolve()
-
     proj = (cfg or {}).get("project", {}) or {}
     root_override = proj.get("root_override")
     if root_override:
-        root = Path(str(root_override)).expanduser()
+        root = Path(os.path.expandvars(str(root_override))).expanduser()
+        if not root.is_absolute():
+            root = config_path.parent / root
     else:
         root_env = proj.get("root_env", "MEG_DATA")
         env_val = os.getenv(root_env)
@@ -429,12 +515,19 @@ def _resolve_workspace(cfg: Mapping, reports_cfg: Mapping) -> Path:
             raise EnvironmentError(
                 f"{root_env} is not set and project.root_override is not provided"
             )
-        root = Path(env_val)
+        root = Path(env_val).expanduser()
+        if not root.is_absolute():
+            root = config_path.parent / root
 
     name = proj.get("name")
     if not name:
         raise ValueError("project.name is required in the configuration")
-    return (root / name / "derivatives" / "pipeline_report").resolve()
+    bids_root = (root / name).resolve()
+    explicit = reports_cfg.get("output_dir")
+    if explicit:
+        output = Path(str(explicit)).expanduser()
+        return (output if output.is_absolute() else bids_root / output).resolve()
+    return bids_root / "derivatives" / "pipeline_report"
 
 
 def _write_tailored_quarto_yml(
@@ -496,17 +589,20 @@ def _truthy(x) -> bool:
 
 def _resolve_formats(value) -> set[str]:
     """
-    Normalize and validate ``reports.formats``. Falls back to the default set
-    on missing / empty / invalid values.
+    Normalize and validate ``reports.formats``. Missing or empty uses defaults;
+    an unsupported name is an error so a typo cannot request an unwanted PDF.
     """
-    if not value:
+    if value is None or value == [] or value == "":
         return set(DEFAULT_FORMATS)
     if isinstance(value, str):
         value = [value]
+    if not isinstance(value, (list, tuple, set, frozenset)):
+        raise ValueError("reports.formats must be a list of html and/or pdf")
     normalized = {str(v).strip().lower() for v in value if str(v).strip()}
     invalid = normalized - ALL_FORMATS
     if invalid:
-        print(f"[reports] ignoring unknown format(s) in reports.formats: "
-              f"{sorted(invalid)}; supported: {sorted(ALL_FORMATS)}")
-    chosen = normalized & ALL_FORMATS
-    return chosen or set(DEFAULT_FORMATS)
+        raise ValueError(
+            f"unsupported reports.formats {sorted(invalid)}; "
+            f"supported: {sorted(ALL_FORMATS)}"
+        )
+    return normalized or set(DEFAULT_FORMATS)

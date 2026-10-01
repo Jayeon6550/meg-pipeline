@@ -220,6 +220,7 @@ def _build_output_entities(raw_match):
     set_if(getattr(raw_match, "run", None), "run")
     set_if(getattr(raw_match, "acquisition", None), "acq")
     set_if(getattr(raw_match, "processing", None), "proc")
+    set_if(getattr(raw_match, "space", None), "space")
     set_if(getattr(raw_match, "split", None), "split")
     set_if(getattr(raw_match, "recording", None), "rec")
     entities.pop("processing", None)
@@ -227,10 +228,10 @@ def _build_output_entities(raw_match):
 
 
 def _output_base(entities, desc: str):
-    key_order = ["subject", "session", "task", "acq", "run", "proc", "rec", "split"]
+    key_order = ["subject", "session", "task", "acq", "run", "proc", "rec", "space", "split"]
     prefixes = {
         "subject": "sub", "session": "ses", "task": "task", "acq": "acq",
-        "run": "run", "proc": "proc", "rec": "rec", "split": "split",
+        "run": "run", "proc": "proc", "rec": "rec", "space": "space", "split": "split",
     }
     parts = [
         f"{prefixes[key]}-{entities[key]}"
@@ -247,12 +248,12 @@ def main():
     )
     parser.add_argument(
         "--config", "-c", type=str,
-        default="pipeline_config_files/config_template.yml",
+        default=str(Path(__file__).resolve().parent / "pipeline_config_files" / "config_template.yml"),
         help="Path to YAML config (default: pipeline_config_files/config_template.yml)",
     )
     parser.add_argument(
-        "--desc", type=str, default="autopulses",
-        help="BIDS 'desc' tag for outputs (default: 'autopulses').",
+        "--desc", type=str, default=None,
+        help="BIDS 'desc' tag for outputs (default: events.desc from YAML, then 'autopulses').",
     )
     parser.add_argument(
         "--overwrite", action="store_true",
@@ -265,11 +266,14 @@ def main():
         raise FileNotFoundError(f"Config file not found: {config_path}")
     with config_path.open("r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f) or {}
+    args.desc = args.desc or str((cfg.get("events") or {}).get("desc") or "autopulses")
 
     project_cfg = cfg.get("project", {}) or {}
     root_override = project_cfg.get("root_override")
     if root_override:
-        root = Path(root_override).expanduser()
+        root = Path(os.path.expandvars(str(root_override))).expanduser()
+        if not root.is_absolute():
+            root = config_path.resolve().parent / root
     else:
         root_env = project_cfg.get("root_env", "MEG_DATA")
         env_value = os.getenv(root_env)
@@ -278,6 +282,9 @@ def main():
                 f"{root_env} is not set and project.root_override was not provided."
             )
         root = Path(env_value).expanduser()
+    if not root.is_absolute():
+        root = config_path.resolve().parent / root
+    root = root.resolve()
     project_name = project_cfg.get("name")
     if not project_name:
         raise ValueError("The config must define project.name.")
@@ -480,6 +487,11 @@ def main():
                 detected_events, _ = _combine_channel_intervals(
                     channel_intervals, int(raw.n_times), sfreq
                 )
+                for event in detected_events:
+                    # MNE event samples include the Raw sample offset. Keep
+                    # onset_s relative to the beginning of this recording.
+                    event["sample"] += raw.first_samp
+                    event["end_sample"] += raw.first_samp
                 if not detected_events:
                     record["status"] = "no_triggers_detected"
                     record["comments"] = (
@@ -515,12 +527,22 @@ def main():
                 out_dir.mkdir(parents=True, exist_ok=True)
                 eve_path = out_dir / f"{base}.eve"
                 tsv_path = out_dir / f"{base}_detail.tsv"
-                if (eve_path.exists() or tsv_path.exists()) and not args.overwrite:
-                    record["status"] = "skipped_existing_output"
-                    record["events_eve"] = str(eve_path)
-                    record["detail_tsv"] = str(tsv_path)
-                    record["n_events"] = len(events_array)
-                    record["comments"] = "Output already exists; pass --overwrite to replace it"
+                existing_pair = (eve_path.exists(), tsv_path.exists())
+                complete_pair = all(
+                    path.is_file() and path.stat().st_size > 0
+                    for path in (eve_path, tsv_path)
+                ) if any(existing_pair) else False
+                if any(existing_pair) and not args.overwrite:
+                    record["status"] = (
+                        "skipped_existing_output" if complete_pair else "incomplete_existing_output"
+                    )
+                    record["events_eve"] = str(eve_path) if eve_path.is_file() else ""
+                    record["detail_tsv"] = str(tsv_path) if tsv_path.is_file() else ""
+                    record["n_events"] = ""
+                    record["comments"] = (
+                        "Complete output pair already exists"
+                        if complete_pair else "Partial or empty output pair; pass --overwrite to rebuild it"
+                    )
                     record["warnings"] = " | ".join(warnings)
                     print(f"{record['comments']}.")
                     index_rows.append(record)
@@ -574,7 +596,9 @@ def main():
                 index_rows.append(record)
 
     index_path = derivative_root / "auto_events_index.csv"
-    pd.DataFrame(index_rows).to_csv(index_path, index=False)
+    index_df = pd.DataFrame(index_rows)
+    index_df["mne_version"] = mne.__version__
+    index_df.to_csv(index_path, index=False)
     print(f"\nWrote events index: {index_path}")
     render_pipeline_report(cfg, config_path, script_name)
     print("Done.")

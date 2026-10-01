@@ -1,4 +1,7 @@
 import argparse
+import csv
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -14,11 +17,17 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     BidsSelection,
+    current_summary_output_paths,
+    parse_bids_entities_from_name,
     resolve_kit2fiff_derivative_root,
 )
 
 _RECON_SUCCESS_RE = re.compile(
     r"recon-all.*(?:finished without error|exited without errors)", re.IGNORECASE
+)
+_RECON_TERMINAL_RE = re.compile(
+    r"recon-all.*(?:exited with ERRORS|finished without error|exited without errors)",
+    re.IGNORECASE,
 )
 _REQUIRED_RECON_OUTPUTS = (
     "mri/orig/001.mgz",
@@ -69,8 +78,11 @@ def _reconstruction_status(subject_dir):
         ).splitlines()[-100:]
     except OSError:
         log_lines = []
-    if not any(_RECON_SUCCESS_RE.search(line) for line in log_lines):
-        issues.append("no successful completion line in the last 100 recon-all log lines")
+    last_terminal = next(
+        (line for line in reversed(log_lines) if _RECON_TERMINAL_RE.search(line)), None
+    )
+    if last_terminal is None or not _RECON_SUCCESS_RE.search(last_terminal):
+        issues.append("latest recon-all terminal log line is not successful")
 
     for relative_path in _REQUIRED_RECON_OUTPUTS:
         output = subject_dir / relative_path
@@ -110,6 +122,53 @@ def _transform_status(path):
     except Exception as exc:
         return False, f"MNE cannot read the transform: {exc}"
     return True, "readable head-to-MRI transform"
+
+
+def _file_identity(path, *, hash_content=False):
+    """Record enough file identity to invalidate stale coregistration inputs."""
+    path = Path(path)
+    if not path.is_file():
+        return None
+    stat = path.stat()
+    identity = {
+        "path": str(path.resolve()),
+        "size": stat.st_size,
+        "mtime_ns": stat.st_mtime_ns,
+    }
+    if hash_content:
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        identity["sha256"] = digest.hexdigest()
+    return identity
+
+
+def _matching_transform_provenance(sidecar_path, inputs, transform_identity):
+    if transform_identity is None:
+        return False
+    try:
+        saved = json.loads(sidecar_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return (
+        saved.get("inputs") == inputs
+        and saved.get("transform") == transform_identity
+    )
+
+
+def _write_transform_provenance(sidecar_path, inputs, transform_identity):
+    payload = {
+        "inputs": inputs,
+        "transform": transform_identity,
+        "saved_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    temporary = sidecar_path.with_name(f"{sidecar_path.name}.{uuid4().hex}.tmp")
+    try:
+        temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        os.replace(temporary, sidecar_path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 @contextmanager
@@ -206,7 +265,7 @@ def main():
     parser.add_argument(
         "--config", "-c",
         type=str,
-        default="pipeline_config_files/config_template.yml",
+        default=str(Path(__file__).resolve().parent / "pipeline_config_files" / "config_template.yml"),
         help="Path to YAML config (default: pipeline_config_files/config_template.yml)"
     )
     args = parser.parse_args()
@@ -223,13 +282,18 @@ def main():
     proj_cfg = CFG.get("project", {}) or {}
     root_override = proj_cfg.get("root_override")
     if root_override:
-        root = Path(root_override).expanduser()
+        root = Path(os.path.expandvars(str(root_override))).expanduser()
+        if not root.is_absolute():
+            root = config_path.resolve().parent / root
     else:
         root_env = proj_cfg.get("root_env", "MEG_DATA")
         env_val = os.getenv(root_env)
         if not env_val:
             raise EnvironmentError(f"{root_env} is not set and project.root_override not provided.")
-        root = Path(env_val)
+        root = Path(env_val).expanduser()
+    if not root.is_absolute():
+        root = config_path.resolve().parent / root
+    root = root.resolve()
 
     project_name = proj_cfg["name"]
     bids_root = root / project_name
@@ -277,10 +341,34 @@ def main():
         raise FileNotFoundError(
             f"KIT-to-FIFF derivatives not found: {previous_step_root}"
         )
+    current_step2_outputs = current_summary_output_paths(
+        previous_step_root, "kit2fiff_summary.csv", "fif_out"
+    )
     
+    stage_root = bids_root / "derivatives" / "7-kit_mri_coreg"
+    stage_root.mkdir(parents=True, exist_ok=True)
+    config_snapshot = stage_root / (
+        "config_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        + "_" + uuid4().hex[:8] + ".yml"
+    )
+    shutil.copy2(config_path, config_snapshot)
     incomplete_coregs = []
+    summary_rows = []
     for sub in subjects:
         print(f"\nProcessing sub-{sub}...")
+        trans_path = stage_root / f"sub-{sub}" / f"sub-{sub}-trans.fif"
+        sidecar_path = trans_path.with_suffix(".json")
+        row = {
+            "subject": sub,
+            "mri_subject": "",
+            "inst_fif": "",
+            "trans_fif": str(trans_path),
+            "status": "incomplete",
+            "message": "",
+            "mne_version": mne.__version__,
+            "config_snapshot": str(config_snapshot),
+            "trans_provenance": str(sidecar_path),
+        }
 
         bids_subject_dir = bids_root / f"sub-{sub}"
         t1_files = sorted({
@@ -300,10 +388,14 @@ def main():
         )
         if not use_fsaverage:
             if not reconstruction_complete:
-                print(
+                message = (
                     f"FreeSurfer reconstruction is incomplete or unverified for sub-{sub}: "
                     f"{completion_message}. Skipping; complete stage 8 first."
                 )
+                print(message)
+                incomplete_coregs.append(message)
+                row["message"] = message
+                summary_rows.append(row)
                 continue
         
         # Find a converted FIF to use as ``inst`` in the selected derivative.
@@ -313,16 +405,41 @@ def main():
                 path for path in subject_root.rglob("*.fif")
                 if not path.stem.rsplit("-", 1)[-1].isdigit()
                 and selection.matches(path)
+                and (current_step2_outputs is None or path.resolve() in current_step2_outputs)
             )
             if subject_root.exists() else []
         )
         
         if not fif_files:
-            print(f"No .fif files found for sub-{sub} in {previous_step_root}. Skipping.")
+            message = f"No selected .fif files found for sub-{sub} in {previous_step_root}."
+            print(message)
+            incomplete_coregs.append(message)
+            row["message"] = message
+            summary_rows.append(row)
             continue
+        selected_sessions = {
+            parse_bids_entities_from_name(path).get("session")
+            for path in fif_files
+        }
+        if len(selected_sessions) > 1:
+            message = (
+                f"Multiple MEG sessions are selected for sub-{sub}; set "
+                "bids_selection.sessions to choose the coregistration instance."
+            )
+            print(message)
+            incomplete_coregs.append(message)
+            row["message"] = message
+            summary_rows.append(row)
+            continue
+        if len(fif_files) > 1:
+            print(
+                f"WARNING: {len(fif_files)} FIF files match sub-{sub}; using "
+                f"the first ({fif_files[0].name}) as the coregistration instance."
+            )
             
         # Take the first one found
         inst_path = fif_files[0]
+        row["inst_fif"] = str(inst_path)
         print(f"Using instance file: {inst_path}")
 
         try:
@@ -330,10 +447,6 @@ def main():
                 template_path = _ensure_fsaverage(subjects_dir, template_subjects_dir)
                 mri_subject = "fsaverage"
                 gui_subjects_dir = template_path.parent
-                trans_path = (
-                    bids_root / "derivatives" / "7-kit_mri_coreg"
-                    / f"sub-{sub}" / f"sub-{sub}-trans.fif"
-                )
                 trans_path.parent.mkdir(parents=True, exist_ok=True)
                 print(
                     f"No T1w MRI found for sub-{sub}; using fsaverage. "
@@ -348,6 +461,23 @@ def main():
             else:
                 mri_subject = f"sub-{sub}"
                 gui_subjects_dir = subjects_dir
+                trans_path.parent.mkdir(parents=True, exist_ok=True)
+            row["mri_subject"] = mri_subject
+            mri_image = (
+                template_path / "mri" / "T1.mgz" if use_fsaverage
+                else fs_subject_dir / "mri" / "T1.mgz"
+            )
+            inputs = {
+                "inst_fif": _file_identity(inst_path),
+                "mri_subject": mri_subject,
+                "mri_image": _file_identity(mri_image),
+                "source_t1w": [_file_identity(path) for path in t1_files],
+            }
+            before_transform = _file_identity(trans_path, hash_content=True)
+            existing_trans_ready, existing_trans_issue = _transform_status(trans_path)
+            reuse_allowed = existing_trans_ready and _matching_transform_provenance(
+                sidecar_path, inputs, before_transform
+            )
 
             # This is user-guided coregistration, not an automatic fit. Wait for
             # this subject's GUI to close before launching the next subject.
@@ -355,7 +485,8 @@ def main():
             if not use_fsaverage:
                 print(
                     "In the GUI, set the MRI fiducials, align the head shape, "
-                    "and save the MRI fiducials and MRI-head transform before closing."
+                    "save the MRI fiducials, and save the MRI-head transform "
+                    f"as {trans_path} before closing."
                 )
             coreg_kwargs = {
                 "inst": str(inst_path),
@@ -363,33 +494,75 @@ def main():
                 "subjects_dir": str(gui_subjects_dir),
                 "block": True,
             }
-            if use_fsaverage:
-                existing_trans_ready, existing_trans_issue = _transform_status(trans_path)
-                if existing_trans_ready:
-                    coreg_kwargs["trans"] = str(trans_path)
-                elif os.path.lexists(trans_path):
-                    print(f"WARNING: Existing transform at {trans_path} is not usable: {existing_trans_issue}")
+            if reuse_allowed:
+                coreg_kwargs["trans"] = str(trans_path)
+            elif os.path.lexists(trans_path):
+                print(
+                    f"WARNING: Existing transform at {trans_path} cannot be reused "
+                    f"({existing_trans_issue if not existing_trans_ready else 'input provenance changed or is missing'}). "
+                    "Save a new transform in the GUI."
+                )
             with _temporary_subjects_dir_env(gui_subjects_dir):
                 mne.gui.coregistration(**coreg_kwargs)
-            if use_fsaverage:
-                saved_trans_ready, saved_trans_issue = _transform_status(trans_path)
-                if not saved_trans_ready:
-                    message = (
-                        f"sub-{sub}: participant transform at {trans_path} is incomplete "
-                        f"({saved_trans_issue})"
-                    )
-                    incomplete_coregs.append(message)
-                    print(f"INCOMPLETE: {message}")
+            saved_trans_ready, saved_trans_issue = _transform_status(trans_path)
+            after_transform = _file_identity(trans_path, hash_content=True)
+            current_inputs = {
+                "inst_fif": _file_identity(inst_path),
+                "mri_subject": mri_subject,
+                "mri_image": _file_identity(mri_image),
+                "source_t1w": [_file_identity(path) for path in t1_files],
+            }
+            if not saved_trans_ready:
+                message = (
+                    f"sub-{sub}: participant transform at {trans_path} is incomplete "
+                    f"({saved_trans_issue})"
+                )
+                incomplete_coregs.append(message)
+                row["message"] = message
+                print(f"INCOMPLETE: {message}")
+            elif current_inputs != inputs:
+                message = f"sub-{sub}: coregistration inputs changed while the GUI was open"
+                incomplete_coregs.append(message)
+                row["message"] = message
+                print(f"INCOMPLETE: {message}")
+            elif after_transform == before_transform and not reuse_allowed:
+                message = (
+                    f"sub-{sub}: existing transform was unchanged and its input "
+                    "provenance does not match; save a new transform"
+                )
+                incomplete_coregs.append(message)
+                row["message"] = message
+                print(f"INCOMPLETE: {message}")
+            else:
+                if after_transform != before_transform:
+                    _write_transform_provenance(sidecar_path, inputs, after_transform)
+                    completion_message = "saved new transform with matching input provenance"
+                else:
+                    completion_message = "reused verified transform with matching input provenance"
+                row["status"] = "complete"
+                row["message"] = completion_message
             print(f"Coregistration GUI closed for sub-{sub}; continuing.")
         except Exception as e:
-            print(f"Error launching coregistration for sub-{sub}: {e}")
-            if use_fsaverage:
-                incomplete_coregs.append(f"sub-{sub}: {e}")
+            message = f"Error launching coregistration for sub-{sub}: {e}"
+            print(message)
+            incomplete_coregs.append(message)
+            row["status"] = "failed"
+            row["message"] = message
+        summary_rows.append(row)
 
+    summary_path = stage_root / "coreg_summary.csv"
+    with summary_path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=[
+            "subject", "mri_subject", "inst_fif", "trans_fif", "status", "message",
+            "mne_version", "config_snapshot", "trans_provenance",
+        ])
+        writer.writeheader()
+        writer.writerows(summary_rows)
+    print(f"Wrote coregistration summary: {summary_path}")
     render_pipeline_report(CFG, config_path, Path(__file__).stem)
     if incomplete_coregs:
         raise RuntimeError(
-            "fsaverage coregistration incomplete for:\n" + "\n".join(incomplete_coregs)
+            "Coregistration incomplete for:\n" + "\n".join(incomplete_coregs)
         )
     print("\nFinished the coregistration GUI pass.")
 

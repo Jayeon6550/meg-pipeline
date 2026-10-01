@@ -1,8 +1,8 @@
 # NeuroWaves KIT general pipeline
 
-Generic, YAML-driven pipeline for processing **MEG data** acquired on the **KIT system** at NYUAD. Each numbered script in this folder is one stage; together they take raw `.con` recordings through KIT→FIF conversion, coregistration, filtering, event extraction, epoching, and (optionally) source-level analysis. After every successful stage the pipeline re-renders an HTML + PDF report that explains what happened.
+Generic, YAML-driven pipeline for processing **MEG data** acquired on the **KIT system** at NYUAD. Each numbered script in this folder is one stage; together they take raw `.con` recordings through KIT→FIF conversion, filtering, event extraction, epoching, and manual MRI coregistration. Report rendering is controlled by the YAML `reports` block.
 
-The pipeline is **dataset-agnostic** — point a YAML config at any BIDS-organized KIT MEG dataset and the same scripts work. The KidLang study is one example configured under `pipeline_config_files/kidlang_config_file.yml`.
+The pipeline is **dataset-agnostic** — point a YAML config at any BIDS-organized KIT MEG dataset and the same scripts work. The KidLang study is one example configured under `pipeline_config_files/kidlang_config.yml`.
 
 ---
 
@@ -25,17 +25,24 @@ System tools (Quarto, optional LaTeX) are described in §4 of `SETUP.md`.
 |---|---|---|---|
 | 1 | `1-kit_count_sanity_check_single_channel.py` | raw `.con`, `events.csv` | `1-kit_count_sanity_check_single_channel/sanity_check_overview.csv` |
 | 2 | `2-kit_con_to_fif.py` (automatic) or `2-kit_con_to_fif_manual.py` (GUI) | `.con`, `.mrk`, ELP, HSP | selected step-2 folder under `derivatives/`, containing `sub-*/*_desc-rawkit_raw.fif` |
-| 3 | `3-kit_fif_plot_headshape_sensor_alignment.py` | step-2 `.fif` | `3-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png` |
+| 3 | `3-kit_fif_plot_headshape_sensor_alignment.py` | step-2 `.fif` with digitizer and device-to-head transform | `3-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png`, `alignment_summary.csv` |
 | 4 | `4-kit_apply_filters.py` | step-2 `.fif` | `4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif` |
-| 5 | `5-kit_compute_events_single_channel.py` *(or `5-a-...STI014.py`)* | filtered `.fif` | `5-kit_compute_events_single_channel/sub-*/*_events.eve`, `*_events_detail.tsv`, stim plots |
+| 5 | `5-kit_compute_events_single_channel.py`, `5-kit_compute_events_multi_channel.py`, or `5-a-kit_compute_events_STI014.py` | filtered `.fif` | Branch-specific `.eve` files, detail tables, and optional plots |
 | 6 | `6-kit_evoked_response_single_channel.py` | filtered `.fif` + `.eve` | `6-kit_evoked_response_single_channel/epochs_evoked_summary.csv` + per-event-type `_epo.fif` / `_ave.fif` |
-| 7 | `7-kit_mri_coreg.py` | step-2 `.fif` + reconstructed MRI or `fsaverage` template | manual GUI; save a separate `*-trans.fif` per MEG subject |
+| 7 | `7-kit_mri_coreg.py` | step-2 `.fif` + reconstructed MRI or `fsaverage` template | manual GUI; save a separate `*-trans.fif` per MEG subject; `coreg_summary.csv` records verification |
 | 8 | `8-freesurfer_reconstruction_script.py` | `sub-*/anat/*_T1w.nii[.gz]`, when present | `8-freesurfer_reconstruction_script/subjects/sub-*` + `freesurfer_summary.csv`; records template fallback when T1w is absent |
 
 Run stages 1–6 against the **same YAML config**. Run stage 8 before stage 7
 for subject-specific MRI coregistration; stage 7 checks the completed FreeSurfer
-output. Stage 7 uses `fsaverage` when there is no T1w or verified individual
-reconstruction. This is the default missing-anatomy policy.
+output. Stage 7 uses `fsaverage` when there is no T1w and no verified individual
+reconstruction. This is the default missing-anatomy policy. A present T1w with
+an incomplete reconstruction needs stage 8 to finish.
+
+Stage 4 records the input FIF and filter settings beside each filtered output.
+An existing FIF is reused only when that provenance still matches; use
+`--overwrite` to rebuild an unverified or outdated filtered output. Stage 6
+will not substitute an unfiltered FIF for a recording whose latest stage-4
+summary reports a filter error.
 
 ```bash
 python <stage_script>.py -c pipeline_config_files/<your_dataset>_config_file.yml
@@ -68,8 +75,8 @@ serial and ignores `kit2fiff.n_jobs`. See
 
 Stage 8 is a Python job. On this Windows setup, the VS Code launch entry forwards
 the run into Ubuntu-22.04 on WSL, where FreeSurfer is installed. The Python
-runner also works directly on Linux/HPC. It uses exactly one T1 image at
-`sub-<label>/anat/*_T1w.nii` or `.nii.gz` when present:
+runner also works directly on Linux/HPC. It uses one T1 image from the subject's
+`anat/` folder or a `ses-*/anat/` folder when present:
 
 ```bash
 python3 8-freesurfer_reconstruction_script.py \
@@ -182,6 +189,10 @@ One file controls every stage. The full schema and per-key documentation are in 
 - `plots` — stim plot output settings.
 - `reports` — switch for the auto-rendered HTML + PDF report (`enabled`, `scripts.<name>`, `formats`, `output_dir`, `fail_on_error`).
 
+Relative `project.root_override` or `MEG_DATA` paths are resolved from the YAML
+file's directory. An absolute parent path is easiest to share across launch
+methods.
+
 To select only MEG files without a `proc-...` filename entity, use:
 
 ```yaml
@@ -235,9 +246,10 @@ After every successful Python stage, the pipeline re-renders a Quarto report. By
 
 The report includes a glossary, per-step explanations, the actual configuration that was used, summary tables, and visualizations (sensor-headshape alignment, automatic-mode before/after coregistration optimization, stim plots, etc.). It is **incremental** — each section appears only if its source data exists — so re-rendering after a new step simply adds that section.
 
-The standalone FreeSurfer Python stage does not require Quarto on the compute
-node. Its summary is included the next time the report is rendered by another
-pipeline stage or manually.
+Stage 8 also requests a report refresh after writing its summary. When Quarto
+is unavailable on a compute node, the CSV audit remains available; refresh
+the report later in an environment with Quarto. On Windows, the WSL worker
+writes the reconstruction summary and the Windows controller renders the report.
 
 See [`report_generation/README.md`](report_generation/README.md) for details on the runner and how to render the report manually.
 
@@ -256,4 +268,4 @@ Things we'd like to add next (originally tracked in the previous version of this
 - MRI alignment coregistration as an automated stage.
 - Source space reconstruction.
 
-Contributions welcome — open a PR or an issue on the [GitHub repo](https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation).
+The [GitHub repository](https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation) is private. Email `nyuad.meg@nyu.edu` to request access before opening a PR or issue.

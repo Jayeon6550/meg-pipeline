@@ -1,5 +1,6 @@
 import sys
 import re
+import csv
 
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
@@ -38,7 +39,7 @@ class _NYUADKitConstants:
         "Single-channel trigger mode",
         "Binary-coded trigger mode"
     ])
-    EVENTS_EXTENSIONS: List[str] = field(default_factory=lambda: [".csv"])
+    EVENTS_EXTENSIONS: List[str] = field(default_factory=lambda: [".csv", ".tsv"])
     METADATA_EXTENSIONS: List[str] = field(default_factory=lambda: [".json"])
 
     # Derived mappings
@@ -375,6 +376,37 @@ def resolve_kit2fiff_derivative_root(
     return selected
 
 
+def current_summary_output_paths(
+    derivative_root: str | Path,
+    summary_name: str,
+    output_column: str,
+    valid_statuses: tuple[str, ...] = ("success", "skipped"),
+) -> set[Path] | None:
+    """Return current audited outputs, or None for a legacy tree without a summary.
+
+    A present but malformed/empty summary authorizes no files. This prevents
+    older derivatives left on disk from being selected after a failed or empty
+    rerun of the producing stage.
+    """
+    summary_path = Path(derivative_root) / summary_name
+    if not summary_path.is_file():
+        return None
+    try:
+        with summary_path.open("r", newline="", encoding="utf-8-sig") as stream:
+            reader = csv.DictReader(stream)
+            if not reader.fieldnames or not {"status", output_column} <= set(reader.fieldnames):
+                raise ValueError(f"Summary lacks status or {output_column} column")
+            return {
+                Path(row[output_column]).resolve()
+                for row in reader
+                if row.get("status") in valid_statuses
+                and (row.get(output_column) or "").strip()
+            }
+    except (OSError, csv.Error, ValueError) as exc:
+        print(f"WARNING: Cannot trust current derivative summary {summary_path}: {exc}")
+        return set()
+
+
 def build_fif_output_name_from_entities(entities: dict, desc: str) -> str:
     """
     Serialize ALL present BIDS entities in a stable order to a filename stem,
@@ -438,11 +470,17 @@ _ENTITY_ALIASES = {
 
 def bids_name_from_entities(entities: dict, suffix: str, ext: str = "") -> str:
     parts = []
-    if entities.get("subject"): parts.append(f"sub-{entities['subject']}")
-    if entities.get("session"): parts.append(f"ses-{entities['session']}")
-    if entities.get("task"): parts.append(f"task-{entities['task']}")
-    if entities.get("run"): parts.append(f"run-{entities['run']}")
-    if suffix: parts.append(suffix)
+    for key in _BIDS_ENTITY_ORDER:
+        value = entities.get(key)
+        if value in (None, ""):
+            value = entities.get(_ENTITY_ALIASES.get(key, ""))
+        if value not in (None, ""):
+            parts.append(f"{_ENTITY_TAG[key]}-{value}")
+    description = entities.get("description") or entities.get("desc")
+    if description not in (None, ""):
+        parts.append(f"desc-{description}")
+    if suffix:
+        parts.append(suffix)
     name = "_".join(parts)
     return name + ext
 
@@ -667,11 +705,12 @@ def detect_pulses_on_channel(
     min_baseline_n=256   # minimum samples required in baseline pool
 ):
     """
-    Detect digital-like trigger pulses on a single MNE Raw channel using
-    trimmed (lower-tail) robust thresholding, hysteresis, and debouncing.
+    Detect positive peaks or negative troughs on a single MNE Raw channel
+    using baseline-centered robust thresholding, hysteresis, and debouncing.
 
     Returns:
-      pulses_idx (np.ndarray): start sample indices of accepted pulses.
+      pulses_idx (np.ndarray): accepted indices relative to raw's first sample.
+        Add raw.first_samp when writing an MNE events array.
       thr_hi (float): high threshold.
       thr_lo (float): low threshold (hysteresis).
       pulse_metrics (list[dict]): one dict per pulse with:
@@ -679,8 +718,8 @@ def detect_pulses_on_channel(
          - end (int): end sample (first sample below thr_lo)
          - width_samp (int)
          - width_ms (float)
-         - amp_max (float): max |amplitude| within [start:end)
-         - amp_mean (float): mean |amplitude| within [start:end)
+         - amp_max (float): max absolute deviation from baseline
+         - amp_mean (float): mean absolute deviation from baseline
     """
     sfreq = raw.info['sfreq']
     min_width_samp = max(1, int(round((min_width_ms / 1000.0) * sfreq)))
@@ -689,7 +728,10 @@ def detect_pulses_on_channel(
     pick = mne.pick_channels(raw.ch_names, [ch_name])
     if len(pick) == 0:
         raise ValueError(f"Channel '{ch_name}' not found in raw.")
-    x = raw.get_data(picks=pick, reject_by_annotation='omit')[0]
+    # Omitting annotated spans compresses the array and shifts every later
+    # event sample. NaN keeps the original sample positions while excluding
+    # bad spans from detection and threshold estimation.
+    x = raw.get_data(picks=pick, reject_by_annotation='NaN')[0]
 
     # Threshold estimation segment
     if baseline_s is not None:
@@ -701,9 +743,17 @@ def detect_pulses_on_channel(
         xb = x
 
     # Lower-tail robust baseline
-    ax = np.abs(xb)
-    if ax.size == 0:
-        raise RuntimeError("Empty data segment for threshold estimation.")
+    finite_baseline = xb[np.isfinite(xb)]
+    if finite_baseline.size == 0:
+        finite_baseline = x[np.isfinite(x)]
+    if finite_baseline.size == 0:
+        raise RuntimeError("No unannotated data for trigger threshold estimation.")
+    baseline_level = float(np.median(finite_baseline))
+    # KIT trigger pulses may rise from zero or dip from a high idle voltage.
+    # Thresholding the deviation detects either polarity without counting
+    # the return to the idle level as another onset.
+    signal = np.abs(x - baseline_level)
+    ax = np.abs(finite_baseline - baseline_level)
     baseline_q = float(baseline_q)
     baseline_q = 0.99 if baseline_q > 0.99 else (0.01 if baseline_q < 0.01 else baseline_q)
     qv = np.quantile(ax, baseline_q)
@@ -723,14 +773,14 @@ def detect_pulses_on_channel(
     # Hysteretic detection + per-pulse metrics
     pulses = []
     metrics = []
-    i = 1
+    i = 0
     n = x.size
     last_accept = -10**9
 
     while i < n:
-        if x[i - 1] < thr_hi <= x[i]:
+        if (i == 0 or signal[i - 1] < thr_hi) and signal[i] >= thr_hi:
             start_i = i
-            while i < n and x[i] >= thr_lo:
+            while i < n and signal[i] >= thr_lo:
                 i += 1
             end_i = i  # first sample below thr_lo
             width = end_i - start_i
@@ -738,7 +788,7 @@ def detect_pulses_on_channel(
                 pulses.append(start_i)
                 last_accept = start_i
 
-                seg = np.abs(x[start_i:end_i]) if end_i > start_i else np.empty(0, dtype=float)
+                seg = signal[start_i:end_i] if end_i > start_i else np.empty(0, dtype=float)
                 amp_max = float(np.max(seg)) if seg.size else 0.0
                 amp_mean = float(np.mean(seg)) if seg.size else 0.0
                 width_ms = (width / sfreq) * 1000.0

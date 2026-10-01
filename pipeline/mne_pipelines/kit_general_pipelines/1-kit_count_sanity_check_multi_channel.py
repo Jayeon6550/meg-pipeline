@@ -248,6 +248,9 @@ def main():
                 f"{root_env} is not set and project.root_override was not provided."
             )
         root = Path(env_value).expanduser()
+    if not root.is_absolute():
+        root = config_path.resolve().parent / root
+    root = root.resolve()
 
     project_name = project_cfg.get("name")
     if not project_name:
@@ -499,8 +502,14 @@ def main():
                 result["warnings"] = message
                 summary_records.append(result)
 
-    summary_df = pd.DataFrame(summary_records)
+    summary_columns = [
+        "subject", "file", "trigger_mode", "expected_events",
+        "detected_events", "count_match", "pass", "warnings", "comments",
+        "log_file", "mne_version",
+    ]
+    summary_df = pd.DataFrame(summary_records).reindex(columns=summary_columns)
     summary_out = derivative_root / "sanity_check_overview.csv"
+    summary_df["mne_version"] = mne.__version__
     summary_df.to_csv(summary_out, index=False)
     print(f"\nWrote summary table: {summary_out}")
     render_pipeline_report(cfg, config_path, script_name)

@@ -106,44 +106,37 @@ def resolve_hsp_elp_for_scope(bids_root: str, sub: str, ses):
       1) Try subject + this session (if ses provided),
       2) Else fallback to subject-level.
     """
-    head_matches = find_matching_paths(
-        bids_root,
-        datatypes=C.DATATYPE,
-        subjects=sub,
-        sessions=[ses] if ses else None,
-        acquisitions=C.ACQ_LABEL_DIGITIZER_HEAD,
-        extensions=tuple(C.HEADSHAPE_EXTENSIONS),
-    )
-    points_matches = find_matching_paths(
-        bids_root,
-        datatypes=C.DATATYPE,
-        subjects=sub,
-        sessions=[ses] if ses else None,
-        acquisitions=C.ACQ_LABEL_DIGITIZER_POINTS,
-        extensions=tuple(C.HEADSHAPE_EXTENSIONS),
-    )
-
-    if not head_matches:
-        head_matches = find_matching_paths(
+    def select_one(acquisition):
+        matches = find_matching_paths(
             bids_root,
             datatypes=C.DATATYPE,
             subjects=sub,
-            acquisitions=C.ACQ_LABEL_DIGITIZER_HEAD,
+            acquisitions=acquisition,
             extensions=tuple(C.HEADSHAPE_EXTENSIONS),
-        )
-    if not points_matches:
-        points_matches = find_matching_paths(
-            bids_root,
-            datatypes=C.DATATYPE,
-            subjects=sub,
-            acquisitions=C.ACQ_LABEL_DIGITIZER_POINTS,
-            extensions=tuple(C.HEADSHAPE_EXTENSIONS),
-        )
+        ) or []
+        scoped = [
+            match for match in matches
+            if match.entities.get("session") == ses
+        ]
+        if not scoped and ses is not None:
+            # Only a genuinely subject-level file is safe as a fallback. A
+            # different session's digitization must never be borrowed.
+            scoped = [
+                match for match in matches
+                if match.entities.get("session") is None
+            ]
+        if len(scoped) > 1:
+            names = ", ".join(str(match.fpath) for match in scoped)
+            raise ValueError(
+                f"Ambiguous {acquisition} digitizer files for sub-{sub}, "
+                f"ses-{ses}: {names}"
+            )
+        return Path(scoped[0].fpath) if scoped else None
 
-    if not head_matches or not points_matches:
-        return None, None
-
-    return Path(head_matches[0].fpath), Path(points_matches[0].fpath)
+    return (
+        select_one(C.ACQ_LABEL_DIGITIZER_HEAD),
+        select_one(C.ACQ_LABEL_DIGITIZER_POINTS),
+    )
 
 
 def _ts():
@@ -232,8 +225,7 @@ def _process_subject(
         extensions=tuple(C.HEAD_POSITION_INDICATOR_EXTENSIONS),
     ) or []
     if not mrk_matches:
-        print(f"{prefix} Missing MRK files; skipping subject.")
-        return sub_summary_rows
+        print(f"{prefix} Missing MRK files; recording skipped rows for each CON.")
 
     # Per-CON MRK pairing + warnings
     cons_sorted, per_con_mrks, per_con_warnings = pair_selected_mrks_per_con(
@@ -301,9 +293,14 @@ def _process_subject(
             continue
 
         # HSP/ELP per (subject, session)
-        hsp_path, points_path = resolve_hsp_elp_for_scope(bids_root, sub, ses)
+        try:
+            hsp_path, points_path = resolve_hsp_elp_for_scope(bids_root, sub, ses)
+            digitizer_error = "missing_hsp_or_elp"
+        except ValueError as exc:
+            hsp_path, points_path = None, None
+            digitizer_error = f"ambiguous_hsp_or_elp: {exc}"
         if not hsp_path or not points_path:
-            print(f"{prefix}   Missing headshape/points for {con_file}; skipping.")
+            print(f"{prefix}   {digitizer_error} for {con_file}; skipping.")
             sub_summary_rows.append({
                 "timestamp": _ts(),
                 "subject": sub,
@@ -315,8 +312,8 @@ def _process_subject(
                 "hsp_path": str(hsp_path) if hsp_path else "",
                 "elp_points_edited": "",
                 "fif_out": "",
-                "status": "skipped",
-                "error": "missing_hsp_or_elp",
+                "status": "error" if digitizer_error.startswith("ambiguous_") else "skipped",
+                "error": digitizer_error,
                 "warning": mrk_warning,
                 **_EMPTY_COREG,
                 "coreg_info": "",
@@ -369,6 +366,8 @@ def _process_subject(
         coreg_improvement_rel = ""
         coreg_plot = ""          # the "chosen" / after-drop view (always set on success)
         coreg_plot_all = ""      # the "all coils" / before-drop view (only when a drop happened)
+        coreg_warning = ""
+        optimization_complete = False
         try:
             print(f"\n{prefix}   --- Converting ---")
             print(f"{prefix}   CON: {con_file}")
@@ -410,6 +409,7 @@ def _process_subject(
                     f"{best_metric.get('decision', '')}"
                 )
                 print(f"{prefix}     {params_log}")
+                optimization_complete = True
 
                 # "Chosen" (after-drop) plot -- always saved.
                 # Dropped coils appear in red; kept coils in green.
@@ -442,13 +442,27 @@ def _process_subject(
                     )
 
             except Exception as e_opt:
-                print(f"{prefix}     Coreg optimization failed: {e_opt}")
+                operation = "plotting" if optimization_complete else "optimization"
+                print(f"{prefix}     Coreg {operation} failed: {e_opt}")
                 import traceback
                 traceback.print_exc()
-                best_trans = None
-                params_log = "Opt: Failed"
-                coreg_decision = "FAILED"
-                # Fallback: read_raw_kit will compute its own trans below.
+                coreg_plot = ""
+                coreg_plot_all = ""
+                if optimization_complete:
+                    # A visualization failure must not throw away the valid
+                    # transform already selected by the optimizer.
+                    coreg_warning = (
+                        f"coreg_plot_failed: {type(e_opt).__name__}: {e_opt}"
+                    )
+                else:
+                    best_trans = None
+                    params_log = "Opt: Failed"
+                    coreg_decision = "FAILED"
+                    coreg_warning = (
+                        f"coreg_optimization_failed_using_mne_default_fit: "
+                        f"{type(e_opt).__name__}: {e_opt}"
+                    )
+                    # Fallback: read_raw_kit will compute its own trans below.
 
             raw = mne.io.read_raw_kit(
                 input_fname=str(con_file),
@@ -488,7 +502,7 @@ def _process_subject(
             "fif_out": str(out_path) if out_path else "",
             "status": status,
             "error": err_msg,
-            "warning": mrk_warning,
+            "warning": " | ".join(part for part in (mrk_warning, coreg_warning) if part),
             # Structured coregistration audit fields (filterable in the CSV):
             "coreg_decision": coreg_decision,                  # "DROP" | "KEEP-ALL" | "FAILED" | ""
             "coreg_dropped": coreg_dropped,                    # e.g. "[2]" or "[]"
@@ -601,7 +615,10 @@ def main():
         env_val = os.getenv(root_env)
         if not env_val:
             raise EnvironmentError(f"{root_env} is not set and project.root_override not provided.")
-        root = Path(env_val)
+        root = Path(env_val).expanduser()
+    if not root.is_absolute():
+        root = config_path.resolve().parent / root
+    root = root.resolve()
 
     project_name = proj_cfg["name"]
     bids_root = str(root / project_name)
@@ -725,10 +742,17 @@ def main():
     summary_csv = DERIV_ROOT / "kit2fiff_summary.csv"
     if summary_rows:
         df = pd.DataFrame(summary_rows)
-        df.to_csv(summary_csv, index=False)
-        print(f"\nWrote summary table: {summary_csv}")
     else:
-        print("\nNo FIFF files written; summary not created (no rows).")
+        df = pd.DataFrame(columns=[
+            "timestamp", "subject", "session", "run", "split", "con_path",
+            "mrk_paths", "hsp_path", "elp_points_edited", "fif_out", "status",
+            "error", "warning", "coreg_decision", "coreg_dropped",
+            "coreg_all_rms_mm", "coreg_chosen_rms_mm", "coreg_improvement_mm",
+            "coreg_improvement_rel", "coreg_plot", "coreg_plot_all", "coreg_info",
+        ])
+    df["mne_version"] = mne.__version__
+    df.to_csv(summary_csv, index=False)
+    print(f"\nWrote summary table: {summary_csv} ({len(df)} rows)")
 
     # Re-render the Quarto pipeline report if enabled in the config.
     # Single render in the parent after all subjects have finished.
