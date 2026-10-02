@@ -1,8 +1,8 @@
 # NeuroWaves KIT general pipeline
 
-Generic, YAML-driven pipeline for processing **MEG data** acquired on the **KIT system** at NYUAD. Each numbered script in this folder is one stage; together they take raw `.con` recordings through KIT→FIF conversion, coregistration, filtering, event extraction, epoching, and (optionally) source-level analysis. After every successful stage the pipeline re-renders an HTML + PDF report that explains what happened.
+Generic, YAML-driven pipeline for processing **MEG data** acquired on the **KIT system** at NYUAD. Each numbered script in this folder is one stage; together they take raw `.con` recordings through KIT→FIF conversion, filtering, event extraction, epoching, and manual MRI coregistration. Report rendering is controlled by the YAML `reports` block.
 
-The pipeline is **dataset-agnostic** — point a YAML config at any BIDS-organized KIT MEG dataset and the same scripts work. The KidLang study is one example configured under `pipeline_config_files/kidlang_config_file.yml`.
+The pipeline is **dataset-agnostic** — point a YAML config at any BIDS-organized KIT MEG dataset and the same scripts work. The KidLang study is one example configured under `pipeline_config_files/kidlang_config.yml`.
 
 ---
 
@@ -23,43 +23,257 @@ System tools (Quarto, optional LaTeX) are described in §4 of `SETUP.md`.
 
 | # | Script | Reads | Writes (under `<bids_root>/derivatives/`) |
 |---|---|---|---|
-| 1 | `1-kit_count_sanity_check_single_channel.py` | raw `.con`, `events.tsv` (preferred) or legacy `events.csv` | `1-kit_count_sanity_check_single_channel/sanity_check_overview.csv` |
-| 2 | `2-kit_con_to_fif.py` | `.con`, `.mrk`, ELP, HSP | `2-kit_con_to_fif/sub-*/*_desc-rawkit_raw.fif` + per-CON coreg PNGs |
-| 3 | `3-kit_fif_plot_headshape_sensor_alignment.py` | step-2 `.fif` | `3-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png` |
+| 1 | `1-kit_count_sanity_check_single_channel.py` | raw `.con`, `events.csv` | `1-kit_count_sanity_check_single_channel/sanity_check_overview.csv` |
+| 2 | `2-kit_con_to_fif.py` (automatic) or `2-kit_con_to_fif_manual.py` (GUI) | `.con`, `.mrk`, ELP, HSP | selected step-2 folder under `derivatives/`, containing `sub-*/*_desc-rawkit_raw.fif` |
+| 3 | `3-kit_fif_plot_headshape_sensor_alignment.py` | step-2 `.fif` with digitizer and device-to-head transform | `3-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png`, `alignment_summary.csv` |
 | 4 | `4-kit_apply_filters.py` | step-2 `.fif` | `4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif` |
-| 5 | `5-kit_compute_events_single_channel.py` *(or `5-a-...STI014.py`)* | filtered `.fif` | `5-kit_compute_events_single_channel/sub-*/*_events.eve`, `*_events_detail.tsv`, stim plots |
+| 5 | `5-kit_compute_events_single_channel.py`, `5-kit_compute_events_multi_channel.py`, or `5-a-kit_compute_events_STI014.py` | filtered `.fif` | Branch-specific `.eve` files, detail tables, and optional plots |
 | 6 | `6-kit_evoked_response_single_channel.py` | filtered `.fif` + `.eve` | `6-kit_evoked_response_single_channel/epochs_evoked_summary.csv` + per-event-type `_epo.fif` / `_ave.fif` |
-| 7 | `7-kit_mri_coreg.py` | step-2 `.fif` + per-subject MRI | manual GUI; produces a `*-trans.fif` file |
+| 7 | `7-kit_mri_coreg.py` | step-2 `.fif` + reconstructed MRI or `fsaverage` template | manual GUI; save a separate `*-trans.fif` per MEG subject; `coreg_summary.csv` records verification |
+| 8 | `8-freesurfer_reconstruction_script.py` | `sub-*/anat/*_T1w.nii[.gz]`, when present | `8-freesurfer_reconstruction_script/subjects/sub-*` + `freesurfer_summary.csv`; records template fallback when T1w is absent |
 
-Run them in numerical order against the **same YAML config**:
+Run stages 1–6 against the **same YAML config**. Run stage 8 before stage 7
+for subject-specific MRI coregistration; stage 7 checks the completed FreeSurfer
+output. Stage 7 uses `fsaverage` when there is no T1w and no verified individual
+reconstruction. This is the default missing-anatomy policy. A present T1w with
+an incomplete reconstruction needs stage 8 to finish.
+
+Stage 4 records the input FIF and filter settings beside each filtered output.
+An existing FIF is reused only when that provenance still matches; use
+`--overwrite` to rebuild an unverified or outdated filtered output. Stage 6
+will not substitute an unfiltered FIF for a recording whose latest stage-4
+summary reports a filter error.
 
 ```bash
 python <stage_script>.py -c pipeline_config_files/<your_dataset>_config_file.yml
 ```
 
-Each script writes a timestamped copy of the config it was run with into its own output folder, so you always know which parameters produced which derivatives.
+Each Python stage writes a timestamped copy of the config it used into its own
+output folder. The standalone FreeSurfer stage records its command-line options,
+host, scheduler allocation, and the FreeSurfer version available to that run in
+`run_metadata.txt`.
+
+Stage 2 is selected with `kit2fiff.coreg.mode`:
+
+```yaml
+kit2fiff:
+  coreg:
+    mode: manual  # or automatic
+```
+
+You can continue invoking `2-kit_con_to_fif.py` in both cases. When the mode is
+`manual`, it dispatches to `2-kit_con_to_fif_manual.py`, which opens one
+preloaded, otherwise unmodified KIT-to-FIFF GUI per recording. Adjust the
+alignment, press the GUI's existing **Save FIFF...** button, and accept its
+pre-filled pipeline output path. Wait for the GUI to report the completed save,
+then close it. Closing the GUI without using **Save FIFF...** does not create a
+file. Outputs go under `derivatives/2-kit_con_to_fif_manual/`. Manual mode is
+serial and ignores `kit2fiff.n_jobs`. See
+`pipeline_config_files/config_template.yml` for a complete example.
+
+You can change the marker selection and save to the same FIF again before
+closing the GUI. Each click builds a FIF from the current controls. The last
+completed save supplies the transform, RMS, marker-selection sidecar, and
+summary row. The script waits for queued saves before moving on. If a later
+save fails without changing the previous valid FIF, that earlier save remains
+the recorded result and the failure is noted as a warning.
+
+For a new project, copy the template config, set `project.name` to its dataset
+folder name, and set `project.root_env` or `project.root_override` to the parent
+folder. Use the VS Code launch entry **KIT to FIF Manual Alignment (choose
+config)** and enter that YAML path, or run the manual script with `-c`. Select
+a Python interpreter with `mne-kit-gui` installed. The script creates
+`coreg_rms_overview.csv`, `coreg_rms_recordings.csv`, a 300 dpi PNG, and an SVG in the project's
+`derivatives/2-kit_con_to_fif_manual/` folder on its first run, even before any
+FIF is saved. It rebuilds them from that project's verified saved FIF records
+after each GUI window closes and at the end of every run. This includes later
+resume runs, so the overview grows as recordings are saved. The report shows
+the same project-specific plot. Existing FIFs are skipped by default; use
+`--overwrite` only when intentionally replacing one.
+
+The overview plots one unlabeled point per subject. A blue point has numeric
+values for both axes. Each axis is the arithmetic mean of that subject's
+per-recording values, weighted by recording duration. Duration is the saved Raw
+sample count divided by sampling frequency; existing saves can recover it from
+the matching KIT or FIF header. The horizontal axis is the final-fit
+coregistration RMS. The vertical axis is pre/post HPI coil displacement, the
+root mean square of the 3D distances between corresponding marker positions in
+millimetres using coil indices checked in both sources. A recording with only
+one marker source contributes 0 mm to the displacement average. An invalid
+two-marker pair or an older save without a trustworthy displacement stays
+unknown and is excluded from that average. If a subject has no known
+displacement, its point appears at the baseline with a distinct marker to show
+that the vertical value is unknown, not measured zero. The displacement is a
+marker-based estimate of change between acquisitions, not a direct measure of
+motion during the MEG recording. `coreg_rms_overview.csv` stores one row per
+subject, and `coreg_rms_recordings.csv` retains the individual measurements,
+durations, and marker status for review.
+
+### FreeSurfer reconstruction on WSL or Linux/HPC
+
+Stage 8 is a Python job. On this Windows setup, the VS Code launch entry forwards
+the run into Ubuntu-22.04 on WSL, where FreeSurfer is installed. The Python
+runner also works directly on Linux/HPC. It uses one T1 image from the subject's
+`anat/` folder or a `ses-*/anat/` folder when present:
+
+```bash
+python3 8-freesurfer_reconstruction_script.py \
+  -c pipeline_config_files/kidlang_config.yml
+```
+
+The BIDS root and subject selection come from the YAML `project` and `subjects`
+blocks. The launch entry does not pass subject IDs. An empty `subjects.include`
+processes all BIDS subjects; `subjects.exclude` is always applied. Stage-specific
+settings are also in the YAML:
+
+```yaml
+freesurfer:
+  enabled: true
+  missing_anat: fsaverage   # or error; template is used only if no T1w exists
+  subjects_dir: null       # default: derivatives/8-freesurfer_reconstruction_script/subjects
+  freesurfer_home: null    # use environment or auto-discover a Linux install
+  license_file: null       # use FS_LICENSE when null
+  jobs: null               # auto-plan from available CPU/RAM; number overrides
+  threads_per_subject: null # auto-plan from available CPUs; 1 disables OpenMP
+  force: false
+  dry_run: false
+```
+
+For the VS Code Windows/WSL launch entry, set `MEG_DATA` in the environment
+before opening VS Code to the directory that contains the dataset folder (for
+example, the parent of `kidlang`). The launch uses the currently selected
+Python interpreter. It defaults to the `Ubuntu-22.04` WSL distro; set
+`FREESURFER_WSL_DISTRO` before opening VS Code if FreeSurfer is installed in a
+different distro. On Linux/HPC, launch the Python script directly.
+
+When both values are `null`, the runner detects the CPU and memory available to
+the current process at launch, including Linux affinity/cgroup and Slurm
+allocation limits where present. The plan is recalculated on every computer
+and run; no CPU count or RAM total is tied to the development machine. It leaves
+one CPU and at least 10% (or 2 GiB) of RAM available. The memory budget allows
+8 GiB for the first subject and 4 GiB for each additional concurrent subject, following
+[FreeSurfer's system requirements](https://surfer.nmr.mgh.harvard.edu/fswiki/SystemRequirements).
+It keeps one CPU free, then spreads the remaining CPUs across as many
+memory-safe subject jobs as possible. A single selected subject can use most
+available CPUs through `recon-all -openmp`; with multiple subjects the runner
+combines subject jobs and OpenMP threads to keep CPU use high. Use `--jobs` /
+`--threads` or the YAML values to override the plan. recon-all can use
+substantial RAM.
+
+The script resumes incomplete FreeSurfer subjects. It skips an existing subject
+only when `scripts/recon-all.done` exists, `recon-all.error` does not, the final
+recon-all log records a successful completion, and all required MRI, surface,
+annotation, and statistics outputs are nonempty. Use `--force` to rerun a
+verified subject without deleting it, or `--dry-run` to validate discovery and
+resource settings. Select subjects through `subjects.include` / `subjects.exclude`
+in the config. Every invocation writes a
+per-run summary, metadata, and per-subject logs under
+`derivatives/8-freesurfer_reconstruction_script/runs/`; the latest summary is
+also copied to `derivatives/8-freesurfer_reconstruction_script/freesurfer_summary.csv`.
+FreeSurfer reconstructions default to
+`derivatives/8-freesurfer_reconstruction_script/subjects`; override this with
+`--subjects-dir` or the config's `freesurfer.subjects_dir`. Each run also saves
+the resolved config as `runs/<run-id>/config.yml`. During reconstruction, live
+FreeSurfer output is printed with a subject prefix while the full output is
+saved to that run's subject log; a quiet job reports a heartbeat every 30 seconds.
+Each subject log and summary row records the run's FreeSurfer version and the
+build stamps found in that subject's `recon-all.log`. The report displays both,
+so previously completed or resumed subjects retain their actual reconstruction
+version history even if the installed version later changes.
+If FreeSurfer reports a field of view above 256, the kidlang config's
+`freesurfer.auto_cw256: true` resumes that subject with `-cw256` (or retries
+once when the error occurs during a fresh run). Before the retry, the script
+preserves a cached oversized `mri/orig.mgz` under the subject's
+`scripts/nw_cw256_backups/` directory so FreeSurfer recreates it with the crop.
+The source T1 and `mri/orig/001.mgz` remain in place. [FreeSurfer crops](https://surfer.nmr.mgh.harvard.edu/fswiki/Edits#cw256) the conformed
+image to a 256 field of view; inspect each affected subject's `mri/orig.mgz`
+to confirm the whole head remains visible. This option is off unless enabled
+in the config. A batch with any failed subjects writes its summary and exits with
+code 1; the console lists the failed subjects and reasons.
+
+### Subjects without a T1w image
+
+The default `freesurfer.missing_anat: fsaverage` uses the shared `fsaverage`
+MRI template only for subjects with no subject-level or session-level T1w image
+and no verified individual reconstruction. Set it to `error` to stop when
+neither an individual reconstruction nor a T1w image is available.
+Stage 8 records `template_fsaverage` for them and does not run `recon-all` or
+pretend a subject-specific reconstruction exists. Stage 7 opens the manual MNE
+coregistration GUI with `fsaverage` and the subject's MEG data. It uses a
+Windows-readable template, fetching one under
+`derivatives/7-kit_mri_coreg/subjects/fsaverage` if the FreeSurfer copy is
+inaccessible to the GUI. Save a distinct `sub-<label>-trans.fif` for each MEG
+subject; do not reuse a transform or overwrite the shared template fiducials.
+Use the template directory printed by stage 7 together with that transform in
+later source analysis. Inspect the head shape alignment in the GUI. An adult
+template may fit a child's head poorly and may need scaling. A subject with a
+present T1w and a failed FreeSurfer run is still treated as an incomplete
+individual reconstruction.
 
 ---
 
 ## The YAML config
 
-One file controls every stage. The full schema and per-key documentation are in the config itself (see [`pipeline_config_files/config_template.yml`](pipeline_config_files/config_template.yml) and [`pipeline_config_files/kidlang_config_file.yml`](pipeline_config_files/kidlang_config_file.yml) for working examples). The top-level blocks are:
+One file controls every stage. The full schema and per-key documentation are in the config itself (see [`pipeline_config_files/config_template.yml`](pipeline_config_files/config_template.yml) and [`pipeline_config_files/kidlang_config.yml`](pipeline_config_files/kidlang_config.yml) for working examples). The top-level blocks are:
 
 - `project` — dataset name and where it lives (`root_override` or `root_env`).
 - `subjects` — `include` / `exclude` lists; empty `include` means "all subjects".
-- `bids_selection` — optional filters on `sessions`, `tasks`, `runs`, `splits`, `processings`.
-- `kit2fiff` — KIT→FIF stim-channel decoding (`stim`, `slope`, `stimthresh`, `stim_code`), **subject-level parallelism** (`n_jobs`), and the **conservative coregistration drop policy** (`coreg.min_improvement_abs_mm`, `coreg.min_improvement_rel`).
+- `bids_selection` — optional include and exclude filters for BIDS filename entities in MEG stages 1–7.
+- `kit2fiff` — KIT→FIF stim-channel decoding (`stim`, `slope`, `stimthresh`, `stim_code`), coregistration selection (`coreg.mode`: `automatic` or `manual`), **subject-level parallelism** for automatic mode (`n_jobs`), and the automatic **conservative drop policy** (`coreg.min_improvement_abs_mm`, `coreg.min_improvement_rel`).
 - `filters` — notch + bandpass settings for stage 4.
 - `events` — event-detection parameters for stage 5 / 5-a.
 - `epoching` — global and per-event-type epoch windows for stage 6.
+- `freesurfer` — stage-8 enable switch, paths, subject-level jobs, per-subject threads, resume/force behavior, and dry-run mode.
 - `plots` — stim plot output settings.
 - `reports` — switch for the auto-rendered HTML + PDF report (`enabled`, `scripts.<name>`, `formats`, `output_dir`, `fail_on_error`).
+
+Relative `project.root_override` or `MEG_DATA` paths are resolved from the YAML
+file's directory. An absolute parent path is easiest to share across launch
+methods.
+
+To select only MEG files without a `proc-...` filename entity, use:
+
+```yaml
+bids_selection:
+  processings: [null]
+```
+
+An empty list (`[]`) selects every processing label, including files with no
+`proc` entity. Use `processings: [CALMnoisereduction]` for that label alone, or
+`processings: [null, CALMnoisereduction]` for both. These rules apply to MEG
+recordings in stages 1–7, including their derivative FIF files. Stage 8 uses
+the anatomical T1 image and subject selection, so it does not use the MEG
+processing selector. A scalar `processings: null` is unfiltered; use `[null]`
+to select the missing entity.
+
+To keep all MEG recordings except CALM processed files and the `rest` task:
+
+```yaml
+bids_selection:
+  exclude:
+    processings: [CALMnoisereduction]
+    tasks: [rest]
+```
+
+Top-level entries in `bids_selection` include matching values; the nested
+`exclude` entries reject them. The supported keys in either place are
+`subjects`, `sessions`, `tasks`, `acquisitions`, `runs`, `processings`,
+`recordings`, `spaces`, `splits`, and `descriptions`. Values within one list
+are alternatives. A file is rejected if it matches any excluded value in
+any field, even when it also matches an include value. For example,
+`exclude: {processings: [CALMnoisereduction]}` still includes files with no
+`proc` entity, whereas `exclude: {processings: [null]}` rejects those files.
+An empty or omitted exclusion list rejects nothing. The separate top-level
+`subjects.include` / `subjects.exclude` controls the subject loop in all
+stages, including anatomical stage 8; `bids_selection.subjects` applies only
+to MEG files. Run and split labels match the filename exactly, so use quoted
+values such as `"01"` for `run-01`.
 
 ---
 
 ## The auto-generated report
 
-After every successful run of a numbered script, the pipeline re-renders a Quarto report. By default it lives at:
+After every successful Python stage, the pipeline re-renders a Quarto report. By default it lives at:
 
 ```
 <bids_root>/derivatives/pipeline_report/_output/report.html
@@ -68,7 +282,12 @@ After every successful run of a numbered script, the pipeline re-renders a Quart
 
 (Quarto cache, render logs, and the working copies of `report.qmd` / `_quarto.yml` all live under the same `pipeline_report/` folder — nothing is written back into the source tree.)
 
-The report includes a glossary, per-step explanations, the actual configuration that was used, summary tables, and visualizations (sensor-headshape alignment, before/after coregistration optimization, stim plots, etc.). It is **incremental** — each section appears only if its source data exists — so re-rendering after a new step simply adds that section.
+The report includes a glossary, per-step explanations, the actual configuration that was used, summary tables, and visualizations (sensor-headshape alignment, automatic-mode before/after coregistration optimization, stim plots, etc.). It is **incremental** — each section appears only if its source data exists — so re-rendering after a new step simply adds that section.
+
+Stage 8 also requests a report refresh after writing its summary. When Quarto
+is unavailable on a compute node, the CSV audit remains available; refresh
+the report later in an environment with Quarto. On Windows, the WSL worker
+writes the reconstruction summary and the Windows controller renders the report.
 
 See [`report_generation/README.md`](report_generation/README.md) for details on the runner and how to render the report manually.
 
@@ -87,4 +306,4 @@ Things we'd like to add next (originally tracked in the previous version of this
 - MRI alignment coregistration as an automated stage.
 - Source space reconstruction.
 
-Contributions welcome — open a PR or an issue on the [GitHub repo](https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation).
+The [GitHub repository](https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation) is private. Email `nyuad.meg@nyu.edu` to request access before opening a PR or issue.

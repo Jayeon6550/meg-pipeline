@@ -5,6 +5,39 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "(Kidlang) CON TO FIF Manual Alignment",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "C:\\Users\\hz3752\\AppData\\Local\\mne-python\\1.10.2_0\\python.exe",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif_manual.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "KIT to FIF Manual Alignment (choose config)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif_manual.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${input:manualKitConfigPath}"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
             "name": "(Kidlang) Plot headshape sensor alignment",
             "type": "debugpy",
             "request": "launch",
@@ -12,7 +45,7 @@
             "console": "integratedTerminal",
             "args": [
                 "-c",
-                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_file.yml"
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
             ],
             "env": {
                 "PYTHONPATH": "${workspaceFolder}"
@@ -54,7 +87,7 @@
             "console": "integratedTerminal",
             "args": [
                 "-c",
-                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_file.yml"
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
             ],
             "env": {
                 "PYTHONPATH": "${workspaceFolder}"
@@ -68,7 +101,7 @@
             "console": "integratedTerminal",
             "args": [
                 "-c",
-                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config_file.yml"
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
             ],
             "env": {
                 "PYTHONPATH": "${workspaceFolder}"
@@ -171,6 +204,46 @@
             "env": {
                 "PYTHONPATH": "${workspaceFolder}"
             }
+        },
+        {
+            // Runs the Python controller on Windows, which forwards execution into the configured WSL distro.
+            "name": "(Kidlang) FreeSurfer reconstruction",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-freesurfer_reconstruction_script.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+            ],
+            "env": {
+                "MEG_DATA": "${env:MEG_DATA}"
+            }
+        },
+        {
+            // Intentionally reruns recon-all for every subject selected in the config.
+            "name": "(Kidlang) FreeSurfer reconstruction - FORCE configured subjects",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-freesurfer_reconstruction_script.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
+                "--force"
+            ],
+            "env": {
+                "MEG_DATA": "${env:MEG_DATA}"
+            }
+        }
+    ],
+    "inputs": [
+        {
+            "id": "manualKitConfigPath",
+            "type": "promptString",
+            "description": "Path to the project YAML config for manual KIT-to-FIF"
         }
     ]
 }

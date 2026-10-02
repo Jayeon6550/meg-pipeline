@@ -45,6 +45,7 @@
 
 import argparse
 import os
+import runpy
 from pathlib import Path
 from datetime import datetime
 import yaml
@@ -53,8 +54,11 @@ import mne
 from mne_bids import find_matching_paths, get_entity_vals
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
+    get_kit2fiff_coreg_mode,
+    pair_selected_mrks_per_con,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.coreg_optimization import (
     optimize_coregistration,
@@ -77,98 +81,6 @@ def _safe_int(x, default=0):
         return int(str(x))
     except Exception:
         return default
-
-
-def _sort_by_entity(matches, entity_key):
-    """Sort by a numeric entity (e.g., 'acquisition', 'run', 'split'). Missing or non-numeric -> 0."""
-    return sorted(matches, key=lambda m: _safe_int(m.entities.get(entity_key), 0))
-
-
-def _none_if_empty(x):
-    """Treat [], {}, '', None as not specified -> return None; otherwise return x."""
-    if x in (None, "", [], {}):
-        return None
-    return x
-
-
-def sort_cons_by_run_split(con_matches):
-    """Sort CON matches by (run, split); both numeric, missing -> 0."""
-    return sorted(
-        con_matches,
-        key=lambda m: (
-            _safe_int(m.entities.get("run"), 0),
-            _safe_int(m.entities.get("split"), 0),
-        ),
-    )
-
-
-def pair_mrks_per_con(con_matches, mrk_matches):
-    """
-    Per-CON MRK pairing.
-
-    Policy:
-      - Sort CONs by (run, split); sort MRKs by acquisition number.
-      - For CON[i]:
-          * if (i < n_mrk - 1)   -> [mrk[i], mrk[i+1]]
-          * elif n_mrk >= 1      -> [mrk[n_mrk - 1]]   (only the last available MRK)
-          * else                 -> []                  (no MRK -> CON will be skipped)
-      - Ideal:   n_mrk == n_con + 1  -> empty warning per CON.
-      - Otherwise: a non-empty warning string is recorded per CON.
-
-    Returns:
-      cons_sorted        : list of CON BIDSPath matches (sorted)
-      per_con_mrks       : list of lists of Paths, one per CON
-      per_con_warnings   : list of warning strings, one per CON ('' iff ideal)
-    """
-    cons_sorted = sort_cons_by_run_split(con_matches)
-    mrks_sorted = _sort_by_entity(mrk_matches, "acquisition")
-    mrk_paths = [Path(m.fpath) for m in mrks_sorted]
-
-    n_con = len(cons_sorted)
-    n_mrk = len(mrk_paths)
-    ideal = (n_mrk == n_con + 1)
-
-    per_con_mrks = []
-    per_con_warnings = []
-    for i in range(n_con):
-        # MRK pairing for this CON
-        if i < n_mrk - 1:
-            per_con_mrks.append([mrk_paths[i], mrk_paths[i + 1]])
-        elif n_mrk >= 1:
-            per_con_mrks.append([mrk_paths[n_mrk - 1]])
-        else:
-            per_con_mrks.append([])
-
-        # Warning string for this CON
-        if ideal:
-            wrn = ""
-        elif n_mrk == 0:
-            wrn = "no_mrk: subject has zero marker files"
-        elif n_mrk == 1 and n_con > 1:
-            wrn = (
-                f"single_mrk_for_{n_con}_cons: only one MRK available; "
-                "the same MRK is used for every CON file"
-            )
-        elif n_mrk < n_con + 1:
-            if i < n_mrk - 1:
-                wrn = (
-                    f"non_ideal_mrk_count: n_mrk={n_mrk}, n_con={n_con} "
-                    f"(ideal would be n_mrk={n_con + 1})"
-                )
-            else:
-                wrn = (
-                    f"non_ideal_mrk_count_trailing_con: only mrk[{n_mrk - 1}] used "
-                    f"for this CON (no paired 'after' MRK available); "
-                    f"n_mrk={n_mrk}, n_con={n_con}"
-                )
-        else:  # n_mrk > n_con + 1
-            wrn = (
-                f"non_ideal_mrk_count: n_mrk={n_mrk} > n_con+1={n_con + 1}; "
-                f"only the first {n_con + 1} MRKs are used"
-            )
-        per_con_warnings.append(wrn)
-
-    return cons_sorted, per_con_mrks, per_con_warnings
 
 
 def write_edited_points(points_path: Path, out_dir: Path) -> Path:
@@ -194,44 +106,37 @@ def resolve_hsp_elp_for_scope(bids_root: str, sub: str, ses):
       1) Try subject + this session (if ses provided),
       2) Else fallback to subject-level.
     """
-    head_matches = find_matching_paths(
-        bids_root,
-        datatypes=C.DATATYPE,
-        subjects=sub,
-        sessions=[ses] if ses else None,
-        acquisitions=C.ACQ_LABEL_DIGITIZER_HEAD,
-        extensions=tuple(C.HEADSHAPE_EXTENSIONS),
-    )
-    points_matches = find_matching_paths(
-        bids_root,
-        datatypes=C.DATATYPE,
-        subjects=sub,
-        sessions=[ses] if ses else None,
-        acquisitions=C.ACQ_LABEL_DIGITIZER_POINTS,
-        extensions=tuple(C.HEADSHAPE_EXTENSIONS),
-    )
-
-    if not head_matches:
-        head_matches = find_matching_paths(
+    def select_one(acquisition):
+        matches = find_matching_paths(
             bids_root,
             datatypes=C.DATATYPE,
             subjects=sub,
-            acquisitions=C.ACQ_LABEL_DIGITIZER_HEAD,
+            acquisitions=acquisition,
             extensions=tuple(C.HEADSHAPE_EXTENSIONS),
-        )
-    if not points_matches:
-        points_matches = find_matching_paths(
-            bids_root,
-            datatypes=C.DATATYPE,
-            subjects=sub,
-            acquisitions=C.ACQ_LABEL_DIGITIZER_POINTS,
-            extensions=tuple(C.HEADSHAPE_EXTENSIONS),
-        )
+        ) or []
+        scoped = [
+            match for match in matches
+            if match.entities.get("session") == ses
+        ]
+        if not scoped and ses is not None:
+            # Only a genuinely subject-level file is safe as a fallback. A
+            # different session's digitization must never be borrowed.
+            scoped = [
+                match for match in matches
+                if match.entities.get("session") is None
+            ]
+        if len(scoped) > 1:
+            names = ", ".join(str(match.fpath) for match in scoped)
+            raise ValueError(
+                f"Ambiguous {acquisition} digitizer files for sub-{sub}, "
+                f"ses-{ses}: {names}"
+            )
+        return Path(scoped[0].fpath) if scoped else None
 
-    if not head_matches or not points_matches:
-        return None, None
-
-    return Path(head_matches[0].fpath), Path(points_matches[0].fpath)
+    return (
+        select_one(C.ACQ_LABEL_DIGITIZER_HEAD),
+        select_one(C.ACQ_LABEL_DIGITIZER_POINTS),
+    )
 
 
 def _ts():
@@ -274,11 +179,7 @@ def _process_subject(
     sub: str,
     bids_root: str,
     deriv_root_str: str,
-    sessions_sel,
-    tasks_sel,
-    runs_sel,
-    splits_sel,
-    procs_sel,
+    selection: BidsSelection,
     kit2fiff_kwargs: dict,
     coreg_kwargs: dict,
 ) -> list:
@@ -305,47 +206,36 @@ def _process_subject(
     print(f"{prefix} Subject: {sub}")
     print("=" * 70)
 
-    # KIT .con files (respect selections)
-    raw_matches = find_matching_paths(
+    # Find all CONs so excluding an early recording cannot shift MRK pairing.
+    all_raw_matches = find_matching_paths(
         bids_root,
         datatypes=C.DATATYPE,
         subjects=sub,
-        sessions=sessions_sel,
-        tasks=tasks_sel,
-        runs=runs_sel,
-        splits=splits_sel,
-        processings=tuple(procs_sel) if procs_sel else None,
         extensions=tuple(C.MEG_EXTENSIONS),
-    )
-    if not raw_matches:
-        print(f"{prefix} No MEG files found.")
+    ) or []
+    if not any(selection.matches(path) for path in all_raw_matches):
+        print(f"{prefix} No MEG files matching bids_selection.")
         return sub_summary_rows
 
-    # MRKs: ONLY subject [+ sessions] and extension. DO NOT filter by task/run.
+    # Marker task/acquisition labels may differ from their CON labels.
     mrk_matches = find_matching_paths(
         bids_root,
         datatypes=C.DATATYPE,
         subjects=sub,
-        sessions=sessions_sel,
         extensions=tuple(C.HEAD_POSITION_INDICATOR_EXTENSIONS),
-    )
+    ) or []
     if not mrk_matches:
-        print(f"{prefix} Missing MRK files; skipping subject.")
-        return sub_summary_rows
+        print(f"{prefix} Missing MRK files; recording skipped rows for each CON.")
 
     # Per-CON MRK pairing + warnings
-    cons_sorted, per_con_mrks, per_con_warnings = pair_mrks_per_con(
-        raw_matches, mrk_matches
+    cons_sorted, per_con_mrks, per_con_warnings = pair_selected_mrks_per_con(
+        all_raw_matches, mrk_matches, selection
     )
-    n_con = len(cons_sorted)
-    n_mrk = len(mrk_matches)
-    if n_mrk == n_con + 1:
-        print(f"{prefix}   MRK pairing: ideal (n_con={n_con}, n_mrk={n_mrk}).")
+    if any(per_con_warnings):
+        print(f"{prefix}   MRK pairing: non-ideal for some selected recordings; "
+              "warnings will be recorded per CON in the summary CSV.")
     else:
-        print(
-            f"{prefix}   MRK pairing: non-ideal (n_con={n_con}, n_mrk={n_mrk}); "
-            "warnings will be recorded per CON in the summary CSV."
-        )
+        print(f"{prefix}   MRK pairing: ideal for {len(cons_sorted)} selected CON files.")
 
     sub_deriv_root = deriv_root / f"sub-{sub}"
     sub_deriv_root.mkdir(parents=True, exist_ok=True)
@@ -403,9 +293,14 @@ def _process_subject(
             continue
 
         # HSP/ELP per (subject, session)
-        hsp_path, points_path = resolve_hsp_elp_for_scope(bids_root, sub, ses)
+        try:
+            hsp_path, points_path = resolve_hsp_elp_for_scope(bids_root, sub, ses)
+            digitizer_error = "missing_hsp_or_elp"
+        except ValueError as exc:
+            hsp_path, points_path = None, None
+            digitizer_error = f"ambiguous_hsp_or_elp: {exc}"
         if not hsp_path or not points_path:
-            print(f"{prefix}   Missing headshape/points for {con_file}; skipping.")
+            print(f"{prefix}   {digitizer_error} for {con_file}; skipping.")
             sub_summary_rows.append({
                 "timestamp": _ts(),
                 "subject": sub,
@@ -417,8 +312,8 @@ def _process_subject(
                 "hsp_path": str(hsp_path) if hsp_path else "",
                 "elp_points_edited": "",
                 "fif_out": "",
-                "status": "skipped",
-                "error": "missing_hsp_or_elp",
+                "status": "error" if digitizer_error.startswith("ambiguous_") else "skipped",
+                "error": digitizer_error,
                 "warning": mrk_warning,
                 **_EMPTY_COREG,
                 "coreg_info": "",
@@ -471,6 +366,8 @@ def _process_subject(
         coreg_improvement_rel = ""
         coreg_plot = ""          # the "chosen" / after-drop view (always set on success)
         coreg_plot_all = ""      # the "all coils" / before-drop view (only when a drop happened)
+        coreg_warning = ""
+        optimization_complete = False
         try:
             print(f"\n{prefix}   --- Converting ---")
             print(f"{prefix}   CON: {con_file}")
@@ -512,6 +409,7 @@ def _process_subject(
                     f"{best_metric.get('decision', '')}"
                 )
                 print(f"{prefix}     {params_log}")
+                optimization_complete = True
 
                 # "Chosen" (after-drop) plot -- always saved.
                 # Dropped coils appear in red; kept coils in green.
@@ -544,13 +442,27 @@ def _process_subject(
                     )
 
             except Exception as e_opt:
-                print(f"{prefix}     Coreg optimization failed: {e_opt}")
+                operation = "plotting" if optimization_complete else "optimization"
+                print(f"{prefix}     Coreg {operation} failed: {e_opt}")
                 import traceback
                 traceback.print_exc()
-                best_trans = None
-                params_log = "Opt: Failed"
-                coreg_decision = "FAILED"
-                # Fallback: read_raw_kit will compute its own trans below.
+                coreg_plot = ""
+                coreg_plot_all = ""
+                if optimization_complete:
+                    # A visualization failure must not throw away the valid
+                    # transform already selected by the optimizer.
+                    coreg_warning = (
+                        f"coreg_plot_failed: {type(e_opt).__name__}: {e_opt}"
+                    )
+                else:
+                    best_trans = None
+                    params_log = "Opt: Failed"
+                    coreg_decision = "FAILED"
+                    coreg_warning = (
+                        f"coreg_optimization_failed_using_mne_default_fit: "
+                        f"{type(e_opt).__name__}: {e_opt}"
+                    )
+                    # Fallback: read_raw_kit will compute its own trans below.
 
             raw = mne.io.read_raw_kit(
                 input_fname=str(con_file),
@@ -590,7 +502,7 @@ def _process_subject(
             "fif_out": str(out_path) if out_path else "",
             "status": status,
             "error": err_msg,
-            "warning": mrk_warning,
+            "warning": " | ".join(part for part in (mrk_warning, coreg_warning) if part),
             # Structured coregistration audit fields (filterable in the CSV):
             "coreg_decision": coreg_decision,                  # "DROP" | "KEEP-ALL" | "FAILED" | ""
             "coreg_dropped": coreg_dropped,                    # e.g. "[2]" or "[]"
@@ -663,6 +575,14 @@ def main():
         default="pipeline_config_files/config_template.yml",
         help="Path to YAML config (default: pipeline_config_files/config_template.yml)",
     )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help=(
+            "In manual mode, reopen the GUI and replace existing outputs. "
+            "Automatic mode already overwrites its outputs."
+        ),
+    )
     args = parser.parse_args()
 
     config_path = Path(args.config).expanduser()
@@ -672,6 +592,18 @@ def main():
     with open(config_path, "r") as f:
         CFG = yaml.safe_load(f) or {}
     print(f"Loaded config from: {config_path.resolve()}")
+
+    # Keep this established entry point usable for both workflows. A manual
+    # config delegates to the GUI implementation while preserving argv, so
+    # callers can continue invoking 2-kit_con_to_fif.py for stage 2.
+    if get_kit2fiff_coreg_mode(CFG) == "manual":
+        manual_script = Path(__file__).with_name("2-kit_con_to_fif_manual.py")
+        print(
+            "kit2fiff.coreg.mode=manual; dispatching stage 2 to "
+            f"{manual_script.name}"
+        )
+        runpy.run_path(str(manual_script), run_name="__main__")
+        return
 
     # Resolve dataset root
     proj_cfg = CFG.get("project", {}) or {}
@@ -683,7 +615,10 @@ def main():
         env_val = os.getenv(root_env)
         if not env_val:
             raise EnvironmentError(f"{root_env} is not set and project.root_override not provided.")
-        root = Path(env_val)
+        root = Path(env_val).expanduser()
+    if not root.is_absolute():
+        root = config_path.resolve().parent / root
+    root = root.resolve()
 
     project_name = proj_cfg["name"]
     bids_root = str(root / project_name)
@@ -696,15 +631,11 @@ def main():
 
     all_subjects = get_entity_vals(bids_root, entity_key="subject")
     subjects = sorted(s for s in (include or all_subjects) if s not in exclude)
-    print(f"Subjects to process ({len(subjects)}): {subjects}")
 
     # Optional BIDS selections
-    sel = CFG.get("bids_selection", {}) or {}
-    sessions_sel = _none_if_empty(sel.get("sessions"))
-    tasks_sel    = _none_if_empty(sel.get("tasks"))
-    runs_sel     = _none_if_empty(sel.get("runs"))
-    splits_sel   = _none_if_empty(sel.get("splits"))
-    procs_sel    = _none_if_empty(sel.get("processings"))
+    selection = BidsSelection.from_config(CFG)
+    subjects = selection.filter_subjects(subjects)
+    print(f"Subjects to process ({len(subjects)}): {subjects}")
 
     # KIT-to-FIF stim parameters + parallelism knob
     kit2fiff_cfg = CFG.get("kit2fiff", {}) or {}
@@ -767,7 +698,7 @@ def main():
     # --------- Parallel / serial dispatch ---------
     worker_args = (
         bids_root, str(DERIV_ROOT),
-        sessions_sel, tasks_sel, runs_sel, splits_sel, procs_sel,
+        selection,
         kit2fiff_kwargs, coreg_kwargs,
     )
 
@@ -811,10 +742,17 @@ def main():
     summary_csv = DERIV_ROOT / "kit2fiff_summary.csv"
     if summary_rows:
         df = pd.DataFrame(summary_rows)
-        df.to_csv(summary_csv, index=False)
-        print(f"\nWrote summary table: {summary_csv}")
     else:
-        print("\nNo FIFF files written; summary not created (no rows).")
+        df = pd.DataFrame(columns=[
+            "timestamp", "subject", "session", "run", "split", "con_path",
+            "mrk_paths", "hsp_path", "elp_points_edited", "fif_out", "status",
+            "error", "warning", "coreg_decision", "coreg_dropped",
+            "coreg_all_rms_mm", "coreg_chosen_rms_mm", "coreg_improvement_mm",
+            "coreg_improvement_rel", "coreg_plot", "coreg_plot_all", "coreg_info",
+        ])
+    df["mne_version"] = mne.__version__
+    df.to_csv(summary_csv, index=False)
+    print(f"\nWrote summary table: {summary_csv} ({len(df)} rows)")
 
     # Re-render the Quarto pipeline report if enabled in the config.
     # Single render in the parent after all subjects have finished.

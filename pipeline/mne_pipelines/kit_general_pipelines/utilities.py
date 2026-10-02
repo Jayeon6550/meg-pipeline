@@ -1,8 +1,10 @@
 import sys
+import re
+import csv
 
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
-from typing import List, Dict
+from typing import List, Dict, Mapping
 
 import mne
 from mne_bids import find_matching_paths
@@ -37,8 +39,7 @@ class _NYUADKitConstants:
         "Single-channel trigger mode",
         "Binary-coded trigger mode"
     ])
-    # BIDS uses events.tsv; keep CSV as a legacy experiment-output fallback.
-    EVENTS_EXTENSIONS: List[str] = field(default_factory=lambda: [".tsv", ".csv"])
+    EVENTS_EXTENSIONS: List[str] = field(default_factory=lambda: [".csv", ".tsv"])
     METADATA_EXTENSIONS: List[str] = field(default_factory=lambda: [".json"])
 
     # Derived mappings
@@ -59,6 +60,355 @@ class _NYUADKitConstants:
 NYUAD_KIT_CONSTANTS = _NYUADKitConstants()
 
 
+KIT2FIFF_DERIVATIVE_NAMES = {
+    "automatic": "2-kit_con_to_fif",
+    "manual": "2-kit_con_to_fif_manual",
+}
+
+
+_SELECTION_ENTITY_TAGS = {
+    "sub": "subject",
+    "ses": "session",
+    "task": "task",
+    "acq": "acq",
+    "ce": "ce",
+    "trc": "trc",
+    "run": "run",
+    "proc": "proc",
+    "rec": "rec",
+    "space": "space",
+    "split": "split",
+    "desc": "description",
+}
+_SELECTION_ENTITY_RE = re.compile(
+    r"(?:^|_)(sub|ses|task|acq|ce|trc|run|proc|rec|space|split|desc)-([^_.]+)"
+)
+
+_SELECTION_ENTITY_KEYS = {
+    "subjects": ("subject", "sub"),
+    "sessions": ("session", "ses"),
+    "tasks": ("task",),
+    "acquisitions": ("acquisition", "acq"),
+    "runs": ("run",),
+    "processings": ("processing", "proc"),
+    "recordings": ("recording", "rec"),
+    "spaces": ("space",),
+    "splits": ("split",),
+    "descriptions": ("description", "desc"),
+}
+
+
+def parse_bids_entities_from_name(path: str | Path) -> dict[str, str]:
+    """Read selection entities from a BIDS-style derivative filename."""
+    path = Path(path)
+    entities = {
+        _SELECTION_ENTITY_TAGS[match.group(1)]: match.group(2)
+        for match in _SELECTION_ENTITY_RE.finditer(path.name)
+    }
+    for entity, prefix in (("subject", "sub-"), ("session", "ses-")):
+        if entity not in entities:
+            for part in reversed(path.parts[:-1]):
+                if part.startswith(prefix):
+                    entities[entity] = part[len(prefix):]
+                    break
+    return entities
+
+
+def _selection_values(value) -> tuple[str | None, ...] | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, Mapping):
+        raise ValueError("BIDS selector values must be a scalar or list, not a mapping")
+    values = value if isinstance(value, (list, tuple, set)) else (value,)
+    if not values:
+        return None
+    return tuple(None if item is None else str(item) for item in values)
+
+
+@dataclass(frozen=True)
+class BidsSelection:
+    """The shared ``bids_selection`` rules for raw and derivative MEG files.
+
+    A missing or empty selector means all values. A list containing YAML
+    ``null`` matches files where that BIDS entity is absent. Exclusions win
+    over inclusions and are applied after the MNE-BIDS file search.
+    """
+
+    subjects: tuple[str | None, ...] | None = None
+    sessions: tuple[str | None, ...] | None = None
+    tasks: tuple[str | None, ...] | None = None
+    acquisitions: tuple[str | None, ...] | None = None
+    runs: tuple[str | None, ...] | None = None
+    processings: tuple[str | None, ...] | None = None
+    recordings: tuple[str | None, ...] | None = None
+    spaces: tuple[str | None, ...] | None = None
+    splits: tuple[str | None, ...] | None = None
+    descriptions: tuple[str | None, ...] | None = None
+    exclude: Mapping[str, tuple[str | None, ...] | None] = field(default_factory=dict)
+
+    @classmethod
+    def from_config(cls, config: Mapping | None) -> "BidsSelection":
+        values = (config or {}).get("bids_selection")
+        if values is None:
+            values = {}
+        if not isinstance(values, Mapping):
+            raise ValueError("bids_selection must be a YAML mapping")
+        unknown_includes = set(values) - set(_SELECTION_ENTITY_KEYS) - {"exclude"}
+        if unknown_includes:
+            raise ValueError(
+                "Unknown bids_selection criteria: "
+                + ", ".join(sorted(str(key) for key in unknown_includes))
+            )
+        excluded = values.get("exclude")
+        if excluded is None:
+            excluded = {}
+        if not isinstance(excluded, Mapping):
+            raise ValueError("bids_selection.exclude must be a YAML mapping")
+        unknown = set(excluded) - set(_SELECTION_ENTITY_KEYS)
+        if unknown:
+            raise ValueError(
+                "Unknown bids_selection.exclude criteria: "
+                + ", ".join(sorted(str(key) for key in unknown))
+            )
+        included = {
+            key: _selection_values(values.get(key))
+            for key in _SELECTION_ENTITY_KEYS
+        }
+        included["exclude"] = {
+            key: _selection_values(excluded.get(key))
+            for key in _SELECTION_ENTITY_KEYS
+        }
+        return cls(**included)
+
+    def matches(
+        self,
+        candidate: Mapping | str | Path,
+        *,
+        keys: tuple[str, ...] | None = None,
+    ) -> bool:
+        """Match a MNE-BIDS path, entity mapping, or derivative filename."""
+        if isinstance(candidate, Mapping):
+            entities = candidate
+        else:
+            entities = getattr(candidate, "entities", None)
+            if entities is None:
+                entities = parse_bids_entities_from_name(candidate)
+
+        for key in _SELECTION_ENTITY_KEYS if keys is None else keys:
+            entity_keys = _SELECTION_ENTITY_KEYS[key]
+            value = next(
+                (entities[key] for key in entity_keys if entities.get(key) not in (None, "")),
+                None,
+            )
+            value = None if value in (None, "") else str(value)
+            included = getattr(self, key)
+            excluded = self.exclude.get(key)
+            if included is not None and value not in included:
+                return False
+            if excluded is not None and value in excluded:
+                return False
+        return True
+
+    def find_matching_paths(self, root: str | Path, **kwargs):
+        """Query positive values, then match missing entities and exclusions."""
+        entity_filters = {}
+        for key in _SELECTION_ENTITY_KEYS:
+            values = self.mne_filter(key)
+            if values is not None and key not in kwargs:
+                entity_filters[key] = values
+        matches = find_matching_paths(root, **kwargs, **entity_filters) or []
+        return [path for path in matches if self.matches(path)]
+
+    def mne_filter(self, key: str) -> tuple[str, ...] | None:
+        """Return values MNE-BIDS can query, omitting missing-entity choices."""
+        values = getattr(self, key)
+        return None if values is None or None in values else values
+
+    def filter_subjects(self, subjects):
+        """Apply MEG subject inclusion and exclusion before a stage's loop."""
+        return [
+            subject for subject in subjects
+            if self.matches({"subject": subject}, keys=("subjects",))
+        ]
+
+
+def pair_selected_mrks_per_con(con_matches, mrk_matches, selection: BidsSelection):
+    """Pair markers with physical CON recordings before selecting variants.
+
+    Processing variants of one recording share its marker window. Each session
+    is paired independently so an excluded recording cannot shift later pairs.
+    """
+    def numeric_entity(value):
+        try:
+            return int(str(value))
+        except (TypeError, ValueError):
+            return 0
+
+    groups = {}
+    for con in con_matches:
+        entities = con.entities
+        key = tuple(entities.get(name) for name in (
+            "subject", "session", "task", "acquisition", "run",
+            "recording", "space", "split",
+        ))
+        groups.setdefault(key, []).append(con)
+
+    selected_sessions = {
+        key[1]
+        for key, variants in groups.items()
+        if any(selection.matches(con) for con in variants)
+    }
+    all_sessions = {key[1] for key in groups}
+    cons, per_con_mrks, warnings = [], [], []
+    for session in sorted(selected_sessions, key=lambda value: (value is not None, str(value))):
+        session_keys = sorted(
+            (key for key in groups if key[1] == session),
+            key=lambda key: (
+                numeric_entity(key[4]), numeric_entity(key[7]),
+                numeric_entity(key[3]),
+                tuple(str(value) for value in key[2:]),
+            ),
+        )
+        markers = [
+            marker for marker in mrk_matches
+            if marker.entities.get("session") == session
+        ]
+        if session is not None and not markers and len(all_sessions) == 1:
+            # A single session may use subject-level marker files.
+            markers = [
+                marker for marker in mrk_matches
+                if marker.entities.get("session") is None
+            ]
+        markers = sorted(
+            markers,
+            key=lambda marker: (
+                numeric_entity(marker.entities.get("acquisition")),
+                str(marker.fpath),
+            ),
+        )
+        marker_paths = [Path(marker.fpath) for marker in markers]
+        n_con, n_mrk = len(session_keys), len(marker_paths)
+        ideal = n_mrk == n_con + 1
+        for index, key in enumerate(session_keys):
+            if index < n_mrk - 1:
+                paired = marker_paths[index:index + 2]
+            elif n_mrk:
+                paired = [marker_paths[-1]]
+            else:
+                paired = []
+
+            if ideal:
+                warning = ""
+            elif n_mrk == 0:
+                warning = "no_mrk: subject has zero marker files"
+            elif n_mrk == 1 and n_con > 1:
+                warning = (
+                    f"single_mrk_for_{n_con}_cons: only one MRK available; "
+                    "the same MRK is used for every CON file"
+                )
+            elif n_mrk < n_con + 1 and index >= n_mrk - 1:
+                warning = (
+                    f"non_ideal_mrk_count_trailing_con: only mrk[{n_mrk - 1}] "
+                    f"used for this CON (no paired 'after' MRK available); "
+                    f"n_mrk={n_mrk}, n_con={n_con}"
+                )
+            elif n_mrk < n_con + 1:
+                warning = (
+                    f"non_ideal_mrk_count: n_mrk={n_mrk}, n_con={n_con} "
+                    f"(ideal would be n_mrk={n_con + 1})"
+                )
+            else:
+                warning = (
+                    f"non_ideal_mrk_count: n_mrk={n_mrk} > n_con+1={n_con + 1}; "
+                    f"only the first {n_con + 1} MRKs are used"
+                )
+
+            for con in sorted(groups[key], key=lambda path: str(path.fpath)):
+                if selection.matches(con):
+                    cons.append(con)
+                    per_con_mrks.append(paired)
+                    warnings.append(warning)
+
+    return cons, per_con_mrks, warnings
+
+
+def get_kit2fiff_coreg_mode(config: Mapping | None) -> str:
+    """Return the configured KIT sensor-to-head coregistration mode.
+
+    ``kit2fiff.coreg.mode`` accepts ``"automatic"`` (the default) or
+    ``"manual"``. A single normalizer keeps step 2, downstream stages, and
+    report generation pointed at the same derivative tree.
+    """
+    kit_cfg = (config or {}).get("kit2fiff", {}) or {}
+    coreg_cfg = kit_cfg.get("coreg", {}) or {}
+    mode = str(coreg_cfg.get("mode", "automatic")).strip().lower()
+    aliases = {"auto": "automatic", "gui": "manual"}
+    mode = aliases.get(mode, mode)
+    if mode not in KIT2FIFF_DERIVATIVE_NAMES:
+        supported = ", ".join(sorted(KIT2FIFF_DERIVATIVE_NAMES))
+        raise ValueError(
+            f"Invalid kit2fiff.coreg.mode={mode!r}; expected one of: {supported}"
+        )
+    return mode
+
+
+def get_kit2fiff_derivative_name(config: Mapping | None) -> str:
+    """Return the step-2 derivative directory selected by the config."""
+    return KIT2FIFF_DERIVATIVE_NAMES[get_kit2fiff_coreg_mode(config)]
+
+
+def resolve_kit2fiff_derivative_root(
+    bids_root: str | Path,
+    config: Mapping | None,
+) -> Path:
+    """Resolve the selected step-2 derivative root.
+
+    The historical ``derivatives/kit2fiff`` fallback is retained only for
+    automatic mode. Manual mode never silently falls back to an automatic
+    result because that would defeat the explicit config selection.
+    """
+    root = Path(bids_root) / "derivatives"
+    selected = root / get_kit2fiff_derivative_name(config)
+    if selected.exists():
+        return selected
+    if get_kit2fiff_coreg_mode(config) == "automatic":
+        legacy = root / "kit2fiff"
+        if legacy.exists():
+            return legacy
+    return selected
+
+
+def current_summary_output_paths(
+    derivative_root: str | Path,
+    summary_name: str,
+    output_column: str,
+    valid_statuses: tuple[str, ...] = ("success", "skipped"),
+) -> set[Path] | None:
+    """Return current audited outputs, or None for a legacy tree without a summary.
+
+    A present but malformed/empty summary authorizes no files. This prevents
+    older derivatives left on disk from being selected after a failed or empty
+    rerun of the producing stage.
+    """
+    summary_path = Path(derivative_root) / summary_name
+    if not summary_path.is_file():
+        return None
+    try:
+        with summary_path.open("r", newline="", encoding="utf-8-sig") as stream:
+            reader = csv.DictReader(stream)
+            if not reader.fieldnames or not {"status", output_column} <= set(reader.fieldnames):
+                raise ValueError(f"Summary lacks status or {output_column} column")
+            return {
+                Path(row[output_column]).resolve()
+                for row in reader
+                if row.get("status") in valid_statuses
+                and (row.get(output_column) or "").strip()
+            }
+    except (OSError, csv.Error, ValueError) as exc:
+        print(f"WARNING: Cannot trust current derivative summary {summary_path}: {exc}")
+        return set()
+
+
 def build_fif_output_name_from_entities(entities: dict, desc: str) -> str:
     """
     Serialize ALL present BIDS entities in a stable order to a filename stem,
@@ -69,6 +419,9 @@ def build_fif_output_name_from_entities(entities: dict, desc: str) -> str:
     parts = []
     for key in _BIDS_ENTITY_ORDER:
         val = entities.get(key)
+        if val in (None, ""):
+            # BIDSPath uses long keys; filename parsers use their BIDS tags.
+            val = entities.get(_ENTITY_ALIASES.get(key, ""))
         if val is None or val == "":
             continue
         tag = _ENTITY_TAG[key]
@@ -109,15 +462,27 @@ _ENTITY_TAG = {
     "processing": "proc",
 }
 
+_ENTITY_ALIASES = {
+    "acquisition": "acq",
+    "recording": "rec",
+    "processing": "proc",
+}
+
 
 
 def bids_name_from_entities(entities: dict, suffix: str, ext: str = "") -> str:
     parts = []
-    if entities.get("subject"): parts.append(f"sub-{entities['subject']}")
-    if entities.get("session"): parts.append(f"ses-{entities['session']}")
-    if entities.get("task"): parts.append(f"task-{entities['task']}")
-    if entities.get("run"): parts.append(f"run-{entities['run']}")
-    if suffix: parts.append(suffix)
+    for key in _BIDS_ENTITY_ORDER:
+        value = entities.get(key)
+        if value in (None, ""):
+            value = entities.get(_ENTITY_ALIASES.get(key, ""))
+        if value not in (None, ""):
+            parts.append(f"{_ENTITY_TAG[key]}-{value}")
+    description = entities.get("description") or entities.get("desc")
+    if description not in (None, ""):
+        parts.append(f"desc-{description}")
+    if suffix:
+        parts.append(suffix)
     name = "_".join(parts)
     return name + ext
 
@@ -348,11 +713,12 @@ def detect_pulses_on_channel(
     min_baseline_n=256   # minimum samples required in baseline pool
 ):
     """
-    Detect digital-like trigger pulses on a single MNE Raw channel using
-    trimmed (lower-tail) robust thresholding, hysteresis, and debouncing.
+    Detect positive peaks or negative troughs on a single MNE Raw channel
+    using baseline-centered robust thresholding, hysteresis, and debouncing.
 
     Returns:
-      pulses_idx (np.ndarray): start sample indices of accepted pulses.
+      pulses_idx (np.ndarray): accepted indices relative to raw's first sample.
+        Add raw.first_samp when writing an MNE events array.
       thr_hi (float): high threshold.
       thr_lo (float): low threshold (hysteresis).
       pulse_metrics (list[dict]): one dict per pulse with:
@@ -360,8 +726,8 @@ def detect_pulses_on_channel(
          - end (int): end sample (first sample below thr_lo)
          - width_samp (int)
          - width_ms (float)
-         - amp_max (float): max |amplitude| within [start:end)
-         - amp_mean (float): mean |amplitude| within [start:end)
+         - amp_max (float): max absolute deviation from baseline
+         - amp_mean (float): mean absolute deviation from baseline
     """
     sfreq = raw.info['sfreq']
     min_width_samp = max(1, int(round((min_width_ms / 1000.0) * sfreq)))
@@ -370,7 +736,10 @@ def detect_pulses_on_channel(
     pick = mne.pick_channels(raw.ch_names, [ch_name])
     if len(pick) == 0:
         raise ValueError(f"Channel '{ch_name}' not found in raw.")
-    x = raw.get_data(picks=pick, reject_by_annotation='omit')[0]
+    # Omitting annotated spans compresses the array and shifts every later
+    # event sample. NaN keeps the original sample positions while excluding
+    # bad spans from detection and threshold estimation.
+    x = raw.get_data(picks=pick, reject_by_annotation='NaN')[0]
 
     # Threshold estimation segment
     if baseline_s is not None:
@@ -382,9 +751,17 @@ def detect_pulses_on_channel(
         xb = x
 
     # Lower-tail robust baseline
-    ax = np.abs(xb)
-    if ax.size == 0:
-        raise RuntimeError("Empty data segment for threshold estimation.")
+    finite_baseline = xb[np.isfinite(xb)]
+    if finite_baseline.size == 0:
+        finite_baseline = x[np.isfinite(x)]
+    if finite_baseline.size == 0:
+        raise RuntimeError("No unannotated data for trigger threshold estimation.")
+    baseline_level = float(np.median(finite_baseline))
+    # KIT trigger pulses may rise from zero or dip from a high idle voltage.
+    # Thresholding the deviation detects either polarity without counting
+    # the return to the idle level as another onset.
+    signal = np.abs(x - baseline_level)
+    ax = np.abs(finite_baseline - baseline_level)
     baseline_q = float(baseline_q)
     baseline_q = 0.99 if baseline_q > 0.99 else (0.01 if baseline_q < 0.01 else baseline_q)
     qv = np.quantile(ax, baseline_q)
@@ -404,14 +781,14 @@ def detect_pulses_on_channel(
     # Hysteretic detection + per-pulse metrics
     pulses = []
     metrics = []
-    i = 1
+    i = 0
     n = x.size
     last_accept = -10**9
 
     while i < n:
-        if x[i - 1] < thr_hi <= x[i]:
+        if (i == 0 or signal[i - 1] < thr_hi) and signal[i] >= thr_hi:
             start_i = i
-            while i < n and x[i] >= thr_lo:
+            while i < n and signal[i] >= thr_lo:
                 i += 1
             end_i = i  # first sample below thr_lo
             width = end_i - start_i
@@ -419,7 +796,7 @@ def detect_pulses_on_channel(
                 pulses.append(start_i)
                 last_accept = start_i
 
-                seg = np.abs(x[start_i:end_i]) if end_i > start_i else np.empty(0, dtype=float)
+                seg = signal[start_i:end_i] if end_i > start_i else np.empty(0, dtype=float)
                 amp_max = float(np.max(seg)) if seg.size else 0.0
                 amp_mean = float(np.mean(seg)) if seg.size else 0.0
                 width_ms = (width / sfreq) * 1000.0
