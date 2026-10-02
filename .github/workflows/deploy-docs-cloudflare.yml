@@ -32,14 +32,14 @@ on:
       - add-privatisation
   pull_request:
   schedule:
-    - cron: '0 6 * * *'   # daily 06:00 UTC (10:00 UAE), after the 05:00 dashboard update
+    - cron: "0 6 * * *" # daily 06:00 UTC (10:00 UAE), after the 05:00 dashboard update
   workflow_dispatch:
     inputs:
       runner:
-        description: 'Where to run this build'
+        description: "Where to run this build"
         type: choice
         options: [auto, hosted, local]
-        default: auto
+        default: hosted
 
 permissions:
   contents: read
