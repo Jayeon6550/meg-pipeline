@@ -13,7 +13,8 @@
             "console": "integratedTerminal",
             "args": [
                 "-c",
-                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
+                "--overwrite"
             ],
             "env": {
                 "PYTHONPATH": "${workspaceFolder}",
