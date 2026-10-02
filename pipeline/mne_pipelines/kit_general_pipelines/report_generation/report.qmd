@@ -967,9 +967,10 @@ if bids_root and os.path.exists(bids_root):
             "| `coreg_used` | Coil indices enabled in the right-side **Use mrk** controls for the final fit (manual mode) |\n"
             "| `coreg_dropped` | Coil indices excluded from the final fit, e.g. `[]` or `[2]`; in manual mode this reflects the right-side **Use mrk** controls, not either left-side source selection |\n"
             "| `selection_captured_at` | Time the manual GUI marker-source and final-fit selections were captured |\n"
-            "| `prepost_marker_displacement_mm` | RMS shift of before/after HPI coil positions in MEG device space, using indices checked in both GUI marker sources (manual mode) |\n"
+            "| `prepost_marker_displacement_mm` | RMS shift of before/after HPI coil positions in MEG device space, using indices checked in both GUI marker sources; 0 when there is only one marker source (manual mode) |\n"
             "| `prepost_marker_coils` | Shared checked coil indices used for that before/after displacement (manual mode) |\n"
-            "| `prepost_marker_displacement_reason` | Reason the before/after displacement is unavailable, when that value is blank (manual mode) |\n"
+            "| `prepost_marker_displacement_reason` | Why the before/after displacement is 0 for a single marker or unavailable for an invalid pair or older record (manual mode) |\n"
+            "| `recording_duration_s` | Saved recording sample count divided by sampling frequency; weight used in the subject overview (manual mode) |\n"
             "| `coreg_all_rms_mm` | RMS in mm using all 5 coils |\n"
             "| `coreg_chosen_rms_mm` | RMS in mm of the attempt actually chosen |\n"
             "| `coreg_improvement_mm` | `all − chosen` in mm; 0 when KEEP-ALL |\n"
@@ -1004,9 +1005,6 @@ if bids_root and os.path.exists(bids_root):
                 overview_png = _local_artifact_path(os.path.join(
                     kit2fiff_dir, "coreg_rms_overview.png"
                 ))
-                overview_csv = _local_artifact_path(os.path.join(
-                    kit2fiff_dir, "coreg_rms_overview.csv"
-                ))
                 try:
                     overview_current = (
                         os.path.isfile(overview_png)
@@ -1019,88 +1017,61 @@ if bids_root and os.path.exists(bids_root):
                     plot_url = _report_image_path(overview_png)
                     display(Markdown(
                         "\n\n### Manual coregistration RMS overview\n\n"
-                        "Each labeled point is one recording. The horizontal "
-                        "value is the final-fit residual RMS of selected HPI "
-                        "coils after the device-to-head fit. It compares "
-                        "transformed KIT marker positions with digitized coil "
-                        "positions; it is not an RMS over the full laser-scanned "
-                        "headshape. The vertical value is the RMS shift of "
-                        "before/after HPI coil positions in MEG device space, "
-                        "using coils checked in both GUI marker sources. That "
-                        "shift is a proxy for change at the coil locations and "
-                        "can include coil movement and measurement error. It "
-                        "does not measure motion throughout the recording. "
-                        "Recordings without a saved, usable before/after pair "
-                        "appear in the separate unavailable strip. A statistical "
-                        "high-RMS cutoff is shown only when at least "
-                        "10 participants have verified final-fit RMS values "
-                        "and the median "
-                        "absolute deviation (MAD) is above zero. It is the "
-                        "median of participant medians plus 3 × 1.4826 × MAD. "
-                        "This cutoff is a review cue, not a pass/fail rule.\n\n"
+                        "Each unlabeled point is one subject. Both coordinates "
+                        "are averages of that subject's recording values, "
+                        "weighted by recording duration. The horizontal value "
+                        "averages final-fit residual RMS from selected HPI "
+                        "coils after each device-to-head fit. This is a marker "
+                        "fit residual, not an RMS over the full laser-scanned "
+                        "headshape. The vertical value averages the before/after "
+                        "HPI coil displacement measured in MEG device space. "
+                        "A recording with only one marker source contributes "
+                        "0 mm of displacement. An invalid two-marker pair or "
+                        "older record with no trustworthy displacement is not "
+                        "assigned zero and is excluded from that vertical "
+                        "average. If no recording has a known displacement, "
+                        "the subject is placed at the plot baseline with a "
+                        "distinct marker indicating that its vertical value "
+                        "is unknown. The displacement reflects change at coil "
+                        "locations between marker acquisitions, which can "
+                        "include coil movement and measurement error. It does "
+                        "not measure motion throughout a recording. The "
+                        "subject summary is in "
+                        "`coreg_rms_overview.csv`; individual recordings and "
+                        "their durations are in `coreg_rms_recordings.csv`.\n\n"
                         f"![Manual device-to-head coregistration RMS](<{plot_url}>)\n\n"
                     ))
                     display(Markdown(r"""
 
 #### How the plot values are calculated
 
-**Horizontal axis: final-fit residual RMS.** Let $F$ be the HPI coil indices enabled in the GUI's right-side **Use mrk** controls. For coil $i$, $\mathbf{m}_i$ is the derived KIT marker position in MEG device space, $\mathbf{e}_i$ is its digitized ELP position in head space, and $T$ is the device-to-head transform saved in the FIF. The calculation uses coordinates in metres and converts the result to millimetres:
+**Horizontal axis: duration-weighted mean final-fit RMS.** For recording $r$, let $F_r$ be the HPI coil indices enabled in the GUI's right-side **Use mrk** controls. For coil $i$, $\mathbf{m}_{ri}$ is the derived KIT marker position in MEG device space, $\mathbf{e}_{ri}$ is its digitized ELP position in head space, and $T_r$ is the device-to-head transform saved in the FIF. The per-recording calculation uses coordinates in metres and converts the result to millimetres:
 
 $$
-\mathrm{RMS}_{\mathrm{fit}}=1000\sqrt{\frac{1}{|F|}\sum_{i\in F}\left\|T(\mathbf{m}_i)-\mathbf{e}_i\right\|_2^2}\quad\mathrm{mm}.
+R_r=1000\sqrt{\frac{1}{|F_r|}\sum_{i\in F_r}\left\|T_r(\mathbf{m}_{ri})-\mathbf{e}_{ri}\right\|_2^2}\quad\mathrm{mm}.
 $$
 
-This is the residual between selected HPI coils after fitting the transform. The laser-scanned headshape is displayed for visual inspection, but its surface points do not enter this RMS.
-
-**Vertical axis: pre/post HPI coil displacement.** Let $C$ be the intersection of coil indices checked in both left-side marker sources. The actual source positions at the time of the GUI save are $\mathbf{p}_{\mathrm{pre},i}$ and $\mathbf{p}_{\mathrm{post},i}$, both in MEG device space. The plotted before/after value is:
+This is the residual between selected HPI coils after fitting the transform. The laser-scanned headshape is displayed for visual inspection, but its surface points do not enter this RMS. Let $t_r=n_{\mathrm{times},r}/f_{\mathrm{s},r}$ be the recording duration in seconds, based on sample count and sampling frequency from the saved Raw object or, for an existing save, its matching KIT or FIF header. For the verified recordings $V_s$ of subject $s$, the plotted horizontal value is the duration-weighted arithmetic mean of the per-recording RMS values:
 
 $$
-D_{\mathrm{pre/post}}=1000\sqrt{\frac{1}{|C|}\sum_{i\in C}\left\|\mathbf{p}_{\mathrm{post},i}-\mathbf{p}_{\mathrm{pre},i}\right\|_2^2}\quad\mathrm{mm}.
+\overline{R}_s=\frac{\sum_{r\in V_s}t_rR_r}{\sum_{r\in V_s}t_r}\quad\mathrm{mm}.
 $$
 
-This value is recorded only for two distinct, ideally paired marker acquisitions with at least three shared checked, noncollinear coils. A coil unchecked in source 1 is excluded from $C$ even if it remains checked in source 2; it can still enter $F$ if **Use mrk** is checked on the right. The displacement measures change at the coil locations between two acquisitions. Coil slippage and measurement error can contribute, and movement during the recording is not measured. Existing saves without a recorded displacement remain in the plot's unavailable panel.
-
-When the plot shows a red review line, it is a cohort-relative RMS cutoff. First take the median final-fit RMS within each participant, $M_s$. Across participants, let $M=\operatorname{median}_s(M_s)$ and $\mathrm{MAD}=\operatorname{median}_s|M_s-M|$. The line is at:
+**Vertical axis: duration-weighted mean pre/post HPI coil displacement.** For a recording with two valid marker sources, let $C_r$ be the intersection of coil indices checked in both left-side marker sources. The source positions at the time of the GUI save are $\mathbf{p}_{\mathrm{pre},ri}$ and $\mathbf{p}_{\mathrm{post},ri}$, both in MEG device space. The per-recording before/after value is:
 
 $$
-M+3(1.4826)\,\mathrm{MAD}.
+D_r=1000\sqrt{\frac{1}{|C_r|}\sum_{i\in C_r}\left\|\mathbf{p}_{\mathrm{post},ri}-\mathbf{p}_{\mathrm{pre},ri}\right\|_2^2}\quad\mathrm{mm}.
 $$
 
-The line appears only with at least ten participants and a positive MAD. It marks recordings to inspect; it is not an absolute quality threshold.
+This measured value requires two distinct, ideally paired marker acquisitions with at least three shared checked, noncollinear coils. A coil unchecked in source 1 is excluded from $C_r$ even if it remains checked in source 2; it can still enter $F_r$ if **Use mrk** is checked on the right. For a recording with only one marker source, define $D_r=0$ as a plotting convention: no pre/post shift can be calculated from that recording. An invalid two-marker pair or an older record without a trustworthy displacement has an unknown $D_r$, not a measured zero. Let $K_s\subseteq V_s$ contain the subject's recordings with either a valid measured displacement or a true single-marker zero. The plotted vertical value is:
+
+$$
+\overline{D}_s=\frac{\sum_{r\in K_s}t_rD_r}{\sum_{r\in K_s}t_r}\quad\mathrm{mm}.
+$$
+
+If $K_s$ is empty, the point appears at the baseline with a distinct marker for unknown displacement; its plotted height is not a measurement. The marker-based displacement reflects change at coil locations between two acquisitions. Coil slippage and measurement error can contribute, and movement during the recording is not measured.
 
 """))
-                    try:
-                        if (
-                            os.path.isfile(overview_csv)
-                            and os.path.getmtime(overview_csv)
-                            >= os.path.getmtime(summary_csv)
-                        ):
-                            overview_df = pd.read_csv(
-                                overview_csv, dtype=str, keep_default_na=False
-                            )
-                            flag_column = "high_relative_to_cohort"
-                            audit_columns = [
-                                "subject", "recording_id", "rms_mm",
-                                "prepost_marker_displacement_mm",
-                                "n_final_fit_coils",
-                            ]
-                            if {flag_column, *audit_columns}.issubset(overview_df.columns):
-                                flagged = overview_df[flag_column].str.strip().str.lower().isin(
-                                    ("true", "1", "yes")
-                                )
-                                if flagged.any():
-                                    display(Markdown(
-                                        "\n\n#### Recordings high relative to this cohort\n\n"
-                                        "These rows crossed the plot's statistical "
-                                        "cutoff and merit inspection; this is not "
-                                        "an absolute quality threshold.\n\n"
-                                        + _md_table(overview_df.loc[flagged, audit_columns])
-                                        + "\n\n"
-                                    ))
-                    except (OSError, ValueError, pd.errors.ParserError):
-                        display(Markdown(
-                            "\n\nThe RMS overview table could not be read.\n\n"
-                        ))
             
             # ---------------------------------------------------------
             # Coregistration Optimization Plots (from 2-kit_con_to_fif)

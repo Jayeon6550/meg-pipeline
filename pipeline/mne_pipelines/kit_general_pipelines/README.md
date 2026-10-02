@@ -71,12 +71,19 @@ file. Outputs go under `derivatives/2-kit_con_to_fif_manual/`. Manual mode is
 serial and ignores `kit2fiff.n_jobs`. See
 `pipeline_config_files/config_template.yml` for a complete example.
 
+You can change the marker selection and save to the same FIF again before
+closing the GUI. Each click builds a FIF from the current controls. The last
+completed save supplies the transform, RMS, marker-selection sidecar, and
+summary row. The script waits for queued saves before moving on. If a later
+save fails without changing the previous valid FIF, that earlier save remains
+the recorded result and the failure is noted as a warning.
+
 For a new project, copy the template config, set `project.name` to its dataset
 folder name, and set `project.root_env` or `project.root_override` to the parent
 folder. Use the VS Code launch entry **KIT to FIF Manual Alignment (choose
 config)** and enter that YAML path, or run the manual script with `-c`. Select
 a Python interpreter with `mne-kit-gui` installed. The script creates
-`coreg_rms_overview.csv`, a 300 dpi PNG, and an SVG in the project's
+`coreg_rms_overview.csv`, `coreg_rms_recordings.csv`, a 300 dpi PNG, and an SVG in the project's
 `derivatives/2-kit_con_to_fif_manual/` folder on its first run, even before any
 FIF is saved. It rebuilds them from that project's verified saved FIF records
 after each GUI window closes and at the end of every run. This includes later
@@ -84,16 +91,23 @@ resume runs, so the overview grows as recordings are saved. The report shows
 the same project-specific plot. Existing FIFs are skipped by default; use
 `--overwrite` only when intentionally replacing one.
 
-The overview plots each recording's final-fit coregistration RMS against the
-pre/post HPI coil displacement measured from the two marker sources selected
-in the GUI. Displacement is the root mean square of the 3D distances between
-corresponding marker positions, in millimetres, using only coil indices checked
-in both sources. This is a marker-based estimate of head-position change
-between the two marker acquisitions, not an exact measure of head motion during
-the MEG recording. A recording with only one source, a nonideal marker pair, or
-an older marker-selection sidecar without the displacement value appears in an
-`Unavailable` strip of the plot. Its final-fit RMS remains visible there; no
-displacement value is inferred.
+The overview plots one unlabeled point per subject. A blue point has numeric
+values for both axes. Each axis is the arithmetic mean of that subject's
+per-recording values, weighted by recording duration. Duration is the saved Raw
+sample count divided by sampling frequency; existing saves can recover it from
+the matching KIT or FIF header. The horizontal axis is the final-fit
+coregistration RMS. The vertical axis is pre/post HPI coil displacement, the
+root mean square of the 3D distances between corresponding marker positions in
+millimetres using coil indices checked in both sources. A recording with only
+one marker source contributes 0 mm to the displacement average. An invalid
+two-marker pair or an older save without a trustworthy displacement stays
+unknown and is excluded from that average. If a subject has no known
+displacement, its point appears at the baseline with a distinct marker to show
+that the vertical value is unknown, not measured zero. The displacement is a
+marker-based estimate of change between acquisitions, not a direct measure of
+motion during the MEG recording. `coreg_rms_overview.csv` stores one row per
+subject, and `coreg_rms_recordings.csv` retains the individual measurements,
+durations, and marker status for review.
 
 ### FreeSurfer reconstruction on WSL or Linux/HPC
 

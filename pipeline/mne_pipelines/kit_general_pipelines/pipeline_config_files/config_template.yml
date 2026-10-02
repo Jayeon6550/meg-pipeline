@@ -50,7 +50,7 @@ kit2fiff:
   #  -2   = all logical CPUs minus 1 (leave 1 free for OS/GUI)
   #   N   = exactly N workers
   # Use `python -c "import joblib; print(joblib.cpu_count())"` to see the available count.
-  n_jobs: 1
+  n_jobs: 1 # Used only if mode = automatic
   # Coregistration drop-policy thresholds (used by coreg_optimization).
   # The 'drop-one coil' attempt is preferred over 'all coils' ONLY when
   # BOTH thresholds are exceeded -- this prevents discarding good coils
@@ -90,7 +90,7 @@ freesurfer:
 filters: # Used when executing kit_apply_filters.py
   notch:
     enabled: true # default: true
-    freqs: [50, 100, 150]  # optional explicit list; if omitted we use harmonics of C.LINE_FREQUENCY up to Nyquist
+    freqs: [50, 100, 150] # optional explicit list; if omitted we use harmonics of C.LINE_FREQUENCY up to Nyquist
     # kwargs:               # optional extra args passed to raw.notch_filter
     #   notch_widths: 2.0
 
@@ -149,7 +149,6 @@ plots:
     - MISC 3
   subdir: figures # saved under derivatives/triggers_to_events/.../figures
 
-
 # ---------------------------------------------------------------------------
 # Report generation
 # ---------------------------------------------------------------------------
@@ -183,8 +182,8 @@ reports:
     7-kit_mri_coreg: true
     8-freesurfer_reconstruction_script: true
     report_template_refresh: true # refresh command/watch trigger
-  formats: ["html", "pdf"]   # any subset of ["html", "pdf"]
-  fail_on_error: false       # if true, a failing quarto raises in the pipeline script
+  formats: ["html", "pdf"] # any subset of ["html", "pdf"]
+  fail_on_error: false # if true, a failing quarto raises in the pipeline script
   # Where the rendered report and render logs get written.
   # If null (default), the workspace is <bids_root>/derivatives/pipeline_report/
   # so the source scripts directory stays clean.

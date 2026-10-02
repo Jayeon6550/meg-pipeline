@@ -50,6 +50,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     build_fif_output_name_from_entities,
     get_kit2fiff_coreg_mode,
     pair_selected_mrks_per_con,
+    parse_bids_entities_from_name,
 )
 
 
@@ -65,7 +66,7 @@ MANUAL_SUMMARY_COLUMNS = [
     "coreg_all_rms_mm", "coreg_chosen_rms_mm", "coreg_improvement_mm",
     "coreg_improvement_rel", "coreg_plot", "coreg_plot_all", "coreg_info",
     "prepost_marker_displacement_mm", "prepost_marker_coils",
-    "prepost_marker_displacement_reason",
+    "prepost_marker_displacement_reason", "recording_duration_s",
     "mne_version",
 ]
 
@@ -346,11 +347,15 @@ def _run_manual_gui(
     # This panel listens for marker-point changes. Instantiate it before
     # setting marker files so its 3D point objects receive the initial load.
     _ = frame.marker_panel
+    save_panel = frame.kit2fiff_panel
     _populate_gui_model(model, con_file, mrk_files, fid_file, hsp_file)
     with _prefilled_save_dialog(out_path), _capture_gui_saves(
         model, out_path, mrk_files, pairing_warning
     ) as saved:
         frame.configure_traits()
+        if save_panel.queue.unfinished_tasks:
+            print("[manual] Waiting for queued GUI FIF save(s) to finish.", flush=True)
+        save_panel.queue.join()
     return saved
 
 
@@ -383,11 +388,20 @@ def _prepost_marker_displacement(markers, expected_files, pairing_warning):
         result["prepost_marker_displacement_reason"] = reason
         return result
 
+    before, after = markers.mrk1, markers.mrk2
+    active_sources = [
+        source for source in (before, after) if source.enabled and source.file
+    ]
+    if len(active_sources) == 1:
+        result["prepost_marker_displacement_mm"] = 0.0
+        result["prepost_marker_displacement_reason"] = (
+            "single_marker_source_zero_by_convention"
+        )
+        return result
     if pairing_warning:
         return unavailable("nonideal_con_mrk_pairing")
     if len(expected_files) != 2:
         return unavailable("two_distinct_prepost_markers_required")
-    before, after = markers.mrk1, markers.mrk2
     if not (before.enabled and after.enabled and before.file and after.file):
         return unavailable("both_marker_sources_must_be_enabled")
     actual_paths = (Path(before.file).resolve(), Path(after.file).resolve())
@@ -424,7 +438,13 @@ def _prepost_marker_displacement(markers, expected_files, pairing_warning):
 def _manual_selection_snapshot(model, raw, expected_files, pairing_warning):
     """Record both source-marker choices and the final fit used by a RawKIT."""
     markers = model.markers
-    result = {"selection_captured_at": _timestamp()}
+    duration_s = raw.n_times / float(raw.info["sfreq"])
+    if not math.isfinite(duration_s) or duration_s <= 0:
+        raise ValueError("recording duration must be positive and finite")
+    result = {
+        "selection_captured_at": _timestamp(),
+        "recording_duration_s": duration_s,
+    }
     for source_number, source in enumerate((markers.mrk1, markers.mrk2), start=1):
         prefix = f"source_marker_{source_number}"
         marker_file = str(source.file or "")
@@ -493,7 +513,12 @@ def _capture_gui_saves(
     its window closes could record later checkbox changes instead.
     """
     original_get_raw = type(model).get_raw
-    saved = {"fields": None, "errors": [], "sidecar_written": False}
+    saved = {
+        "fields": None,
+        "errors": [],
+        "sidecar_written": False,
+        "file_identity": None,
+    }
     expected_path = expected_path.resolve()
 
     def captured_get_raw(current_model, *args, **kwargs):
@@ -517,13 +542,22 @@ def _capture_gui_saves(
                     )
                 except (OSError, TypeError, ValueError):
                     expected_save = False
-                if expected_save:
-                    saved["fields"] = None
-                    saved["sidecar_written"] = False
-                result = original_save(*save_args, **save_kwargs)
+                try:
+                    result = original_save(*save_args, **save_kwargs)
+                except Exception as exc:
+                    if expected_save:
+                        saved["errors"].append(
+                            f"gui_save_failed: {type(exc).__name__}: {exc}"
+                        )
+                    raise
                 try:
                     if expected_save:
+                        stat = expected_path.stat()
                         saved["fields"] = fields
+                        saved["file_identity"] = (
+                            stat.st_size, stat.st_mtime_ns
+                        )
+                        saved["sidecar_written"] = False
                         try:
                             _write_marker_selection_sidecar(expected_path, fields)
                             saved["sidecar_written"] = True
@@ -607,6 +641,50 @@ def _read_marker_selection_sidecar(out_path: Path):
         return None, f"marker_selection_sidecar_unreadable: {exc}"
 
 
+_DURATION_MATCH_KEYS = (
+    "subject", "session", "task", "acq", "ce", "trc", "run", "split",
+    "rec", "space", "proc",
+)
+
+
+def _existing_recording_duration_s(fif_path: Path, derivative_root: Path) -> float:
+    """Recover old save duration, preferring the small source KIT header."""
+    relative = fif_path.relative_to(derivative_root)
+    source_folder = derivative_root.parent.parent.joinpath(
+        *relative.parts[:-1], "meg"
+    )
+    fif_entities = parse_bids_entities_from_name(fif_path)
+    matches = []
+    for candidate in source_folder.glob("*.con"):
+        candidate_entities = parse_bids_entities_from_name(candidate)
+        if all(
+            candidate_entities.get(key) == fif_entities.get(key)
+            for key in _DURATION_MATCH_KEYS
+        ):
+            matches.append(candidate)
+    raw = None
+    if len(matches) == 1:
+        try:
+            raw = mne.io.read_raw_kit(
+                str(matches[0]), preload=False, verbose=False
+            )
+        except Exception:
+            # The saved FIF can still supply the duration if the original
+            # KIT file is inaccessible or cannot be decoded on this machine.
+            pass
+    if raw is None:
+        # Some older derivatives have no unambiguous source CON. The FIF
+        # header is authoritative and includes its linked physical chunks.
+        raw = mne.io.read_raw_fif(str(fif_path), preload=False, verbose=False)
+    try:
+        duration_s = raw.n_times / float(raw.info["sfreq"])
+    finally:
+        raw.close()
+    if not math.isfinite(duration_s) or duration_s <= 0:
+        raise ValueError("invalid recording duration")
+    return duration_s
+
+
 def _refresh_coreg_rms_overview(derivative_root: Path):
     """Rebuild the cohort view from all verified per-FIF marker records."""
     records = []
@@ -636,6 +714,31 @@ def _refresh_coreg_rms_overview(derivative_root: Path):
             unverified += 1
             continue
         try:
+            duration_s = float(selection.get("recording_duration_s", ""))
+            if not math.isfinite(duration_s) or duration_s <= 0:
+                raise ValueError("invalid saved recording duration")
+        except (TypeError, ValueError):
+            try:
+                duration_s = _existing_recording_duration_s(
+                    fif_path, derivative_root
+                )
+                selection["recording_duration_s"] = duration_s
+                try:
+                    _write_marker_selection_sidecar(fif_path, selection)
+                except OSError as exc:
+                    print(
+                        f"[manual] Could not cache duration for {fif_path}: {exc}",
+                        flush=True,
+                    )
+            except (OSError, ValueError, RuntimeError) as exc:
+                unverified += 1
+                print(
+                    f"[manual] Excluding {fif_path} from weighted overview: "
+                    f"recording duration unavailable ({exc})",
+                    flush=True,
+                )
+                continue
+        try:
             used_coils = literal_eval(str(selection.get("coreg_used", "")))
             n_coils = (
                 len(used_coils)
@@ -655,14 +758,43 @@ def _refresh_coreg_rms_overview(derivative_root: Path):
             if not math.isfinite(displacement_mm) or displacement_mm < 0:
                 raise ValueError("displacement must be finite and nonnegative")
         except (KeyError, TypeError, ValueError):
-            displacement_mm = ""
-            if not displacement_reason:
-                displacement_reason = "not_recorded_at_gui_save"
+            combination_method = selection.get("marker_combination_method", "")
+            one_source = combination_method in (
+                "Source 1 only", "Source 2 only"
+            ) or sum(
+                bool(selection.get(f"source_marker_{index}_file"))
+                for index in (1, 2)
+            ) == 1
+            if one_source and displacement_reason in (
+                "", "single_marker_source_zero_by_convention",
+                "both_marker_sources_must_be_enabled",
+                "two_distinct_prepost_markers_required",
+                "nonideal_con_mrk_pairing",
+            ):
+                displacement_mm = 0.0
+                displacement_reason = "single_marker_source_zero_by_convention"
+                selection["prepost_marker_displacement_mm"] = displacement_mm
+                selection["prepost_marker_displacement_reason"] = (
+                    displacement_reason
+                )
+                try:
+                    _write_marker_selection_sidecar(fif_path, selection)
+                except OSError as exc:
+                    print(
+                        f"[manual] Could not cache single-marker zero for "
+                        f"{fif_path}: {exc}",
+                        flush=True,
+                    )
+            else:
+                displacement_mm = ""
+                if not displacement_reason:
+                    displacement_reason = "not_recorded_at_gui_save"
         records.append({
             "subject": subject,
             "recording_id": fif_path.stem,
             "fif_out": str(fif_path),
             "rms_mm": rms_mm,
+            "recording_duration_s": duration_s,
             "n_final_fit_coils": n_coils,
             "coreg_dropped": selection.get("coreg_dropped", ""),
             "source_marker_1_unchecked": selection.get(
@@ -681,7 +813,6 @@ def _refresh_coreg_rms_overview(derivative_root: Path):
         "[manual] RMS overview: "
         f"{overview['recordings']} recordings across "
         f"{overview['participants']} participants; "
-        f"{overview['high_relative']} high relative RMS; "
         f"{overview['unverified_fifs']} FIF without verified RMS. "
         f"Plot: {overview['png']}",
         flush=True,
@@ -712,6 +843,7 @@ def _empty_coreg_fields():
         "prepost_marker_displacement_mm": "",
         "prepost_marker_coils": "",
         "prepost_marker_displacement_reason": "",
+        "recording_duration_s": "",
     }
 
 
@@ -872,13 +1004,22 @@ def _process_subject(
                 stat = out_path.stat()
                 current_output = (stat.st_size, stat.st_mtime_ns)
 
-            if saved["fields"] is not None and current_output is not None:
+            if (
+                saved["fields"] is not None
+                and current_output == saved["file_identity"]
+            ):
                 base_row.update(
                     status="success",
                     error="",
                     fif_out=str(out_path),
                     **saved["fields"],
                 )
+                if saved["errors"]:
+                    base_row["warning"] = " | ".join(
+                        part for part in (
+                            base_row["warning"], *saved["errors"]
+                        ) if part
+                    )
                 if not saved["sidecar_written"]:
                     try:
                         _write_marker_selection_sidecar(out_path, saved["fields"])
@@ -900,6 +1041,19 @@ def _process_subject(
                     )
                     print(f"{prefix} RMS overview could not update: {exc}")
                 print(f"{prefix} GUI saved manually coregistered FIF: {out_path}")
+            elif saved["fields"] is not None:
+                base_row.update(
+                    status="error",
+                    error="fif_missing_or_changed_after_last_confirmed_gui_save",
+                    fif_out=str(out_path) if current_output is not None else "",
+                )
+                base_row["warning"] = " | ".join(
+                    part for part in (pairing_warning, *saved["errors"]) if part
+                )
+                print(
+                    f"{prefix} FIF no longer matches the last successful GUI "
+                    f"save: {out_path}"
+                )
             elif current_output is not None and current_output != previous_output:
                 base_row.update(
                     status="error",

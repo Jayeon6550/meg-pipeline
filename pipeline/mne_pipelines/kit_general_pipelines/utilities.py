@@ -71,6 +71,8 @@ _SELECTION_ENTITY_TAGS = {
     "ses": "session",
     "task": "task",
     "acq": "acq",
+    "ce": "ce",
+    "trc": "trc",
     "run": "run",
     "proc": "proc",
     "rec": "rec",
@@ -79,7 +81,7 @@ _SELECTION_ENTITY_TAGS = {
     "desc": "description",
 }
 _SELECTION_ENTITY_RE = re.compile(
-    r"(?:^|_)(sub|ses|task|acq|run|proc|rec|space|split|desc)-([^_.]+)"
+    r"(?:^|_)(sub|ses|task|acq|ce|trc|run|proc|rec|space|split|desc)-([^_.]+)"
 )
 
 _SELECTION_ENTITY_KEYS = {
