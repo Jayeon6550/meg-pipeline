@@ -140,6 +140,64 @@ These channels are free to be used by the experiment designer, they can be used 
 - 231: Event marker bit 7
 
 
+
+Photodiode channel
+^^^^^^^^^^^^^^^^^^
+
+The photodiode is connected to:
+
+- 232: Photodiode output signal
+
+
+Eyetracking channels
+^^^^^^^^^^^^^^^^^^^^
+
+The SR Research Eyetracker is connected to analog channels of the KIT-MEG system:
+
+- 233: eyetracker sample onset linked to Eyetracker Analog Card pin ST
+- 234: x-position of the eye linked to Eyetracker Analog Card pin DAC0
+- 235: y-position of the eye linked to Eyetracker Analog Card pin DAC1
+- 236: linked to Eyetracker Analog Card pin DAC2
+- 237: linked to Eyetracker Analog Card pin DAC3
+- 238: linked to Eyetracker Analog Card pin DAC4
+- 239: linked to Eyetracker Analog Card pin DAC5
+
+.. table:: Analog Data Output Assignments
+
+   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
+   | Eye tracking mode | Analog output mapping | Channels available | DAC0   | DAC1   | DAC2    | DAC3    | DAC4    | DAC5    |
+   +===================+=======================+====================+========+========+=========+=========+=========+=========+
+   | left / right      | Monocular             | 6                  | X      | Y      | P       | --      | --      | --      |
+   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
+   | Binocular         | Monocular             | 6                  | left X | left Y | left P  | right X | right Y | right P |
+   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
+   | Left              | Binocular             | 6                  | left X | left Y | left P  | --      | --      | --      |
+   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
+   | Right             | Binocular             | 6                  | --     | --     | --      | right X | right Y | right P |
+   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
+   | Binocular         | Binocular             | 6                  | left X | left Y | left P  | right X | right Y | right P |
+   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
+   | left / right      | Monocular             | 4                  | X      | Y      | P       | --      | --      | --      |
+   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
+   | Binocular         | Monocular             | 4                  | left X | left Y | right X | right Y | --      | --      |
+   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
+   | Left              | Binocular             | 4                  | left X | left Y | --      | --      | --      | --      |
+   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
+   | Right             | Binocular             | 4                  | --     | --     | right X | right Y | --      | --      |
+   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
+   | Binocular         | Binocular             | 4                  | left X | left Y | right X | right Y | --      | --      |
+   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
+
+
+
+You must add to your PsychToolBox experiment the following line after opening the communication with the eyetracker to enable the analog data out:
+
+.. code-block:: matlab
+  
+  Eyelink('command','analog_out_data_type = GAZE'); 
+
+
+
 MEG-Racks
 ---------
 
