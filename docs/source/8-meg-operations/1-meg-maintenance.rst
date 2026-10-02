@@ -21,16 +21,22 @@ Data retrieval from ATP and ATL for diagnostic
 When the ATP and ATL helium recovery system exhibits low gas flow or unusual temperature/pressure,
 contact the references below and provide them the following data
 
-#. Retrieve data from ATP and ATL by opening an FTP connection to 10.224.44.200 and 10.224.44.201
-#. Connect to the NYU Abu Dhabi VPN
-#. Use the following information username: qd, password: 79653
-#. Navigate to the */StorageCard/DAT_Files/* directory for each of the previous IP addresses, send the latest *.dat* files
+The detailed retrieval steps, including IP addresses and credentials, are kept in the internal version of this page.
 
+.. only:: internal
 
+   #. Retrieve data from ATP and ATL by opening an FTP connection to 10.224.44.200 and 10.224.44.201
+   #. Connect to the NYU Abu Dhabi VPN
+   #. Use the following information username: qd, password: 79653
+   #. Navigate to the */StorageCard/DAT_Files/* directory for each of the previous IP addresses, send the latest *.dat* files
 
-.. note::
-    documentation in the link: `QD Documentation for Data retrieval <https://nyu.box.com/v/qd-documentation>`_
-    Sheet to be filled by maintenance team for Helium levels `Helium Filling Sheet <https://docs.google.com/spreadsheets/d/14-yHq_U9Un0HXIno1-XeL928Vmv2yO2f/edit#gid=1063352714>`_
+   .. note::
+       documentation in the link: `QD Documentation for Data retrieval <https://nyu.box.com/v/qd-documentation>`_
+
+.. only:: internal
+
+   .. note::
+       Sheet to be filled by maintenance team for Helium levels `Helium Filling Sheet <https://docs.google.com/spreadsheets/d/14-yHq_U9Un0HXIno1-XeL928Vmv2yO2f/edit#gid=1063352714>`_
 
 
 Check air pressure every month
@@ -76,8 +82,10 @@ Request for new equipment/IT or Helium Dewar
 
 CTP members can raise requests to purchase new needed equipment, lab supplies and so on.
 
-.. note::
-    CTP member request for equipment/Helium dewar `CTP Requisition Form <https://docs.google.com/forms/d/e/1FAIpQLSewUcPh-me_TIw0wTxYVOP-v93ibHpKusiT3CpmfuWLgafvkw/viewform>`_
+.. only:: internal
+
+   .. note::
+       CTP member request for equipment/Helium dewar `CTP Requisition Form <https://docs.google.com/forms/d/e/1FAIpQLSewUcPh-me_TIw0wTxYVOP-v93ibHpKusiT3CpmfuWLgafvkw/viewform>`_
 
 
 Helium Refill steps

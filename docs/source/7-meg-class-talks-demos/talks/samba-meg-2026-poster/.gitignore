@@ -1,0 +1,5 @@
+# Local preview / scratch renders. The built SAMBA_MEG_2026_Poster.pdf itself
+# IS committed, so it is not listed here.
+/poster_view*.png
+/pg_*.png
+/_crop_*.png

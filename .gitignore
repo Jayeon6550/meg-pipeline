@@ -12,10 +12,8 @@ data/localdata/
 rtd-build-output
 .ipynb_checkpoints
 */.ipynb_checkpoints/*
-*_local*
-*local*
-*.local*
-*local*
+
+
 CLAUDE.md
 
 # IPython
@@ -242,3 +240,10 @@ node_modules/
 .slidev/
 dist/
 *-export.pdf
+
+# --- Publication drafts (keep private for now) ---
+publication/
+
+# --- Empty-room dashboard download cache (large raw MEG, not committed) ---
+.dashboard_cache/
+empty-room-cache/

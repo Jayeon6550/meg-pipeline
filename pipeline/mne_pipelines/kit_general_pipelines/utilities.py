@@ -584,20 +584,26 @@ def resolve_events_pair_with_joint_fallback(raw_match, bids_root):
         at_root = all(scope.get(k) is None for k in ("subject","session","task","run","acquisition"))
         dtype = None if at_root else NYUAD_KIT_CONSTANTS.DATATYPE  # search whole dataset at root
 
-        # Table
-        tbl = _first_matching_path_exact(
-            bids_root=bids_root,
-            subjects=scope["subject"],
-            sessions=scope["session"],
-            tasks=scope["task"],
-            acquisitions=scope["acquisition"],
-            runs=scope["run"],
-            extensions=tuple(NYUAD_KIT_CONSTANTS.EVENTS_EXTENSIONS),
-            datatypes=dtype,
-        )
+        # Table. Query one extension at a time because MNE-BIDS sorts a
+        # multi-extension result lexically; that would otherwise make legacy
+        # CSV win over the standard BIDS TSV whenever both are present.
+        tbl = None
+        for ext in NYUAD_KIT_CONSTANTS.EVENTS_EXTENSIONS:
+            tbl = _first_matching_path_exact(
+                bids_root=bids_root,
+                subjects=scope["subject"],
+                sessions=scope["session"],
+                tasks=scope["task"],
+                acquisitions=scope["acquisition"],
+                runs=scope["run"],
+                extensions=(ext,),
+                datatypes=dtype,
+            )
+            if tbl:
+                break
         if not tbl and at_root:
             # Explicit root fallback: events.csv/tsv sitting at BIDS root
-            for ext in (".csv", ".tsv"):
+            for ext in NYUAD_KIT_CONSTANTS.EVENTS_EXTENSIONS:
                 cand = Path(bids_root) / f"events{ext}"
                 if cand.exists():
                     tbl = str(cand)

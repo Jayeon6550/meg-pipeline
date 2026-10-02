@@ -7,7 +7,16 @@ Operational Protocol
 Based on a previous version of the protocol from Aniol Santos Angles.
 
 
-- Find a PDF version of the protocol: `MEG Lab manual PDF download <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/v-report-docs/meg-lab-manual.pdf>`_
+.. raw:: html
+
+   <a class="nw-download" href="https://downloads.neurowaves.science/meg-lab-manual.pdf">
+     <span class="nw-download-body">
+       <span class="nw-download-title">MEG Lab manual</span>
+       <span class="nw-download-meta">PDF version of this protocol</span>
+     </span>
+     <span class="nw-download-cta">Download</span>
+   </a>
+
 - Once you master the current protocol, keep in handy the :ref:`MEG Session Checklist <checklist>`
 
 .. contents::
@@ -23,6 +32,7 @@ Lab booking and schedule
 .. warning::
 
    Bookings should not take place on a Monday morning, as this is when Helium refills are scheduled and it is not possible to acquire data during this period.
+   Bookings are also discouraged on friday noon, as during prayer times alot of movement happens on campus and in the parking area, degrading further the quality of your data.
 
 
 Checks Completed by MEG Scientist Prior to Experiment
@@ -32,23 +42,31 @@ The MEG lab is provided to the project owner after the following checks and test
 
 #. KIT system is in an operational status when:
     - Helium levels are sufficient to conduct an experiment
-    - Quality of the data from SQUIDs sensor has been verified
+    - SQUID sensors are operational
     - Empty-room data has been acquired and noise levels have been computed and assessed
 
 #. Vpixx system is operational when:
     - Trigger events are tested
     - Projector is in a running state
-    - Response boxes must be tested for correct button responses
+    - Response boxes are tested for correct button responses
 
 #. Communication system with participant are operational when:
-    - Microphone outside the MSR, to communicate to the participant works correctly
+    - Microphone outside the MSR, for the project owner to communicate with the participant works correctly
     - Microphone inside the MSR for participant to communicate with project owner works correctly
     - Earphones with disposable single use foam earplugs for participant to hear the project owner outside the MSR works correctly
-    - Camera inside MSR for visualising the participant
+    - Camera inside MSR for visualising the participant is operational
 
 #. Laser scanner system is operational when:
     - Laser scanner computer works correctly
     - Laser pointer/surface scanner is operational
+
+#. Eyetracking system is:
+    - operational
+    - fully connected to the stimulus computer and the MEG-KIT system
+
+#. Photodiode is:
+    - available in the LAB on the project screen
+    - operational
 
 #. Personal Protective Equipment/Clinical Consumables are available including:
     - clean foam earplugs
@@ -128,9 +146,9 @@ These procedures take an estimated time of 20 mins.
             - LPF to `1 KHz`
             - BEF to `THRU`
         - Click on 'Sensor Check'
-        - Let the Sensor Check run for around 30 seconds
+        - Let the Sensor Check run for around 15 seconds
         - Uncheck 'Sensor Check'
-        - Make sure that the sensor display identical sinusoidal wave
+        - Make sure that the sensor display identical sinusoidal wave from channels 0 to 207
         - Remember that `Sensor 91` is broken and will not display a sine wave
 
     - In the ‘Data Acquisition’ window enter the following:
@@ -141,7 +159,7 @@ These procedures take an estimated time of 20 mins.
         - The sensor measurements will oscillate rapidly, wait until the values are stable, i.e., no upward or downward trend is observed
     - Continuous Mode -> Start
         - Set Sampling Rate to 2000 Hz
-        - Set Time to `180 seconds`
+        - Set Time to `180 seconds` or project-dependent value for how much time you require the empty-room data for
         - then, `Start Acquisition`
     - When recording is done, press `Unlock`
     - Close the `MEG Measurement` window
@@ -462,9 +480,7 @@ Perform the MEG Experiment (Participant is present)
 
     - Remove the cap from the participant's head and toss into the washing bin
     - Remove the neck brace
-    - Files must be saved amd stored according to BIDS protocol format
-    - Please refer to `Data Naming and Storing: MEG <https://neurowaves.readthedocs.io/en/latest/6-meg-data-gallery/2-datanaming-and-storing-meg.html>`_
-
+    - Files must be saved and stored according to BIDS protocol format either at this point or after the session is done, refer to the next sections for saving instructions
 
 #. Participant goes into the MSR
     - Participant should remove shoes
@@ -584,8 +600,8 @@ After the MEG session
 
 #. Settings MEG
    - Do not shut down any of the computers. They can all be locked or logged off.
-   - Turn on the heater cable [THIS IS VERY IMPORTANT] - see picture above
-   - Turn off the MSR lights.
+   - Turn on the heater, by pressing the heater button again [THIS IS VERY IMPORTANT] - see picture above
+   - Turn off the MSR lights, by pressing the switch off button and putting the light dimmer to minimum
    - Double-check that you turned the heater back on.
 #. Clean room
    - Remove linen and place in bin
@@ -594,28 +610,25 @@ After the MEG session
 #. Postprocessing
     - Apply Noise Reduction filter using the reference magnetometers
         - The KIT system is equipped with reference magnetometers on channels 208 till 223, that measures the external magnetic field
-        - [Optional] you can noise reduce your SQUID data (channel 0-207) by applying a filter that uses the data from channels 208 to 223
+        - [Optional] you can noise reduce your SQUID data (channel 0-207) by applying a filter that uses the data from channels 208 to 223 (We only use the 208, 209, 210 channels, these measure the ambian magnetic field under three orthogonal axis, x, y and z)
             - Open the produced `.con` file in the default app `MEG160` then apply a Noise Reduction filter using Edit -> Noise Reduction
             - Make sure the Magnetometers on channels 208, 209, 210 are used.
             - Execute the noise reduction, then File -> Save As -> add `_NR` at the end of the file name.
             - Transfer both files to NYU BOX as detailed in the data uploading section.
-    - FastScan Instructions
-        - Open FastScanII software (icon on desktop)
-        - Please refer to `MEG-Laserscan files <https://neurowaves.readthedocs.io/en/latest/5-meg-data-gallery/2-datastorage.html#meg-laserscan-files>`_
-        - To delete points you’ve selected, simply click on the backspace key on your keyboard
-        - Then go to Edit > Generate Surface
-            - Smoothing = 5mm
-            - Decimation = 3mm
-    - In the pop-up, click on Apply Basic Surface, then close it
-    - To save your head scan, please refer to `MEG-Laserscan files <https://neurowaves.readthedocs.io/en/latest/5-meg-data-gallery/2-datastorage.html#meg-laserscan-files>`_
-    - Edit > Generate surface > Apply basic surface
-        - Basic surface has fewer than 10,000 points
-        - If not, decimate: Generate > Surface Simplification = 0.10 > Apply (Basic Surface)
-    - File > Export > save as
-        Please refer to `MEG-Laserscan files <https://neurowaves.readthedocs.io/en/latest/5-meg-data-gallery/2-datastorage.html#meg-laserscan-files>`_
+#. FastScan Instructions
+     - Open your .fsn file if it is not already open, the FastScanII software should launch
+     - File -> Save As, save the .fsn file under desktop `Laser Scan Data\\[Your project name\]`
+     - Then go to Edit > Generate Surface
+
+       - Smoothing = 5mm
+       - Decimation = 3mm
+       - Surface Simplification = 0.10
+
+     - File > Export > Save as, basic surface, save first the surface file in the same folder, then press Yes to export stylus points file in the same folder as well
+     - For the BIDS-naming convention, please refer to `MEG-Laserscan files <../5-meg-data-gallery/2-datastorage.html#meg-laserscan-files>`_
 #. Uploading to NYU BOX
     - You should have your own folder on `NYU BOX` named after your project
-    - Refer to the `Data Uploading <https://neurowaves.readthedocs.io/en/latest/5-meg-data-gallery/2-datastorage.html#data-uploading>`_ section to upload your data
+    - Refer to the `Data Uploading <../5-meg-data-gallery/2-datastorage.html#data-uploading>`_ section to structure your BIDS-directory and upload your data
 
 
 Appendix. A: Stylus location and markers
@@ -623,11 +636,11 @@ Appendix. A: Stylus location and markers
 
 .. image:: ../graphic/markers1.jpeg
   :width: 400
-  :alt: AI generated MEG-system image
+  :alt: Makers MEG-system image
 
 .. image:: ../graphic/markers2.jpeg
   :width: 400
-  :alt: AI generated MEG-system image
+  :alt: Markers MEG-system image
 
 
 The following table is a summary of the position of each registered stylus location and whether or not a KIT coil will be placed on that position.

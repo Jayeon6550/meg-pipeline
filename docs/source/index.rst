@@ -3,7 +3,12 @@ NeuroWaves: MEG/EEG Lab at NYUAD
 ================================
 
 
-.. include:: ../../README.rst
+.. image:: graphic/main.jpg
+   :width: 600
+   :alt: MEG lab at NYUAD
+
+**NeuroWaves MEG/EEG NYUAD lab** provides documentation, experiment code and processing pipelines for the Magnetoencephalography (MEG) and
+ElectroEncephaloGraphy (EEG) users at NYUAD. The lab is a core within the BioMedical Imaging Core.
 
 
 
@@ -100,20 +105,36 @@ Lab Address
 
 
 
-=================================
-Status of the documentation build
-=================================
+==========================
+Download the documentation
+==========================
 
-.. image:: https://readthedocs.org/projects/neurowaves/badge/?version=latest
-  :target: https://example-sphinx-basic.readthedocs.io/en/latest/?badge=latest
-  :alt: Documentation Status
+.. raw:: html
 
-Download latest documentation from : `Download PDF <https://neurowaves.readthedocs.io/_/downloads/en/latest/pdf/>`_
+   <div class="nw-download-row">
+     <a class="nw-download" href="https://downloads.neurowaves.science/meg-lab-documentation.pdf">
+       <span class="nw-download-body">
+         <span class="nw-download-title">MEG Lab documentation</span>
+         <span class="nw-download-meta">The complete website as one PDF</span>
+       </span>
+       <span class="nw-download-cta">Download</span>
+     </a>
+     <a class="nw-download" href="https://downloads.neurowaves.science/meg-lab-manual.pdf">
+       <span class="nw-download-body">
+         <span class="nw-download-title">MEG Lab manual</span>
+         <span class="nw-download-meta">Operating manual for the MEG systems</span>
+       </span>
+       <span class="nw-download-cta">Download</span>
+     </a>
+   </div>
 
-Download the latest lab documentation and lab manual from `Release v-report-docs <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/tag/v-report-docs/>`_
 
-- `MEG Lab documentation PDF download <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/v-report-docs/meg-lab-documentation.pdf>`_
-- `MEG Lab manual PDF download <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/v-report-docs/meg-lab-manual.pdf>`_
+============
+Build status
+============
+
+.. raw:: html
+   :file: _generated/build-status.html
 
 
 
@@ -143,7 +164,8 @@ Download the latest lab documentation and lab manual from `Release v-report-docs
    2-meg-kit-system/5-operational-protocol
    2-meg-kit-system/5-operational-protocol-meg-session-checklist
    2-meg-kit-system/6-experiment-design
-   2-meg-kit-system/7-dashboards
+   2-meg-kit-system/7-dashboards/index
+   2-meg-kit-system/8-display-and-trigger-timing
 
 .. toctree::
    :maxdepth: 2
@@ -195,6 +217,7 @@ Download the latest lab documentation and lab manual from `Release v-report-docs
    7-meg-class-talks-demos/1-meg-course
    7-meg-class-talks-demos/2-meg-demos
    7-meg-class-talks-demos/3-meg-talks
+   7-meg-class-talks-demos/4-ctp-presentation
 
 .. toctree::
    :maxdepth: 2
@@ -204,13 +227,15 @@ Download the latest lab documentation and lab manual from `Release v-report-docs
    8-meg-operations/1-meg-maintenance
    8-meg-operations/2-meg-emergency
 
-.. toctree::
-   :maxdepth: 1
-   :caption: MEG Standard Operating Procedure
+.. only:: internal
 
-   9-meg-standard-operating-procedure/1-standard-operating-procedures
-   9-meg-standard-operating-procedure/2-ctp-shutdown-sop
-   9-meg-standard-operating-procedure/3-meg-lab-contingency-staffing-plan
+   .. toctree::
+      :maxdepth: 1
+      :caption: MEG Standard Operating Procedure
+
+      9-meg-standard-operating-procedure/1-standard-operating-procedures
+      9-meg-standard-operating-procedure/2-ctp-shutdown-sop
+      9-meg-standard-operating-procedure/3-meg-lab-contingency-staffing-plan
 
 
 .. toctree::

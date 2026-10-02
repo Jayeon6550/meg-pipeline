@@ -1,0 +1,81 @@
+name: Empty-room Data Quality Dashboard
+
+# Downloads the BIDS empty-room recordings from NYU Box, computes the per
+# recording and per sensor noise metrics, regenerates the dashboard figures
+# (time series, sensor-by-session heatmaps, sensor-topography maps) and commits
+# the generated CSV / HTML / PNG artifacts back to the repository. ReadTheDocs
+# then renders the committed static files (no live Box download at build time).
+
+on:
+  schedule:
+    - cron: "0 5 * * *" # 05:00 UTC daily (09:00 UAE), before the RTD build trigger
+  workflow_dispatch:
+    inputs:
+      systems:
+        description: "Comma separated systems to process"
+        required: false
+        default: "kit,opm"
+      force_reprocess:
+        description: "Recompute metrics for files already in the CSV (1 = yes)"
+        required: false
+        default: "0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-dashboard:
+    runs-on: ubuntu-22.04
+    env:
+      BOX_CLIENT_SDK_CONFIG: ${{ secrets.BOX_CLIENT_SDK_CONFIG }}
+      BOX_MEG_DATA_PARENT_FOLDER_ID: 258911132863
+      BOX_EMPTYROOM_FOLDER_ID: 259291991258
+      # EMPTYROOM_DOWNLOAD_DIR is set at runtime below: the runner context is
+      # not available in job-level env (it used to silently resolve empty).
+      EMPTYROOM_FORCE_REPROCESS: ${{ github.event.inputs.force_reprocess || '0' }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          # Push with an admin PAT (repo secret DASHBOARD_PUSH_TOKEN): a stored
+          # branch protection rule on main requires pull requests but exempts
+          # administrators, so the default GITHUB_TOKEN push is rejected while
+          # an admin-authenticated push lands. Falls back to the default token
+          # if the secret is not configured.
+          token: ${{ secrets.DASHBOARD_PUSH_TOKEN || github.token }}
+
+      - name: Set the empty-room download cache directory
+        run: echo "EMPTYROOM_DOWNLOAD_DIR=$RUNNER_TEMP/empty-room-cache" >> "$GITHUB_ENV"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install "boxsdk[jwt]==3.14.0" mne plotly pandas numpy scipy matplotlib
+
+      - name: Generate system status dashboards
+        working-directory: docs/source/scripts/dashboard-generating-scripts
+        run: python generate_system_status_dashboards.py
+
+      - name: Update empty-room data quality dashboards
+        working-directory: docs/source/scripts/dashboard-generating-scripts
+        run: python update_data_quality_dashboards.py --systems "${{ github.event.inputs.systems || 'kit,opm' }}"
+
+      - name: Commit generated dashboard artifacts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/source/_static/1-systems-dashboard \
+                  docs/source/_static/2-data-quality-dashboards \
+                  docs/source/data/data-quality-dashboards
+          if git diff --cached --quiet; then
+            echo "No dashboard changes to commit."
+          else
+            git commit -m "chore(dashboard): refresh empty-room data quality dashboards [skip ci]"
+            git push
+          fi

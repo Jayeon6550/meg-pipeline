@@ -1183,7 +1183,7 @@ These demos are open to any faculty. If you know professors who might be interes
 </div>
 
 <!--
-This slide shifts the focus to how we package and share our work. Everything the lab produces — protocols, SOPs, analysis scripts, training materials — lives on neurowaves.readthedocs.io. On the left you can see a snapshot of the notebook gallery, which walks readers through preprocessing, time and frequency analysis, source localization, and quality control on both our SQUID and OPM recordings.
+This slide shifts the focus to how we package and share our work. Everything the lab produces - protocols, SOPs, analysis scripts, training materials - lives on neurowaves.readthedocs.io. On the left you can see a snapshot of the notebook gallery, which walks readers through preprocessing, time and frequency analysis, source localization, and quality control on both our SQUID and OPM recordings.
 
 Three things make this platform valuable. First, it is collaborative: anyone in the lab, and external collaborators, contribute through pull requests, so review and revision happen in the open. Second, it is open source: the full site is hosted on Read the Docs and backed by a public GitHub repository, so other groups can read, cite, or fork the material. Third, it makes our pipelines reproducible: every notebook is executable end to end with pinned dependencies, which means any figure or result in a paper can be regenerated from the raw data.
 
@@ -1231,8 +1231,8 @@ This is also an offer to the rest of the CTP. The same pattern, a ReadTheDocs si
 
 <div class="light-purple-bg" style="padding: 7px 9px;">
   <strong class="purple">Box dataset inventory and slide deploy</strong><br/>
-  <span class="leading-snug">On demand, the Box data lake is inspected and catalogued, and this CTP presentation itself is built and deployed to GitHub Pages on every commit.</span><br/>
-  <span class="font-mono text-[9px] text-gray-500">box-dataset-info.yml &nbsp;·&nbsp; deploy-ctp-slides.yml</span>
+  <span class="leading-snug">On demand, the Box data lake is inspected and catalogued, and this CTP presentation itself is built and published with the NeuroWaves documentation.</span><br/>
+  <span class="font-mono text-[9px] text-gray-500">box-dataset-info.yml &nbsp;·&nbsp; deploy-docs-cloudflare.yml</span>
 </div>
 
 </div>
@@ -1248,7 +1248,7 @@ Six themes matter for the lab. First, BIDS dataset validation. Every night at 20
 
 Third, documentation PDF production. Four dedicated workflows build versioned PDFs from the RST sources: the full lab documentation, the MEG lab manual, the CTP shutdown SOP, and the MEG contingency staffing plan. Reviewers always get a signed off PDF that matches the site. Fourth, the Read the Docs daily rebuild retriggers our Read the Docs project at 10 AM UAE time so dashboards refresh with the latest empty room recordings and sensor diagnostics.
 
-Fifth, pipeline regression tests. The MNE based pipelines are tested in a matrix on Ubuntu, macOS, and Windows with Python 3.11, so upstream library updates never silently break our analyses. Sixth, supporting utilities. A Box dataset inventory workflow catalogues our data lake on demand, and the CTP presentation itself is built and deployed to GitHub Pages on every commit, which is what you are watching right now.
+Fifth, pipeline regression tests. The MNE based pipelines are tested in a matrix on Ubuntu, macOS, and Windows with Python 3.11, so upstream library updates never silently break our analyses. Sixth, supporting utilities. A Box dataset inventory workflow catalogues our data lake on demand, and the CTP presentation itself is built and published with the NeuroWaves documentation at neurowaves.science.
 
 The orange takeaway: automation enforces BIDS compliance, keeps bookings and dashboards always current, produces signed off PDF SOPs on demand, and catches pipeline regressions early, so researcher effort stays focused on science.
 -->

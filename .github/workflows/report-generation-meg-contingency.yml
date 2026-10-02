@@ -1,47 +1,59 @@
 name: Report Generation MEG Contingency Staffing
 
+# Builds the MEG contingency staffing plan PDF and uploads it to the
+# Cloudflare R2 bucket (served at https://downloads.neurowaves.science/sop/).
+# The old GitHub release upload was removed: release assets on a private
+# repository require a logged-in collaborator, so lab members could not
+# download the PDF.
+#
+# TeX packages are installed by scripts/build-sop-pdf.sh, which tries the
+# live tlnet repository first (matches a freshly rebuilt pandoc/latex image)
+# and falls back to the historic snapshot for the image's own TeX Live year,
+# so image upgrades no longer break tlmgr.
+
 on:
   push:
     branches:
       - main
+    # Only rebuild when this PDF's own inputs change; it used to rebuild
+    # on every push to main, which was a large share of the Actions bill.
+    paths:
+      - 'docs/source/9-meg-standard-operating-procedure/3-meg-lab-contingency-staffing-plan.rst'
+      - 'docs/source/global_substitutions.rst'
+      - 'docs/source/pandoc-template.tex'
+      - 'scripts/build-sop-pdf.sh'
+      - '.github/workflows/report-generation-meg-contingency.yml'
   pull_request:
   workflow_dispatch:
 
 jobs:
   build-docs:
     runs-on: ubuntu-22.04
-    permissions:
-      contents: write # Required for managing releases
-    env:
-      BOX_CLIENT_ID: ${{ secrets.BOX_CLIENT_ID }}
-      BOX_CLIENT_SECRET: ${{ secrets.BOX_CLIENT_SECRET }}
-      BOX_ENTERPRISE_ID: ${{ secrets.BOX_ENTERPRISE_ID }}
-      BOX_PUBLIC_KEY_ID: ${{ secrets.BOX_PUBLIC_KEY_ID }}
-      BOX_PRIVATE_KEY: ${{ secrets.BOX_PRIVATE_KEY }}
-      BOX_PASSPHRASE: ${{ secrets.BOX_PASSPHRASE }}
+    timeout-minutes: 30
 
     steps:
       - name: Check out the code
-        uses: actions/checkout@v3
-        with:
-          fetch-depth: 0 # Fetch all history for all branches
+        uses: actions/checkout@v4
 
       - name: Build PDF from RST (Docker)
         run: |
           mkdir -p rtd-build-output/pdf
-          # Use pandoc/latex Docker image with --entrypoint override to allow tlmgr and sh commands
-          docker run --rm --entrypoint sh -v ${{ github.workspace }}:/workspace -w /workspace/docs/source/9-meg-standard-operating-procedure pandoc/latex:3.2 -c "
-            tlmgr option repository http://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final && \
-            tlmgr install titlesec amiri && \
-            luaotfload-tool --update && \
-            pandoc 3-meg-lab-contingency-staffing-plan.rst ../global_substitutions.rst --template=../pandoc-template.tex -o ../../../rtd-build-output/pdf/meg-contingency-staffing-plan.pdf --pdf-engine=lualatex
-          "
+          docker run --rm --entrypoint sh \
+            -v ${{ github.workspace }}:/workspace \
+            -w /workspace/docs/source/9-meg-standard-operating-procedure \
+            pandoc/latex:3.2 \
+            ../../../scripts/build-sop-pdf.sh 3-meg-lab-contingency-staffing-plan.rst ../../../rtd-build-output/pdf/meg-contingency-staffing-plan.pdf
 
-      - name: Create or Update GitHub Release and Upload PDF
-        if: ${{ success() && (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.merged == true) }}
-        uses: softprops/action-gh-release@v1
-        with:
-          files: rtd-build-output/pdf/meg-contingency-staffing-plan.pdf
-          tag_name: v-report-docs
+      - name: Upload SOP PDF to R2 (downloads.neurowaves.science/sop/)
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          f="rtd-build-output/pdf/meg-contingency-staffing-plan.pdf"
+          if [ -f "$f" ]; then
+            npx --yes wrangler@4 r2 object put "neurowaves-downloads/sop/meg-contingency-staffing-plan.pdf" --file="$f" --content-type=application/pdf --remote \
+              || echo "::warning::R2 upload failed. Ensure the CLOUDFLARE_API_TOKEN has 'Workers R2 Storage: Edit' and the neurowaves-downloads bucket exists."
+          else
+            echo "::warning::$f not found, skipping R2 upload"
+          fi

@@ -30,10 +30,16 @@ jobs:
           $env:GOOGLE_SA_JSON | Set-Content -Path service_account.json -Encoding UTF8
         shell: pwsh
 
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
       - name: Run sync
         env:
-          # Use secret for local path if set, otherwise try default 'conda'
-          CONDA_EXE: ${{ secrets.LOCAL_CONDA_PATH || 'conda' }}
+          # Force Python UTF-8 mode so emoji/unicode prints do not crash on the
+          # runner's legacy cp1252 console (it runs as NetworkService).
+          PYTHONUTF8: "1"
 
           # Non-secret configuration
           SYNC_LOCATION_CONTAINS: "Magnetoencephalography  MEG - KIT"
@@ -48,9 +54,6 @@ jobs:
           BOOKED_API_ID: ${{ secrets.BOOKED_API_ID }}
           BOOKED_API_KEY: ${{ secrets.BOOKED_API_KEY }}
           GOOGLE_CALENDAR_ID: ${{ secrets.GOOGLE_CALENDAR_ID }}
-          CONDA_ENV_PATH: ${{ secrets.LOCAL_CONDA_ENV_PATH }}
 
-        run: |
-          $envArgs = if ($env:CONDA_ENV_PATH) { "-p", "$env:CONDA_ENV_PATH" } else { "-n", "neurowaves-lab-documentation" }
-          & $env:CONDA_EXE run @envArgs --no-capture-output python scripts/sync-gcal.py
+        run: uv run --no-project --python 3.12 --with-requirements scripts/sync-gcal-requirements.txt python scripts/sync-gcal.py
         shell: pwsh

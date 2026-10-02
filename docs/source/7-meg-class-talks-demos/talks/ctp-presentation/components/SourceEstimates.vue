@@ -74,10 +74,10 @@
 <script setup>
 import { ref, computed } from 'vue'
 
-// Base URL injected by Vite at build time. Resolves to "/" locally and to
-// "/neurowaves-lab-documentation/" on the GitHub Pages build (see the
-// --base flag in deploy-ctp-slides.yml). Using it here keeps the runtime
-// template-literal src paths correct on both environments.
+// Base URL injected by Vite at build time. It resolves to "/" locally and to
+// "/ctp-presentation/" in the NeuroWaves documentation deployment. Using it
+// here keeps the runtime template-literal src paths correct in the Slidev deck
+// and in the generated Sphinx document view.
 const base = import.meta.env.BASE_URL
 
 // Time points (in seconds) for each carousel frame, extracted from the MNE

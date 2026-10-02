@@ -1,0 +1,217 @@
+name: Docs build and deploy (Cloudflare Pages)
+
+# Builds the documentation twice from the same source tree and includes the
+# CTP Slidev presentation at /ctp-presentation/:
+#   public   : internal content stripped            -> https://neurowaves.science
+#   internal : full content, built with -t internal -> https://internal.neurowaves.science
+#              (the internal project is behind Cloudflare Access, NYU Google login)
+#
+# WHERE THIS RUNS
+# By default the GitHub hosted Linux runner. If the repository variable
+# RUNNER_TARGET is set to "local", it runs instead on the lab's self-hosted
+# Windows runner ("MEG Workstation"), which costs no Actions minutes. That is
+# the escape hatch for when the monthly minute allowance is exhausted: hosted
+# jobs are refused outright, self-hosted jobs still run. A workflow_dispatch
+# input can also force either target for a single run.
+#
+# Every step is shell agnostic: "shell: bash" resolves to Git Bash on Windows,
+# and the leak check and the oversize sweep are Python so they behave the same
+# on both platforms.
+#
+# PDFs are NOT served from Pages (the full-site PDF exceeds the 25 MiB limit).
+# They are uploaded to Cloudflare R2 and served from downloads.neurowaves.science.
+#
+# Required repository secrets:
+#   CLOUDFLARE_API_TOKEN   (Account > Cloudflare Pages: Edit, Workers R2 Storage: Edit)
+#   CLOUDFLARE_ACCOUNT_ID
+
+on:
+  push:
+    branches:
+      - main
+      - add-privatisation
+  pull_request:
+  schedule:
+    - cron: '0 6 * * *'   # daily 06:00 UTC (10:00 UAE), after the 05:00 dashboard update
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Where to run this build'
+        type: choice
+        options: [auto, hosted, local]
+        default: auto
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: docs-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PUBLIC_PROJECT: neurowaves-docs
+  INTERNAL_PROJECT: neurowaves-docs-internal
+  CTP_SLIDES_DIR: docs/source/7-meg-class-talks-demos/talks/ctp-presentation
+  # Deploy runs for pushes and for PRs opened from a branch in THIS repo.
+  # PRs from forks cannot see the secrets, so they are built and checked but not deployed.
+  CAN_DEPLOY: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+
+jobs:
+  build-and-deploy:
+    runs-on: ${{ (inputs.runner == 'local' || (inputs.runner != 'hosted' && vars.RUNNER_TARGET == 'local')) && fromJSON('["self-hosted","MEG Workstation"]') || 'ubuntu-22.04' }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      # The runner resolves "shell: bash" through PATH. On the self-hosted
+      # Windows box C:\Windows\System32\bash.exe is WSL, which has no
+      # distribution installed, so prepend Git for Windows' bash instead.
+      - name: Put Git Bash ahead of WSL on PATH (Windows runners)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $git = "C:\Program Files\Git\bin"
+          if (-not (Test-Path (Join-Path $git 'bash.exe'))) { throw "Git Bash not found" }
+          Add-Content -Path $env:GITHUB_PATH -Value $git
+          Write-Host "prepended $git to PATH"
+
+      - name: Report where this build is running
+        run: echo "runner=${{ runner.name }} os=${{ runner.os }} arch=${{ runner.arch }}"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          # The pip cache shells out to the pip.exe shim, which the self-hosted
+          # Windows tool cache cannot run; cache on the hosted Linux runner only.
+          cache: ${{ runner.os == 'Linux' && 'pip' || '' }}
+          cache-dependency-path: docs/requirements.txt
+
+      - name: Install pandoc (Linux, needed by nbsphinx)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pandoc
+
+      - name: Install pandoc (Windows, needed by nbsphinx)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (Get-Command pandoc -ErrorAction SilentlyContinue) {
+            Write-Host "pandoc already available"; exit 0
+          }
+          $ver = "3.2.1"
+          $url = "https://github.com/jgm/pandoc/releases/download/$ver/pandoc-$ver-windows-x86_64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP "pandoc.zip"
+          $dest = Join-Path $env:RUNNER_TEMP "pandoc"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dest -Force
+          $bin = (Get-ChildItem $dest -Directory | Select-Object -First 1).FullName
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
+          Write-Host "pandoc installed to $bin"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r docs/requirements.txt
+          python -m pip install .
+
+      - name: Generate the build-status table
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python scripts/generate_build_status.py || echo "::warning::build-status generation failed; keeping the committed placeholder"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build CTP presentation
+        working-directory: ${{ env.CTP_SLIDES_DIR }}
+        run: |
+          npm install --no-audit --no-fund
+          npm run build:site
+          npm run build:document
+          test -f dist/index.html
+          test -f dist/document/document.js
+
+      # -W --keep-going makes warnings fail the build (Read the Docs parity),
+      # while still reporting every warning in the log.
+      - name: Build public HTML (internal content stripped)
+        run: python -m sphinx -b html -W --keep-going -d _build/doctrees/public docs/source _build/public
+
+      - name: Build internal HTML (full content, tag "internal")
+        run: python -m sphinx -b html -W --keep-going -t internal -d _build/doctrees/internal docs/source _build/internal
+
+      - name: Verify no internal content leaked into the public build
+        run: python scripts/check_public_leak.py _build/public _build/internal
+
+      - name: Install CTP presentation in the documentation builds
+        run: |
+          for site in _build/public _build/internal; do
+            destination="$site/ctp-presentation"
+            rm -rf "$destination"
+            cp -R "$CTP_SLIDES_DIR/dist" "$destination"
+            test -f "$destination/index.html"
+          done
+
+      - name: Remove files above the 25 MiB Cloudflare Pages per-file limit
+        run: python scripts/strip_large_files.py _build/public _build/internal
+
+      - name: Check that the Cloudflare secrets are configured
+        if: ${{ env.CAN_DEPLOY == 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing repository secrets CLOUDFLARE_API_TOKEN and/or CLOUDFLARE_ACCOUNT_ID."
+            exit 1
+          fi
+
+      - name: Create the Cloudflare Pages projects if they do not exist yet
+        if: ${{ env.CAN_DEPLOY == 'true' }}
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx wrangler@4 pages project create "${{ env.PUBLIC_PROJECT }}"   --production-branch=main || echo "Project already exists, continuing."
+          npx wrangler@4 pages project create "${{ env.INTERNAL_PROJECT }}" --production-branch=main || echo "Project already exists, continuing."
+
+      - name: Deploy public docs
+        if: ${{ env.CAN_DEPLOY == 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler@4 pages deploy _build/public --project-name="${{ env.PUBLIC_PROJECT }}" --branch="${{ github.head_ref || github.ref_name }}" --commit-dirty=true
+
+      - name: Deploy internal docs
+        if: ${{ env.CAN_DEPLOY == 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler@4 pages deploy _build/internal --project-name="${{ env.INTERNAL_PROJECT }}" --branch="${{ github.head_ref || github.ref_name }}" --commit-dirty=true
+
+      - name: Write deployment URLs to the run summary
+        if: ${{ env.CAN_DEPLOY == 'true' }}
+        run: |
+          branch="${{ github.head_ref || github.ref_name }}"
+          {
+            echo "### Deployed documentation"
+            echo "Built on ${{ runner.os }} runner \`${{ runner.name }}\`"
+            if [ "$branch" = "main" ]; then
+              echo "- Public: https://neurowaves.science"
+              echo "- Internal: https://internal.neurowaves.science (NYU Google login)"
+            else
+              echo "- Public preview: https://${branch}.${{ env.PUBLIC_PROJECT }}.pages.dev"
+              echo "- Internal preview: https://${branch}.${{ env.INTERNAL_PROJECT }}.pages.dev"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

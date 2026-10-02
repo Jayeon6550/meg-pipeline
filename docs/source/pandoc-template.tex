@@ -555,9 +555,7 @@ $endif$
 \usepackage{tabularx}
 \usepackage{graphicx}
 
-% Arabic support with LuaTeX primitives for stability in tabularx
 \usepackage{fontspec}
-\newfontfamily\arabicfont[Script=Arabic,Renderer=HarfBuzz]{Amiri}
 
 \definecolor{NYUPurple}{HTML}{57068c}
 
@@ -569,11 +567,12 @@ $endif$
     \renewcommand{\arraystretch}{1.2}
     \begin{tabularx}{\textwidth}{| m{4cm} | X | p{5.5cm} |}
     \hline
-    \centering\arraybackslash\vspace{0.1cm}
-    {\textdir TRT\arabicfont\textcolor{NYUPurple}{\textbf{جامعة نيويورك أبوظبي}}} \\
-    \vspace{0.1cm}
-    \textcolor{NYUPurple}{\textbf{NYU | ABU DHABI}}
-    \vspace{0.1cm}
+    \centering\arraybackslash
+    \begin{minipage}[c][2.5cm][c]{3.5cm}
+      \centering
+      \includegraphics[width=3.2cm]{../graphic/collaboration/nyuad_purple.png} \\[5pt]
+      {\fontsize{7pt}{8.5pt}\selectfont\textcolor{NYUPurple}{\textbf{CORE TECHNOLOGY PLATFORMS}}}
+    \end{minipage}
     & 
     \centering
     \textcolor{NYUPurple}{\textbf{STANDARD OPERATING PROCEDURE}} \\
@@ -592,7 +591,8 @@ $endif$
     \\ \hline
     \end{tabularx}
 }
-\fancyfoot[C]{\thepage}
+\fancyfoot[L]{\fontsize{7pt}{8.5pt}\selectfont\textcolor{NYUPurple}{NeuroWaves | Bio-Medical Imaging Core | Core Technology Platforms | New York University Abu Dhabi}}
+\fancyfoot[R]{\thepage}
 
 \titleformat{\section}[block]
   {\normalfont\Large\bfseries\color{white}}

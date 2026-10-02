@@ -107,6 +107,8 @@ Gayathri used 1000 trials with a 1000 Hz sampling frequency her findings summari
 
 Therefore, when processing the MEG data that requires 1 millisecond precision, the user can correct the visual stimulus trigger signals by adding an 8.2 ms shift in the increasing order of time.
 
+This was later confirmed by a counterbalanced two-recording photodiode measurement (trigger to projector +8.36 ms, sd 0.48; trigger to stimulus monitor +2.05 ms; stimulus monitor to projector +6.31 ms). See :doc:`Display and trigger timing </2-meg-kit-system/8-display-and-trigger-timing>` for the full method, correction code and acquisition guidance.
+
 
 MEG-Channels
 ------------
@@ -153,12 +155,15 @@ MSR: Magnetically Shielded Room
 
 The KIT-MEG is located in an MSR built by `VacuumShmelze <https://www.vacuumschmelze.com/>`_
 
-.. image:: ../graphic/MagneticShieldedRoom/msr1.png
-  :alt: MEG Racks System
+The detailed MSR schematics are available in the internal documentation.
 
+.. only:: internal
 
-.. image:: ../graphic/MagneticShieldedRoom/msr2.png
-  :alt: MEG Racks System
+   .. image:: ../graphic/MagneticShieldedRoom/msr1.png
+      :alt: MSR schematic 1
+
+   .. image:: ../graphic/MagneticShieldedRoom/msr2.png
+      :alt: MSR schematic 2
 
 
 .. image:: ../graphic/meg-kit-daq.png
@@ -261,9 +266,12 @@ The following is a list of references for further understanding on MEG systems
     * https://github.com/grahamflick/Tools-for-Combined-MEG-and-Eye-tracking
 
 * Kit2fiff and ICA examples:
-    * https://docs.google.com/document/d/1zoxPCngUmyXuKYTNWM8W-_ncTld9okRuYncGXdVUtV0/edit?usp=sharing
-    * https://docs.google.com/document/d/1OrVP9ts1gTGB5fhzx8YcK3JKZQgm0HM4Ic3hKtVzHzA/edit?usp=sharing
-    * https://docs.google.com/document/d/1X9Tj28ekJ93TubJ52TnrebDvIh8zeXHLp2aMURNV40Y/edit?usp=sharing
+
+  .. only:: internal
+
+      * https://docs.google.com/document/d/1zoxPCngUmyXuKYTNWM8W-_ncTld9okRuYncGXdVUtV0/edit?usp=sharing
+      * https://docs.google.com/document/d/1OrVP9ts1gTGB5fhzx8YcK3JKZQgm0HM4Ic3hKtVzHzA/edit?usp=sharing
+      * https://docs.google.com/document/d/1X9Tj28ekJ93TubJ52TnrebDvIh8zeXHLp2aMURNV40Y/edit?usp=sharing
 
 * Books:
     * Hansen, Peter & Kringelbach, Morten & Salmelin, Riitta. (2010). MEG: An introduction to methods. 10.1093/acprof:oso/9780195307238.001.0001.

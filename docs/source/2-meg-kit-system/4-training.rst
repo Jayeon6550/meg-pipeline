@@ -16,7 +16,17 @@ Training Procedure
 
 2. **Download the MEG Lab Manual**
 
-   Download the PDF version of the `MEG Lab Manual <https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/releases/download/v-report-docs/meg-lab-manual.pdf>`_ for reference throughout your training.
+   Keep the PDF version of the manual handy for reference throughout your training.
+
+   .. raw:: html
+
+      <a class="nw-download" href="https://downloads.neurowaves.science/meg-lab-manual.pdf">
+        <span class="nw-download-body">
+          <span class="nw-download-title">MEG Lab manual</span>
+          <span class="nw-download-meta">PDF, updated automatically</span>
+        </span>
+        <span class="nw-download-cta">Download</span>
+      </a>
 
 3. **Introductory Session**
 
@@ -51,11 +61,15 @@ Completion Requirements
 Once all training sessions are completed, please complete the **MEG Quiz** and submit the required forms listed below.
 These requirements are in line with the **Core Technology Platform (CTP)** training guidelines.
 
-**Test your knowledge!**
+The MEG quiz and the required forms are available in the internal version of this page.
 
-- `Quiz Form Access <https://forms.gle/BEFta1UU6mbhcDvk9>`_
+.. only:: internal
 
-**Complete the forms below**
+   **Test your knowledge!**
 
-- `Access the CTP Training Attendance Form <https://docs.google.com/forms/d/e/1FAIpQLScLW1MOvo-9aAwX2_04FcyLGPR9xtDso9hu9SEixUy2VzuAiw/viewform>`_
-- `Access the MEG Training Validation Form <https://docs.google.com/forms/d/e/1FAIpQLSd1njYqrKPcR_2rEsWsQhmnY1Sz7XyXA4k5PYxjqC_XDqcIxw/viewform?usp=dialog>`_
+   - `Quiz Form Access <https://forms.gle/BEFta1UU6mbhcDvk9>`_
+
+   **Complete the forms below**
+
+   - `Access the CTP Training Attendance Form <https://docs.google.com/forms/d/e/1FAIpQLScLW1MOvo-9aAwX2_04FcyLGPR9xtDso9hu9SEixUy2VzuAiw/viewform>`_
+   - `Access the MEG Training Validation Form <https://docs.google.com/forms/d/e/1FAIpQLSd1njYqrKPcR_2rEsWsQhmnY1Sz7XyXA4k5PYxjqC_XDqcIxw/viewform?usp=dialog>`_

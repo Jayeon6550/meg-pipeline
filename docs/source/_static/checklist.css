@@ -77,3 +77,19 @@
   margin: 0 0 .25rem 0;
 }
 
+
+/* === Group labels ===========================================================
+   The directive renders a labelled group as
+     <li class="task-group"><span class="group-label">..</span><div class="checklist-wrap">..
+   and .task-list > li is display:flex, so the label and its nested checklist
+   were being laid out side by side instead of stacked. Make group rows blocks
+   so the label sits above its own items. */
+.checklist-wrap .task-list > li.task-group {
+  display: block;
+}
+
+/* Indent only groups that actually carry a label. The directive also wraps
+   every checklist in an unlabelled group, which must stay flush left. */
+.checklist-wrap .task-group:has(> .group-label:not(:empty)) > .checklist-wrap {
+  margin-left: 1.6rem;
+}
