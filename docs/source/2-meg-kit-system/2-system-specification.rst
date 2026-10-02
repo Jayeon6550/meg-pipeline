@@ -162,33 +162,108 @@ The SR Research Eyetracker is connected to analog channels of the KIT-MEG system
 - 238: linked to Eyetracker Analog Card pin DAC4
 - 239: linked to Eyetracker Analog Card pin DAC5
 
-.. table:: Analog Data Output Assignments
+.. list-table:: Analog Data Output Assignments
+   :header-rows: 1
 
-   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
-   | Eye tracking mode | Analog output mapping | Channels available | DAC0   | DAC1   | DAC2    | DAC3    | DAC4    | DAC5    |
-   +===================+=======================+====================+========+========+=========+=========+=========+=========+
-   | left / right      | Monocular             | 6                  | X      | Y      | P       | --      | --      | --      |
-   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
-   | Binocular         | Monocular             | 6                  | left X | left Y | left P  | right X | right Y | right P |
-   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
-   | Left              | Binocular             | 6                  | left X | left Y | left P  | --      | --      | --      |
-   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
-   | Right             | Binocular             | 6                  | --     | --     | --      | right X | right Y | right P |
-   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
-   | Binocular         | Binocular             | 6                  | left X | left Y | left P  | right X | right Y | right P |
-   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
-   | left / right      | Monocular             | 4                  | X      | Y      | P       | --      | --      | --      |
-   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
-   | Binocular         | Monocular             | 4                  | left X | left Y | right X | right Y | --      | --      |
-   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
-   | Left              | Binocular             | 4                  | left X | left Y | --      | --      | --      | --      |
-   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
-   | Right             | Binocular             | 4                  | --     | --     | right X | right Y | --      | --      |
-   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
-   | Binocular         | Binocular             | 4                  | left X | left Y | right X | right Y | --      | --      |
-   +-------------------+-----------------------+--------------------+--------+--------+---------+---------+---------+---------+
-
-
+   * - Eye tracking mode
+     - Analog output mapping
+     - Channels available
+     - DAC0 (MEG-KIT channel 234)
+     - DAC1 (MEG-KIT channel 235)
+     - DAC2 (MEG-KIT channel 236)
+     - DAC3 (MEG-KIT channel 237)
+     - DAC4 (MEG-KIT channel 238)
+     - DAC5 (MEG-KIT channel 239)
+   * - left / right
+     - Monocular
+     - 6
+     - X
+     - Y
+     - P
+     - --
+     - --
+     - --
+   * - Binocular
+     - Monocular
+     - 6
+     - left X
+     - left Y
+     - left P
+     - right X
+     - right Y
+     - right P
+   * - Left
+     - Binocular
+     - 6
+     - left X
+     - left Y
+     - left P
+     - --
+     - --
+     - --
+   * - Right
+     - Binocular
+     - 6
+     - --
+     - --
+     - --
+     - right X
+     - right Y
+     - right P
+   * - Binocular
+     - Binocular
+     - 6
+     - left X
+     - left Y
+     - left P
+     - right X
+     - right Y
+     - right P
+   * - left / right
+     - Monocular
+     - 4
+     - X
+     - Y
+     - P
+     - --
+     - --
+     - --
+   * - Binocular
+     - Monocular
+     - 4
+     - left X
+     - left Y
+     - right X
+     - right Y
+     - --
+     - --
+   * - Left
+     - Binocular
+     - 4
+     - left X
+     - left Y
+     - --
+     - --
+     - --
+     - --
+   * - Right
+     - Binocular
+     - 4
+     - --
+     - --
+     - right X
+     - right Y
+     - --
+     - --
+   * - Binocular
+     - Binocular
+     - 4
+     - left X
+     - left Y
+     - right X
+     - right Y
+     - --
+     - --
 
 You must add to your PsychToolBox experiment the following line after opening the communication with the eyetracker to enable the analog data out:
 
