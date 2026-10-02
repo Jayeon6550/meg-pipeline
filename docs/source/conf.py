@@ -73,7 +73,12 @@ extensions = [
 
 
 
-exclude_patterns = ['**/template_*.ipynb', 'global_substitutions.rst']
+exclude_patterns = [
+    '**/template_*.ipynb',
+    'global_substitutions.rst',
+    # This protocol page is an incomplete draft; keep it out of both deployed sites.
+    '2-meg-kit-system/5-special_operational-protocol.rst',
+]
 
 # ---------------------------------------------------------------------------
 # Public / internal split

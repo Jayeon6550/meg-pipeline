@@ -9,22 +9,28 @@ Description
 This experiment is implemented using the `Presentation` framework.
 
 The study is about analysing brain signals in two states:
- - a context is given
- - no context is given
+
+- a context is given
+- no context is given
+
 In each state there are two conditions.
 The type of used stimuli is auditory and visual.
 
 In the context (also called dialogue) task:
+
 - a visual stimulus shows you two objects colored differently
 - in the phrase condition, the computer will say both words for object name and color (e.g., Red House) and the participant will say both words for the other object (green cup)
 - in the adjective/object (called noun-only) condition, the computer will say "mmmm", Red (the computer will hide the name of the object or the adjective), and then the participant should "Green"
 - there is a third condition serving as baseline, where the computer is simply saying "mmmm"
 
 In the non-context given task (listening task):
+
 - the computer will name an object, and the participant has to select the object that was named from a visual stimuli
-- There is two conditions aswell: 
-- computer will say object+adjective and the participant has to select the object  (the visual stimuli to pick from are colored objects)
-- the computer will say "mmmm" glass and the participant has to select the object  (the visual stimuli to pick from are colorless objects)
+- There are two conditions:
+
+  - computer will say object+adjective and the participant has to select the object (the visual stimuli to pick from are colored objects)
+  - the computer will say "mmmm" glass and the participant has to select the object (the visual stimuli to pick from are colorless objects)
+
 We care about the variables "dialogue" and "listening"
 
 Time window of analysis:
@@ -32,12 +38,13 @@ Time window of analysis:
 - each trial for dialogue and listening is -0.7 to 2 seconds, where 0 corresponds to ?
 
 In the Presentation code, the trigger ID's are:
-- in dialogue:
-    - phrase: 18
-    - object: 34 
-- in listening:
-    - phrase: 20
-    - object: 36
+
+- Dialogue:
+  - Phrase: 18
+  - Object: 34
+- Listening:
+  - Phrase: 20
+  - Object: 36
 
 
 
@@ -103,5 +110,5 @@ Analysis results
 
 Operations that are already performed:
 
-- 
+Not documented yet.
 
