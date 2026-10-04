@@ -151,1897 +151,2023 @@
   {
    "id": "2401980640331",
    "modified": "2025-09-18T22:06:03-07:00",
-   "path": "MGPR/README.md",
+   "path": "MGPA/README.md",
    "sha1": "6ee698e2f9c67e473d371a888753de44b98c5009",
    "size": 5686
   },
   {
    "id": "2401981890487",
    "modified": "2025-09-28T20:59:53-07:00",
-   "path": "MGPR/dataset_description.json",
+   "path": "MGPA/dataset_description.json",
    "sha1": "49b5521f005abbaff699890ab9bfe388d219ea0c",
    "size": 1112
   },
   {
+   "id": "2501291336876",
+   "modified": "2026-10-02T01:34:31-07:00",
+   "path": "MGPA/derivatives/2-kit_con_to_fif_manual/config_20261002_123431.yml",
+   "sha1": "3fed5f53baf18b126f30d40467fc016438015a0c",
+   "size": 2042
+  },
+  {
+   "id": "2501292001645",
+   "modified": "2026-10-02T01:37:28-07:00",
+   "path": "MGPA/derivatives/2-kit_con_to_fif_manual/coreg_rms_overview.csv",
+   "sha1": "15f068d527df5cd84a1e79d2b604bd02582bca3c",
+   "size": 190
+  },
+  {
+   "id": "2501295787184",
+   "modified": "2026-10-02T01:37:28-07:00",
+   "path": "MGPA/derivatives/2-kit_con_to_fif_manual/coreg_rms_overview.png",
+   "sha1": "9f4e5501c38f2f32870e0deedd6cfd434c59f29c",
+   "size": 120765
+  },
+  {
+   "id": "2501295135790",
+   "modified": "2026-10-02T01:37:28-07:00",
+   "path": "MGPA/derivatives/2-kit_con_to_fif_manual/coreg_rms_overview.svg",
+   "sha1": "001fbcbb5eda068a322f9a173c7061c382c5db27",
+   "size": 46945
+  },
+  {
+   "id": "2501296822856",
+   "modified": "2026-10-02T01:37:28-07:00",
+   "path": "MGPA/derivatives/2-kit_con_to_fif_manual/coreg_rms_recordings.csv",
+   "sha1": "6bdcc672abff107713dc0eded9520d62bccd6d4f",
+   "size": 799
+  },
+  {
+   "id": "2501297342394",
+   "modified": "2026-10-02T01:37:28-07:00",
+   "path": "MGPA/derivatives/2-kit_con_to_fif_manual/kit2fiff_summary.csv",
+   "sha1": "dda78cd952869ebec29b5bca1615a05ec5cc0504",
+   "size": 3072
+  },
+  {
+   "id": "2501299015099",
+   "modified": "2026-10-02T01:37:28-07:00",
+   "path": "MGPA/derivatives/2-kit_con_to_fif_manual/sub-01/kit2fiff_log.txt",
+   "sha1": "4cb446d0d275073a0a9920fc738e1f65c6555038",
+   "size": 3008
+  },
+  {
+   "id": "2501292745468",
+   "modified": "2026-10-02T01:34:31-07:00",
+   "path": "MGPA/derivatives/2-kit_con_to_fif_manual/sub-01/ses-01/sub-01_ses-01_acq-points_headshape_edited.txt",
+   "sha1": "c2df9191421b10cef68e3aa8b1fc52d436f54a03",
+   "size": 209
+  },
+  {
+   "id": "2501317202212",
+   "modified": "2026-10-02T01:35:17-07:00",
+   "path": "MGPA/derivatives/2-kit_con_to_fif_manual/sub-01/ses-01/sub-01_ses-01_task-MGPR_split-1_desc-rawkit_raw-1.fif",
+   "sha1": "f1bf94d85c00f712f05e79a2878a213f30e0c08f",
+   "size": 496768310
+  },
+  {
+   "id": "2501298683898",
+   "modified": "2026-10-02T01:35:17-07:00",
+   "path": "MGPA/derivatives/2-kit_con_to_fif_manual/sub-01/ses-01/sub-01_ses-01_task-MGPR_split-1_desc-rawkit_raw.fif",
+   "sha1": "9c5f9e6b1d4828c652bea824fa1ab2dfb71473f5",
+   "size": 2145705858
+  },
+  {
+   "id": "2501289323083",
+   "modified": "2026-10-02T01:35:17-07:00",
+   "path": "MGPA/derivatives/2-kit_con_to_fif_manual/sub-01/ses-01/sub-01_ses-01_task-MGPR_split-1_desc-rawkit_raw_marker_selection.json",
+   "sha1": "c8bf3cd233964c61ca45d6ec67166e9924b1d417",
+   "size": 1073
+  },
+  {
+   "id": "2501350146656",
+   "modified": "2026-10-02T01:37:25-07:00",
+   "path": "MGPA/derivatives/2-kit_con_to_fif_manual/sub-01/ses-01/sub-01_ses-01_task-MGPR_split-2_desc-rawkit_raw.fif",
+   "sha1": "293e827040117910ea4c241194d75008e4f7f757",
+   "size": 1788984157
+  },
+  {
+   "id": "2501301739055",
+   "modified": "2026-10-02T01:37:25-07:00",
+   "path": "MGPA/derivatives/2-kit_con_to_fif_manual/sub-01/ses-01/sub-01_ses-01_task-MGPR_split-2_desc-rawkit_raw_marker_selection.json",
+   "sha1": "7a96429c6ed08f42403676f0fbbb6dcbac01721e",
+   "size": 1075
+  },
+  {
    "id": "2401999717808",
    "modified": "2026-08-11T02:50:07-07:00",
-   "path": "MGPR/participants.json",
+   "path": "MGPA/participants.json",
    "sha1": "8450b97bea84e401c2f27adb3172431d1ddb41af",
    "size": 246
   },
   {
    "id": "2401997259706",
    "modified": "2026-08-11T02:51:34-07:00",
-   "path": "MGPR/participants.tsv",
+   "path": "MGPA/participants.tsv",
    "sha1": "94ec19c88745d132cf77931e322a57d7a98c53be",
    "size": 33
   },
   {
    "id": "2497661022432",
    "modified": "2026-09-30T04:32:54-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_P01.edf",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_P01.edf",
    "sha1": "83efbaa2ea321449d6d40b2996d9ef08ad67b13c",
    "size": 7056439
   },
   {
    "id": "2497673778051",
    "modified": "2026-09-30T04:40:26-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_P02.edf",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_P02.edf",
    "sha1": "5a02b5acce6987491065b3807bbbdabb64c8c0ad",
    "size": 7141766
   },
   {
    "id": "2497662988241",
    "modified": "2026-09-30T04:48:24-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_P03.edf",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_P03.edf",
    "sha1": "5913fbf4b76eba661532bbf2fda1a78049d038f3",
    "size": 7073108
   },
   {
    "id": "2497665246689",
    "modified": "2026-09-30T04:55:26-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_P04.edf",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_P04.edf",
    "sha1": "0ecd8fa4ccae6d833c715447ed57d01087147cd6",
    "size": 7062626
   },
   {
    "id": "2497655788525",
    "modified": "2026-09-30T05:04:44-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_P05.edf",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_P05.edf",
    "sha1": "3cc9cceea17fecb8dbba011ddafca4e5cdd7d0e6",
    "size": 7070802
   },
   {
    "id": "2497683159992",
    "modified": "2026-09-30T05:13:10-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_P06.edf",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_P06.edf",
    "sha1": "17b8c4f939f614107984847d2dd70a1d2138133a",
    "size": 7104257
   },
   {
    "id": "2497663568711",
    "modified": "2026-09-30T05:19:56-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_P07.edf",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_P07.edf",
    "sha1": "a58107e2c471f5a5cda9f32e45d9ee13eb7b0c96",
    "size": 7076392
   },
   {
    "id": "2497673915022",
    "modified": "2026-09-30T05:28:32-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_P08.edf",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_P08.edf",
    "sha1": "6df269ce2beee9f8ef20a654d8cabc9c70b81fd5",
    "size": 7059868
   },
   {
    "id": "2497687933839",
    "modified": "2026-09-30T05:34:54-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_P09.edf",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_P09.edf",
    "sha1": "87c7f4a5abf9cad687354b912eba8def5fe46629",
    "size": 7063675
   },
   {
    "id": "2497657770111",
    "modified": "2026-09-30T04:32:42-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_run-01_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_run-01_task-mgs_meg_main.mat",
    "sha1": "006deffb2f698139859033f3b6b1eb52737984b6",
    "size": 21905
   },
   {
    "id": "2497658173539",
    "modified": "2026-09-30T04:40:10-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_run-02_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_run-02_task-mgs_meg_main.mat",
    "sha1": "7fba1e7f7d753aa2711369f3762cacb55fc742aa",
    "size": 21904
   },
   {
    "id": "2497667252918",
    "modified": "2026-09-30T04:48:12-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_run-03_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_run-03_task-mgs_meg_main.mat",
    "sha1": "53911a3822af4a86f761a22b2718ac2858e2a80d",
    "size": 21912
   },
   {
    "id": "2497667442898",
    "modified": "2026-09-30T04:55:14-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_run-04_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_run-04_task-mgs_meg_main.mat",
    "sha1": "5242f594b764ba5b09c538ac2bffc280ce904a30",
    "size": 21873
   },
   {
    "id": "2497654931693",
    "modified": "2026-09-30T05:04:30-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_run-05_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_run-05_task-mgs_meg_main.mat",
    "sha1": "93d21f6359c6b2cf7e225f3e9b8750c05f84e923",
    "size": 21895
   },
   {
    "id": "2497666360153",
    "modified": "2026-09-30T05:12:56-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_run-06_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_run-06_task-mgs_meg_main.mat",
    "sha1": "d3ac92733c6cacc4959e77c9fab2fe0013fb6486",
    "size": 21863
   },
   {
    "id": "2497661005511",
    "modified": "2026-09-30T05:19:42-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_run-07_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_run-07_task-mgs_meg_main.mat",
    "sha1": "a6f084c052308665c8ce86d7b526013bc313d6e7",
    "size": 21887
   },
   {
    "id": "2497666787821",
    "modified": "2026-09-30T05:28:20-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_run-08_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_run-08_task-mgs_meg_main.mat",
    "sha1": "25d34f5d9c42c8b692a96017c6407e3087a3d477",
    "size": 21866
   },
   {
    "id": "2497670186140",
    "modified": "2026-09-30T05:34:44-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/01_run-09_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/01_run-09_task-mgs_meg_main.mat",
    "sha1": "f05b9060451769911118c18739502ca1cfb999e2",
    "size": 21882
   },
   {
    "id": "2497659553712",
    "modified": "2026-09-30T04:33:34-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-1_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-1_desc-matlabconsole_log.txt",
    "sha1": "07d805b22b924ea341a6fb158540697e26751280",
    "size": 9754
   },
   {
    "id": "2497656858084",
    "modified": "2026-09-30T04:40:42-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-2_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-2_desc-matlabconsole_log.txt",
    "sha1": "55d4187221118abe507cf9d76b59d2579a939daf",
    "size": 10198
   },
   {
    "id": "2497667229563",
    "modified": "2026-09-30T04:48:36-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-3_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-3_desc-matlabconsole_log.txt",
    "sha1": "a7536f546d30a3974700a713a458b0a42a3e3360",
    "size": 10198
   },
   {
    "id": "2497657622014",
    "modified": "2026-09-30T04:55:38-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-4_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-4_desc-matlabconsole_log.txt",
    "sha1": "c21ec15648c5c80f5c6b346049c23eee0908ab3d",
    "size": 10198
   },
   {
    "id": "2497661857783",
    "modified": "2026-09-30T05:06:24-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-5_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-5_desc-matlabconsole_log.txt",
    "sha1": "b1449be09adf437cb0461237f5285cb018e82028",
    "size": 10198
   },
   {
    "id": "2497668501051",
    "modified": "2026-09-30T05:13:20-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-6_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-6_desc-matlabconsole_log.txt",
    "sha1": "4d9a4cca1a9da13cc92166dafa72965ddcc38117",
    "size": 10198
   },
   {
    "id": "2497659870382",
    "modified": "2026-09-30T05:21:50-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-7_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-7_desc-matlabconsole_log.txt",
    "sha1": "265ffcfe9a40b3b33f29a761e71e60b102f6e17e",
    "size": 10198
   },
   {
    "id": "2497667252622",
    "modified": "2026-09-30T05:28:40-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-8_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-8_desc-matlabconsole_log.txt",
    "sha1": "605f289f30352ca1931122a8b2a0294aaea1e80e",
    "size": 10198
   },
   {
    "id": "2497680229443",
    "modified": "2026-09-30T05:34:56-07:00",
-   "path": "MGPR/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-9_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-01/derivatives/beh/logs/sub-01_task-mgpr_run-9_desc-matlabconsole_log.txt",
    "sha1": "16024f88f3d4c3fc4635843586a7851c28ad8776",
    "size": 10101
   },
   {
-   "id": "2497655608173",
-   "modified": "2026-09-30T05:01:26-07:00",
-   "path": "MGPR/sub-01/ses-01/meg/sub-01_ses-01_acq-head_headshape.txt",
-   "sha1": "aa8943d7354a78063c77398bab886723463887d7",
-   "size": 3564813
+   "id": "2501204797987",
+   "modified": "2026-10-02T00:51:44-07:00",
+   "path": "MGPA/sub-01/ses-01/meg/sub-01_ses-01_acq-head_headshape.txt",
+   "sha1": "2e6887e80b8d2e86f5efa33e5fc342fa8cc9b343",
+   "size": 160947
   },
   {
    "id": "2497651405772",
    "modified": "2026-09-30T05:01:34-07:00",
-   "path": "MGPR/sub-01/ses-01/meg/sub-01_ses-01_acq-points_headshape.txt",
+   "path": "MGPA/sub-01/ses-01/meg/sub-01_ses-01_acq-points_headshape.txt",
    "sha1": "db481c019b74066fe7fbc1f6960a5916c55c1cf9",
    "size": 667
   },
   {
    "id": "2497659398290",
    "modified": "2026-09-30T04:22:22-07:00",
-   "path": "MGPR/sub-01/ses-01/meg/sub-01_ses-01_task-MGPR_acq-1_space-ALS_markers.mrk",
+   "path": "MGPA/sub-01/ses-01/meg/sub-01_ses-01_task-MGPR_acq-1_space-ALS_markers.mrk",
    "sha1": "fc27a964d1f109e68309e2180233cfab678c5dd4",
    "size": 3549472
   },
   {
-   "id": "2497658022540",
-   "modified": "2026-09-30T05:06:30-07:00",
-   "path": "MGPR/sub-01/ses-01/meg/sub-01_ses-01_task-MGPR_acq-2_space-ALS_markers.mrk",
-   "sha1": "dfecc60ce536f194bd0bc6777d1a1944cf226023",
+   "id": "2501222893201",
+   "modified": "2026-09-30T04:22:22-07:00",
+   "path": "MGPA/sub-01/ses-01/meg/sub-01_ses-01_task-MGPR_acq-2_space-ALS_markers.mrk",
+   "sha1": "fc27a964d1f109e68309e2180233cfab678c5dd4",
    "size": 3549472
   },
   {
    "id": "2497656619165",
    "modified": "2026-09-30T05:36:36-07:00",
-   "path": "MGPR/sub-01/ses-01/meg/sub-01_ses-01_task-MGPR_acq-3_space-ALS_markers.mrk",
+   "path": "MGPA/sub-01/ses-01/meg/sub-01_ses-01_task-MGPR_acq-3_space-ALS_markers.mrk",
    "sha1": "56984baace7126c5aedf288b9ed9dcb910106fac",
    "size": 3549472
   },
   {
+   "id": "2501062417684",
+   "modified": "2026-09-30T05:05:54-07:00",
+   "path": "MGPA/sub-01/ses-01/meg/sub-01_ses-01_task-MGPR_split-1_meg.con",
+   "sha1": "6570d15ceb79e281f00aac6bf3dd8df33eae30f0",
+   "size": 1315907872
+  },
+  {
+   "id": "2501123022811",
+   "modified": "2026-10-01T23:48:59-07:00",
+   "path": "MGPA/sub-01/ses-01/meg/sub-01_ses-01_task-MGPR_split-1_meg.json",
+   "sha1": "01604efae3af81239a0016319a27bd426b027179",
+   "size": 112
+  },
+  {
    "id": "2497748757008",
    "modified": "2026-09-30T05:35:56-07:00",
-   "path": "MGPR/sub-01/ses-01/meg/sub-01_ses-01_task-MGPR_run-6-9_meg.con",
+   "path": "MGPA/sub-01/ses-01/meg/sub-01_ses-01_task-MGPR_split-2_meg.con",
    "sha1": "2a23a1b4487cd956a566bc393e3a70380abfd244",
    "size": 890947872
   },
   {
+   "id": "2501105387863",
+   "modified": "2026-10-01T23:48:23-07:00",
+   "path": "MGPA/sub-01/ses-01/meg/sub-01_ses-01_task-MGPR_split-2_meg.json",
+   "sha1": "d6bbdaeafdb8c5f735f8aced426db0f5ce22cd33",
+   "size": 112
+  },
+  {
    "id": "2497658011189",
    "modified": "2026-09-30T05:01:04-07:00",
-   "path": "MGPR/sub-01/ses-01/sourcedata/sub-01_acq-laserproject_headshape.fsn",
+   "path": "MGPA/sub-01/ses-01/sourcedata/sub-01_acq-laserproject_headshape.fsn",
    "sha1": "01d54f088721e101ed5a12bd28da835db1cae9a2",
    "size": 1256042
   },
   {
    "id": "2499848221212",
    "modified": "2026-10-01T04:21:02-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_P10.edf",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_P10.edf",
    "sha1": "63f11ce76e111ea7547a1bb72dbc44b2a5e2f830",
    "size": 7681462
   },
   {
    "id": "2499837366702",
    "modified": "2026-10-01T04:27:50-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_P11.edf",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_P11.edf",
    "sha1": "10010b83503a001334c9c4dcfd2c257b28aa740d",
    "size": 7312265
   },
   {
    "id": "2499835295890",
    "modified": "2026-10-01T04:36:56-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_P12.edf",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_P12.edf",
    "sha1": "5d83e00b02cf97f423523ea35615926dd85bd57f",
    "size": 7222875
   },
   {
    "id": "2499841643115",
    "modified": "2026-10-01T04:43:38-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_P13.edf",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_P13.edf",
    "sha1": "c059bfb0c9ace0acd56bad6f1b979b1fcf022e62",
    "size": 7198117
   },
   {
    "id": "2499844220484",
    "modified": "2026-10-01T04:51:16-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_P14.edf",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_P14.edf",
    "sha1": "94b4599a8547cd457d53a68dd69f9480acfd2404",
    "size": 7711891
   },
   {
    "id": "2499847607437",
    "modified": "2026-10-01T04:58:22-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_P15.edf",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_P15.edf",
    "sha1": "7d553fc2cc169f97390c6c657137a8fe106612ed",
    "size": 7661901
   },
   {
    "id": "2499847407932",
    "modified": "2026-10-01T05:08:12-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_P16.edf",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_P16.edf",
    "sha1": "0b2df72752f0959ac3de88bad34941e2a033e785",
    "size": 7348489
   },
   {
    "id": "2499844369865",
    "modified": "2026-10-01T05:14:54-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_P17.edf",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_P17.edf",
    "sha1": "4f415847d99d3110ead8a2f252377b703da4610a",
    "size": 7097408
   },
   {
    "id": "2499840258849",
    "modified": "2026-10-01T05:21:40-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_P18.edf",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_P18.edf",
    "sha1": "58e28b462caae211cef0fedb59132a9eb67717fd",
    "size": 7286500
   },
   {
    "id": "2499837049396",
    "modified": "2026-10-01T05:28:08-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_P19.edf",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_P19.edf",
    "sha1": "56ce70a73283b3c324f54db4fd9d18ff666dc715",
    "size": 7104670
   },
   {
    "id": "2499835221142",
    "modified": "2026-10-01T05:34:56-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_P20.edf",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_P20.edf",
    "sha1": "a2dca59336ed0a0dae9adb99cf2b8b4194a6a1f8",
    "size": 7180067
   },
   {
    "id": "2499847880508",
    "modified": "2026-10-01T04:20:20-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_run-10_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_run-10_task-mgs_meg_main.mat",
    "sha1": "4c59037dc7ca435d22b5a503c84db1128843c05e",
    "size": 21806
   },
   {
    "id": "2499833140389",
    "modified": "2026-10-01T04:27:26-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_run-11_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_run-11_task-mgs_meg_main.mat",
    "sha1": "adf391cb6b4ff9b9e35c85f56782de8e5b4c43e6",
    "size": 21832
   },
   {
    "id": "2499833773979",
    "modified": "2026-10-01T04:36:36-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_run-12_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_run-12_task-mgs_meg_main.mat",
    "sha1": "fe83dc219484e43bbaf8c5f513804533f10dd916",
    "size": 21836
   },
   {
    "id": "2499841396535",
    "modified": "2026-10-01T04:43:20-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_run-13_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_run-13_task-mgs_meg_main.mat",
    "sha1": "3c2dbde90318fd9c585d0cbb62c47f3b9dfde3a7",
    "size": 21864
   },
   {
    "id": "2499846357439",
    "modified": "2026-10-01T04:50:34-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_run-14_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_run-14_task-mgs_meg_main.mat",
    "sha1": "9042fc00146e1f2dc2c6e1d2c7237be622213363",
    "size": 21872
   },
   {
    "id": "2499845438291",
    "modified": "2026-10-01T04:57:42-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_run-15_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_run-15_task-mgs_meg_main.mat",
    "sha1": "017bda70ff5925941de1d5f5b64ea0ba34544eb4",
    "size": 21819
   },
   {
    "id": "2499848498014",
    "modified": "2026-10-01T05:07:46-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_run-16_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_run-16_task-mgs_meg_main.mat",
    "sha1": "ef2f4b9a8aae82ecf22e7274404c1be68a64627c",
    "size": 21891
   },
   {
    "id": "2499835431884",
    "modified": "2026-10-01T05:14:40-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_run-17_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_run-17_task-mgs_meg_main.mat",
    "sha1": "d1fa48b58635a952e1e85c9d42b00a7a234dae1b",
    "size": 21786
   },
   {
    "id": "2499837104822",
    "modified": "2026-10-01T05:21:18-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_run-18_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_run-18_task-mgs_meg_main.mat",
    "sha1": "16876d8ba8722c1b20b088bf4f18ae3fe8828291",
    "size": 21838
   },
   {
    "id": "2499829492004",
    "modified": "2026-10-01T05:27:54-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_run-19_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_run-19_task-mgs_meg_main.mat",
    "sha1": "f9e07dc459aedc91d29efd2431b2732f3cf21199",
    "size": 21847
   },
   {
    "id": "2499846615811",
    "modified": "2026-10-01T05:34:38-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/01_run-20_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/01_run-20_task-mgs_meg_main.mat",
    "sha1": "cc4039e6bbd11bd8a5ec26fd507f97677726adc3",
    "size": 21829
   },
   {
    "id": "2499844482492",
    "modified": "2026-10-01T04:21:10-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-10_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-10_desc-matlabconsole_log.txt",
    "sha1": "55120172a433a81d5f2df29f4ff5eb01d34e4059",
    "size": 9754
   },
   {
    "id": "2499849123684",
    "modified": "2026-10-01T04:28:00-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-11_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-11_desc-matlabconsole_log.txt",
    "sha1": "90abe19380a7694e688000795ebf826afbf226b4",
    "size": 10199
   },
   {
    "id": "2499850499278",
    "modified": "2026-10-01T04:37:08-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-12_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-12_desc-matlabconsole_log.txt",
    "sha1": "9bd8486a02bf83f9fadbe0b3586bb5b931f0a941",
    "size": 10199
   },
   {
    "id": "2499849676482",
    "modified": "2026-10-01T04:44:06-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-13_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-13_desc-matlabconsole_log.txt",
    "sha1": "93501f2842cc09437b0bce85aab3553dfe06a6e1",
    "size": 10199
   },
   {
    "id": "2499847852639",
    "modified": "2026-10-01T04:51:36-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-14_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-14_desc-matlabconsole_log.txt",
    "sha1": "2765c255b8abe8812549357267f3be432ae7bd3d",
    "size": 10199
   },
   {
    "id": "2499842771174",
    "modified": "2026-10-01T05:00:08-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-15_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-15_desc-matlabconsole_log.txt",
    "sha1": "e6766047b9d19557fe6219e1c1c2b50e1b3d8448",
    "size": 10199
   },
   {
    "id": "2499837071635",
    "modified": "2026-10-01T05:08:20-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-16_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-16_desc-matlabconsole_log.txt",
    "sha1": "515aac1aa21d9784932b58bf1981184704841c48",
    "size": 9331
   },
   {
    "id": "2499837071279",
    "modified": "2026-10-01T05:15:06-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-17_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-17_desc-matlabconsole_log.txt",
    "sha1": "781355738c488528874f957db4bb51104e9734cf",
    "size": 10199
   },
   {
    "id": "2499837950303",
    "modified": "2026-10-01T05:21:46-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-18_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-18_desc-matlabconsole_log.txt",
    "sha1": "7e7235ed0c44cf4bc8b001ff0b3cd8d6b5ecc9a9",
    "size": 10199
   },
   {
    "id": "2499840690778",
    "modified": "2026-10-01T05:28:20-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-19_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-19_desc-matlabconsole_log.txt",
    "sha1": "5fcee27d7f2cff34baddbc45e48f55a121f0a88d",
    "size": 10199
   },
   {
    "id": "2499837762796",
    "modified": "2026-10-01T05:34:56-07:00",
-   "path": "MGPR/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-20_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-01/ses-02/derivatives/beh/logs/sub-01_task-mgpr_run-20_desc-matlabconsole_log.txt",
    "sha1": "2c42dc4a0be77018111b6e981324cfe86a9480fb",
    "size": 10102
   },
   {
    "id": "2499830320379",
    "modified": "2026-10-01T05:18:00-07:00",
-   "path": "MGPR/sub-01/ses-02/meg/sub-01_ses-02_acq-head_headshape.txt",
+   "path": "MGPA/sub-01/ses-02/meg/sub-01_ses-02_acq-head_headshape.txt",
    "sha1": "fa9d49e88a83bcd522a4a0737ef122a349d10160",
    "size": 5426225
   },
   {
    "id": "2499836953621",
    "modified": "2026-10-01T05:18:08-07:00",
-   "path": "MGPR/sub-01/ses-02/meg/sub-01_ses-02_acq-points_headshape.txt",
+   "path": "MGPA/sub-01/ses-02/meg/sub-01_ses-02_acq-points_headshape.txt",
    "sha1": "760c33e3b780c0b2e8a42dfba54ec3baee15203d",
    "size": 668
   },
   {
    "id": "2499844163286",
    "modified": "2026-10-01T04:14:12-07:00",
-   "path": "MGPR/sub-01/ses-02/meg/sub-01_ses-02_task-MGPR_acq-1_space-ALS_markers.mrk",
+   "path": "MGPA/sub-01/ses-02/meg/sub-01_ses-02_task-MGPR_acq-1_space-ALS_markers.mrk",
    "sha1": "f3e33b5d5d280baba7a86fb3db9189c3ca725206",
    "size": 3549472
   },
   {
    "id": "2499832482649",
    "modified": "2026-10-01T05:00:14-07:00",
-   "path": "MGPR/sub-01/ses-02/meg/sub-01_ses-02_task-MGPR_acq-2_space-ALS_markers.mrk",
+   "path": "MGPA/sub-01/ses-02/meg/sub-01_ses-02_task-MGPR_acq-2_space-ALS_markers.mrk",
    "sha1": "105352a2fca5e058b250eb5a61f3fd70cdee5394",
    "size": 3549472
   },
   {
    "id": "2499832830626",
    "modified": "2026-10-01T05:36:52-07:00",
-   "path": "MGPR/sub-01/ses-02/meg/sub-01_ses-02_task-MGPR_acq-3_space-ALS_markers.mrk",
+   "path": "MGPA/sub-01/ses-02/meg/sub-01_ses-02_task-MGPR_acq-3_space-ALS_markers.mrk",
    "sha1": "4950424fa6a2a4feedcaa48d1754bf22ba27a4ec",
    "size": 3549472
   },
   {
    "id": "2499868422486",
    "modified": "2026-10-01T04:59:30-07:00",
-   "path": "MGPR/sub-01/ses-02/meg/sub-01_ses-02_task-MGPR_run-10-15_meg.con",
+   "path": "MGPA/sub-01/ses-02/meg/sub-01_ses-02_task-MGPR_split-1_meg.con",
    "sha1": "fd7a3582f2c7e02199d556045b0d4c8f3b1eca9b",
    "size": 1379907872
   },
   {
+   "id": "2501180524491",
+   "modified": "2026-10-02T00:39:56-07:00",
+   "path": "MGPA/sub-01/ses-02/meg/sub-01_ses-02_task-MGPR_split-1_meg.json",
+   "sha1": "e64d5b3768334cc5abcc9fb083970ec1cf59d308",
+   "size": 114
+  },
+  {
    "id": "2499873510022",
    "modified": "2026-10-01T05:36:12-07:00",
-   "path": "MGPR/sub-01/ses-02/meg/sub-01_ses-02_task-MGPR_run-16-20_meg.con",
+   "path": "MGPA/sub-01/ses-02/meg/sub-01_ses-02_task-MGPR_split-2_meg.con",
    "sha1": "64c39def9397a079b41e30fd1b350e6ad25e5211",
    "size": 1093187872
   },
   {
+   "id": "2501195187812",
+   "modified": "2026-10-02T00:40:45-07:00",
+   "path": "MGPA/sub-01/ses-02/meg/sub-01_ses-02_task-MGPR_split-2_meg.json",
+   "sha1": "8b43b878fa45078da600749b01db13c8f2056fa9",
+   "size": 114
+  },
+  {
    "id": "2499834730859",
    "modified": "2026-10-01T05:17:14-07:00",
-   "path": "MGPR/sub-01/ses-02/sourcedata/sub-01_acq-laserproject_headshape.fsn",
+   "path": "MGPA/sub-01/ses-02/sourcedata/sub-01_acq-laserproject_headshape.fsn",
    "sha1": "558841eed1a681b57d65690d15f6612606b28b28",
    "size": 1813326
   },
   {
    "id": "2405720363414",
    "modified": "2026-08-13T01:01:46-07:00",
-   "path": "MGPR/sub-03/mgs_meg_main.m",
+   "path": "MGPA/sub-03/mgs_meg_main.m",
    "sha1": "ba055910960be4e2e07234e9f9e564300e28b82b",
    "size": 92663
   },
   {
    "id": "2401888216247",
    "modified": "2026-08-11T00:33:54-07:00",
-   "path": "MGPR/sub-03/ses-01/derivatives/beh/03_P01.edf",
+   "path": "MGPA/sub-03/ses-01/derivatives/beh/03_P01.edf",
    "sha1": "2fb6f75ab0efd42ce865ae9eb4bfe384ba351690",
    "size": 7290858
   },
   {
    "id": "2401891139523",
    "modified": "2026-08-11T00:42:04-07:00",
-   "path": "MGPR/sub-03/ses-01/derivatives/beh/03_P02.edf",
+   "path": "MGPA/sub-03/ses-01/derivatives/beh/03_P02.edf",
    "sha1": "7c5de28dcec30d315f78c033b858d7011cf0f8d7",
    "size": 7159838
   },
   {
    "id": "2401892128133",
    "modified": "2026-08-11T00:51:52-07:00",
-   "path": "MGPR/sub-03/ses-01/derivatives/beh/03_P03.edf",
+   "path": "MGPA/sub-03/ses-01/derivatives/beh/03_P03.edf",
    "sha1": "507b234cc2e01ba8915d9e51a04f4746228692a9",
    "size": 7126389
   },
   {
    "id": "2401891194490",
    "modified": "2026-08-11T00:59:06-07:00",
-   "path": "MGPR/sub-03/ses-01/derivatives/beh/03_P04.edf",
+   "path": "MGPA/sub-03/ses-01/derivatives/beh/03_P04.edf",
    "sha1": "b5fed4509ef9322864a4e65bcce3d7ed893cca05",
    "size": 7136340
   },
   {
    "id": "2401890352478",
    "modified": "2026-08-11T01:06:24-07:00",
-   "path": "MGPR/sub-03/ses-01/derivatives/beh/03_P05.edf",
+   "path": "MGPA/sub-03/ses-01/derivatives/beh/03_P05.edf",
    "sha1": "34e1ef225ffbe63d8a8df77e43faf670a5fd6086",
    "size": 7203806
   },
   {
    "id": "2401889298185",
    "modified": "2026-08-11T00:33:31-07:00",
-   "path": "MGPR/sub-03/ses-01/derivatives/beh/03_run-01_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-01/derivatives/beh/03_run-01_task-mgs_meg_main.mat",
    "sha1": "72f4c9fcce1feed3e217a7d43e0b3ce45c197ae2",
    "size": 21922
   },
   {
    "id": "2401889414262",
    "modified": "2026-08-11T00:41:47-07:00",
-   "path": "MGPR/sub-03/ses-01/derivatives/beh/03_run-02_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-01/derivatives/beh/03_run-02_task-mgs_meg_main.mat",
    "sha1": "655e3c04be3ef891b804705d1bdcf69e99a6dc11",
    "size": 21964
   },
   {
    "id": "2401893165470",
    "modified": "2026-08-11T00:51:36-07:00",
-   "path": "MGPR/sub-03/ses-01/derivatives/beh/03_run-03_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-01/derivatives/beh/03_run-03_task-mgs_meg_main.mat",
    "sha1": "45a8c340cd34ae62593065706e0078c3e6e0d8f5",
    "size": 21870
   },
   {
    "id": "2401884764639",
    "modified": "2026-08-11T00:58:51-07:00",
-   "path": "MGPR/sub-03/ses-01/derivatives/beh/03_run-04_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-01/derivatives/beh/03_run-04_task-mgs_meg_main.mat",
    "sha1": "fa51fadcdc84f7a47adc83ba5897048688221f28",
    "size": 21964
   },
   {
    "id": "2401889337376",
    "modified": "2026-08-11T01:06:06-07:00",
-   "path": "MGPR/sub-03/ses-01/derivatives/beh/03_run-05_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-01/derivatives/beh/03_run-05_task-mgs_meg_main.mat",
    "sha1": "d266ca8c4007d2725e62d5f8cd48fa6726da9c9d",
    "size": 21940
   },
   {
    "id": "2401891977600",
    "modified": "2026-08-11T00:35:04-07:00",
-   "path": "MGPR/sub-03/ses-01/derivatives/beh/logs/sub-03_task-mgpr_run-1_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-01/derivatives/beh/logs/sub-03_task-mgpr_run-1_desc-matlabconsole_log.txt",
    "sha1": "99348c8ec957cf49b808097584141a36d5212e54",
    "size": 9644
   },
   {
    "id": "2401890921244",
    "modified": "2026-08-11T00:52:22-07:00",
-   "path": "MGPR/sub-03/ses-01/derivatives/beh/logs/sub-03_task-mgpr_run-3_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-01/derivatives/beh/logs/sub-03_task-mgpr_run-3_desc-matlabconsole_log.txt",
    "sha1": "f7dc09fce05e3675efb99877cd77a13217c30954",
    "size": 10042
   },
   {
    "id": "2401892395063",
    "modified": "2026-08-11T00:59:23-07:00",
-   "path": "MGPR/sub-03/ses-01/derivatives/beh/logs/sub-03_task-mgpr_run-4_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-01/derivatives/beh/logs/sub-03_task-mgpr_run-4_desc-matlabconsole_log.txt",
    "sha1": "5241c6107b620d5c5d451dce5c3c8986193e20e8",
    "size": 10042
   },
   {
    "id": "2401889670068",
    "modified": "2026-08-11T01:06:25-07:00",
-   "path": "MGPR/sub-03/ses-01/derivatives/beh/logs/sub-03_task-mgpr_run-5_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-01/derivatives/beh/logs/sub-03_task-mgpr_run-5_desc-matlabconsole_log.txt",
    "sha1": "aa60ed7be7bfc933bf7c1825a234489a3c079cb9",
    "size": 9957
   },
   {
    "id": "2402018929983",
    "modified": "2012-01-19T13:40:33-08:00",
-   "path": "MGPR/sub-03/ses-01/meg/sub-03_ses-01_acq-head_headshape.txt",
+   "path": "MGPA/sub-03/ses-01/meg/sub-03_ses-01_acq-head_headshape.txt",
    "sha1": "af62dad3e25b86dc02ba932561b57326a1d47dd9",
    "size": 142887
   },
   {
    "id": "2402018365372",
    "modified": "2012-01-19T13:40:39-08:00",
-   "path": "MGPR/sub-03/ses-01/meg/sub-03_ses-01_acq-points_headshape.txt",
+   "path": "MGPA/sub-03/ses-01/meg/sub-03_ses-01_acq-points_headshape.txt",
    "sha1": "893f44304a64cec3738ca87e5acb3767f357f992",
    "size": 671
   },
   {
    "id": "2402010789244",
    "modified": "2026-08-11T02:57:34-07:00",
-   "path": "MGPR/sub-03/ses-01/meg/sub-03_ses-01_scans.json",
+   "path": "MGPA/sub-03/ses-01/meg/sub-03_ses-01_scans.json",
    "sha1": "12f7a8d746d1dfdea847924e01a6dce065747f5d",
    "size": 607
   },
   {
    "id": "2402011288433",
    "modified": "2026-08-11T03:01:37-07:00",
-   "path": "MGPR/sub-03/ses-01/meg/sub-03_ses-01_scans.tsv",
+   "path": "MGPA/sub-03/ses-01/meg/sub-03_ses-01_scans.tsv",
    "sha1": "761898c0e7b2caa12a4d53730f57535ab8973cd4",
    "size": 291
   },
   {
    "id": "2401986614330",
    "modified": "2026-08-11T00:24:50-07:00",
-   "path": "MGPR/sub-03/ses-01/meg/sub-03_ses-01_task-MGPR_acq-1_space-ALS_markers.mrk",
+   "path": "MGPA/sub-03/ses-01/meg/sub-03_ses-01_task-MGPR_acq-1_space-ALS_markers.mrk",
    "sha1": "500395a5bc82fe7dd881507c231b0e0c6fed0243",
    "size": 3549472
   },
   {
    "id": "2401975784853",
    "modified": "2026-08-11T01:08:20-07:00",
-   "path": "MGPR/sub-03/ses-01/meg/sub-03_ses-01_task-MGPR_acq-2_space-ALS_markers.mrk",
+   "path": "MGPA/sub-03/ses-01/meg/sub-03_ses-01_task-MGPR_acq-2_space-ALS_markers.mrk",
    "sha1": "1a7529f21b1dd84068c823098604232a931eb0b7",
    "size": 3549472
   },
   {
    "id": "2401979812087",
    "modified": "2026-08-11T01:09:02-07:00",
-   "path": "MGPR/sub-03/ses-01/meg/sub-03_ses-01_task-MGPR_acq-3_space-ALS_markers.mrk",
+   "path": "MGPA/sub-03/ses-01/meg/sub-03_ses-01_task-MGPR_acq-3_space-ALS_markers.mrk",
    "sha1": "92930a8a3c7ad2b29b3661d08d27e2689044c96f",
    "size": 3549472
   },
   {
    "id": "2401989150633",
    "modified": "2026-08-11T01:07:26-07:00",
-   "path": "MGPR/sub-03/ses-01/meg/sub-03_ses-01_task-MGPR_run-1-5_meg.con",
+   "path": "MGPA/sub-03/ses-01/meg/sub-03_ses-01_task-MGPR_run-1-5_meg.con",
    "sha1": "0a6408ceaf8a85bb30145e3bdaabc1e92caef6c2",
    "size": 1297987872
   },
   {
    "id": "2401987444397",
    "modified": "2026-08-11T01:30:24-07:00",
-   "path": "MGPR/sub-03/ses-01/meg/sub-03_ses-01_task-MGPR_run-1-5_proc-CALMnoisereduction_meg.con",
+   "path": "MGPA/sub-03/ses-01/meg/sub-03_ses-01_task-MGPR_run-1-5_proc-CALMnoisereduction_meg.con",
    "sha1": "ee98603516ba373e1ed7a5c439974dc6b2c34ac4",
    "size": 1297988076
   },
   {
    "id": "2402017929069",
    "modified": "2012-01-19T13:40:11-08:00",
-   "path": "MGPR/sub-03/ses-01/sourcedata/sub-03_acq-laserproject_headshape.fsn",
+   "path": "MGPA/sub-03/ses-01/sourcedata/sub-03_acq-laserproject_headshape.fsn",
    "sha1": "af601749423ed3e0843fe527c30b09c9446205a9",
    "size": 880574
   },
   {
    "id": "2404245227973",
    "modified": "2026-08-12T03:43:33-07:00",
-   "path": "MGPR/sub-03/ses-02/derivatives/03_P06.edf",
+   "path": "MGPA/sub-03/ses-02/derivatives/03_P06.edf",
    "sha1": "407ea1370cc95fc6db9ae7d39c6a18984dfdf008",
    "size": 7156138
   },
   {
    "id": "2404242150883",
    "modified": "2026-08-12T03:50:42-07:00",
-   "path": "MGPR/sub-03/ses-02/derivatives/03_P07.edf",
+   "path": "MGPA/sub-03/ses-02/derivatives/03_P07.edf",
    "sha1": "bb898928fd468698b7705e6362a459fd256ca185",
    "size": 7271662
   },
   {
    "id": "2404244380639",
    "modified": "2026-08-12T03:57:57-07:00",
-   "path": "MGPR/sub-03/ses-02/derivatives/03_P08.edf",
+   "path": "MGPA/sub-03/ses-02/derivatives/03_P08.edf",
    "sha1": "4ec2016e117cdcf5b2641fc6d9c88759d51dabfa",
    "size": 7464436
   },
   {
    "id": "2404244795504",
    "modified": "2026-08-12T04:10:09-07:00",
-   "path": "MGPR/sub-03/ses-02/derivatives/03_P09.edf",
+   "path": "MGPA/sub-03/ses-02/derivatives/03_P09.edf",
    "sha1": "1cae5b828fe27fef1459c8135cbe23853d778ccd",
    "size": 7260795
   },
   {
    "id": "2404235776051",
    "modified": "2026-08-12T04:16:51-07:00",
-   "path": "MGPR/sub-03/ses-02/derivatives/03_P10.edf",
+   "path": "MGPA/sub-03/ses-02/derivatives/03_P10.edf",
    "sha1": "caa4291e895f9a811648d68b15d373f4176908da",
    "size": 7241299
   },
   {
    "id": "2404237357742",
    "modified": "2026-08-12T03:43:17-07:00",
-   "path": "MGPR/sub-03/ses-02/derivatives/03_run-06_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-02/derivatives/03_run-06_task-mgs_meg_main.mat",
    "sha1": "cdce0bd61e787533b3ce665272d681d6e25637c7",
    "size": 21975
   },
   {
    "id": "2404235610612",
    "modified": "2026-08-12T03:50:20-07:00",
-   "path": "MGPR/sub-03/ses-02/derivatives/03_run-07_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-02/derivatives/03_run-07_task-mgs_meg_main.mat",
    "sha1": "fedcf99fa0d67371f3440e8f6a0945e472a294a3",
    "size": 21906
   },
   {
    "id": "2404235672986",
    "modified": "2026-08-12T03:57:25-07:00",
-   "path": "MGPR/sub-03/ses-02/derivatives/03_run-08_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-02/derivatives/03_run-08_task-mgs_meg_main.mat",
    "sha1": "6d7027314b0846e3676e1fd39db3b55a249f0bf9",
    "size": 21953
   },
   {
    "id": "2404239200735",
    "modified": "2026-08-12T04:09:47-07:00",
-   "path": "MGPR/sub-03/ses-02/derivatives/03_run-09_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-02/derivatives/03_run-09_task-mgs_meg_main.mat",
    "sha1": "129383aeb0d39f49b43e20374b1c140d24cf691e",
    "size": 21909
   },
   {
    "id": "2404236949444",
    "modified": "2026-08-12T04:16:30-07:00",
-   "path": "MGPR/sub-03/ses-02/derivatives/03_run-10_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-02/derivatives/03_run-10_task-mgs_meg_main.mat",
    "sha1": "c2d6a9d58524bc856dba3d496f48dcf6b4074879",
    "size": 21855
   },
   {
    "id": "2404236320814",
    "modified": "2026-08-12T04:16:51-07:00",
-   "path": "MGPR/sub-03/ses-02/derivatives/logs/sub-03_task-mgpr_run-10_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-02/derivatives/logs/sub-03_task-mgpr_run-10_desc-matlabconsole_log.txt",
    "sha1": "2dc18d7035c41317a32f46e1d850efc9a9a6a367",
    "size": 9958
   },
   {
    "id": "2404244850550",
    "modified": "2026-08-12T03:43:59-07:00",
-   "path": "MGPR/sub-03/ses-02/derivatives/logs/sub-03_task-mgpr_run-6_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-02/derivatives/logs/sub-03_task-mgpr_run-6_desc-matlabconsole_log.txt",
    "sha1": "21a67af6dc81adb543a3b0291df6013c5d735c22",
    "size": 10105
   },
   {
    "id": "2404244531162",
    "modified": "2026-08-12T03:51:00-07:00",
-   "path": "MGPR/sub-03/ses-02/derivatives/logs/sub-03_task-mgpr_run-7_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-02/derivatives/logs/sub-03_task-mgpr_run-7_desc-matlabconsole_log.txt",
    "sha1": "1447a9759895ee9f71b7cd42cafbb2407aa612a9",
    "size": 10042
   },
   {
    "id": "2404238442022",
    "modified": "2026-08-12T04:03:24-07:00",
-   "path": "MGPR/sub-03/ses-02/derivatives/logs/sub-03_task-mgpr_run-8_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-02/derivatives/logs/sub-03_task-mgpr_run-8_desc-matlabconsole_log.txt",
    "sha1": "e424bf43d036c3cd1ab4b1427c9dfcba364a29cb",
    "size": 10042
   },
   {
    "id": "2404243866725",
    "modified": "2026-08-12T04:10:22-07:00",
-   "path": "MGPR/sub-03/ses-02/derivatives/logs/sub-03_task-mgpr_run-9_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-02/derivatives/logs/sub-03_task-mgpr_run-9_desc-matlabconsole_log.txt",
    "sha1": "98414c23aca8e88ecbb31c70fa7871913cabcd97",
    "size": 10042
   },
   {
    "id": "2404290786842",
    "modified": "2026-08-12T03:20:15-07:00",
-   "path": "MGPR/sub-03/ses-02/meg/sub-03_ses-01_acq-points_headshape.txt",
+   "path": "MGPA/sub-03/ses-02/meg/sub-03_ses-01_acq-points_headshape.txt",
    "sha1": "79b1db8fd405ca8c65cfe3e96ce3070403def3b8",
    "size": 670
   },
   {
    "id": "2404297381750",
    "modified": "2026-08-12T03:20:09-07:00",
-   "path": "MGPR/sub-03/ses-02/meg/sub-03_ses-02_acq-head_headshape.txt",
+   "path": "MGPA/sub-03/ses-02/meg/sub-03_ses-02_acq-head_headshape.txt",
    "sha1": "5d23c3cfce9aeb24c1113452bac0aba112ba6a01",
    "size": 145295
   },
   {
    "id": "2404295946023",
    "modified": "2026-08-12T03:37:16-07:00",
-   "path": "MGPR/sub-03/ses-02/meg/sub-03_ses-02_task-MGPR_acq-1_space-ALS_markers.mrk",
+   "path": "MGPA/sub-03/ses-02/meg/sub-03_ses-02_task-MGPR_acq-1_space-ALS_markers.mrk",
    "sha1": "7351a2f48cc4ec90d423ae701efe97d4c2b662cb",
    "size": 3549472
   },
   {
    "id": "2404307274859",
    "modified": "2026-08-12T04:18:18-07:00",
-   "path": "MGPR/sub-03/ses-02/meg/sub-03_ses-02_task-MGPR_acq-2_space-ALS_markers.mrk",
+   "path": "MGPA/sub-03/ses-02/meg/sub-03_ses-02_task-MGPR_acq-2_space-ALS_markers.mrk",
    "sha1": "0cbe688155ac41bfec28cc83a1b2ee1909ce5b10",
    "size": 3549472
   },
   {
    "id": "2404306413570",
    "modified": "2026-08-12T04:17:36-07:00",
-   "path": "MGPR/sub-03/ses-02/meg/sub-03_ses-02_task-MGPR_run-6-10_meg.con",
+   "path": "MGPA/sub-03/ses-02/meg/sub-03_ses-02_task-MGPR_run-6-10_meg.con",
    "sha1": "2f283e37e531fc0f84dac6d53b094ee2afd3c4b4",
    "size": 1226307872
   },
   {
    "id": "2404310881808",
    "modified": "2026-08-12T05:12:00-07:00",
-   "path": "MGPR/sub-03/ses-02/meg/sub-03_ses-02_task-MGPR_run-6-10_proc-CALMnoisereduction_meg.con",
+   "path": "MGPA/sub-03/ses-02/meg/sub-03_ses-02_task-MGPR_run-6-10_proc-CALMnoisereduction_meg.con",
    "sha1": "053e59a1a94658621ae65f1e67f2534d061b0d1a",
    "size": 1226308076
   },
   {
    "id": "2404298274574",
    "modified": "2026-08-12T03:19:48-07:00",
-   "path": "MGPR/sub-03/ses-02/sourcedata/sub-03_acq-laserproject_headshape.fsn",
+   "path": "MGPA/sub-03/ses-02/sourcedata/sub-03_acq-laserproject_headshape.fsn",
    "sha1": "1cfe2b3e07108c6fdd4fc9521954045a8a6efd00",
    "size": 1078710
   },
   {
    "id": "2405742592531",
    "modified": "2026-08-13T01:01:42-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_P11.edf",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_P11.edf",
    "sha1": "8a1a8375b27e2d4ac051e7d2e19880a7d89ce78e",
    "size": 7181829
   },
   {
    "id": "2405717819963",
    "modified": "2026-08-13T01:08:37-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_P12.edf",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_P12.edf",
    "sha1": "f3c658a7aa892ee1c2cba58cf36bf015abebc88c",
    "size": 7197818
   },
   {
    "id": "2405719485578",
    "modified": "2026-08-13T01:18:58-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_P13.edf",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_P13.edf",
    "sha1": "4ac7bc12cbb3585174ce433212c35bdadd77d643",
    "size": 7246137
   },
   {
    "id": "2405720204799",
    "modified": "2026-08-13T01:25:52-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_P14.edf",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_P14.edf",
    "sha1": "38fdf6fc5195f7852650061ec3d9d74a3a74c7c4",
    "size": 7186986
   },
   {
    "id": "2405742997246",
    "modified": "2026-08-13T01:32:50-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_P15.edf",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_P15.edf",
    "sha1": "a82710fda4aaf65865ec991b67f025aee3ed2b3a",
    "size": 7244592
   },
   {
    "id": "2405719964821",
    "modified": "2026-08-13T01:53:25-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_P16.edf",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_P16.edf",
    "sha1": "d3b0e09bc3206b50142fef41a51fcb06b367ca5c",
    "size": 7129014
   },
   {
    "id": "2405717836777",
    "modified": "2026-08-13T02:00:08-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_P17.edf",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_P17.edf",
    "sha1": "c9a29ac875cc6094894829fe05d1486c38002ee0",
    "size": 7127859
   },
   {
    "id": "2405722924492",
    "modified": "2026-08-13T02:06:49-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_P18.edf",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_P18.edf",
    "sha1": "f92e881308793a8b084fa1477ac27b6c43f09a2d",
    "size": 7239298
   },
   {
    "id": "2405719170754",
    "modified": "2026-08-13T02:13:38-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_P19.edf",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_P19.edf",
    "sha1": "0d9cb4eac5daefb1b6a8ada4f9068145dba2272f",
    "size": 7322426
   },
   {
    "id": "2405720017860",
    "modified": "2026-08-13T02:20:11-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_P20.edf",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_P20.edf",
    "sha1": "729fe817fcfd68455dc711d892459c2a79e357f5",
    "size": 7067339
   },
   {
    "id": "2405720361570",
    "modified": "2026-08-13T01:01:24-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_run-11_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_run-11_task-mgs_meg_main.mat",
    "sha1": "6545e2fcd6193201185ac135c6c1e212ff9025a2",
    "size": 24606
   },
   {
    "id": "2405720094148",
    "modified": "2026-08-13T01:08:17-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_run-12_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_run-12_task-mgs_meg_main.mat",
    "sha1": "6fb70c2d393132bc180be6772da15492e536e5b3",
    "size": 24579
   },
   {
    "id": "2405717257820",
    "modified": "2026-08-13T01:18:37-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_run-13_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_run-13_task-mgs_meg_main.mat",
    "sha1": "89f6201cafab1503979f064b3d0f098678624f84",
    "size": 24355
   },
   {
    "id": "2405727522940",
    "modified": "2026-08-13T01:25:35-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_run-14_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_run-14_task-mgs_meg_main.mat",
    "sha1": "de2dd1cc6c630b3f22269f7275694367596416fa",
    "size": 24174
   },
   {
    "id": "2405725751193",
    "modified": "2026-08-13T01:32:30-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_run-15_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_run-15_task-mgs_meg_main.mat",
    "sha1": "f6994449f46405b493eba5c45f7dd6ef3b6e757f",
    "size": 24127
   },
   {
    "id": "2405742560701",
    "modified": "2026-08-13T01:53:11-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_run-16_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_run-16_task-mgs_meg_main.mat",
    "sha1": "6140c256c08ad659e7d84ed494f28748d43a70da",
    "size": 24119
   },
   {
    "id": "2405742923702",
    "modified": "2026-08-13T01:59:53-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_run-17_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_run-17_task-mgs_meg_main.mat",
    "sha1": "7525d5e4c50ae3386cc8a4d5ea01bccb3a772e86",
    "size": 24165
   },
   {
    "id": "2405720301478",
    "modified": "2026-08-13T02:06:29-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_run-18_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_run-18_task-mgs_meg_main.mat",
    "sha1": "92e6fccfb951af500da561aa68ed066584013e74",
    "size": 24169
   },
   {
    "id": "2405717785286",
    "modified": "2026-08-13T02:13:14-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_run-19_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_run-19_task-mgs_meg_main.mat",
    "sha1": "7e15aebc531b1c4a7bfcb94e5b8a987cec6b4763",
    "size": 24149
   },
   {
    "id": "2405719254058",
    "modified": "2026-08-13T02:19:58-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/03_run-20_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/03_run-20_task-mgs_meg_main.mat",
    "sha1": "850bd742ca464c5e7213560e6131db18ca9b35c8",
    "size": 24247
   },
   {
    "id": "2405720423623",
    "modified": "2026-08-13T01:01:56-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-11_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-11_desc-matlabconsole_log.txt",
    "sha1": "c5d1659213f8d81e408b244562d24c8de5472585",
    "size": 9647
   },
   {
    "id": "2405719957620",
    "modified": "2026-08-13T01:12:14-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-12_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-12_desc-matlabconsole_log.txt",
    "sha1": "6402fdc821305005d997b4c1fa2dd3ce98ec855f",
    "size": 10043
   },
   {
    "id": "2405726855406",
    "modified": "2026-08-13T01:19:19-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-13_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-13_desc-matlabconsole_log.txt",
    "sha1": "7675d15149047aee371895210c801d8313d7bb16",
    "size": 10043
   },
   {
    "id": "2405728059923",
    "modified": "2026-08-13T01:26:14-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-14_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-14_desc-matlabconsole_log.txt",
    "sha1": "64ad398daeb2d7a0fc66373e5be9d86acec114e8",
    "size": 10043
   },
   {
    "id": "2405719576234",
    "modified": "2026-08-13T01:45:13-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-15_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-15_desc-matlabconsole_log.txt",
    "sha1": "6e8e282fdc021b0748129ee32f0f80a89d9dff67",
    "size": 9175
   },
   {
    "id": "2405742899731",
    "modified": "2026-08-13T01:53:39-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-16_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-16_desc-matlabconsole_log.txt",
    "sha1": "4af3163558a8db24cc1ac64443c103d42b7b1db9",
    "size": 10043
   },
   {
    "id": "2405727919099",
    "modified": "2026-08-13T02:00:21-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-17_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-17_desc-matlabconsole_log.txt",
    "sha1": "37b250763975dfcd98d37674fae03e9886099217",
    "size": 10043
   },
   {
    "id": "2405720272533",
    "modified": "2026-08-13T02:07:06-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-18_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-18_desc-matlabconsole_log.txt",
    "sha1": "f1d6c24457436814d1525af231f6a0e7bd603144",
    "size": 10043
   },
   {
    "id": "2405720214553",
    "modified": "2026-08-13T02:13:48-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-19_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-19_desc-matlabconsole_log.txt",
    "sha1": "26a7a838d0e7ee69e098f11e81a9a142c68720e4",
    "size": 10043
   },
   {
    "id": "2405724841863",
    "modified": "2026-08-13T02:20:11-07:00",
-   "path": "MGPR/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-20_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-03/ses-03/derivatives/beh/logs/sub-03_task-mgpr_run-20_desc-matlabconsole_log.txt",
    "sha1": "0f148b48fb3f46fe9009b56aa3e7a40dadb2b98b",
    "size": 9958
   },
   {
    "id": "2405744019753",
    "modified": "2026-08-13T02:25:20-07:00",
-   "path": "MGPR/sub-03/ses-03/meg/sub-03_ses-03_acq-head_headshape.txt",
+   "path": "MGPA/sub-03/ses-03/meg/sub-03_ses-03_acq-head_headshape.txt",
    "sha1": "12c15a002ff2a9048179832e9abec705d9e9d387",
    "size": 140703
   },
   {
    "id": "2405727637770",
    "modified": "2026-08-13T02:25:23-07:00",
-   "path": "MGPR/sub-03/ses-03/meg/sub-03_ses-03_acq-points_headshape.txt",
+   "path": "MGPA/sub-03/ses-03/meg/sub-03_ses-03_acq-points_headshape.txt",
    "sha1": "26ba3f883494bb7f510ea117cfd30bbe88f4e03a",
    "size": 670
   },
   {
    "id": "2405751747734",
    "modified": "2026-08-13T00:55:26-07:00",
-   "path": "MGPR/sub-03/ses-03/meg/sub-03_ses-03_task-MGPR_acq-1_space-ALS_markers.mrk",
+   "path": "MGPA/sub-03/ses-03/meg/sub-03_ses-03_task-MGPR_acq-1_space-ALS_markers.mrk",
    "sha1": "e2d79cf72c8dd8e04b70213104d599bd813f5768",
    "size": 3549472
   },
   {
    "id": "2405729468904",
    "modified": "2026-08-13T01:34:28-07:00",
-   "path": "MGPR/sub-03/ses-03/meg/sub-03_ses-03_task-MGPR_acq-2_space-ALS_markers.mrk",
+   "path": "MGPA/sub-03/ses-03/meg/sub-03_ses-03_task-MGPR_acq-2_space-ALS_markers.mrk",
    "sha1": "ea4e9dc27c8ef78ab30908ed57b0d4ae5554b58d",
    "size": 3549472
   },
   {
    "id": "2405730335325",
    "modified": "2026-08-13T01:47:18-07:00",
-   "path": "MGPR/sub-03/ses-03/meg/sub-03_ses-03_task-MGPR_acq-3_space-ALS_markers.mrk",
+   "path": "MGPA/sub-03/ses-03/meg/sub-03_ses-03_task-MGPR_acq-3_space-ALS_markers.mrk",
    "sha1": "90a4ecb3d640763e84eb97c2fd995b51a9b76847",
    "size": 3549472
   },
   {
    "id": "2405724217555",
    "modified": "2026-08-13T02:21:30-07:00",
-   "path": "MGPR/sub-03/ses-03/meg/sub-03_ses-03_task-MGPR_acq-4_space-ALS_markers.mrk",
+   "path": "MGPA/sub-03/ses-03/meg/sub-03_ses-03_task-MGPR_acq-4_space-ALS_markers.mrk",
    "sha1": "794a7bbbd59c3e58e9201635109b21e5fa593651",
    "size": 3549472
   },
   {
    "id": "2405739311770",
    "modified": "2026-08-13T01:33:42-07:00",
-   "path": "MGPR/sub-03/ses-03/meg/sub-03_ses-03_task-MGPR_run-11-15_meg.con",
+   "path": "MGPA/sub-03/ses-03/meg/sub-03_ses-03_task-MGPR_run-11-15_meg.con",
    "sha1": "4f5adc931bf668549c1d8dadedf09ee454aa49c6",
    "size": 1162307872
   },
   {
    "id": "2405730410176",
    "modified": "2026-08-13T02:20:46-07:00",
-   "path": "MGPR/sub-03/ses-03/meg/sub-03_ses-03_task-MGPR_run-16-20_meg.con",
+   "path": "MGPA/sub-03/ses-03/meg/sub-03_ses-03_task-MGPR_run-16-20_meg.con",
    "sha1": "276bb3304b2696e0d044fcb747460fffdf15140e",
    "size": 1018947872
   },
   {
    "id": "2405725292599",
    "modified": "2026-08-13T02:24:59-07:00",
-   "path": "MGPR/sub-03/ses-03/sourcedata/project.fsn",
+   "path": "MGPA/sub-03/ses-03/sourcedata/project.fsn",
    "sha1": "ab62422ea44dea0596870a5cc1a58855ce650d14",
    "size": 753750
   },
   {
    "id": "2494647258674",
    "modified": "2026-09-28T04:57:16-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_P01.edf",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_P01.edf",
    "sha1": "8255772e5b81580c2c0eb98bb52d8bc991b6e318",
    "size": 7317425
   },
   {
    "id": "2494655725795",
    "modified": "2026-09-28T05:05:22-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_P02.edf",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_P02.edf",
    "sha1": "74b1790a8e44e6638998a81e40b97478dc383e8d",
    "size": 7714272
   },
   {
    "id": "2494659079161",
    "modified": "2026-09-28T05:14:14-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_P03.edf",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_P03.edf",
    "sha1": "956480973adab9982950961fe3f7d5fb09158b21",
    "size": 7625853
   },
   {
    "id": "2494658853177",
    "modified": "2026-09-28T05:21:18-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_P04.edf",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_P04.edf",
    "sha1": "f19b27a7341f2e11884069ea33cdbef4bd8aacc5",
    "size": 7156590
   },
   {
    "id": "2494652132961",
    "modified": "2026-09-28T05:29:16-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_P05.edf",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_P05.edf",
    "sha1": "0f233ee174b849abe6c5cb9c016489a9b5999666",
    "size": 7142188
   },
   {
    "id": "2494641134371",
    "modified": "2026-09-28T05:37:30-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_P06.edf",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_P06.edf",
    "sha1": "c7275b3f9fb1e7683c587eefa499f90f10e65d61",
    "size": 7448235
   },
   {
    "id": "2494660762906",
    "modified": "2026-09-28T05:44:06-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_P07.edf",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_P07.edf",
    "sha1": "c6aa5971a90b0c969bf6688444b5717c3998c2a5",
    "size": 7107145
   },
   {
    "id": "2494657259511",
    "modified": "2026-09-28T05:51:08-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_P08.edf",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_P08.edf",
    "sha1": "9b64727c6ba4f0d23a3d7937dc2ba739af671899",
    "size": 7079702
   },
   {
    "id": "2494657866079",
    "modified": "2026-09-28T04:56:54-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_run-01_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_run-01_task-mgs_meg_main.mat",
    "sha1": "9ef506e71822b10b1d71a190c462d288d78a9532",
    "size": 22079
   },
   {
    "id": "2494650531863",
    "modified": "2026-09-28T05:04:40-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_run-02_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_run-02_task-mgs_meg_main.mat",
    "sha1": "ed407a69b66c99b54499df2b5434c531a60b09fe",
    "size": 22122
   },
   {
    "id": "2494654628820",
    "modified": "2026-09-28T05:13:36-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_run-03_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_run-03_task-mgs_meg_main.mat",
    "sha1": "dae490bcc19c3b565a4b31ae0c00539be2b5f104",
    "size": 22128
   },
   {
    "id": "2494651256409",
    "modified": "2026-09-28T05:21:02-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_run-04_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_run-04_task-mgs_meg_main.mat",
    "sha1": "50d16f6e12cda731ae9492b9d9339c7a6a3e9e47",
    "size": 22130
   },
   {
    "id": "2494659097798",
    "modified": "2026-09-28T05:29:00-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_run-05_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_run-05_task-mgs_meg_main.mat",
    "sha1": "819a6eeb22eef5981f214ad1bb4d08fec2de5820",
    "size": 22060
   },
   {
    "id": "2494649101616",
    "modified": "2026-09-28T05:37:02-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_run-06_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_run-06_task-mgs_meg_main.mat",
    "sha1": "bd127d1f4de970ec4f0afb9809905d984dcea89f",
    "size": 22122
   },
   {
    "id": "2494657922114",
    "modified": "2026-09-28T05:43:52-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_run-07_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_run-07_task-mgs_meg_main.mat",
    "sha1": "3297c4c6fff768e2e9bdb6c20aa0167022f40ced",
    "size": 22125
   },
   {
    "id": "2494655733122",
    "modified": "2026-09-28T05:50:56-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/04_run-08_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/04_run-08_task-mgs_meg_main.mat",
    "sha1": "f5bb042ebc2a064b00a15fecddc2ac3b74c1585c",
    "size": 22233
   },
   {
    "id": "2494651199501",
    "modified": "2026-09-28T04:58:34-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-1_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-1_desc-matlabconsole_log.txt",
    "sha1": "014ed343926f1d5afce14d77f0c942171e20d6c9",
    "size": 19057
   },
   {
    "id": "2494660290038",
    "modified": "2026-09-28T05:05:38-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-2_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-2_desc-matlabconsole_log.txt",
    "sha1": "df906f8b226e8b0af3d3703c10b2c8588947e0b1",
    "size": 10197
   },
   {
    "id": "2494659445798",
    "modified": "2026-09-28T05:14:34-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-3_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-3_desc-matlabconsole_log.txt",
    "sha1": "a0b970a48d8d095a67f8b194600e165b815a5bef",
    "size": 10177
   },
   {
    "id": "2494651823139",
    "modified": "2026-09-28T05:22:46-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-4_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-4_desc-matlabconsole_log.txt",
    "sha1": "ae42820a7453a4889ef6dbb466b68fd2ca183159",
    "size": 10198
   },
   {
    "id": "2494656417398",
    "modified": "2026-09-28T05:30:54-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-5_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-5_desc-matlabconsole_log.txt",
    "sha1": "a003d1bd71243842ecbee906ce7ab3d1141d2c5e",
    "size": 10198
   },
   {
    "id": "2494651434526",
    "modified": "2026-09-28T05:37:40-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-6_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-6_desc-matlabconsole_log.txt",
    "sha1": "0d5ec2108743f98a01832c7ec246aab4d1959fb6",
    "size": 10198
   },
   {
    "id": "2494657621253",
    "modified": "2026-09-28T05:44:22-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-7_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-7_desc-matlabconsole_log.txt",
    "sha1": "4266854be92d9696e50ebd27d23a7c2c1ddfcff6",
    "size": 10198
   },
   {
    "id": "2494651665345",
    "modified": "2026-09-28T05:51:38-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-8_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-8_desc-matlabconsole_log.txt",
    "sha1": "89d12a71ad924cd02d7f09a583555578c95e76d7",
    "size": 10198
   },
   {
    "id": "2494660554481",
    "modified": "2026-09-28T05:57:06-07:00",
-   "path": "MGPR/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-9_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-04/ses-01/derivatives/beh/logs/sub-04_task-mgpr_run-9_desc-matlabconsole_log.txt",
    "sha1": "f1fc6c8ad5c7c9c379bbae125ce8426180f1086c",
    "size": 9236
   },
   {
    "id": "2494669415336",
    "modified": "2026-09-28T04:43:02-07:00",
-   "path": "MGPR/sub-04/ses-01/meg/sub-03_ses-01_task-MGPR_acq-1_space-ALS_markers.mrk",
+   "path": "MGPA/sub-04/ses-01/meg/sub-03_ses-01_task-MGPR_acq-1_space-ALS_markers.mrk",
    "sha1": "c3f18e906a3526ffee7004d884b6abfd56c8246b",
    "size": 3549472
   },
   {
    "id": "2494669412936",
    "modified": "2026-09-28T05:31:20-07:00",
-   "path": "MGPR/sub-04/ses-01/meg/sub-03_ses-01_task-MGPR_acq-2_space-ALS_markers.mrk",
+   "path": "MGPA/sub-04/ses-01/meg/sub-03_ses-01_task-MGPR_acq-2_space-ALS_markers.mrk",
    "sha1": "978a88ef95f52e5b002dbf8e61150ff033258fdc",
    "size": 3549472
   },
   {
    "id": "2494669405736",
    "modified": "2026-09-28T05:59:16-07:00",
-   "path": "MGPR/sub-04/ses-01/meg/sub-03_ses-01_task-MGPR_acq-3_space-ALS_markers.mrk",
+   "path": "MGPA/sub-04/ses-01/meg/sub-03_ses-01_task-MGPR_acq-3_space-ALS_markers.mrk",
    "sha1": "d8e83105bda033eb6b2c8f713cbf0a461bea4333",
    "size": 3549472
   },
   {
    "id": "2494723875716",
    "modified": "2026-09-28T05:30:36-07:00",
-   "path": "MGPR/sub-04/ses-01/meg/sub-04-ses1_task_MGPR_run-1-5_meg.con",
+   "path": "MGPA/sub-04/ses-01/meg/sub-04-ses1_task_MGPR_run-1-5_meg.con",
    "sha1": "91237c4246f6a36dc3cf925dc4b5a074a18d0e6a",
    "size": 1438787872
   },
   {
    "id": "2494684975061",
    "modified": "2026-09-28T05:58:34-07:00",
-   "path": "MGPR/sub-04/ses-01/meg/sub-04-ses1_task_MGPR_run-6-8_meg.con",
+   "path": "MGPA/sub-04/ses-01/meg/sub-04-ses1_task_MGPR_run-6-8_meg.con",
    "sha1": "42a44a13d89ae693cf33d897e2caf20371407c70",
    "size": 824387872
   },
   {
    "id": "2494666557327",
    "modified": "2026-09-28T06:59:44-07:00",
-   "path": "MGPR/sub-04/ses-01/meg/sub-04_ses-01_acq-head_headshape.txt",
+   "path": "MGPA/sub-04/ses-01/meg/sub-04_ses-01_acq-head_headshape.txt",
    "sha1": "fa91e5c9e03420a14085d0f8ca5c0996fa67fbb6",
    "size": 167863
   },
   {
    "id": "2494666571727",
    "modified": "2026-09-28T07:00:00-07:00",
-   "path": "MGPR/sub-04/ses-01/meg/sub-04_ses-01_acq-points_headshape.txt",
+   "path": "MGPA/sub-04/ses-01/meg/sub-04_ses-01_acq-points_headshape.txt",
    "sha1": "1cdbb80fcbe0f039fcbfd3e4e1736921edbf299b",
    "size": 670
   },
   {
    "id": "2494666554927",
    "modified": "2026-09-28T06:58:52-07:00",
-   "path": "MGPR/sub-04/ses-01/sourcedata/sub-04_acq-laserproject_headshape.fsn",
+   "path": "MGPA/sub-04/ses-01/sourcedata/sub-04_acq-laserproject_headshape.fsn",
    "sha1": "a24d0e1a2634632d1241aa9b778ce32fa2617567",
    "size": 1110402
   },
   {
    "id": "2495355042923",
    "modified": "2026-09-29T04:44:44-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_P09.edf",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_P09.edf",
    "sha1": "d49dcdfb609cee9d1ac2e83cbe609c06e224ff0b",
    "size": 7288602
   },
   {
    "id": "2495355045323",
    "modified": "2026-09-29T04:51:10-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_P10.edf",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_P10.edf",
    "sha1": "7020fe21d7fe32355ca1c5d79a7e554e39e8dd60",
    "size": 7103063
   },
   {
    "id": "2495355030923",
    "modified": "2026-09-29T04:57:54-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_P11.edf",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_P11.edf",
    "sha1": "ae6a9f77a8ec89a8787c6c1902c2853d61d2499f",
    "size": 7250807
   },
   {
    "id": "2495355026123",
    "modified": "2026-09-29T05:04:56-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_P12.edf",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_P12.edf",
    "sha1": "c780da13e168e1770b050f89023bd29eb5003f35",
    "size": 7149238
   },
   {
    "id": "2495355054923",
    "modified": "2026-09-29T05:11:42-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_P13.edf",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_P13.edf",
    "sha1": "fbbe7f4d98867ddecefb98a1907d4a12764129f9",
    "size": 7205526
   },
   {
    "id": "2495355009323",
    "modified": "2026-09-29T05:18:46-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_P14.edf",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_P14.edf",
    "sha1": "0f9623e0a43c75522cb9ccb22301f958f930f51e",
    "size": 7156365
   },
   {
    "id": "2495355050123",
    "modified": "2026-09-29T05:27:12-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_P15.edf",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_P15.edf",
    "sha1": "8bc4055860cb953e7740b4a5e1180cf5d9577d38",
    "size": 7195275
   },
   {
    "id": "2495354997323",
    "modified": "2026-09-29T05:33:42-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_P16.edf",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_P16.edf",
    "sha1": "a68672424d5f5a3b5dee4331fccc2103694c46f1",
    "size": 7166497
   },
   {
    "id": "2495355059723",
    "modified": "2026-09-29T05:40:14-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_P17.edf",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_P17.edf",
    "sha1": "8c73c8780c2485600b4d8b36d9aec05bfca4a035",
    "size": 7103922
   },
   {
    "id": "2495355018923",
    "modified": "2026-09-29T05:47:56-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_P18.edf",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_P18.edf",
    "sha1": "16f3c260638a4539db78ad852796fddc7bd98bbc",
    "size": 7112440
   },
   {
    "id": "2495355011723",
    "modified": "2026-09-29T05:54:24-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_P19.edf",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_P19.edf",
    "sha1": "cc85967f79e1676627fddc87303695c7d3c49349",
    "size": 7130850
   },
   {
    "id": "2495355052523",
    "modified": "2026-09-29T06:01:26-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_P20.edf",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_P20.edf",
    "sha1": "d2f5cc8221515bf32bd195789f0d8c14a96ad39b",
    "size": 7165820
   },
   {
    "id": "2495355002123",
    "modified": "2026-09-29T04:44:24-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_run-09_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_run-09_task-mgs_meg_main.mat",
    "sha1": "ffeceef928dea30dbd293280a0de35ef3b008a8f",
    "size": 22117
   },
   {
    "id": "2495355038123",
    "modified": "2026-09-29T04:50:58-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_run-10_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_run-10_task-mgs_meg_main.mat",
    "sha1": "bd3498b8316b1fb18f0bb65da16e1f80c0d17f6e",
    "size": 22159
   },
   {
    "id": "2495355028523",
    "modified": "2026-09-29T04:57:34-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_run-11_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_run-11_task-mgs_meg_main.mat",
    "sha1": "3fcc3c62e3d0d7478c7b2d0a48ce8042f145b921",
    "size": 22281
   },
   {
    "id": "2495355047723",
    "modified": "2026-09-29T05:04:40-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_run-12_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_run-12_task-mgs_meg_main.mat",
    "sha1": "2047eda9b90c97781ff4be5204abb6de3dcab7bd",
    "size": 22152
   },
   {
    "id": "2495355023723",
    "modified": "2026-09-29T05:11:24-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_run-13_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_run-13_task-mgs_meg_main.mat",
    "sha1": "d25b1ad2f9414586e65276000d5455bd262e549b",
    "size": 22119
   },
   {
    "id": "2495354999723",
    "modified": "2026-09-29T05:18:30-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_run-14_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_run-14_task-mgs_meg_main.mat",
    "sha1": "cb4d74f1783d708713879a52a0ffdbb9f9834569",
    "size": 22074
   },
   {
    "id": "2495355057323",
    "modified": "2026-09-29T05:26:54-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_run-15_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_run-15_task-mgs_meg_main.mat",
    "sha1": "d8a3badc81e5d10c47873552bc6d0755b7f7ab9c",
    "size": 22211
   },
   {
    "id": "2495355066923",
    "modified": "2026-09-29T05:33:26-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_run-16_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_run-16_task-mgs_meg_main.mat",
    "sha1": "a73a78b4d9566ac5e17ee391603ae7515f40a197",
    "size": 22196
   },
   {
    "id": "2495355016523",
    "modified": "2026-09-29T05:40:00-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_run-17_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_run-17_task-mgs_meg_main.mat",
    "sha1": "9b8a2cf7c14ca1c1491b4aea9c7a34829117821b",
    "size": 22171
   },
   {
    "id": "2495355040523",
    "modified": "2026-09-29T05:47:42-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_run-18_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_run-18_task-mgs_meg_main.mat",
    "sha1": "f28a4c507b560c9dfbedee6b817a4b82dbafd42b",
    "size": 22183
   },
   {
    "id": "2495355062123",
    "modified": "2026-09-29T05:54:10-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_run-19_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_run-19_task-mgs_meg_main.mat",
    "sha1": "47de4b8b9b9ffaa32348706e179ddf69742e81bd",
    "size": 22173
   },
   {
    "id": "2495355014123",
    "modified": "2026-09-29T06:01:10-07:00",
-   "path": "MGPR/sub-04/ses-02/derivatives/04_run-20_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-04/ses-02/derivatives/04_run-20_task-mgs_meg_main.mat",
    "sha1": "0ddc524daefa29ddc2c338be578d52d8bd905ef7",
    "size": 22132
   },
   {
    "id": "2495355083723",
    "modified": "2026-09-29T06:20:28-07:00",
-   "path": "MGPR/sub-04/ses-02/meg/sub-04_ses-02_acq-head_headshape.txt",
+   "path": "MGPA/sub-04/ses-02/meg/sub-04_ses-02_acq-head_headshape.txt",
    "sha1": "926066c155bfabcabfcffc6139fb1365d6201988",
    "size": 1665348
   },
   {
    "id": "2495355090923",
    "modified": "2026-09-29T06:20:40-07:00",
-   "path": "MGPR/sub-04/ses-02/meg/sub-04_ses-02_acq-points_headshape.txt",
+   "path": "MGPA/sub-04/ses-02/meg/sub-04_ses-02_acq-points_headshape.txt",
    "sha1": "7010f64644a0213426d3a51dcb746823e8366cb8",
    "size": 667
   },
   {
    "id": "2495355086123",
    "modified": "2026-09-29T04:38:12-07:00",
-   "path": "MGPR/sub-04/ses-02/meg/sub-04_ses-02_task_MGPR_acq-1_space-ALS_markers.mrk",
+   "path": "MGPA/sub-04/ses-02/meg/sub-04_ses-02_task_MGPR_acq-1_space-ALS_markers.mrk",
    "sha1": "0d9915b753520012be11353239871a5ab15e404d",
    "size": 3549472
   },
   {
    "id": "2495355088523",
    "modified": "2026-09-29T05:20:42-07:00",
-   "path": "MGPR/sub-04/ses-02/meg/sub-04_ses-02_task_MGPR_acq-2_space-ALS_markers.mrk",
+   "path": "MGPA/sub-04/ses-02/meg/sub-04_ses-02_task_MGPR_acq-2_space-ALS_markers.mrk",
    "sha1": "278c4e32725a724b059693021a16ac27aab901a5",
    "size": 3549472
   },
   {
    "id": "2495355093323",
    "modified": "2026-09-29T06:03:22-07:00",
-   "path": "MGPR/sub-04/ses-02/meg/sub-04_ses-02_task_MGPR_acq-3_space-ALS_markers.mrk",
+   "path": "MGPA/sub-04/ses-02/meg/sub-04_ses-02_task_MGPR_acq-3_space-ALS_markers.mrk",
    "sha1": "ee0b2da1140c29b7863b2157dcf6215daeb1cd23",
    "size": 3549472
   },
   {
    "id": "2495355095723",
    "modified": "2026-09-29T05:20:02-07:00",
-   "path": "MGPR/sub-04/ses-02/meg/sub-04_ses-2_01.con",
+   "path": "MGPA/sub-04/ses-02/meg/sub-04_ses-2_01.con",
    "sha1": "541adb7fe01865c24cb03f6585147761a5fbf3d8",
    "size": 1272387872
   },
   {
    "id": "2495355098123",
    "modified": "2026-09-29T06:02:40-07:00",
-   "path": "MGPR/sub-04/ses-02/meg/sub-04_ses-2_02.con",
+   "path": "MGPA/sub-04/ses-02/meg/sub-04_ses-2_02.con",
    "sha1": "879fb9953ba23df028330bbd492cc919da5778c3",
    "size": 1277507872
   },
   {
    "id": "2495355074123",
    "modified": "2026-09-29T06:19:12-07:00",
-   "path": "MGPR/sub-04/ses-02/sourcedata/sub-04_acq-laserproject_headshape.fsn",
+   "path": "MGPA/sub-04/ses-02/sourcedata/sub-04_acq-laserproject_headshape.fsn",
    "sha1": "e0c4b1861b818a18d2459ebc468b9476960f791d",
    "size": 612650
   },
   {
    "id": "2457586751124",
    "modified": "2026-09-09T03:02:36-07:00",
-   "path": "MGPR/sub-06/06/06_P01.edf",
+   "path": "MGPA/sub-06/06/06_P01.edf",
    "sha1": "b8834d18f150589be55975aa28c40e8240d056ef",
    "size": 7305439
   },
   {
    "id": "2457590670750",
    "modified": "2026-09-09T03:09:38-07:00",
-   "path": "MGPR/sub-06/06/06_P02.edf",
+   "path": "MGPA/sub-06/06/06_P02.edf",
    "sha1": "76ab1b69a0ab9a70aa248d9dce41fbb4866553bc",
    "size": 7282238
   },
   {
    "id": "2457593687607",
    "modified": "2026-09-09T04:02:11-07:00",
-   "path": "MGPR/sub-06/06/06_P03.edf",
+   "path": "MGPA/sub-06/06/06_P03.edf",
    "sha1": "b7bc8ea8b8d2bd9fbd1f0f9f4639f3d5c977745a",
    "size": 7173988
   },
   {
    "id": "2457594153476",
    "modified": "2026-09-09T04:09:17-07:00",
-   "path": "MGPR/sub-06/06/06_P04.edf",
+   "path": "MGPA/sub-06/06/06_P04.edf",
    "sha1": "f0707db983c6bf069dc4855ff09173fe1de5736c",
    "size": 7123752
   },
   {
    "id": "2457587855380",
    "modified": "2026-09-09T04:16:32-07:00",
-   "path": "MGPR/sub-06/06/06_P05.edf",
+   "path": "MGPA/sub-06/06/06_P05.edf",
    "sha1": "79dd15048bac585df7da6e64b9a18294684539e9",
    "size": 7099986
   },
   {
    "id": "2457587855523",
    "modified": "2026-09-09T04:23:20-07:00",
-   "path": "MGPR/sub-06/06/06_P06.edf",
+   "path": "MGPA/sub-06/06/06_P06.edf",
    "sha1": "c45107421889ffc84e0d790acc731a456d4fd296",
    "size": 7131924
   },
   {
    "id": "2457587641986",
    "modified": "2026-09-09T03:02:13-07:00",
-   "path": "MGPR/sub-06/06/06_run-01_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-06/06/06_run-01_task-mgs_meg_main.mat",
    "sha1": "eb96cfc0df15c995bedad2765516d532de494670",
    "size": 21758
   },
   {
    "id": "2457593792780",
    "modified": "2026-09-09T03:09:16-07:00",
-   "path": "MGPR/sub-06/06/06_run-02_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-06/06/06_run-02_task-mgs_meg_main.mat",
    "sha1": "332fe19694303268fb23d47e2a5b0f37a23be30d",
    "size": 21574
   },
   {
    "id": "2457593545487",
    "modified": "2026-09-09T04:01:55-07:00",
-   "path": "MGPR/sub-06/06/06_run-03_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-06/06/06_run-03_task-mgs_meg_main.mat",
    "sha1": "4aa434f873e0b91fd9c437e757b03553080d7c93",
    "size": 21665
   },
   {
    "id": "2457593269203",
    "modified": "2026-09-09T04:09:04-07:00",
-   "path": "MGPR/sub-06/06/06_run-04_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-06/06/06_run-04_task-mgs_meg_main.mat",
    "sha1": "fee449b8388cfccfeac4ff5d57a6c2cdcdd45155",
    "size": 21672
   },
   {
    "id": "2457596010070",
    "modified": "2026-09-09T04:16:19-07:00",
-   "path": "MGPR/sub-06/06/06_run-05_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-06/06/06_run-05_task-mgs_meg_main.mat",
    "sha1": "5f06273e786cfb6a8b82bbc0c262894fb883b157",
    "size": 21655
   },
   {
    "id": "2457592019371",
    "modified": "2026-09-09T04:23:06-07:00",
-   "path": "MGPR/sub-06/06/06_run-06_task-mgs_meg_main.mat",
+   "path": "MGPA/sub-06/06/06_run-06_task-mgs_meg_main.mat",
    "sha1": "e0cb94a39338aa5df47fa242512b18bfcb90266c",
    "size": 21544
   },
   {
    "id": "2457586604611",
    "modified": "2026-09-09T03:02:58-07:00",
-   "path": "MGPR/sub-06/06/logs/sub-06_task-mgpr_run-1_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-06/06/logs/sub-06_task-mgpr_run-1_desc-matlabconsole_log.txt",
    "sha1": "a8deedae905b3e85518f2cb70d5f9b3247cbdfb3",
    "size": 9646
   },
   {
    "id": "2457590207616",
    "modified": "2026-09-09T03:51:21-07:00",
-   "path": "MGPR/sub-06/06/logs/sub-06_task-mgpr_run-2_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-06/06/logs/sub-06_task-mgpr_run-2_desc-matlabconsole_log.txt",
    "sha1": "95e54ae23c64ca5784273e445592c19c28f37510",
    "size": 10042
   },
   {
    "id": "2457587668386",
    "modified": "2026-09-09T04:02:37-07:00",
-   "path": "MGPR/sub-06/06/logs/sub-06_task-mgpr_run-3_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-06/06/logs/sub-06_task-mgpr_run-3_desc-matlabconsole_log.txt",
    "sha1": "e7df3864c26662d003c45375c2e1954c0166bbba",
    "size": 10042
   },
   {
    "id": "2457587507833",
    "modified": "2026-09-09T04:10:00-07:00",
-   "path": "MGPR/sub-06/06/logs/sub-06_task-mgpr_run-4_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-06/06/logs/sub-06_task-mgpr_run-4_desc-matlabconsole_log.txt",
    "sha1": "ea2945fd19de7977c4c7eb9594166dece9b11886",
    "size": 10042
   },
   {
    "id": "2457593807607",
    "modified": "2026-09-09T04:17:05-07:00",
-   "path": "MGPR/sub-06/06/logs/sub-06_task-mgpr_run-5_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-06/06/logs/sub-06_task-mgpr_run-5_desc-matlabconsole_log.txt",
    "sha1": "b568c653206e3f1938cadf6bade3c1d9b35a79e2",
    "size": 10042
   },
   {
    "id": "2457588622847",
    "modified": "2026-09-09T04:23:21-07:00",
-   "path": "MGPR/sub-06/06/logs/sub-06_task-mgpr_run-6_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-06/06/logs/sub-06_task-mgpr_run-6_desc-matlabconsole_log.txt",
    "sha1": "96b69a34d40472e301a39d9fea10b818f32500c4",
    "size": 9957
   },
   {
    "id": "2457961934352",
    "modified": "2026-09-10T02:18:10-07:00",
-   "path": "MGPR/sub-06/README.md",
+   "path": "MGPA/sub-06/README.md",
    "sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
    "size": 0
   },
   {
    "id": "2457587032084",
    "modified": "2026-09-09T02:55:26-07:00",
-   "path": "MGPR/sub-06/ses-01/260909-1.mrk",
+   "path": "MGPA/sub-06/ses-01/260909-1.mrk",
    "sha1": "cd92dea8696484b2aebcd25e0b0aaf1b41a1fc7e",
    "size": 3549472
   },
   {
    "id": "2457595045203",
    "modified": "2026-09-09T03:11:30-07:00",
-   "path": "MGPR/sub-06/ses-01/260909-2.mrk",
+   "path": "MGPA/sub-06/ses-01/260909-2.mrk",
    "sha1": "26b7444a5dd1af54065e6009f635ee6f6d6f876a",
    "size": 3549472
   },
   {
    "id": "2457608922262",
    "modified": "2026-09-09T03:10:46-07:00",
-   "path": "MGPR/sub-06/ses-01/sub-06_01.con",
+   "path": "MGPA/sub-06/ses-01/sub-06_01.con",
    "sha1": "d76380674ecc76d8a1d688dddf8bde1e19155a4e",
    "size": 453187872
   },
   {
    "id": "2457588146371",
    "modified": "2026-09-09T03:55:54-07:00",
-   "path": "MGPR/sub-06/ses-02/260909-1.mrk",
+   "path": "MGPA/sub-06/ses-02/260909-1.mrk",
    "sha1": "98a0dee24f6f0c7ed37c1221243bbcc10e907fcf",
    "size": 3549472
   },
   {
    "id": "2457592036800",
    "modified": "2026-09-09T04:25:50-07:00",
-   "path": "MGPR/sub-06/ses-02/260909-2.mrk",
+   "path": "MGPA/sub-06/ses-02/260909-2.mrk",
    "sha1": "03a1ad44a37368d1fdf21a24f4187f30e90c0e26",
    "size": 3549472
   },
   {
    "id": "2457610340702",
    "modified": "2026-09-09T04:25:06-07:00",
-   "path": "MGPR/sub-06/ses-02/sub-06_01.con",
+   "path": "MGPA/sub-06/ses-02/sub-06_01.con",
    "sha1": "946562dc91c5475ee8e6a368db18beb67f3a33f9",
    "size": 883267872
   },
   {
    "id": "2400073826078",
    "modified": "2026-08-10T01:27:40-07:00",
-   "path": "MGPR/sub-100PD/sub-gaya_photodiode-patch-100.con",
+   "path": "MGPA/sub-100PD/sub-gaya_photodiode-patch-100.con",
    "sha1": "5850c5efc2e642f98fd8b6be17a7ce205c300f05",
    "size": 235587872
   },
   {
    "id": "2400088629149",
    "modified": "2026-08-10T01:46:07-07:00",
-   "path": "MGPR/sub-75PD/beh/1_P01.edf",
+   "path": "MGPA/sub-75PD/beh/1_P01.edf",
    "sha1": "32cfd075a2e5b38d92545f8e26740e3ec44200ca",
    "size": 7393574
   },
   {
    "id": "2400111309348",
    "modified": "2026-08-10T01:45:39-07:00",
-   "path": "MGPR/sub-75PD/beh/1_run-01_task-mgs_meg_Gs_counterbalanced_instructions_audio_test.mat",
+   "path": "MGPA/sub-75PD/beh/1_run-01_task-mgs_meg_Gs_counterbalanced_instructions_audio_test.mat",
    "sha1": "7060010863f4d850465753daef7ae3fe17b8bd57",
    "size": 20679
   },
   {
    "id": "2400090162341",
    "modified": "2026-08-10T01:46:08-07:00",
-   "path": "MGPR/sub-75PD/beh/logs/sub-1_task-mgpr_run-1_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-75PD/beh/logs/sub-1_task-mgpr_run-1_desc-matlabconsole_log.txt",
    "sha1": "a7471b8bc2567fc88abf409129226dd98f238e7f",
    "size": 89990
   },
   {
    "id": "2400091897569",
    "modified": "2026-08-10T01:46:30-07:00",
-   "path": "MGPR/sub-75PD/sub-gaya_photodiode-patch-75.con",
+   "path": "MGPA/sub-75PD/sub-gaya_photodiode-patch-75.con",
    "sha1": "3370d91503e50f0f48cffc667516e9e8a09302d5",
    "size": 202307872
   },
   {
    "id": "2388074079987",
    "modified": "2026-08-04T06:22:11-07:00",
-   "path": "MGPR/sub-gaya-32/beh/02_P01.edf",
+   "path": "MGPA/sub-gaya32/beh/02_P01.edf",
    "sha1": "a401ebbcde7be697456a9551e8e1fc2fec1097c4",
    "size": 7732249
   },
   {
    "id": "2388062679844",
    "modified": "2026-08-04T06:21:26-07:00",
-   "path": "MGPR/sub-gaya-32/beh/02_run-01_task-mgs_meg_test_trigger_GS_photodiode.mat",
+   "path": "MGPA/sub-gaya32/beh/02_run-01_task-mgs_meg_test_trigger_GS_photodiode.mat",
    "sha1": "676d7bbed7e9e88bea3215c64d48bd991b732bf9",
    "size": 17099
   },
   {
    "id": "2388078074393",
    "modified": "2026-08-04T06:22:08-07:00",
-   "path": "MGPR/sub-gaya-32/sub-gaya-32_01.con",
+   "path": "MGPA/sub-gaya32/sub-gaya-32_01.con",
    "sha1": "1bf1bb5bc15aff55d9952d7ad7b57230f9911952",
    "size": 199747872
   },
   {
    "id": "2400337604722",
    "modified": "2026-08-10T04:25:21-07:00",
-   "path": "MGPR/sub-gaya-hybrid/beh/2_P01.edf",
+   "path": "MGPA/sub-gayahybrid/beh/2_P01.edf",
    "sha1": "1463799fe66478dd70c64a4bc614155081f20511",
    "size": 8243390
   },
   {
    "id": "2400344123164",
    "modified": "2026-08-10T04:24:10-07:00",
-   "path": "MGPR/sub-gaya-hybrid/beh/2_run-01_task-mgs_meg_Gs_counterbalanced_instructions_audio_hybrid_v2.mat",
+   "path": "MGPA/sub-gayahybrid/beh/2_run-01_task-mgs_meg_Gs_counterbalanced_instructions_audio_hybrid_v2.mat",
    "sha1": "c6c30f83ef41075a6b2876abd1dbf9450679ee8a",
    "size": 21900
   },
   {
    "id": "2400342371012",
    "modified": "2026-08-10T04:25:21-07:00",
-   "path": "MGPR/sub-gaya-hybrid/beh/logs/sub-2_task-mgpr_run-1_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-gayahybrid/beh/logs/sub-2_task-mgpr_run-1_desc-matlabconsole_log.txt",
    "sha1": "cc3695a784e9412658bd8ce36369f4274e069be3",
    "size": 10810
   },
   {
    "id": "2400341792434",
    "modified": "2026-08-10T04:26:04-07:00",
-   "path": "MGPR/sub-gaya-hybrid/sub-gaya_hybrid-timing.con",
+   "path": "MGPA/sub-gayahybrid/sub-gaya_hybrid-timing.con",
    "sha1": "dba7e497caee799970dd164eca4f66883f868059",
    "size": 215107872
   },
   {
    "id": "2385896318251",
    "modified": "2026-08-03T05:31:28-07:00",
-   "path": "MGPR/sub-test/beh/1/1_run-01.edf",
+   "path": "MGPA/sub-test/beh/1/1_run-01.edf",
    "sha1": "08152c41efdc8a904a821b7ab29ec13fb4de60a4",
    "size": 4033916
   },
   {
    "id": "2385891899795",
    "modified": "2026-08-03T05:31:01-07:00",
-   "path": "MGPR/sub-test/beh/1/1_run-01_task-mgs_meg_test_trigger_GS_photodiode.mat",
+   "path": "MGPA/sub-test/beh/1/1_run-01_task-mgs_meg_test_trigger_GS_photodiode.mat",
    "sha1": "dac1bfbf3310cda9d8d7fce9802db5aeb5e41210",
    "size": 10117
   },
   {
    "id": "2385898742129",
    "modified": "2026-08-03T05:31:28-07:00",
-   "path": "MGPR/sub-test/beh/1/logs/sub-1_task-mgpr_run-1_desc-matlabconsole_log.txt",
+   "path": "MGPA/sub-test/beh/1/logs/sub-1_task-mgpr_run-1_desc-matlabconsole_log.txt",
    "sha1": "9fd1e6c0aa0316bc9e33fefe947acc55eec2c409",
    "size": 917874
   },
   {
    "id": "2385886892717",
    "modified": "2026-08-03T05:31:36-07:00",
-   "path": "MGPR/sub-test/sub-test_task-MGPR_meg.con",
+   "path": "MGPA/sub-test/sub-test_task-MGPR_meg.con",
    "sha1": "a4d3ec19979c3190d6cb5e890966f74634ff67ce",
    "size": 148547872
   },
@@ -36451,32 +36577,60 @@
    "size": 1456
   },
   {
+   "id": "2501129119158",
+   "modified": "2026-10-01T23:52:12-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/config_20261002_105212.yml",
+   "sha1": "4e9206bf4f9a7f5a9d1ba964dd1e2a85917a148c",
+   "size": 1456
+  },
+  {
+   "id": "2501130198312",
+   "modified": "2026-10-01T23:54:02-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/config_20261002_105402.yml",
+   "sha1": "89bdcf15975a14f0553070f10dc0fc61c1720af2",
+   "size": 1464
+  },
+  {
+   "id": "2501147809330",
+   "modified": "2026-10-02T00:03:55-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/config_20261002_110355.yml",
+   "sha1": "89bdcf15975a14f0553070f10dc0fc61c1720af2",
+   "size": 1464
+  },
+  {
    "id": "2499283975157",
-   "modified": "2026-10-01T06:01:16-07:00",
+   "modified": "2026-10-01T22:47:22-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/coreg_rms_overview.csv",
-   "sha1": "9db549b69eb63856306902a6796c57a90c06c642",
-   "size": 7613
+   "sha1": "a083d87d12cabcfb9033275a1b61951af2c651fe",
+   "size": 549
   },
   {
    "id": "2499282932453",
-   "modified": "2026-10-01T06:01:17-07:00",
+   "modified": "2026-10-01T23:52:13-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/coreg_rms_overview.png",
-   "sha1": "4369fd91a93105246a16f6626232f91d3dbc6711",
-   "size": 285456
+   "sha1": "80d0a97ae1e85e7263ee8cde3951aa64ee067108",
+   "size": 161434
   },
   {
    "id": "2499296121356",
-   "modified": "2026-10-01T06:01:17-07:00",
+   "modified": "2026-10-02T00:04:06-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/coreg_rms_overview.svg",
-   "sha1": "cbf95bd0c523bae63f5154f709097c0d79dc3819",
-   "size": 78932
+   "sha1": "a98e98d56a1a84d16cd81ae150028c5a77b6c4e9",
+   "size": 53673
+  },
+  {
+   "id": "2500973368589",
+   "modified": "2026-10-01T22:33:01-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/coreg_rms_recordings.csv",
+   "sha1": "0ae4b87d78d7f154860f7aba5b34cafd8e6dee9f",
+   "size": 7356
   },
   {
    "id": "2499295161037",
-   "modified": "2026-10-01T04:29:31-07:00",
+   "modified": "2026-10-02T00:04:06-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/kit2fiff_summary.csv",
-   "sha1": "1072e5803a7e611f864c8d87f9c768ba771d4faa",
-   "size": 558
+   "sha1": "ae42a30da0751d9781052e3599c79c548fcaf125",
+   "size": 1861
   },
   {
    "id": "2499284882051",
@@ -36508,10 +36662,10 @@
   },
   {
    "id": "2499294897439",
-   "modified": "2026-10-01T04:30:28-07:00",
+   "modified": "2026-10-01T22:29:21-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0312/sub-Y0312_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "75be5dd83df4ed48a700e604af39abe9911b1eee",
-   "size": 1010
+   "sha1": "69db3ae071f20c7855d8bbdd2d09e69c35deffdc",
+   "size": 1047
   },
   {
    "id": "2499304035944",
@@ -36522,17 +36676,17 @@
   },
   {
    "id": "2499298638925",
-   "modified": "2026-10-01T04:31:04-07:00",
+   "modified": "2026-10-01T22:29:50-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0312/sub-Y0312_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "155210e3c680f1e4498a385b4d784ba6cfaa1cb4",
-   "size": 1022
+   "sha1": "4d51a970e6c9b8a512b7e10130ea1b1df0f3b298",
+   "size": 1058
   },
   {
    "id": "2499292509301",
-   "modified": "2026-10-01T04:32:33-07:00",
+   "modified": "2026-10-02T00:04:06-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0366/kit2fiff_log.txt",
-   "sha1": "8d001231d832f69bf7263683cc3648e9ff376c62",
-   "size": 2844
+   "sha1": "32ddbe75bbd1e2626c410eefe00d869b91f09561",
+   "size": 4284
   },
   {
    "id": "2499283206473",
@@ -36557,10 +36711,10 @@
   },
   {
    "id": "2499292720742",
-   "modified": "2026-10-01T04:32:01-07:00",
+   "modified": "2026-10-01T22:33:00-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0366/sub-Y0366_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "ca22a72988f5d15179086c249aa2d844d9da7284",
-   "size": 1023
+   "sha1": "e5c22a59877696cb9a08ea10fd46f305f7c101d0",
+   "size": 1060
   },
   {
    "id": "2499306066600",
@@ -36571,10 +36725,10 @@
   },
   {
    "id": "2499300199051",
-   "modified": "2026-10-01T04:32:24-07:00",
+   "modified": "2026-10-01T22:33:00-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0366/sub-Y0366_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "6a3a2176eb792906d7ec4402644b39eb1b02ab83",
-   "size": 1022
+   "sha1": "01edc5769284121be95acef326c87709e6a74a19",
+   "size": 1058
   },
   {
    "id": "2499313467829",
@@ -36606,10 +36760,10 @@
   },
   {
    "id": "2499302771629",
-   "modified": "2026-10-01T04:34:18-07:00",
+   "modified": "2026-10-01T22:33:00-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0367/sub-Y0367_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "dc99e2725c5e3f2dd497e3d75e4d3387b410c558",
-   "size": 1023
+   "sha1": "615c2bf848241f18f89d94116d0f12eba02e51ab",
+   "size": 1060
   },
   {
    "id": "2499316437375",
@@ -36620,10 +36774,10 @@
   },
   {
    "id": "2499329092235",
-   "modified": "2026-10-01T04:51:21-07:00",
+   "modified": "2026-10-01T22:33:00-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0367/sub-Y0367_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "ba675e5621bfbf69ce1f5f99c9d0f48c7a3670e4",
-   "size": 1022
+   "sha1": "a0999a870bdad9c4a319262d7cb3ccf412564b08",
+   "size": 1058
   },
   {
    "id": "2499333556431",
@@ -36655,10 +36809,10 @@
   },
   {
    "id": "2499346156080",
-   "modified": "2026-10-01T05:01:47-07:00",
+   "modified": "2026-10-01T22:33:00-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0371/sub-Y0371_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "44f6ea2e77da1c23b70060946522cbc7b1100d8a",
-   "size": 1012
+   "sha1": "32a1a574b06fd708a1729c2ae399020bf496d50e",
+   "size": 1049
   },
   {
    "id": "2499357318127",
@@ -36669,10 +36823,10 @@
   },
   {
    "id": "2499355619770",
-   "modified": "2026-10-01T05:05:53-07:00",
+   "modified": "2026-10-01T22:33:00-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0371/sub-Y0371_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "32a148f3aa778c4670122fd15d9768eee56df0de",
-   "size": 1010
+   "sha1": "b7293d424cf9614bef19266b658e15f2dce3e237",
+   "size": 1046
   },
   {
    "id": "2499365790108",
@@ -36718,10 +36872,10 @@
   },
   {
    "id": "2499374317284",
-   "modified": "2026-10-01T05:19:11-07:00",
+   "modified": "2026-10-01T22:33:00-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0373/sub-Y0373_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "ff84c13fff3c5cc4518cce22f53fcf350ab40772",
-   "size": 1012
+   "sha1": "f796f2f4b96603964bec61229bb0955f5969d5d4",
+   "size": 1049
   },
   {
    "id": "2499385498866",
@@ -36732,10 +36886,10 @@
   },
   {
    "id": "2499379150836",
-   "modified": "2026-10-01T05:21:28-07:00",
+   "modified": "2026-10-01T22:33:00-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0373/sub-Y0373_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "20a4e970058fcf11ac4bab36c3e2ad56f5d0a9f6",
-   "size": 1011
+   "sha1": "373d0231b2bba127dcc91724c28912eebb0afe98",
+   "size": 1047
   },
   {
    "id": "2499379729428",
@@ -36767,10 +36921,10 @@
   },
   {
    "id": "2499373571618",
-   "modified": "2026-10-01T05:22:28-07:00",
+   "modified": "2026-10-01T22:33:01-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0374/sub-Y0374_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "11710a88b80957a95a2cd7358d076d652c8bfc0c",
-   "size": 1023
+   "sha1": "68f0977cdcb844374fb276813de5ed6a0b48c843",
+   "size": 1060
   },
   {
    "id": "2499388651169",
@@ -36781,10 +36935,10 @@
   },
   {
    "id": "2499385055760",
-   "modified": "2026-10-01T05:26:47-07:00",
+   "modified": "2026-10-01T22:33:01-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0374/sub-Y0374_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "f4788eb66d6e2eb6e5b88b380d35e426c733daf9",
-   "size": 1022
+   "sha1": "aec42d849a6506b85ce40ced782fe857110dce11",
+   "size": 1058
   },
   {
    "id": "2499384382809",
@@ -36816,10 +36970,10 @@
   },
   {
    "id": "2499385451714",
-   "modified": "2026-10-01T05:27:37-07:00",
+   "modified": "2026-10-01T22:33:01-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0375/sub-Y0375_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "f4a7269fe880cac3458bf9699e4c7b4ccac2f879",
-   "size": 1023
+   "sha1": "c635467b322e4e400c0013270121ab95e48790a6",
+   "size": 1060
   },
   {
    "id": "2499395535886",
@@ -36830,10 +36984,10 @@
   },
   {
    "id": "2499385958373",
-   "modified": "2026-10-01T05:27:59-07:00",
+   "modified": "2026-10-01T22:33:01-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0375/sub-Y0375_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "693d4ccf1aa627573f13530acac2e5a7f7cc270a",
-   "size": 1022
+   "sha1": "4bdc8b40e084dc7e6d9657546388c484b7bf0a9b",
+   "size": 1058
   },
   {
    "id": "2499409014374",
@@ -36865,10 +37019,10 @@
   },
   {
    "id": "2499405376022",
-   "modified": "2026-10-01T05:40:29-07:00",
+   "modified": "2026-10-01T22:33:01-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0376/sub-Y0376_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "a6d8b300fc7a71f6021a6a4d78f9feec263c4b40",
-   "size": 1023
+   "sha1": "5b00a425936eb226414930e9b60f67a36fc87a97",
+   "size": 1060
   },
   {
    "id": "2499413939578",
@@ -36879,10 +37033,10 @@
   },
   {
    "id": "2499406813484",
-   "modified": "2026-10-01T05:40:54-07:00",
+   "modified": "2026-10-01T22:33:01-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0376/sub-Y0376_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "1b46c67a2687f53da23d2e464d42a32da0f97f76",
-   "size": 1022
+   "sha1": "efc52563f9b4c144dbb9070fcd2e3f39b17b05a3",
+   "size": 1058
   },
   {
    "id": "2499408702272",
@@ -36907,10 +37061,10 @@
   },
   {
    "id": "2499408174284",
-   "modified": "2026-10-01T05:41:47-07:00",
+   "modified": "2026-10-01T22:33:01-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0377/sub-Y0377_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "561c204048677d08ef7a36959e0abf969fee9627",
-   "size": 1028
+   "sha1": "6603c2dea4d4e6b9e45702d0732701e43e348fcb",
+   "size": 1064
   },
   {
    "id": "2499411098399",
@@ -36928,10 +37082,10 @@
   },
   {
    "id": "2499406149491",
-   "modified": "2026-10-01T05:44:34-07:00",
+   "modified": "2026-10-01T22:33:01-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0377/sub-Y0377_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "6bfb6ed5147745500ae21066acaffd7be992ebc8",
-   "size": 1021
+   "sha1": "3412f230c7c28fe89c726c34693ca2896bf3520f",
+   "size": 1058
   },
   {
    "id": "2499417546051",
@@ -36942,10 +37096,10 @@
   },
   {
    "id": "2499417426995",
-   "modified": "2026-10-01T05:46:40-07:00",
+   "modified": "2026-10-01T22:33:01-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0377/sub-Y0377_task-kidlang_split-3_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "7fdc2278f175d5537dc5580768ff5f88c52ff4df",
-   "size": 1020
+   "sha1": "2ec50ed05e519d09f7b780a69021a3148f09383f",
+   "size": 1056
   },
   {
    "id": "2499415957903",
@@ -36977,10 +37131,10 @@
   },
   {
    "id": "2499416829263",
-   "modified": "2026-10-01T05:48:31-07:00",
+   "modified": "2026-10-01T22:33:01-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0378/sub-Y0378_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "363e11a8bead42292b3d43f445178e5a3a2561f8",
-   "size": 1023
+   "sha1": "6a03b80e64c6c5f0697a3eee390e821edead240a",
+   "size": 1060
   },
   {
    "id": "2499425504824",
@@ -36991,10 +37145,10 @@
   },
   {
    "id": "2499424467829",
-   "modified": "2026-10-01T05:49:49-07:00",
+   "modified": "2026-10-01T22:33:01-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0378/sub-Y0378_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "869c0590b2e98ab0a302b9a2612e2e3885f19a9b",
-   "size": 1011
+   "sha1": "78b01617bdcf9ad0f6258ece3881ca5a06017f2f",
+   "size": 1047
   },
   {
    "id": "2499436279102",
@@ -37026,10 +37180,10 @@
   },
   {
    "id": "2499421040911",
-   "modified": "2026-10-01T05:50:58-07:00",
+   "modified": "2026-10-01T22:33:01-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0380/sub-Y0380_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "f3832314690e5cc9b2d97234279e6dad9b8db02d",
-   "size": 1024
+   "sha1": "75f7ea283efa56d4fbf7a381f955b075d23ff148",
+   "size": 1061
   },
   {
    "id": "2499437013006",
@@ -37040,10 +37194,10 @@
   },
   {
    "id": "2499438739048",
-   "modified": "2026-10-01T06:01:39-07:00",
+   "modified": "2026-10-01T22:33:01-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0380/sub-Y0380_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
-   "sha1": "ef451a58ea4a12efe35c44dd14234e207301340b",
-   "size": 1022
+   "sha1": "7a829b7195bfeac0a190f9e49a9e4c96f42910ea",
+   "size": 1058
   },
   {
    "id": "2494391106812",
@@ -193468,11 +193622,11 @@
    "size": 646
   },
   {
-   "id": "2499275338804",
-   "modified": "2026-10-01T04:23:55-07:00",
+   "id": "2501141745312",
+   "modified": "2026-10-02T00:04:36-07:00",
    "path": "kidlang/derivatives/pipeline_report/_output/report.html",
-   "sha1": "1126699e27d06f7d3a6b7d9f1ab59105a14fa4bd",
-   "size": 2380387
+   "sha1": "c065cf0305390ea12f81d93b37d82e58b9f06c69",
+   "size": 2474277
   },
   {
    "id": "2492763380672",
@@ -193671,11 +193825,46 @@
    "size": 1511
   },
   {
+   "id": "2500965992923",
+   "modified": "2026-10-01T22:34:54-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261002_093415_627305.txt",
+   "sha1": "763748d903dee71ac4c2c05fca195c619e9b92d8",
+   "size": 1511
+  },
+  {
+   "id": "2500974172624",
+   "modified": "2026-10-01T22:36:33-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261002_093557_053826.txt",
+   "sha1": "9fecf06a9102732ef5271ee040bd360c2c9b67d2",
+   "size": 1511
+  },
+  {
+   "id": "2500990262178",
+   "modified": "2026-10-01T22:48:43-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261002_094759_710756.txt",
+   "sha1": "5396d315c6c557f0a896edd7c7702269f4a7c414",
+   "size": 1511
+  },
+  {
+   "id": "2501140639122",
+   "modified": "2026-10-02T00:03:15-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261002_110249_711449.txt",
+   "sha1": "7fbfb4fb55932bb0ce5c2af53d40ad930b0ac11f",
+   "size": 1511
+  },
+  {
+   "id": "2501140060523",
+   "modified": "2026-10-02T00:04:36-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261002_110406_678329.txt",
+   "sha1": "d6424fa72d979ae32fdfca401fdacff6a382fafb",
+   "size": 1511
+  },
+  {
    "id": "2492756949230",
-   "modified": "2026-10-01T04:23:10-07:00",
+   "modified": "2026-10-01T22:47:12-07:00",
    "path": "kidlang/derivatives/pipeline_report/report.qmd",
-   "sha1": "60ba4f3fd8ac9c24f84dd88e4b2a407c4ef1d897",
-   "size": 117064
+   "sha1": "f6c2bb720dcf48f7f88c3c3fd1a9358fd0edb6a3",
+   "size": 116164
   },
   {
    "id": "2034993526989",
@@ -344570,7 +344759,7 @@
    "size": 1434
   }
  ],
- "fingerprint": "b892e95b44889507c14f98bf9b409deb14b5d2517aeabbd82831db201d0912bd",
- "generated": "2026-10-01T20:40:37+00:00",
- "n_files": 49224
+ "fingerprint": "be2ecb370225f7c55dcd9b34699a51bce1cea0c01a34ae937baa540ec040b720",
+ "generated": "2026-10-03T21:26:39+00:00",
+ "n_files": 49251
 }
