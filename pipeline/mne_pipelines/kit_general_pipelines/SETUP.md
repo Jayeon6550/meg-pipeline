@@ -276,6 +276,8 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
 | FreeSurfer uses too much CPU or RAM | The automatic plan is too large for this workload | Set `freesurfer.jobs` and `freesurfer.threads_per_subject` explicitly in the YAML, or use the matching CLI options. |
 | Stage 4 reports `existing_output_unverified` | The source, filter settings, or output changed, or an older output has no provenance file | Rerun stage 4 with `--overwrite` after checking the configured filters. |
 | Reports show old data after a rerun | The report was not refreshed after the source files changed | Run the `report_generation.refresh` command in §6. |
+| A stage prints `another render is in progress ... Not waiting.` | The VS Code watcher task or another stage is rendering the same report | Nothing to do: that render re-checks the inputs when it finishes and includes this stage's outputs. |
+| A stage prints `quarto render ... exceeded N s and was killed` | Quarto or its Jupyter kernel hung (often while reading from a slow or syncing drive such as Box) | The last report is kept. Check the latest `render_log_*.txt`, then run the `report_generation.refresh` command in §6; raise `reports.render_timeout_s` only if renders legitimately take longer. |
 
 If the report itself fails to render, the full Quarto stderr is in `<bids_root>/derivatives/pipeline_report/render_log_<timestamp>.txt`. The numbered scripts continue even if the render fails (unless you set `reports.fail_on_error: true`).
 

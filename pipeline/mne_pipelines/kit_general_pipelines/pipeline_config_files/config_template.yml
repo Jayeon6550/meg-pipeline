@@ -184,6 +184,13 @@ reports:
     report_template_refresh: true # refresh command/watch trigger
   formats: ["html", "pdf"] # any subset of ["html", "pdf"]
   fail_on_error: false # if true, a failing quarto raises in the pipeline script
+  # Coordination with other renders of the same report (template watcher or
+  # another stage). Wait at most lock_wait_s for a running render, then let
+  # that render include this stage's outputs (it re-checks inputs when done).
+  lock_wait_s: 30
+  # Kill a quarto render that runs longer than this (seconds) and keep the
+  # last published report; the next stage or the watcher renders again.
+  render_timeout_s: 600
   # Where the rendered report and render logs get written.
   # If null (default), the workspace is <bids_root>/derivatives/pipeline_report/
   # so the source scripts directory stays clean.

@@ -411,6 +411,16 @@ report template, or on a workstation after stage 8 ran on a compute node):
    # keep watching the inputs and refresh on change
    python -m pipeline.mne_pipelines.kit_general_pipelines.report_generation.refresh --watch
 
+Only one render runs per report at a time. A stage that finds another render
+in progress (for example the VS Code task **Watch Quarto reports**, which
+starts with the workspace) waits at most ``reports.lock_wait_s`` seconds
+(default 30), then continues without waiting: the running render re-checks
+the inputs when it finishes and renders again if the stage added outputs. A
+render that runs longer than ``reports.render_timeout_s`` seconds (default
+600) is killed, the previous report is kept, and the next stage or the
+watcher renders again. A stage whose outputs were already rendered by the
+watcher reports ``report already up to date`` and skips.
+
 Troubleshooting
 ---------------
 
@@ -450,6 +460,12 @@ Troubleshooting
    * - Report shows old data
      - Not refreshed after the inputs changed
      - Run the ``report_generation.refresh`` command above
+   * - ``another render is in progress ... Not waiting.``
+     - The watcher task or another stage holds the render lock
+     - Nothing to do; that render includes this stage's outputs
+   * - ``quarto render ... exceeded N s and was killed``
+     - Quarto or its Jupyter kernel hung, often on a slow or syncing drive
+     - Check the latest ``render_log_*.txt`` and run the refresh command
 
 If a render fails, the Quarto stderr is in
 ``<bids_root>/derivatives/pipeline_report/render_log_<timestamp>.txt``. The

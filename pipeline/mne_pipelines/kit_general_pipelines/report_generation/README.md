@@ -27,6 +27,40 @@ The runner:
 
 The published `_output/report.html`, `_output/report.pdf`, and `render_log_<timestamp>.txt` live **inside the workspace**, never in this source directory. Temporary Quarto caches are removed after rendering. A failed render keeps the last published report. Re-rendering after each pipeline step incrementally fills in the report's sections. Set `QUARTO_PYTHON` before launching a stage to select a different report interpreter.
 
+## One render at a time, never a stuck stage
+
+Pipeline stages and the template watcher (`refresh.py --watch`, started
+automatically by the VS Code task **Watch Quarto reports**) share the same
+workspace. They coordinate through `<workspace>/.render.lock` and the freshness
+stamp `<workspace>/.report_refresh.json` (logic in `freshness.py`, shared by
+both):
+
+- **Lock.** Only one `quarto render` runs per workspace. A producer that cannot
+  take the lock within `reports.lock_wait_s` seconds (default 30) does not wait
+  any longer: it prints `another render is in progress ... Not waiting.` and
+  returns `RENDER_DEFERRED`. This is safe because the lock holder re-fingerprints
+  the report inputs after its render and renders again (up to three times) when
+  something changed meanwhile, so the deferring stage's summaries and figures
+  still end up in the published report.
+- **Freshness.** After taking the lock, a producer compares the fingerprint of
+  the report inputs (templates, dataset YAML, stage summaries and config
+  snapshots, saved figures, stage 3/7 provenance) with the stamp written by the
+  last successful render and skips the render when nothing changed. This is why
+  a stage that finishes right after the watcher rendered the same data reports
+  `report already up to date`.
+- **Timeout.** Each `quarto render` command is killed, together with its Jupyter
+  kernel, after `reports.render_timeout_s` seconds (default 600). The run is
+  logged with `# TIMED OUT`, the lock is released, the last published report is
+  kept and `render_pipeline_report` returns `RENDER_TIMED_OUT`. The watcher
+  retries after a minute; a stage simply continues. If a render keeps timing
+  out, open the latest `render_log_*.txt`, fix the cause and run the refresh
+  command below.
+
+Return codes of `render_pipeline_report`: `0` rendered or already up to date,
+`-1` Quarto/qmd/workspace unavailable, `-2` deferred to the running render,
+`-3` timed out, otherwise the Quarto exit code.
+
+
 ## Prerequisites
 
 See **[`../SETUP.md`](../SETUP.md)** for the full cross-platform installation walkthrough (Windows / macOS / Linux). The summary:
@@ -99,6 +133,8 @@ reports:
   formats: ["html", "pdf"]      # any subset
   fail_on_error: false          # if true, a render failure raises in the pipeline
   output_dir: null              # null = <bids_root>/derivatives/pipeline_report
+  lock_wait_s: 30               # wait this long for another render, then defer to it
+  render_timeout_s: 600         # kill a quarto render that runs longer than this
 ```
 
 ## Features

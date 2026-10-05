@@ -25,7 +25,7 @@ described in §4 of `SETUP.md`.
 | 2 | `2-kit_con_to_fif.py` (automatic) or `2-kit_con_to_fif_manual.py` (GUI) | `.con`, `.mrk`, ELP, HSP | selected step-2 folder under `derivatives/`, containing `sub-*/*_desc-rawkit_raw.fif` |
 | 3 | `3-kit_fif_plot_headshape_sensor_alignment.py` | step-2 `.fif` with digitizer and device-to-head transform | `3-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png`, `alignment_summary.csv` |
 | 4 | `4-kit_apply_filters.py` | step-2 `.fif` | `4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif` |
-| 5 | `5-kit_compute_events_single_channel.py`, `5-kit_compute_events_multi_channel.py`, or `5-a-kit_compute_events_STI014.py` | filtered `.fif` | Branch-specific `.eve` files, detail tables, and optional plots |
+| 5 | `5-kit_compute_events_single_channel.py`, `5-kit_compute_events_multi_channel.py`, or `5-a-kit_compute_events_STI014.py` | raw `.con` + events JSON (single/multi channel) or step-2 `.fif` (STI 014) | Branch-specific `.eve` files, detail tables, and optional plots |
 | 6 | `6-kit_evoked_response_single_channel.py` | filtered `.fif` + `.eve` | `6-kit_evoked_response_single_channel/epochs_evoked_summary.csv` + per-event-type `_epo.fif` / `_ave.fif` |
 | 7 | `7-kit_mri_coreg.py` | step-2 `.fif` + reconstructed MRI or `fsaverage` template | manual GUI; save a separate `*-trans.fif` per MEG subject; `coreg_summary.csv` records verification |
 | 8 | `8-freesurfer_reconstruction_script.py` | `sub-*/anat/*_T1w.nii[.gz]`, when present | `8-freesurfer_reconstruction_script/subjects/sub-*` + `freesurfer_summary.csv`; records template fallback when T1w is absent |
