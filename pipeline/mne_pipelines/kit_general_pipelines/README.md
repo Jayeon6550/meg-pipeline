@@ -72,7 +72,7 @@ serial and ignores `kit2fiff.n_jobs`. See
 You can change the marker selection and save to the same FIF again before
 closing the GUI. Each click builds a FIF from the current controls. The last
 completed save supplies the transform, RMS, marker-selection sidecar, and
-summary row. The script waits for queued saves before moving on. If a later
+summary row. The GUI prevents closing while saves are queued. If a later
 save fails without changing the previous valid FIF, that earlier save remains
 the recorded result and the failure is noted as a warning.
 

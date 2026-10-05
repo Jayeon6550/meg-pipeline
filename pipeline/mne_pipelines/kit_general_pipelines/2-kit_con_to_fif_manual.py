@@ -347,15 +347,13 @@ def _run_manual_gui(
     # This panel listens for marker-point changes. Instantiate it before
     # setting marker files so its 3D point objects receive the initial load.
     _ = frame.marker_panel
-    save_panel = frame.kit2fiff_panel
     _populate_gui_model(model, con_file, mrk_files, fid_file, hsp_file)
     with _prefilled_save_dialog(out_path), _capture_gui_saves(
         model, out_path, mrk_files, pairing_warning
     ) as saved:
+        # The GUI's close handler keeps the window open until its Save FIFF
+        # queue finishes; keep save capture active until that handler returns.
         frame.configure_traits()
-        if save_panel.queue.unfinished_tasks:
-            print("[manual] Waiting for queued GUI FIF save(s) to finish.", flush=True)
-        save_panel.queue.join()
     return saved
 
 

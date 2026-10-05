@@ -8,12 +8,27 @@
             "name": "(Kidlang) CON TO FIF Manual Alignment",
             "type": "debugpy",
             "request": "launch",
-            "python": "C:\\Users\\hz3752\\AppData\\Local\\mne-python\\1.10.2_0\\python.exe",
             "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif_manual.py",
             "console": "integratedTerminal",
             "args": [
                 "-c",
-                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
+                "--overwrite"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MGPA) CON TO FIF Manual Alignment",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif_manual.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mgpa_config.yml"
             ],
             "env": {
                 "PYTHONPATH": "${workspaceFolder}",
