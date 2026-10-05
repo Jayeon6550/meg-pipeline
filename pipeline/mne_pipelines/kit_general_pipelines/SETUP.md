@@ -1,6 +1,9 @@
 # Setting up the KIT general pipeline
 
-This document is the single source of truth for installing every dependency the `kit_general_pipelines` scripts need, on **Windows, macOS, or Linux**. Follow it once and the entire pipeline — including the auto-generated HTML+PDF report — should run end-to-end.
+This document covers the numbered `kit_general_pipelines` stages, their helpers,
+and HTML/PDF reports on Windows, macOS, and Linux. The dependency recipe is
+[`environment.yml`](environment.yml) in this folder. Older project-specific
+scripts elsewhere under `mne_pipelines` have separate requirements.
 
 If you only want a one-liner cheat sheet, skip to **[TL;DR](#tldr)** at the bottom.
 
@@ -8,20 +11,25 @@ If you only want a one-liner cheat sheet, skip to **[TL;DR](#tldr)** at the bott
 
 ## 1. What you are installing
 
-The pipeline has three layers of dependencies. Knowing which layer something belongs to helps you debug install issues.
+The dependencies are grouped by the work they support:
 
 | Layer | What | Installed via |
 |---|---|---|
-| **Python interpreter** | Python ≥ 3.10 | conda / system Python |
-| **Python packages** | `mne`, `mne-bids`, `mne-kit-gui`, `PySide6`, `numpy`, `pandas`, `matplotlib`, `pyvista`, `pyyaml`, `tabulate`, `joblib`, `jupyter`, `ipykernel`, `psutil` | conda or pip |
-| **System tools** | `quarto` (CLI), `tinytex` (for PDF output) | OS-level installer |
+| **Python interpreter** | Python 3.11 or 3.12 | Conda recipe |
+| **MEG and MRI** | `mne-base` (imports as `mne`), `mne-bids`, `nibabel`, `scikit-learn`, numerical and table packages | Conda recipe |
+| **Desktop GUIs and plots** | `mne-kit-gui` 2.x, `PySide6`, `qtpy`, `mne-qt-browser`, `pyvista`, `pyvistaqt`, `vtk`, `matplotlib` | Conda recipe |
+| **Reports** | Quarto CLI, IPython, IPykernel, Jupyter client, `nbclient`, `nbformat`, `pyyaml`, `tabulate` | Conda recipe |
+| **PDF rendering** | TinyTeX or another LaTeX distribution | Separate, once per machine |
+| **MRI reconstruction** | FreeSurfer, its license, and Linux/WSL Python with PyYAML | Separate, on the reconstruction host |
 
-The exact list lives in two manifest files in this folder:
+The recipe uses conda-forge only and selects OpenBLAS. `mne-base` supplies MNE
+without installing every optional MNE application. The GUI dependencies are
+listed explicitly, including the PyVista Qt backend used by stage 7.
 
-- `requirements.txt` — pip dependencies (use with `pip install -r`)
-- `environment.yml` — conda recipe (use with `conda env create -f`)
-
-The pipeline scripts also import only stdlib + the packages above. No exotic dependencies, no Windows-only libraries, no GPU requirements.
+New environments use KIT GUI 2.x with Qt. The manual conversion script
+already supports this GUI; Mayavi/Traits are needed only by its older 1.x
+compatibility path. The report runs through a Jupyter kernel without requiring
+the Notebook or JupyterLab server applications.
 
 ---
 
@@ -31,25 +39,22 @@ Before installing anything:
 
 - **Git** and access to the private repository. Request access at
   `nyuad.meg@nyu.edu` before cloning.
-- **Disk space**: ~3 GB for the full conda env (mostly MNE + VTK).
-- **Admin rights are NOT required** if you install conda in your user directory and Quarto via `quarto install tinytex`.
+- **Disk space**: allow several GB for the environment and package cache,
+  plus separate space for FreeSurfer, MRI reconstructions, and datasets.
+- **A desktop/display with working OpenGL** for the manual GUIs and 3-D plots.
+  Conda installs the libraries, but does not provide a display server or GPU driver.
 
-Check your shell can find conda or pip:
+Check your shell can find Conda:
 
 ```bash
-conda --version         # ideally Miniconda or Miniforge >= 23.x
-python --version        # >= 3.10
+conda --version
 ```
 
 If you don't have conda, install **Miniforge** (lightweight, conda-forge-first, multi-platform) from <https://github.com/conda-forge/miniforge>.
 
 ---
 
-## 3. Install Python + dependencies — two paths
-
-Pick **one** of the two paths. **Conda is strongly recommended** because PyVista/VTK and Quarto come pre-built and there's no compiler dance.
-
-### 3a. Path A — Conda (recommended)
+## 3. Create or update the Conda environment
 
 From the repo root:
 
@@ -60,46 +65,29 @@ conda activate neurowaves
 
 This creates an environment named **`neurowaves`** containing every Python dependency *and* the Quarto CLI binary. Activation puts both `python` and `quarto` on PATH. If an IDE launches the pipeline without activating Conda, the report runner can locate this registered environment and invoke Quarto through `conda run` automatically.
 
+In VS Code or Antigravity, select this environment with **Python: Select
+Interpreter**. The launcher uses that selected interpreter. The report normally
+uses the same Python as the pipeline.
+
 If `neurowaves` already exists from a previous install and you want to update it in-place:
 
 ```bash
 conda env update -f pipeline/mne_pipelines/kit_general_pipelines/environment.yml --prune
 ```
 
-### 3b. Path B — pip + venv
-
-If you can't use conda (corporate restriction, lightweight machine, etc.):
-
-```bash
-# Create a fresh virtual environment with Python 3.10+
-python -m venv .venv
-
-# Activate it
-#   Windows PowerShell:
-.venv\Scripts\Activate.ps1
-#   macOS / Linux:
-source .venv/bin/activate
-
-# Install Python deps
-pip install -r pipeline/mne_pipelines/kit_general_pipelines/requirements.txt
-```
-
-You still need to install Quarto separately (see next section); pip won't manage it.
-
-⚠️ **On Linux** `pyvista` may pull in `vtk` from PyPI which needs OpenGL headers. If the install fails with a `vtk` build error, switch to the conda path or run `sudo apt-get install libgl1-mesa-glx` first.
+Use `--prune` for this dedicated pipeline environment. It can remove packages
+that were installed for unrelated work. The recipe specifies compatible version
+ranges, rather than a lockfile: updating can change package versions. Save an
+environment export alongside a completed analysis if you need its exact versions.
 
 ---
 
-## 4. Install Quarto (the report renderer)
+## 4. External tools and PDF support
 
 The pipeline scripts re-render an HTML + PDF report at the end of each run. That report is a Quarto document (`report.qmd`). Quarto may be on PATH, configured with `reports.quarto_path`, or installed in the registered Conda environment selected by `reports.quarto_env` (default: `neurowaves`).
 
-| OS | How to install Quarto |
-|---|---|
-| **Conda path** | already installed by step 3a — verify with `quarto --version` |
-| **Windows (pip path)** | download the `.msi` from <https://quarto.org/docs/get-started/> and install it |
-| **macOS (pip path)** | `brew install --cask quarto`  *or* download the `.pkg` |
-| **Linux (pip path)** | download the `.deb` / `.rpm` / tarball from <https://quarto.org/docs/get-started/> |
+Quarto is included in `environment.yml`; a second Quarto installation is not
+required. Its Pandoc dependency is also installed by Conda.
 
 Verify after install:
 
@@ -115,7 +103,8 @@ The HTML output works out of the box. For PDF, Quarto needs a LaTeX distribution
 quarto install tinytex
 ```
 
-This downloads a small (~150 MB) self-contained LaTeX distribution under your home directory. No admin rights needed. It works the same on Windows / macOS / Linux.
+This installs a LaTeX distribution for your user account. Quarto can then
+install additional TeX packages needed by the report.
 
 You only need to do this once per machine. If you have an existing system LaTeX (MacTeX / TeX Live / MiKTeX) you can skip this step — Quarto will pick it up automatically.
 
@@ -126,6 +115,28 @@ reports:
   formats: ["html"]   # drop "pdf"
 ```
 
+### 4b. FreeSurfer and WSL for stage 8
+
+The environment does not install FreeSurfer or its license. Install FreeSurfer
+separately on the Linux reconstruction host and provide `FREESURFER_HOME` and
+`FS_LICENSE`, or the corresponding YAML settings. See the
+[FreeSurfer/WSL instructions](README.md#freesurfer-reconstruction-on-wsl-or-linuxhpc).
+
+On Windows, the script invokes `python3` inside WSL (Ubuntu-22.04 by default).
+That interpreter must have Python 3.10 or newer and PyYAML. Installing the
+Windows Conda environment does not install these inside WSL. For the default
+Ubuntu distribution, install its Python/YAML packages in a WSL terminal:
+
+```bash
+sudo apt update
+sudo apt install python3 python3-yaml
+python3 -c "import sys, yaml; print(sys.version)"
+```
+
+Set `FREESURFER_WSL_DISTRO` to use another installed distribution. The Windows
+parent process renders the report after reconstruction. On a Linux host that
+also renders reports, run the stage with the full `neurowaves` environment.
+
 ---
 
 ## 5. Verify your installation
@@ -134,7 +145,7 @@ Run these from the repo root with the `neurowaves` env activated:
 
 ```bash
 # (1) Python imports load
-python -c "import mne, mne_bids, mne_kit_gui, numpy, pandas, matplotlib, pyvista, yaml, joblib; print('Python deps OK')"
+python -c "import mne, mne_bids, mne_kit_gui, mne_qt_browser, nibabel, sklearn, numpy, scipy, pandas, matplotlib, pyvista, pyvistaqt, qtpy, yaml, joblib, tabulate, IPython, ipykernel, jupyter_client, nbclient, nbformat; print('Python deps OK'); mne.sys_info()"
 
 # (2) Quarto is on PATH
 quarto --version
@@ -173,23 +184,25 @@ directory, independently of the shell's current directory.
 Then run any of the numbered scripts in order:
 
 ```bash
-SCRIPTS_DIR=pipeline/mne_pipelines/kit_general_pipelines
-CONFIG=$SCRIPTS_DIR/pipeline_config_files/kidlang_config.yml
+MODULE=pipeline.mne_pipelines.kit_general_pipelines
+CONFIG=pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml
 
-python $SCRIPTS_DIR/1-kit_count_sanity_check_single_channel.py -c $CONFIG
-python $SCRIPTS_DIR/2-kit_con_to_fif.py                         -c $CONFIG
-python $SCRIPTS_DIR/3-kit_fif_plot_headshape_sensor_alignment.py -c $CONFIG
-python $SCRIPTS_DIR/4-kit_apply_filters.py                       -c $CONFIG
-python $SCRIPTS_DIR/5-a-kit_compute_events_STI014.py              -c $CONFIG
-python $SCRIPTS_DIR/6-kit_evoked_response_single_channel.py      -c $CONFIG
+python -m $MODULE.1-kit_count_sanity_check_single_channel -c $CONFIG
+python -m $MODULE.2-kit_con_to_fif -c $CONFIG
+python -m $MODULE.3-kit_fif_plot_headshape_sensor_alignment -c $CONFIG
+python -m $MODULE.4-kit_apply_filters -c $CONFIG
+python -m $MODULE.5-a-kit_compute_events_STI014 -c $CONFIG
+python -m $MODULE.6-kit_evoked_response_single_channel -c $CONFIG
 
 # Stage 8 runs recon-all in Linux/WSL and plans jobs/threads from current resources.
-python $SCRIPTS_DIR/8-freesurfer_reconstruction_script.py \
-    -c $CONFIG
-python $SCRIPTS_DIR/7-kit_mri_coreg.py                           -c $CONFIG
+python -m $MODULE.8-freesurfer_reconstruction_script -c $CONFIG
+python -m $MODULE.7-kit_mri_coreg -c $CONFIG
 ```
 
-(On Windows PowerShell substitute `$SCRIPTS_DIR` with the `pipeline\...` path or define your own variable with `$SCRIPTS_DIR = "pipeline\..."`.)
+These variable assignments use Bash syntax. In PowerShell, use the full module
+and config names as in the quick-start example below. Running with `python -m`
+from the repository root makes the local `pipeline` package importable without
+installing the repository as a Python distribution.
 
 With `reports.enabled: true`, the scripts request a report refresh after writing
 their summaries. Stage 8 also writes a standalone CSV audit on the FreeSurfer
@@ -256,7 +269,9 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
 | Quarto cannot be found | Quarto is neither on PATH nor in the configured Conda environment | Check `conda run -n neurowaves quarto --version`, set `reports.quarto_env`, or set `reports.quarto_path` explicitly. |
 | `The papermill package is required for processing --execute-params` | An **old** runner was invoked | Pull the latest version of the repo. The current runner does not use `-P` and does not need papermill. |
 | `ScannerError: while scanning a double-quoted scalar` on YAML load | Backslash in a double-quoted Windows path | See the Windows path note in §6. Use forward slashes or single quotes. |
-| `vtk` install error from pip on Linux | Missing OpenGL headers | Either install `libgl1-mesa-glx` (Debian/Ubuntu) or switch to the conda path. |
+| GUI cannot initialize Qt/OpenGL | No desktop/display, incompatible driver, or wrong interpreter | Select the `neurowaves` interpreter and run on a machine with a working graphical session. |
+| `No module named 'pipeline'` | The script was launched without the repository on Python's import path | Run `python -m pipeline.mne_pipelines.kit_general_pipelines.<script-name>` from the repository root. |
+| Stage 8 cannot import `yaml` in WSL | PyYAML was installed only on Windows | Install `python3-yaml` inside the selected WSL distribution. |
 | `tlmgr: command not found` during PDF render | LaTeX not installed | `quarto install tinytex` |
 | FreeSurfer uses too much CPU or RAM | The automatic plan is too large for this workload | Set `freesurfer.jobs` and `freesurfer.threads_per_subject` explicitly in the YAML, or use the matching CLI options. |
 | Stage 4 reports `existing_output_unverified` | The source, filter settings, or output changed, or an older output has no provenance file | Rerun stage 4 with `--overwrite` after checking the configured filters. |
@@ -271,14 +286,17 @@ If the report itself fails to render, the full Quarto stderr is in `<bids_root>/
 To pull new versions of dependencies:
 
 ```bash
-# Conda path:
 conda env update -f pipeline/mne_pipelines/kit_general_pipelines/environment.yml --prune
-
-# pip path:
-pip install -U -r pipeline/mne_pipelines/kit_general_pipelines/requirements.txt
 ```
 
-`mne` and `mne-bids` evolve fast; an update from time to time is recommended.
+Record the installed versions before updating an environment used for an analysis:
+
+```bash
+conda env export -n neurowaves > neurowaves-resolved.yml
+```
+
+This export records one platform's resolved dependencies. Use the maintained
+`environment.yml` when creating the environment on a different operating system.
 
 ---
 
@@ -302,8 +320,7 @@ quarto install tinytex
 #    pipeline_config_files/kidlang_config.yml -> project.root_override
 
 # 5. Run.
-python pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py \
-    -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml
+python -m pipeline.mne_pipelines.kit_general_pipelines.2-kit_con_to_fif -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml
 
 # 6. Open the report.
 #    <bids_root>/derivatives/pipeline_report/_output/report.html

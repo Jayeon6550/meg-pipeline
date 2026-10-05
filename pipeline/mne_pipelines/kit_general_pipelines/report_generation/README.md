@@ -33,9 +33,14 @@ See **[`../SETUP.md`](../SETUP.md)** for the full cross-platform installation wa
 
 - **Quarto**, either on PATH or installed in the registered `neurowaves` Conda
   environment. For PDF output, also run `quarto install tinytex` once.
-- The `neurowaves` Python env (conda recipe in [`../environment.yml`](../environment.yml), pip recipe in [`../requirements.txt`](../requirements.txt)). Papermill is not required because the qmd reads its config path from `KIT_PIPELINE_CONFIG_PATH`.
+- The `neurowaves` Python env from [`../environment.yml`](../environment.yml).
+  Papermill is not required because the qmd reads its config path from
+  `KIT_PIPELINE_CONFIG_PATH`.
 
-The `requirements.txt` *in this folder* is a minimal report-only subset; the parent `../requirements.txt` is the authoritative dependency list for the whole pipeline.
+The `requirements.txt` in this folder is an alternative for report-only Python
+installations and still needs a separate Quarto CLI. The parent
+[`environment.yml`](../environment.yml) is the authoritative recipe for the
+whole KIT pipeline.
 
 ## Refreshing existing reports after a template change
 

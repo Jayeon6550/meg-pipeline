@@ -8,14 +8,12 @@ The pipeline is **dataset-agnostic** — point a YAML config at any BIDS-organiz
 
 ## I just want to run it — where do I start?
 
-→ **[`SETUP.md`](SETUP.md)** — full cross-platform installation walkthrough (Windows / macOS / Linux). Conda or pip, with troubleshooting.
+→ **[`SETUP.md`](SETUP.md)**: Conda installation walkthrough for Windows, macOS, and Linux, with troubleshooting.
 
-The dependency manifests are next to `SETUP.md`:
-
-- [`environment.yml`](environment.yml) — conda recipe (recommended). Creates an env named `neurowaves`.
-- [`requirements.txt`](requirements.txt) — pip alternative.
-
-System tools (Quarto, optional LaTeX) are described in §4 of `SETUP.md`.
+[`environment.yml`](environment.yml) is the dependency recipe for this folder.
+It creates the `neurowaves` environment, including the KIT GUI, MRI/3-D plotting
+support, and Quarto. Separate FreeSurfer/WSL and optional LaTeX setup are
+described in §4 of `SETUP.md`.
 
 ---
 
