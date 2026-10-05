@@ -63,7 +63,11 @@ You can continue invoking `2-kit_con_to_fif.py` in both cases. When the mode is
 `manual`, it dispatches to `2-kit_con_to_fif_manual.py`, which opens one
 preloaded, otherwise unmodified KIT-to-FIFF GUI per recording. Adjust the
 alignment, press the GUI's existing **Save FIFF...** button, and accept its
-pre-filled pipeline output path. Wait for the GUI to report the completed save,
+pre-filled pipeline output path. Every **Browse** button opens in the folder
+of the file loaded in that field (the subject's BIDS `meg` folder when empty),
+and the marker **Save as** buttons start in the recording's
+`derivatives/2-kit_con_to_fif_manual/sub-*/` folder with a `.txt` name derived
+from the marker file or the recording. Wait for the GUI to report the completed save,
 then close it. Closing the GUI without using **Save FIFF...** does not create a
 file. Outputs go under `derivatives/2-kit_con_to_fif_manual/`. Manual mode is
 serial and ignores `kit2fiff.n_jobs`. See

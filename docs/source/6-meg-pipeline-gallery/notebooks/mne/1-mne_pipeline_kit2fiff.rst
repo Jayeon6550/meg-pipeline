@@ -149,6 +149,15 @@ Manual mode in practice
 3. Wait for the GUI to report the completed save, then close the window.
    Closing without saving creates no file.
 
+All file dialogs of the GUI start where the pipeline expects them: each
+**Browse** button opens in the folder of the file currently loaded in that
+field (the subject's BIDS ``meg`` folder when the field is empty), and the
+marker **Save as** buttons (source markers and New Marker) start in the
+recording's folder under ``derivatives/2-kit_con_to_fif_manual/sub-<id>/``,
+next to the FIF, with a ``.txt`` name derived from the marker or the
+recording. Only ``Save FIFF...`` is recorded in the pipeline summary; marker
+files saved this way are side outputs for your own inspection.
+
 The VS Code launch entries **(Kidlang) CON TO FIF Manual Alignment** and **KIT
 to FIF Manual Alignment (choose config)** run this script directly. The GUI
 walkthrough with screenshots is on the "Kit2Fiff Tutorial" page.

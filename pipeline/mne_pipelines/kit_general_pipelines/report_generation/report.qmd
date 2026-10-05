@@ -18,6 +18,18 @@ import mne
 import mne_bids
 from html import escape as html_escape
 from IPython.display import display, Markdown
+import warnings
+
+# Keep library chatter out of the raw-markdown ("asis") cells. The cell option
+# `message: false` is an R-only knob: on the Jupyter engine it makes Quarto keep
+# a `div.cell` wrapper around the cell output, and headings inside that wrapper
+# are dropped from the table of contents. Silence warnings here instead.
+warnings.filterwarnings("ignore")
+mne.set_log_level("ERROR")
+
+# Tables longer than this many rows are folded into a collapsed callout in the
+# HTML report (the PDF shows them in full inside a framed box).
+COLLAPSIBLE_TABLE_ROWS = 10
 
 # Path to the config file.
 #
@@ -56,7 +68,35 @@ def _md_table(df) -> str:
     table be absorbed into the previous paragraph, which makes the pipe
     characters render as literal text (no table rendered).
     """
-    return "\n\n" + _portable_report_text(df.to_markdown(index=False)) + "\n\n"
+    table = _escape_md_inline(_portable_report_text(df.to_markdown(index=False)))
+    if len(df) > COLLAPSIBLE_TABLE_ROWS:
+        return _collapsible_block(
+            table, f"Table with {len(df)} rows (click to expand)"
+        )
+    return "\n\n" + table + "\n\n"
+
+
+def _escape_md_inline(text: str) -> str:
+    """
+    Escape characters that Pandoc would interpret inside table cells.
+
+    Paths shown with the `${MEG_DATA}` alias contain a dollar sign; two of
+    them in one cell (for example the semicolon-joined `mrk_paths`) are parsed
+    as inline math and rendered as garbled italics. A backslash makes Pandoc
+    print the dollar sign literally in both HTML and PDF.
+    """
+    if not isinstance(text, str):
+        return text
+    return text.replace("$", "\\$")
+
+
+def _collapsible_block(body: str, title: str) -> str:
+    """Wrap a markdown block in a Quarto callout that is folded in HTML."""
+    safe_title = str(title).replace('"', "'")
+    return (
+        f'\n\n::: {{.callout-note collapse="true" appearance="minimal" '
+        f'title="{safe_title}"}}\n\n{body}\n\n:::\n\n'
+    )
 
 def _local_artifact_path(path):
     """Translate a shared Windows/WSL data path for the rendering machine."""
@@ -259,7 +299,6 @@ display(Markdown(
 #| echo: false
 #| output: asis
 #| warning: false
-#| message: false
 
 import json
 import glob
@@ -596,7 +635,6 @@ except (OSError, UnicodeError) as exc:
 #| echo: false
 #| output: asis
 #| warning: false
-#| message: false
 
 # Determine paths
 project_name = config.get('project', {}).get('name')
@@ -1217,7 +1255,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                     ] if c in df_log.columns]
                     try:
                         audit_parts.append(
-                            df_log.loc[drop_mask, cols].to_markdown(index=False)
+                            _md_table(df_log.loc[drop_mask, cols]).strip("\n")
                         )
                     except Exception:
                         pass
