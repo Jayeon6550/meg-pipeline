@@ -25,7 +25,8 @@ dependencies:
   - mne-bids>=0.17,<1
   - mne-kit-gui>=2.0,<3    # Qt implementation supported by the manual script
   - nibabel>=5.2          # MRI volumes and FreeSurfer surfaces in stage 7
-  - scikit-learn>=1.3     # nearest-neighbour searches for MRI coregistration
+  - scikit-learn>=1.3     # optional: MNE uses sklearn BallTree for faster head-shape
+                          # nearest-neighbour searches in the coregistration GUI (stage 7)
 
   # Numerics & data wrangling
   # OpenBLAS avoids a native Windows crash seen with the MKL variant while
@@ -42,7 +43,7 @@ dependencies:
   # Use one Qt binding, excluding the releases marked incompatible by MNE.
   - pyside6>=6.5,!=6.7.0,!=6.8.0,!=6.8.0.1,!=6.9.1,<7
   - qtpy>=2.4
-  - mne-qt-browser>=0.6,<1
+  - mne-qt-browser>=0.6,<1 # optional: interactive raw.plot() browser when inspecting FIFs
   - matplotlib>=3.7
   - pyvista>=0.43
   - pyvistaqt>=0.11       # MNE's desktop 3-D/coregistration backend

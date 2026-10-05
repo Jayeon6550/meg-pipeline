@@ -31,44 +31,72 @@ MNE Python
 Installation
 """"""""""""
 
-Follow instructions here `MNE Install <https://mne.tools/stable/install/index.html>`_
-Ideally, choose the standalone installer it usually has the complete suite.
-We recommend to install MNE as a standalone installer.
+The MNE-based pipelines in this repository run in a dedicated Conda environment
+named ``neurowaves``, defined by
+``pipeline/mne_pipelines/kit_general_pipelines/environment.yml`` (Python 3.11
+or 3.12, ``mne-base``, ``mne-bids``, ``mne-kit-gui`` 2.x, PySide6, PyVista,
+Quarto and the report dependencies). From the repository root:
 
-The data of the MNE environment will be under ``C:\ProgramData\mne-python\1.x.y_z`` (for Windows)
+.. code-block:: bash
 
-You can setup Pycharm (or your favorite IDE) to use this environment as a Python environment for your pipeline project.
+   conda env create -f pipeline/mne_pipelines/kit_general_pipelines/environment.yml
+   conda activate neurowaves
 
-The configuration file for setting ``SUBJECTS_DIR``, the directory to the data of your subject, can be set in:
-``C:\Users\user_name\.mne\mne-python.json`` (for Windows)
+The full walkthrough (prerequisites, verification, PDF reports, FreeSurfer on
+WSL, IDE setup, troubleshooting) is on the first page of the MNE gallery below
+and in ``pipeline/mne_pipelines/kit_general_pipelines/SETUP.md``. The MNE
+standalone installer is no longer the recommended way to run the lab
+pipelines: it does not ship ``mne-bids``, the KIT GUI or Quarto, and its
+package versions cannot be pinned by the repository.
 
+FreeSurfer for source localisation
+""""""""""""""""""""""""""""""""""
 
-Installing freesurfer on windows (For source localization with MNE)
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-If you want to do source localization in MNE, you will need to install freesurfer.
+Source localisation with MNE needs a FreeSurfer reconstruction of each
+participant's T1w MRI. FreeSurfer runs on Linux. On Windows, configure WSL2
+and install FreeSurfer in an Ubuntu distribution following
+https://surfer.nmr.mgh.harvard.edu/fswiki/FS7_wsl_ubuntu; the distribution's
+files are reachable from the Windows explorer at ``\\wsl$\Ubuntu``.
 
-If you are under windows, configure WSL2 on windows. You can then access the files of the ubuntu distribution by typing ``\\wsl$\Ubuntu`` in the file explorer in windows.
+Stage 8 of the KIT general pipeline (``8-freesurfer_reconstruction_script.py``)
+drives ``recon-all`` for every subject of a BIDS dataset, plans jobs and
+threads from the available CPUs and RAM, resumes incomplete subjects and
+records an audit CSV. On Windows the script forwards the work into WSL.
+Subjects without a T1w image are handled with the ``fsaverage`` template in
+stage 7.
 
-Install freesurfer following their documentation page. https://surfer.nmr.mgh.harvard.edu/fswiki/FS7_wsl_ubuntu
+Order of pages for the general MNE-KIT pipeline
+"""""""""""""""""""""""""""""""""""""""""""""""
 
-Order of notebooks for general MNE-KIT pipelines
-""""""""""""""""""""""""""""""""""""""""""""""""
+You have acquired MEG-KIT data at NYUAD, organised it in BIDS, and want to
+start pre-processing. The KIT general pipeline is a sequence of numbered,
+YAML-driven scripts (one config per dataset). Read the pages in this order:
 
-You have acquired MEG-KIT data from NYUAD and wish to start your pre-processing of your data:
+- **Environment setup and running**: create the ``neurowaves`` environment,
+  point the YAML at your dataset, run the stages, find the outputs and the
+  auto-generated report.
+- **Stage 2, KIT to FIFF**: convert the raw ``.con`` files (with and without
+  CALM noise reduction) to ``.fif`` with head shape and markers, automatically
+  or through the GUI.
+- **Stage 1, trigger count sanity check** (single-channel and binary-coded
+  trigger modes): verify that no triggers were lost and that they are detected
+  in the right order. Recommended before any analysis of analog-trigger
+  datasets.
+- **Stage 5, compute events**: write the ``.eve`` files from the analog
+  trigger lines or from the ``STI 014`` channel; stage 6 epochs from them.
 
-
-If your experiment design is based on using `single-channel mode`` for coding your triggers, use the following sequence of pipelines to:
-
-- convert the raw KIT .con files (with and without CALM noise reduction processing) into .fif
-- [Optional but highly recommended] perform trigger count sanity check (trigger count and trigger sequence check), this pipeline ensures no triggers are lost and that they are detected correctly
-- compute event sample onset and save .eve files
+Stages 3 (sensor and head-shape alignment plots), 4 (filtering), 6 (epochs and
+evoked responses), 7 (manual MEG-MRI coregistration) and 8 (FreeSurfer) are
+covered on the setup page and in the pipeline's ``README.md``.
 
 .. nbgallery::
     :glob:
 
+    notebooks/mne/0-mne_pipeline_kit_general_setup
     notebooks/mne/1-mne_pipeline_kit2fiff
     notebooks/mne/2-mne_pipeline_trigger_count_sanity_check_single-channel
     notebooks/mne/3-mne_pipeline_compute-events_single-channel
+    notebooks/mne/mne_manual-usage_kit2fiff
 
 
 
