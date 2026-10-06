@@ -171,7 +171,7 @@ def _draw_overview(rows: Sequence[Mapping], destination: Path):
         ),
     )
     ax.set_xlabel(
-        "Final-fit RMS of coregistration laser scan headshape to MEG-sensor space (mm)",
+        "Final-fit RMS of laser scan headshape to MEG-sensor space coregistration (mm)",
         fontsize=11,
     )
     ax.set_ylabel(
