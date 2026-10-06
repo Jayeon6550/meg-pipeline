@@ -24,7 +24,8 @@ described in §4 of `SETUP.md`.
 | 1 | `1-kit_count_sanity_check_single_channel.py` | raw `.con`, `events.csv` | `1-kit_count_sanity_check_single_channel/sanity_check_overview.csv` |
 | 2 | `2-kit_con_to_fif.py` (automatic) or `2-kit_con_to_fif_manual.py` (GUI) | `.con`, `.mrk`, ELP, HSP | selected step-2 folder under `derivatives/`, containing `sub-*/*_desc-rawkit_raw.fif` |
 | 3 | `3-kit_fif_plot_headshape_sensor_alignment.py` | step-2 `.fif` with digitizer and device-to-head transform | `3-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png`, `alignment_summary.csv` |
-| 4 | `4-kit_apply_filters.py` | step-2 `.fif` | `4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif` |
+| 3-a | `3-a-kit_detect_bad_channels.py` | step-2 `.fif` | `3-a-kit_detect_bad_channels/sub-*/*_desc-badchannels.json` (decision), `*_desc-badchannels_metrics.tsv`, `figures/*.png`, `bad_channels_summary.csv` |
+| 4 | `4-kit_apply_filters.py` | step-2 `.fif` + stage 3-a bad-channel record | `4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif` with `info['bads']` set (+ `.json` provenance) |
 | 5 | `5-kit_compute_events_single_channel.py`, `5-kit_compute_events_multi_channel.py`, or `5-a-kit_compute_events_STI014.py` | raw `.con` + events JSON (single/multi channel) or step-2 `.fif` (STI 014) | Branch-specific `.eve` files, detail tables, and optional plots |
 | 6 | `6-kit_evoked_response_single_channel.py` | filtered `.fif` + `.eve` | `6-kit_evoked_response_single_channel/epochs_evoked_summary.csv` + per-event-type `_epo.fif` / `_ave.fif` |
 | 7 | `7-kit_mri_coreg.py` | step-2 `.fif` + reconstructed MRI or `fsaverage` template | manual GUI; save a separate `*-trans.fif` per MEG subject; `coreg_summary.csv` records verification |
@@ -109,7 +110,57 @@ that the vertical value is unknown, not measured zero. The displacement is a
 marker-based estimate of change between acquisitions, not a direct measure of
 motion during the MEG recording. `coreg_rms_overview.csv` stores one row per
 subject, and `coreg_rms_recordings.csv` retains the individual measurements,
-durations, and marker status for review.
+durations, and marker status for review. `coreg_rms_group_stats.csv` holds the
+cohort statistics (n, mean, SD, median, min, max) of both quantities at the
+subject level (the plotted values) and at the recording level; the plot shows
+the subject-level mean as dashed lines with a shaded ± 1 SD band and prints
+the mean ± SD in a corner box, the console prints the same line after each
+overview refresh, and the report shows the full table under "Cohort
+statistics".
+
+### Bad channel detection (stage 3-a)
+
+`3-a-kit_detect_bad_channels.py` audits every KIT head sensor of each stage-2
+recording and records the bad-channel decision for the rest of the pipeline.
+Channel types as MNE reads the NYUAD KIT files: the 207 head sensors are KIT
+axial gradiometers typed `mag`; the 16 reference magnetometers and MEG 092 (a
+broken sensor retyped as a reference) are `ref_meg`. Only the 207 `mag`
+channels are analysed; `ref_meg` channels are excluded from every pick here
+and in the later stages.
+
+The checks run on evenly spaced segments (`bad_channels.segments`) so a
+40-minute recording never has to be loaded whole:
+
+| Check | MNE function / metric | Flags a channel when |
+|---|---|---|
+| flat, peak | `mne.preprocessing.annotate_amplitude` on unfiltered data (consecutive-sample peak-to-peak) | below `flat.threshold_t` or above `peak.threshold_t` for more than `bad_percent` of a segment, in at least `min_segment_fraction` of the segments |
+| variance | robust z-score (median/MAD across channels) of log10 standard deviation, 1 to 40 Hz, resampled | abs(z) >= `variance.z_threshold` |
+| psd | robust z-score of mean log power in `psd.fmin`-`psd.fmax` (Welch) | abs(z) >= `psd.z_threshold` |
+| line_noise | mains power relative to neighbouring bands (dB), robust z-score | z >= `line_noise.z_threshold` and ratio >= `line_noise.min_db` |
+| lof | `mne.preprocessing.find_bad_channels_lof` (Local Outlier Factor, MNE >= 1.7) | median outlier factor >= `lof.threshold` |
+| maxwell | `mne.preprocessing.find_bad_channels_maxwell` with `ignore_ref=True` (experimental on KIT: no fine calibration) | flagged noisy in at least `min_segment_fraction` of the segments; its flat list feeds the flat check |
+
+Decision: a channel is **detected** when it is flat, or when at least
+`bad_channels.decision.min_detectors` (default 2) of the other checks agree.
+The final list is `pre-existing info['bads'] + manual + (detected - ignore_detected)`,
+with `manual` and `ignore_detected` given per subject in the YAML. Per
+recording the stage writes `<entities>_desc-badchannels.json` (decision,
+per-detector lists, settings, input identity, estimated rank),
+`<entities>_desc-badchannels_metrics.tsv` (every metric for every channel) and
+four figures (PSD, metric scatter, sensor map, bad channels against their
+nearest neighbours). `bad_channels_summary.csv` has one row per recording.
+
+Rerunning with the same input and detection settings reuses the saved metrics
+and only re-applies the YAML lists, so editing `manual` / `ignore_detected`
+is cheap; `--overwrite` forces recomputation and `--no-plots` skips figures.
+
+Stage 4 reads the record through `utilities.final_bad_channels_for_recording`,
+writes the list into `info['bads']` of the filtered FIF, stores it in the
+provenance sidecar and the `bad_channels` column of `filter_summary.csv`, and
+reports an existing filtered FIF as `existing_output_unverified` when the list
+changed (rerun stage 4 with `--overwrite`). ICA and epoching then inherit the
+bad channels from the FIF. The report shows the summary table and, per
+recording, the flagged channels' metrics and figures in a collapsed block.
 
 ### FreeSurfer reconstruction on WSL or Linux/HPC
 
@@ -222,6 +273,7 @@ One file controls every stage. The full schema and per-key documentation are in 
 - `subjects` — `include` / `exclude` lists; empty `include` means "all subjects".
 - `bids_selection` — optional include and exclude filters for BIDS filename entities in MEG stages 1–7.
 - `kit2fiff` — KIT→FIF stim-channel decoding (`stim`, `slope`, `stimthresh`, `stim_code`), coregistration selection (`coreg.mode`: `automatic` or `manual`), **subject-level parallelism** for automatic mode (`n_jobs`), and the automatic **conservative drop policy** (`coreg.min_improvement_abs_mm`, `coreg.min_improvement_rel`).
+- `bad_channels` — stage 3-a detectors, thresholds, segment plan, per-subject `manual` and `ignore_detected` lists, decision rule.
 - `filters` — notch + bandpass settings for stage 4.
 - `events` — event-detection parameters for stage 5 / 5-a.
 - `epoching` — global and per-event-type epoch windows for stage 6.

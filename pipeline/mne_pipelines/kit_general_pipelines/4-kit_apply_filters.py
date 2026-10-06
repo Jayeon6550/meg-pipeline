@@ -1,6 +1,12 @@
 # kit_filter_from_config.py
 # Load FIFF from derivatives/kit2fiff, apply line-notch (C.LINE_FREQUENCY and harmonics) and band-pass,
 # save to <BIDS_ROOT>/derivatives/4-kit_apply_filters with desc-filtered.
+#
+# Bad channels: when stage 3-a (3-a-kit_detect_bad_channels.py) has audited the
+# recording, its final bad-channel list is written into info['bads'] of the
+# filtered FIF and recorded in the provenance sidecar and the summary, so ICA,
+# epoching and the report inherit one list. Without a stage 3-a record the
+# FIF keeps whatever info['bads'] the stage-2 file carried.
 
 import argparse
 import json
@@ -18,6 +24,8 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
     current_summary_output_paths,
+    file_identity as _file_identity,
+    final_bad_channels_for_recording,
     parse_bids_entities_from_name,
     resolve_kit2fiff_derivative_root,
 )
@@ -56,13 +64,6 @@ def _compute_harmonics(line_freq: float, sfreq: float) -> np.ndarray:
         return np.array([])
     return np.array([k * line_freq for k in range(1, kmax + 1)], dtype=float)
 
-
-def _file_identity(path: Path) -> dict:
-    stat = path.stat()
-    return {
-        "path": str(path.resolve()), "size": stat.st_size,
-        "mtime_ns": stat.st_mtime_ns,
-    }
 
 # -------------------------------
 # Main
@@ -216,6 +217,19 @@ def main():
             out_path = out_dir / fname_out
             provenance_path = out_path.with_suffix(out_path.suffix + ".json")
 
+            # Bad channels decided by stage 3-a for this recording (if any).
+            stage_bads, bads_status, bads_record = final_bad_channels_for_recording(
+                bids_root, ent, fif_path
+            )
+            if bads_status == "stale_input":
+                print(
+                    f"  WARNING: bad-channel record {bads_record} was computed from a "
+                    "different version of this FIF; rerun 3-a-kit_detect_bad_channels. "
+                    "Applying its list anyway."
+                )
+            elif bads_status == "no_record":
+                print("  No stage 3-a bad-channel record; keeping the FIF's own info['bads'].")
+
             if out_path.exists() and not args.overwrite:
                 existing_raw = None
                 try:
@@ -231,6 +245,12 @@ def main():
                     existing_raw = mne.io.read_raw_fif(
                         out_path, preload=False, verbose=False
                     )
+                    expected_bads = sorted(set(existing_raw.info["bads"]) | set(stage_bads))
+                    if sorted(existing_raw.info["bads"]) != expected_bads or (
+                        bads_status != "no_record"
+                        and provenance.get("bad_channels") != sorted(stage_bads)
+                    ):
+                        raise ValueError("bad-channel list changed since this FIF was filtered")
                     existing_status, existing_error = "skipped", ""
                     print(f"  Exists → {out_path.name} (skip; use --overwrite to replace)")
                 except Exception as exc:
@@ -248,6 +268,8 @@ def main():
                     "out_fif": str(out_path), "notch_enabled": notch_enabled,
                     "line_freq": getattr(C, "LINE_FREQUENCY", None),
                     "bandpass_l_freq": l_freq, "bandpass_h_freq": h_freq,
+                    "bad_channels": ";".join(sorted(stage_bads)),
+                    "bad_channel_source": bads_status,
                     "status": existing_status, "error": existing_error,
                 })
                 continue
@@ -259,9 +281,19 @@ def main():
             status = "success"
             err_msg = ""
             raw = None
+            applied_bads = sorted(stage_bads)
             operation = "reading input"
             try:
                 raw = mne.io.read_raw_fif(fif_path, preload=True, verbose=False)
+                operation = "marking bad channels"
+                applied_bads = sorted(set(raw.info["bads"]) | set(stage_bads))
+                unknown = sorted(set(stage_bads) - set(raw.ch_names))
+                if unknown:
+                    print(f"  WARNING: bad channels not present in this FIF are ignored: {unknown}")
+                    applied_bads = [name for name in applied_bads if name in raw.ch_names]
+                raw.info["bads"] = applied_bads
+                if applied_bads:
+                    print(f"  Bad channels marked in the output: {applied_bads}")
                 # Notch filter (line frequency + harmonics)
                 if notch_enabled:
                     operation = "notch filtering"
@@ -282,6 +314,10 @@ def main():
                         "input": _file_identity(fif_path),
                         "output": _file_identity(out_path),
                         "settings": filter_settings,
+                        "bad_channels": sorted(stage_bads),
+                        "bad_channels_in_output": list(applied_bads),
+                        "bad_channel_source": bads_status,
+                        "bad_channel_record": str(bads_record) if bads_status != "no_record" else "",
                     }, indent=2, sort_keys=True) + "\n",
                     encoding="utf-8",
                 )
@@ -310,6 +346,8 @@ def main():
                 "line_freq": getattr(C, "LINE_FREQUENCY", None),
                 "bandpass_l_freq": l_freq,
                 "bandpass_h_freq": h_freq,
+                "bad_channels": ";".join(applied_bads),
+                "bad_channel_source": bads_status,
                 "status": status,
                 "error": err_msg,
             })
@@ -322,6 +360,7 @@ def main():
                 f"  OUT : {out_path}",
                 f"  NOTCH: {'on' if notch_enabled else 'off'}  (line={getattr(C, 'LINE_FREQUENCY', None)} Hz)",
                 f"  BP  : {l_freq}-{h_freq} Hz",
+                f"  BADS: {', '.join(applied_bads) if applied_bads else 'none'} (source: {bads_status})",
                 f"  STATUS: {status}{'  ERR: ' + err_msg if err_msg else ''}",
                 "",
             ]
@@ -332,7 +371,7 @@ def main():
     summary_df = pd.DataFrame(summary_rows, columns=[
         "timestamp", "subject", "session", "task", "run", "split", "proc",
         "in_fif", "out_fif", "notch_enabled", "line_freq", "bandpass_l_freq",
-        "bandpass_h_freq", "status", "error",
+        "bandpass_h_freq", "bad_channels", "bad_channel_source", "status", "error",
     ])
     summary_df["mne_version"] = mne.__version__
     summary_df.to_csv(summary_csv, index=False)

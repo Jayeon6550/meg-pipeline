@@ -1,6 +1,7 @@
 import sys
 import re
 import csv
+import json
 
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
@@ -813,3 +814,77 @@ def detect_pulses_on_channel(
             i += 1
 
     return np.asarray(pulses, dtype=int), float(thr_hi), float(thr_lo), metrics
+
+
+# -------------------------------
+# Bad-channel records (stage 3-a) shared by later stages
+# -------------------------------
+BAD_CHANNELS_STAGE = "3-a-kit_detect_bad_channels"
+BAD_CHANNELS_DESC = "badchannels"  # BIDS desc label of the per-recording record
+
+
+def file_identity(path: str | Path) -> dict:
+    """Size and modification time used by stages to verify an input file."""
+    path = Path(path)
+    stat = path.stat()
+    return {
+        "path": str(path.resolve()), "size": stat.st_size,
+        "mtime_ns": stat.st_mtime_ns,
+    }
+
+
+def bad_channel_record_path(bids_root: str | Path, entities: Mapping) -> Path:
+    """Where stage 3-a stores the bad-channel decision for one recording."""
+    stage_root = Path(bids_root) / "derivatives" / BAD_CHANNELS_STAGE
+    subject = entities.get("subject") or entities.get("sub")
+    out_dir = stage_root / f"sub-{subject}"
+    session = entities.get("session") or entities.get("ses")
+    if session:
+        out_dir = out_dir / f"ses-{session}"
+    name = build_fif_output_name_from_entities(dict(entities), BAD_CHANNELS_DESC)
+    return out_dir / (name[: -len("_raw.fif")] + ".json")
+
+
+def read_bad_channel_record(record_path: str | Path) -> dict | None:
+    """Load a stage 3-a record, or None when it is absent or unreadable."""
+    try:
+        with open(record_path, "r", encoding="utf-8") as handle:
+            record = json.load(handle)
+        if not isinstance(record, dict) or "final_bads" not in record:
+            return None
+        return record
+    except (OSError, ValueError):
+        return None
+
+
+def final_bad_channels_for_recording(
+    bids_root: str | Path, entities: Mapping, source_fif: str | Path | None = None,
+) -> tuple[list[str], str, Path]:
+    """
+    Bad channels decided by stage 3-a for one recording.
+
+    Returns ``(bad_channels, status, record_path)`` where status is one of
+    ``"ok"`` (record found and, when ``source_fif`` is given, written from the
+    same file), ``"stale_input"`` (record exists but was computed from a
+    different version of the source FIF; the list is still returned so the
+    caller can decide), or ``"no_record"`` (stage 3-a has not run for this
+    recording; an empty list is returned).
+    """
+    record_path = bad_channel_record_path(bids_root, entities)
+    record = read_bad_channel_record(record_path)
+    if record is None:
+        return [], "no_record", record_path
+    bads = sorted({str(name) for name in record.get("final_bads", [])})
+    status = "ok"
+    if source_fif is not None:
+        try:
+            current = file_identity(source_fif)
+            saved = record.get("input") or {}
+            if (
+                saved.get("size") != current["size"]
+                or saved.get("mtime_ns") != current["mtime_ns"]
+            ):
+                status = "stale_input"
+        except OSError:
+            status = "stale_input"
+    return bads, status, record_path

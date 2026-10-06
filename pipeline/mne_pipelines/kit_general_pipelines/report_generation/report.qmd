@@ -1079,6 +1079,68 @@ if bids_root and os.path.exists(bids_root):
                         "their durations are in `coreg_rms_recordings.csv`.\n\n"
                         f"![Manual device-to-head coregistration RMS](<{plot_url}>)\n\n"
                     ))
+                    stats_csv = _local_artifact_path(os.path.join(
+                        kit2fiff_dir, "coreg_rms_group_stats.csv"
+                    ))
+                    if os.path.isfile(stats_csv):
+                        try:
+                            df_stats = pd.read_csv(stats_csv, dtype=str).fillna("")
+                            def _mean_sd(row):
+                                if not row["mean"]:
+                                    return "n/a"
+                                return (
+                                    f"{float(row['mean']):.2f} ± {float(row['sd']):.2f}"
+                                    if row["sd"] else f"{float(row['mean']):.2f}"
+                                )
+                            labels = {
+                                "final_fit_rms": "Final-fit RMS",
+                                "prepost_marker_displacement": "Pre/post HPI coil displacement",
+                                "prepost_marker_displacement_measured_only": (
+                                    "Pre/post HPI coil displacement (two-marker recordings only)"
+                                ),
+                            }
+                            table = pd.DataFrame({
+                                "Quantity": [labels.get(m, m) for m in df_stats["metric"]],
+                                "Level": df_stats["level"],
+                                "n": df_stats["n"],
+                                "mean ± SD (mm)": [_mean_sd(r) for _, r in df_stats.iterrows()],
+                                "median (mm)": df_stats["median"],
+                                "min (mm)": df_stats["min"],
+                                "max (mm)": df_stats["max"],
+                            })
+                            subj_rms = df_stats[(df_stats["metric"] == "final_fit_rms") & (df_stats["level"] == "subject")]
+                            subj_disp = df_stats[(df_stats["metric"] == "prepost_marker_displacement") & (df_stats["level"] == "subject")]
+                            headline = []
+                            if len(subj_rms) and subj_rms.iloc[0]["mean"]:
+                                headline.append(
+                                    f"final-fit RMS **{_mean_sd(subj_rms.iloc[0])} mm** "
+                                    f"(n = {subj_rms.iloc[0]['n']} subjects)"
+                                )
+                            if len(subj_disp) and subj_disp.iloc[0]["mean"]:
+                                headline.append(
+                                    f"pre/post HPI coil displacement **{_mean_sd(subj_disp.iloc[0])} mm** "
+                                    f"(n = {subj_disp.iloc[0]['n']} subjects with a known displacement)"
+                                )
+                            display(Markdown(
+                                "\n\n#### Cohort statistics\n\n"
+                                + ("Across participants (mean ± SD of the plotted subject values): "
+                                   + "; ".join(headline) + ".\n\n" if headline else "")
+                                + "The `subject` rows summarise the duration-weighted per-subject "
+                                  "values plotted above (one value per participant), so their SD "
+                                  "describes the spread between participants. The `recording` rows "
+                                  "use the raw per-recording values. The SD uses the sample "
+                                  "(n - 1) denominator. Displacement rows only include subjects or "
+                                  "recordings with a known displacement; single-marker recordings "
+                                  "count as 0 mm except in the two-marker-only row. The dashed lines "
+                                  "and shaded bands in the plot mark the subject-level mean ± 1 SD. "
+                                  "Source: `coreg_rms_group_stats.csv`.\n\n"
+                                + _md_table(table)
+                            ))
+                        except Exception as exc:
+                            display(Markdown(
+                                f"\n\nCould not read `coreg_rms_group_stats.csv`: "
+                                f"`{type(exc).__name__}: {exc}`\n\n"
+                            ))
                     display(Markdown(r"""
 
 #### How the plot values are calculated
@@ -1362,6 +1424,126 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 f"\n\n**`{plot_name}`**\n\n"
                 f"![Sensor and headshape alignment](<{plot_url}>)\n\n"
             ))
+
+    # ---------------------------------------------------------
+    # Stage 3-a: bad channel detection
+    # ---------------------------------------------------------
+    badch_dir = os.path.join(deriv_root, "3-a-kit_detect_bad_channels")
+    badch_summary = os.path.join(badch_dir, "bad_channels_summary.csv")
+    if os.path.isfile(badch_summary):
+        display(Markdown("\n\n# 3-a. Bad channel detection\n\n"))
+        display(Markdown("*Generated by script: `3-a-kit_detect_bad_channels.py`*"))
+        display_processing_mne_version(badch_summary, "Stage 3-a")
+        display(Markdown(
+            "\n\n## What this step does\n\n"
+            "Every KIT head sensor (the 207 axial gradiometers, typed `mag` by MNE; the "
+            "reference magnetometers and MEG 092 are `ref_meg` and never analysed) is "
+            "audited on evenly spaced segments of each stage-2 recording with the checks "
+            "MNE-Python provides for bad channels:\n\n"
+            "- **flat / peak**: `annotate_amplitude`, consecutive-sample peak-to-peak below the "
+            "flat threshold or above the peak threshold for more than `bad_percent` of a segment.\n"
+            "- **variance**: robust z-score (median/MAD across channels) of the log standard "
+            "deviation on the 1 to 40 Hz band-passed segment.\n"
+            "- **psd**: robust z-score of the mean log power in the configured band.\n"
+            "- **line_noise**: power at the mains frequency relative to neighbouring bands (dB), "
+            "robust z-score across channels.\n"
+            "- **lof**: `find_bad_channels_lof`, Local Outlier Factor of each channel against its "
+            "nearest channels in signal space (score above the threshold = outlier).\n"
+            "- **maxwell**: `find_bad_channels_maxwell`, SSS-based flat and noisy detection "
+            "(experimental on KIT data: no fine-calibration file, reference sensors ignored).\n\n"
+            "A channel is **detected** when it is flat, or when at least "
+            "`bad_channels.decision.min_detectors` of the other checks flag it. The final list "
+            "adds the YAML `manual` channels and removes the YAML `ignore_detected` ones. "
+            "Stage 4 writes this list into `info['bads']` of the filtered FIF, so ICA, epoching "
+            "and this report use the same channels. Per recording, the decision and settings are "
+            "in `*_desc-badchannels.json`, every metric per channel in "
+            "`*_desc-badchannels_metrics.tsv`, and the figures under `figures/`.\n\n"
+            "Lower is not always better here: a channel far *below* the others (flat, dead) is as "
+            "bad as one far above (noisy). The z-scores are relative to the other sensors of the "
+            "same recording, so a recording with uniformly high noise does not produce false "
+            "positives.\n\n"
+        ))
+        fname_badch, cfg_badch = get_latest_config(badch_dir)
+        if cfg_badch:
+            display(Markdown("\n\n## Configuration Used\n\n"))
+            display_config_info(fname_badch, cfg_badch, relevant_keys=["bad_channels"], config_dir=badch_dir)
+        try:
+            df_badch = pd.read_csv(badch_summary, dtype=str).fillna("")
+        except Exception as exc:
+            df_badch = None
+            display(Markdown(f"\n\nCould not read `bad_channels_summary.csv`: `{type(exc).__name__}: {exc}`\n\n"))
+        if df_badch is not None:
+            display(Markdown("\n\n## Bad channels per recording\n\n"))
+            if df_badch.empty:
+                display(Markdown("\n\nThe latest run selected no recordings.\n\n"))
+            else:
+                shown_cols = [c for c in [
+                    "subject", "session", "task", "run", "split", "proc", "n_channels",
+                    "estimated_rank", "n_segments", "n_flat", "n_peak", "n_variance", "n_psd",
+                    "n_line_noise", "n_lof", "n_maxwell", "detected", "manual", "ignored",
+                    "final_bads", "status", "error",
+                ] if c in df_badch.columns]
+                display(Markdown(_md_table(df_badch[shown_cols])))
+                n_rec = len(df_badch)
+                n_with = int((df_badch.get("n_final_bads", pd.Series("0", index=df_badch.index)).astype(str).str.strip().replace("", "0").astype(float) > 0).sum())
+                all_bads = sorted({
+                    ch for value in df_badch.get("final_bads", pd.Series("", index=df_badch.index))
+                    for ch in str(value).split(";") if ch
+                })
+                display(Markdown(
+                    f"\n\n{n_with} of {n_rec} recordings have at least one bad channel; "
+                    f"channels marked bad in any recording: "
+                    f"{', '.join(f'`{c}`' for c in all_bads) if all_bads else 'none'}.\n\n"
+                ))
+                display(Markdown("\n\n## Per-recording audit figures\n\n"))
+                for _, row in df_badch.iterrows():
+                    if row.get("status") != "success":
+                        continue
+                    record_path = _local_artifact_path(row.get("record_json", ""))
+                    if not os.path.isfile(record_path):
+                        continue
+                    try:
+                        record = json.load(open(record_path, "r", encoding="utf-8"))
+                    except Exception:
+                        continue
+                    label = os.path.basename(record_path).replace("_desc-badchannels.json", "")
+                    body = []
+                    flagged = []
+                    metrics_tsv = _local_artifact_path(record.get("metrics_tsv", ""))
+                    if os.path.isfile(metrics_tsv):
+                        try:
+                            tm = pd.read_csv(metrics_tsv, sep="\t", dtype=str).fillna("")
+                            mask = (tm["detected"].str.lower() == "true") | (tm["final_bad"].str.lower() == "true")
+                            keep = [c for c in [
+                                "ch_name", "flat_fraction", "peak_fraction", "std_z", "psd_z",
+                                "line_noise_db", "lof_score", "maxwell_noisy_fraction",
+                                "detectors", "manual", "ignored", "final_bad",
+                            ] if c in tm.columns]
+                            flagged = tm.loc[mask, keep]
+                        except Exception:
+                            flagged = []
+                    body.append(
+                        f"Final bad channels: **{', '.join(record.get('final_bads', [])) or 'none'}** "
+                        f"(detected: {', '.join(record.get('detected', [])) or 'none'}; "
+                        f"manual: {', '.join(record.get('manual', [])) or 'none'}; "
+                        f"ignored: {', '.join(record.get('ignored', [])) or 'none'}). "
+                        f"Estimated rank {record.get('estimated_rank', '')} of {record.get('n_channels', '')} channels."
+                    )
+                    if len(flagged):
+                        body.append(_md_table(flagged).strip("\n"))
+                    for key, caption in (
+                        ("psd", "Power spectral density of every channel (flagged channels coloured)"),
+                        ("metrics", "Per-channel metrics (red = detected)"),
+                        ("sensors", "Sensor layout with the final bad channels in red"),
+                        ("traces", "Bad channels against their nearest neighbours"),
+                    ):
+                        fig_path = _local_artifact_path((record.get("figures") or {}).get(key, ""))
+                        if fig_path and os.path.isfile(fig_path):
+                            body.append(f"![{caption}](<{_report_image_path(fig_path)}>)")
+                    display(Markdown(_collapsible_block(
+                        "\n\n".join(body),
+                        f"{label}: {len(record.get('final_bads', []))} bad channel(s)",
+                    )))
 
     # ---------------------------------------------------------
     # Folder: 4-kit_apply_filters (fallback to filtered_data)

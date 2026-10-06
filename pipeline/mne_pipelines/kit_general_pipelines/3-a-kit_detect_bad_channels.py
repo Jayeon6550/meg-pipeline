@@ -1,0 +1,892 @@
+# 3-a-kit_detect_bad_channels.py
+# Audit every KIT sensor of each stage-2 recording with the bad-channel checks
+# MNE-Python offers, and record the resulting bad-channel list so that later
+# stages (4-kit_apply_filters, ICA, epoching, the report) all use the same one.
+#
+# Channel conventions on the NYUAD KIT system (as read by MNE):
+#   - the 207 head sensors are KIT axial gradiometers; MNE types them 'mag'
+#     (coil FIFFV_COIL_KIT_GRAD, unit T). These are the channels audited here.
+#   - the 16 reference magnetometers, and MEG 092 (a broken sensor retyped as a
+#     reference), are 'ref_meg' (coil FIFFV_COIL_KIT_REF_MAG). They are never
+#     part of the analysis and are excluded from every pick in this script.
+#
+# Checks (all on evenly spaced segments of the recording, see bad_channels.*):
+#   flat / peak   mne.preprocessing.annotate_amplitude: consecutive-sample
+#                 peak-to-peak below `flat` or above `peak` for more than
+#                 bad_percent of a segment.
+#   variance      robust z-score (median/MAD) of log10 channel standard
+#                 deviation on the 1-40 Hz band-passed segment.
+#   psd           robust z-score of mean log power in [psd.fmin, psd.fmax].
+#   line_noise    power at the mains frequency relative to neighbouring bands
+#                 (dB), robust z-score across channels.
+#   lof           mne.preprocessing.find_bad_channels_lof (Local Outlier
+#                 Factor across channels, MNE >= 1.7).
+#   maxwell       mne.preprocessing.find_bad_channels_maxwell (optional; SSS
+#                 based, experimental on KIT data: no fine-calibration file,
+#                 reference sensors ignored).
+#   rank          mne.compute_rank of the band-passed segment (information).
+#
+# Decision: a channel is *detected* when it is flat, or when at least
+# bad_channels.decision.min_detectors of the other checks flag it. The final
+# list is (pre-existing info['bads'] + YAML manual list + detected) minus the
+# YAML ignore list. Everything is written per recording as
+#   <entities>_desc-badchannels.json          decision + settings + provenance
+#   <entities>_desc-badchannels_metrics.tsv   one row per channel, all metrics
+#   figures/<entities>_desc-badchannels*.png  PSD, metric scatter, sensor map,
+#                                             example traces
+# and summarised in bad_channels_summary.csv. Stage 4 reads the JSON through
+# utilities.final_bad_channels_for_recording and writes info['bads'] into the
+# filtered FIF, so every later stage inherits the list.
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import warnings
+from datetime import datetime
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import mne  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+import yaml  # noqa: E402
+
+from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import (  # noqa: E402
+    render_pipeline_report,
+)
+from pipeline.mne_pipelines.kit_general_pipelines.utilities import (  # noqa: E402
+    BAD_CHANNELS_DESC,
+    BAD_CHANNELS_STAGE,
+    BidsSelection,
+    NYUAD_KIT_CONSTANTS as C,
+    bad_channel_record_path,
+    build_fif_output_name_from_entities,
+    current_summary_output_paths,
+    file_identity,
+    parse_bids_entities_from_name,
+    resolve_kit2fiff_derivative_root,
+)
+
+warnings.filterwarnings("ignore", category=RuntimeWarning)
+
+DETECTORS = ("flat", "peak", "variance", "psd", "line_noise", "lof", "maxwell")
+
+SUMMARY_COLUMNS = (
+    "timestamp", "subject", "session", "task", "run", "split", "proc",
+    "in_fif", "n_channels", "estimated_rank", "n_segments",
+    "n_flat", "n_peak", "n_variance", "n_psd", "n_line_noise", "n_lof",
+    "n_maxwell", "pre_existing_bads", "detected", "manual", "ignored",
+    "final_bads", "n_final_bads", "record_json", "metrics_tsv", "status", "error",
+)
+
+METRIC_COLUMNS = (
+    "ch_name", "pre_existing_bad", "flat_fraction", "peak_fraction",
+    "std_log10", "std_z", "psd_db", "psd_z", "line_noise_db", "line_noise_z",
+    "lof_score", "maxwell_noisy_fraction", "maxwell_flat_fraction",
+    "detectors", "n_detectors", "detected", "manual", "ignored", "final_bad",
+)
+
+
+# -------------------------------
+# Helpers
+# -------------------------------
+def _ts():
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def _append_subject_log(sub_log_path: Path, lines):
+    sub_log_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(sub_log_path, "a", encoding="utf-8") as handle:
+        for line in lines:
+            handle.write(line.rstrip() + "\n")
+
+
+def _as_float(value, default):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return float(default)
+
+
+def _as_int(value, default):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return int(default)
+
+
+def _channel_list(value) -> list[str]:
+    if value is None or value == "":
+        return []
+    if isinstance(value, str):
+        return [value]
+    return [str(item) for item in value]
+
+
+def _subject_channel_map(value) -> dict[str, list[str]]:
+    """Normalise a YAML mapping subject -> channel list (with/without 'sub-')."""
+    mapping = {}
+    if isinstance(value, dict):
+        for key, channels in value.items():
+            label = str(key)
+            if label.startswith("sub-"):
+                label = label[4:]
+            mapping[label] = _channel_list(channels)
+    return mapping
+
+
+def _bad_channel_settings(cfg) -> dict:
+    """Read bad_channels.* from the YAML with the defaults documented above."""
+    block = (cfg or {}).get("bad_channels", {}) or {}
+    segments = block.get("segments", {}) or {}
+    flat = block.get("flat", {}) or {}
+    peak = block.get("peak", {}) or {}
+    variance = block.get("variance", {}) or {}
+    psd = block.get("psd", {}) or {}
+    line_noise = block.get("line_noise", {}) or {}
+    lof = block.get("lof", {}) or {}
+    maxwell = block.get("maxwell", {}) or {}
+    decision = block.get("decision", {}) or {}
+    return {
+        "enabled": bool(block.get("enabled", True)),
+        "segments": {
+            "count": max(1, _as_int(segments.get("count", 8), 8)),
+            "duration_s": max(5.0, _as_float(segments.get("duration_s", 60.0), 60.0)),
+            "skip_edges_s": max(0.0, _as_float(segments.get("skip_edges_s", 5.0), 5.0)),
+        },
+        "resample_hz": max(50.0, _as_float(block.get("resample_hz", 200.0), 200.0)),
+        "bandpass": [
+            _as_float((block.get("bandpass") or [1.0, 40.0])[0], 1.0),
+            _as_float((block.get("bandpass") or [1.0, 40.0])[1], 40.0),
+        ],
+        "flat": {
+            "threshold_t": _as_float(flat.get("threshold_t", 1e-16), 1e-16),
+            "bad_percent": _as_float(flat.get("bad_percent", 5.0), 5.0),
+            "min_segment_fraction": _as_float(flat.get("min_segment_fraction", 0.5), 0.5),
+        },
+        "peak": {
+            "threshold_t": _as_float(peak.get("threshold_t", 5e-12), 5e-12),
+            "bad_percent": _as_float(peak.get("bad_percent", 5.0), 5.0),
+            "min_segment_fraction": _as_float(peak.get("min_segment_fraction", 0.5), 0.5),
+        },
+        "min_duration_s": _as_float(block.get("min_duration_s", 0.005), 0.005),
+        "variance": {"z_threshold": _as_float(variance.get("z_threshold", 5.0), 5.0)},
+        "psd": {
+            "fmin": _as_float(psd.get("fmin", 1.0), 1.0),
+            "fmax": _as_float(psd.get("fmax", 40.0), 40.0),
+            "z_threshold": _as_float(psd.get("z_threshold", 5.0), 5.0),
+        },
+        "line_noise": {
+            "enabled": bool(line_noise.get("enabled", True)),
+            "z_threshold": _as_float(line_noise.get("z_threshold", 5.0), 5.0),
+            "min_db": _as_float(line_noise.get("min_db", 10.0), 10.0),
+        },
+        "lof": {
+            "enabled": bool(lof.get("enabled", True)),
+            "n_neighbors": max(2, _as_int(lof.get("n_neighbors", 20), 20)),
+            "threshold": _as_float(lof.get("threshold", 1.5), 1.5),
+        },
+        "maxwell": {
+            "enabled": bool(maxwell.get("enabled", True)),
+            "limit": _as_float(maxwell.get("limit", 7.0), 7.0),
+            "duration": _as_float(maxwell.get("duration", 5.0), 5.0),
+            "min_count": max(1, _as_int(maxwell.get("min_count", 5), 5)),
+            "min_segment_fraction": _as_float(maxwell.get("min_segment_fraction", 0.5), 0.5),
+        },
+        "decision": {
+            "min_detectors": max(1, _as_int(decision.get("min_detectors", 2), 2)),
+        },
+        "manual": _subject_channel_map(block.get("manual")),
+        "ignore_detected": _subject_channel_map(block.get("ignore_detected")),
+        "save_plots": bool(block.get("save_plots", True)),
+    }
+
+
+def _detection_settings(settings: dict) -> dict:
+    """The subset of settings whose change invalidates saved metrics."""
+    keys = (
+        "segments", "resample_hz", "bandpass", "flat", "peak", "min_duration_s",
+        "variance", "psd", "line_noise", "lof", "maxwell",
+    )
+    return {key: settings[key] for key in keys}
+
+
+def _robust_z(values: np.ndarray) -> np.ndarray:
+    """(x - median) / (1.4826 * MAD); zeros when MAD is zero."""
+    values = np.asarray(values, dtype=float)
+    finite = np.isfinite(values)
+    z = np.full(values.shape, np.nan)
+    if finite.sum() < 3:
+        return z
+    median = np.median(values[finite])
+    mad = np.median(np.abs(values[finite] - median)) * 1.4826
+    if mad <= 0:
+        std = values[finite].std()
+        if std <= 0:
+            z[finite] = 0.0
+            return z
+        z[finite] = (values[finite] - median) / std
+        return z
+    z[finite] = (values[finite] - median) / mad
+    return z
+
+
+def _plan_segments(raw, settings: dict) -> list[tuple[float, float]]:
+    total = raw.n_times / raw.info["sfreq"]
+    skip = settings["segments"]["skip_edges_s"]
+    duration = settings["segments"]["duration_s"]
+    count = settings["segments"]["count"]
+    available = total - 2 * skip
+    if available <= 0:
+        skip, available = 0.0, total
+    if available <= duration:
+        return [(skip, skip + available)]
+    count = max(1, min(count, int(available // duration)))
+    if count == 1:
+        start = skip + (available - duration) / 2
+        return [(start, start + duration)]
+    starts = np.linspace(skip, skip + available - duration, count)
+    return [(float(start), float(start + duration)) for start in starts]
+
+
+def _line_noise_db(psd: np.ndarray, freqs: np.ndarray, line_freq: float):
+    """Power at the mains frequency relative to its neighbourhood, in dB."""
+    if line_freq <= 0 or freqs[-1] < line_freq + 3:
+        return np.full(psd.shape[0], np.nan)
+    at_line = (freqs >= line_freq - 1.0) & (freqs <= line_freq + 1.0)
+    around = ((freqs >= line_freq - 10.0) & (freqs <= line_freq - 3.0)) | (
+        (freqs >= line_freq + 3.0) & (freqs <= line_freq + 10.0)
+    )
+    if at_line.sum() == 0 or around.sum() == 0:
+        return np.full(psd.shape[0], np.nan)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ratio = psd[:, at_line].mean(axis=1) / np.median(psd[:, around], axis=1)
+        return 10.0 * np.log10(ratio)
+
+
+def _analyse_segment(raw, tmin: float, tmax: float, picks, settings: dict) -> dict:
+    """Run every detector on one segment and return per-channel arrays."""
+    seg = raw.copy().crop(tmin=tmin, tmax=tmax).load_data()
+    seg.info["bads"] = []  # evaluate every head sensor, including pre-marked ones
+    sfreq = float(seg.info["sfreq"])
+    names = [seg.ch_names[index] for index in picks]
+    n = len(picks)
+    out = {"tmin": tmin, "tmax": tmax}
+
+    # flat / peak (unfiltered data, consecutive-sample peak-to-peak)
+    try:
+        _, amp_bads = mne.preprocessing.annotate_amplitude(
+            seg,
+            peak={"mag": settings["peak"]["threshold_t"]},
+            flat={"mag": settings["flat"]["threshold_t"]},
+            bad_percent=settings["flat"]["bad_percent"],
+            min_duration=settings["min_duration_s"],
+            picks=picks,
+            verbose=False,
+        )
+    except Exception as exc:  # pragma: no cover - defensive
+        amp_bads = []
+        out["amplitude_error"] = f"{type(exc).__name__}: {exc}"
+    # annotate_amplitude cannot tell us whether a *returned bad* was flat or
+    # peaked; derive that from the data directly.
+    data = seg.get_data(picks=picks)
+    steps = np.abs(np.diff(data, axis=1))
+    out["flat_fraction"] = (steps < settings["flat"]["threshold_t"]).mean(axis=1)
+    out["peak_fraction"] = (steps > settings["peak"]["threshold_t"]).mean(axis=1)
+    out["amplitude_bads"] = list(amp_bads)
+    out["flat_flag"] = np.array([
+        name in amp_bads and out["flat_fraction"][index] * 100.0 >= settings["flat"]["bad_percent"]
+        for index, name in enumerate(names)
+    ])
+    out["peak_flag"] = np.array([
+        name in amp_bads and out["peak_fraction"][index] * 100.0 >= settings["peak"]["bad_percent"]
+        for index, name in enumerate(names)
+    ])
+    del steps
+
+    # PSD on the unfiltered segment (band power and line noise)
+    fmax = min(100.0, sfreq / 2.0 - 1.0)
+    try:
+        spectrum = seg.compute_psd(
+            method="welch", picks=picks, fmin=0.5, fmax=fmax,
+            n_fft=int(min(seg.n_times, 2 * sfreq)), verbose=False,
+        )
+        psd, freqs = spectrum.get_data(return_freqs=True)
+        band = (freqs >= settings["psd"]["fmin"]) & (freqs <= settings["psd"]["fmax"])
+        with np.errstate(divide="ignore"):
+            out["psd_db"] = 10.0 * np.log10(np.maximum(psd[:, band].mean(axis=1), 1e-40))
+        out["line_noise_db"] = _line_noise_db(psd, freqs, float(C.LINE_FREQUENCY))
+        out["psd"] = psd
+        out["freqs"] = freqs
+    except Exception as exc:  # pragma: no cover - defensive
+        out["psd_db"] = np.full(n, np.nan)
+        out["line_noise_db"] = np.full(n, np.nan)
+        out["psd_error"] = f"{type(exc).__name__}: {exc}"
+
+    # Band-passed, resampled copy for variance, LOF and rank
+    l_freq, h_freq = settings["bandpass"]
+    h_freq = min(h_freq, sfreq / 2.0 - 1.0)
+    segf = seg.copy().pick(picks)
+    segf.filter(l_freq=l_freq, h_freq=h_freq, verbose=False)
+    if settings["resample_hz"] < sfreq:
+        segf.resample(settings["resample_hz"], verbose=False)
+    stds = segf.get_data().std(axis=1)
+    with np.errstate(divide="ignore"):
+        out["std_log10"] = np.log10(np.maximum(stds, 1e-30))
+
+    if settings["lof"]["enabled"]:
+        try:
+            _, lof_scores = mne.preprocessing.find_bad_channels_lof(
+                segf, n_neighbors=min(settings["lof"]["n_neighbors"], n - 1),
+                threshold=settings["lof"]["threshold"], return_scores=True,
+                verbose=False,
+            )
+            # MNE flags |negative_outlier_factor| >= threshold; report the
+            # positive outlier factor (about 1 for inliers).
+            out["lof_score"] = np.abs(np.asarray(lof_scores, dtype=float))
+        except Exception as exc:
+            out["lof_score"] = np.full(n, np.nan)
+            out["lof_error"] = f"{type(exc).__name__}: {exc}"
+    else:
+        out["lof_score"] = np.full(n, np.nan)
+
+    try:
+        rank = mne.compute_rank(segf, rank=None, verbose=False)
+        out["rank"] = int(sum(rank.values()))
+    except Exception:
+        out["rank"] = None
+    del segf
+
+    # Maxwell-based detection (optional; experimental on KIT)
+    out["maxwell_noisy"] = []
+    out["maxwell_flat"] = []
+    if settings["maxwell"]["enabled"]:
+        maxwell_kwargs = dict(
+            limit=settings["maxwell"]["limit"],
+            duration=settings["maxwell"]["duration"],
+            min_count=settings["maxwell"]["min_count"],
+            ignore_ref=True, h_freq=min(40.0, sfreq / 2.0 - 1.0),
+            verbose=False,
+        )
+        attempts = (
+            dict(coord_frame="head", origin="auto"),
+            dict(coord_frame="meg", origin=(0.0, 0.0, 0.04)),
+        )
+        last_error = None
+        for attempt in attempts:
+            try:
+                noisy, flat = mne.preprocessing.find_bad_channels_maxwell(
+                    seg, **attempt, **maxwell_kwargs
+                )
+                out["maxwell_noisy"] = [name for name in noisy if name in names]
+                out["maxwell_flat"] = [name for name in flat if name in names]
+                out["maxwell_frame"] = attempt["coord_frame"]
+                last_error = None
+                break
+            except Exception as exc:
+                last_error = f"{type(exc).__name__}: {exc}"
+        if last_error:
+            out["maxwell_error"] = last_error
+    seg.close()
+    return out
+
+
+def _aggregate(segments: list[dict], names: list[str], settings: dict) -> pd.DataFrame:
+    """Combine per-segment arrays into one metrics table (medians, fractions)."""
+    n_seg = len(segments)
+    n = len(names)
+
+    def median_of(key):
+        stack = np.vstack([seg.get(key, np.full(n, np.nan)) for seg in segments])
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return np.nanmedian(stack, axis=0)
+
+    def fraction_of(key):
+        stack = np.vstack([seg.get(key, np.zeros(n, dtype=bool)) for seg in segments])
+        return stack.mean(axis=0)
+
+    def fraction_in(key):
+        counts = np.zeros(n)
+        for seg in segments:
+            flagged = set(seg.get(key, []))
+            counts += np.array([name in flagged for name in names], dtype=float)
+        return counts / n_seg
+
+    table = pd.DataFrame({"ch_name": names})
+    table["flat_fraction"] = median_of("flat_fraction")
+    table["peak_fraction"] = median_of("peak_fraction")
+    table["std_log10"] = median_of("std_log10")
+    table["std_z"] = _robust_z(table["std_log10"].to_numpy())
+    table["psd_db"] = median_of("psd_db")
+    table["psd_z"] = _robust_z(table["psd_db"].to_numpy())
+    table["line_noise_db"] = median_of("line_noise_db")
+    table["line_noise_z"] = _robust_z(table["line_noise_db"].to_numpy())
+    table["lof_score"] = median_of("lof_score")
+    table["maxwell_noisy_fraction"] = fraction_in("maxwell_noisy")
+    table["maxwell_flat_fraction"] = fraction_in("maxwell_flat")
+    flat_fraction_of_segments = fraction_of("flat_flag")
+    peak_fraction_of_segments = fraction_of("peak_flag")
+
+    flags = {
+        "flat": (flat_fraction_of_segments >= settings["flat"]["min_segment_fraction"])
+        | (table["maxwell_flat_fraction"] >= settings["maxwell"]["min_segment_fraction"]),
+        "peak": peak_fraction_of_segments >= settings["peak"]["min_segment_fraction"],
+        "variance": np.abs(table["std_z"].fillna(0)) >= settings["variance"]["z_threshold"],
+        "psd": np.abs(table["psd_z"].fillna(0)) >= settings["psd"]["z_threshold"],
+        "line_noise": (
+            settings["line_noise"]["enabled"]
+            & (table["line_noise_z"].fillna(0) >= settings["line_noise"]["z_threshold"])
+            & (table["line_noise_db"].fillna(0) >= settings["line_noise"]["min_db"])
+        ),
+        "lof": settings["lof"]["enabled"]
+        & (table["lof_score"].fillna(0) >= settings["lof"]["threshold"]),
+        "maxwell": settings["maxwell"]["enabled"]
+        & (table["maxwell_noisy_fraction"] >= settings["maxwell"]["min_segment_fraction"]),
+    }
+    for key, values in flags.items():
+        table[f"flag_{key}"] = np.asarray(values, dtype=bool)
+    table["detectors"] = [
+        ";".join(key for key in DETECTORS if row[f"flag_{key}"])
+        for _, row in table.iterrows()
+    ]
+    table["n_detectors"] = table[[f"flag_{key}" for key in DETECTORS if key != "flat"]].sum(axis=1)
+    table["detected"] = table["flag_flat"] | (
+        table["n_detectors"] >= settings["decision"]["min_detectors"]
+    )
+    return table
+
+
+def _neighbours(info, picks, target: str, k: int = 3) -> list[str]:
+    positions = np.array([info["chs"][index]["loc"][:3] for index in picks])
+    names = [info.ch_names[index] for index in picks]
+    if target not in names:
+        return []
+    origin = positions[names.index(target)]
+    order = np.argsort(np.linalg.norm(positions - origin, axis=1))
+    return [names[index] for index in order if names[index] != target][:k]
+
+
+def _save_figures(raw, picks, table: pd.DataFrame, segments: list[dict],
+                  final_bads: list[str], figure_dir: Path, prefix: str,
+                  settings: dict) -> dict:
+    """PSD, metric scatter, sensor map and example traces; returns the paths."""
+    figure_dir.mkdir(parents=True, exist_ok=True)
+    names = list(table["ch_name"])
+    highlight = [name for name in names if name in final_bads or table.loc[
+        table["ch_name"] == name, "detected"
+    ].iloc[0]]
+    paths = {}
+    colors = plt.cm.tab10.colors
+
+    # 1) PSD
+    spectra = [seg for seg in segments if "psd" in seg]
+    if spectra:
+        psd = np.median(np.stack([seg["psd"] for seg in spectra]), axis=0)
+        freqs = spectra[0]["freqs"]
+        fig, ax = plt.subplots(figsize=(11, 5.5))
+        with np.errstate(divide="ignore"):
+            db = 10.0 * np.log10(np.maximum(psd, 1e-40))
+        for index, name in enumerate(names):
+            if name in highlight:
+                continue
+            ax.plot(freqs, db[index], color="#9aa3ad", linewidth=0.5, alpha=0.6)
+        ax.plot(freqs, np.median(db, axis=0), color="black", linewidth=1.4,
+                label="median channel")
+        for j, name in enumerate(highlight):
+            index = names.index(name)
+            is_flat = bool(table.loc[table["ch_name"] == name, "flag_flat"].iloc[0])
+            label = f"{name} ({'bad' if name in final_bads else 'detected, ignored'}"
+            label += ", flat: below axis)" if is_flat else ")"
+            ax.plot(freqs, db[index], color=colors[j % 10], linewidth=1.4, label=label)
+        ax.axvspan(float(C.LINE_FREQUENCY) - 1, float(C.LINE_FREQUENCY) + 1,
+                   color="#f59e0b", alpha=0.12, linewidth=0)
+        # Keep the axis readable when a flat channel sits far below the others.
+        median_db = np.median(db, axis=0)
+        plausible = db[np.nanmax(db, axis=1) > np.nanmedian(median_db) - 60.0]
+        if plausible.size:
+            ax.set_ylim(np.nanmin(plausible) - 5.0, np.nanmax(plausible) + 5.0)
+        ax.set_xlabel("Frequency (Hz)")
+        ax.set_ylabel("Power spectral density (dB re 1 T²/Hz)")
+        ax.set_title(f"{prefix}: Welch PSD, median over {len(spectra)} segments")
+        ax.grid(color="#e5e7eb", linewidth=0.6)
+        ax.legend(fontsize=8, loc="upper right", ncol=2 if len(highlight) > 6 else 1)
+        fig.tight_layout()
+        paths["psd"] = figure_dir / f"{prefix}psd.png"
+        fig.savefig(paths["psd"], dpi=150)
+        plt.close(fig)
+
+    # 2) metric scatter (z-scores clipped to +/-15 so one dead channel does
+    #    not squash the axis; the TSV keeps the raw values)
+    clip = 15.0
+    std_z = table["std_z"].clip(-clip, clip)
+    psd_z = table["psd_z"].clip(-clip, clip)
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+    detected = table["detected"].to_numpy()
+    ax = axes[0]
+    ax.scatter(std_z, table["lof_score"], s=18, color="#9aa3ad", label="channel")
+    ax.scatter(std_z[detected], table["lof_score"][detected], s=36,
+               color="#dc2626", label="detected")
+    ax.axvline(settings["variance"]["z_threshold"], color="#dc2626", linestyle="--", linewidth=0.8)
+    ax.axvline(-settings["variance"]["z_threshold"], color="#dc2626", linestyle="--", linewidth=0.8)
+    ax.axhline(settings["lof"]["threshold"], color="#2563a6", linestyle="--", linewidth=0.8)
+    ax.set_xlabel(f"Variance z-score (log10 std, 1-40 Hz; clipped at ±{clip:g})")
+    ax.set_ylabel("LOF outlier factor")
+    for name in highlight:
+        row = table[table["ch_name"] == name].iloc[0]
+        ax.annotate(name, (float(np.clip(row["std_z"], -clip, clip)), row["lof_score"]), fontsize=7,
+                    xytext=(3, 3), textcoords="offset points")
+    ax.legend(fontsize=8)
+    ax.grid(color="#e5e7eb", linewidth=0.6)
+    ax = axes[1]
+    ax.scatter(psd_z, table["line_noise_db"], s=18, color="#9aa3ad")
+    ax.scatter(psd_z[detected], table["line_noise_db"][detected], s=36, color="#dc2626")
+    ax.axvline(settings["psd"]["z_threshold"], color="#dc2626", linestyle="--", linewidth=0.8)
+    ax.axvline(-settings["psd"]["z_threshold"], color="#dc2626", linestyle="--", linewidth=0.8)
+    ax.axhline(settings["line_noise"]["min_db"], color="#f59e0b", linestyle="--", linewidth=0.8)
+    ax.set_xlabel(f"Band power z-score ({settings['psd']['fmin']:g}-{settings['psd']['fmax']:g} Hz; clipped at ±{clip:g})")
+    ax.set_ylabel(f"Line noise at {C.LINE_FREQUENCY} Hz (dB above neighbours)")
+    for name in highlight:
+        row = table[table["ch_name"] == name].iloc[0]
+        ax.annotate(name, (float(np.clip(row["psd_z"], -clip, clip)), row["line_noise_db"]), fontsize=7,
+                    xytext=(3, 3), textcoords="offset points")
+    ax.grid(color="#e5e7eb", linewidth=0.6)
+    fig.suptitle(f"{prefix}: per-channel metrics (red = detected)")
+    fig.tight_layout()
+    paths["metrics"] = figure_dir / f"{prefix}metrics.png"
+    fig.savefig(paths["metrics"], dpi=150)
+    plt.close(fig)
+
+    # 3) sensor map with the final bad channels in red
+    try:
+        info = raw.info.copy()
+        info["bads"] = [name for name in final_bads if name in info.ch_names]
+        fig = mne.viz.plot_sensors(
+            info, kind="topomap", ch_type="mag", show_names=False, show=False,
+        )
+        fig.set_size_inches(6.5, 6.5)
+        fig.suptitle(
+            f"{prefix}: final bad channels in red "
+            f"({', '.join(final_bads) if final_bads else 'none'})", fontsize=9,
+        )
+        paths["sensors"] = figure_dir / f"{prefix}sensors.png"
+        fig.savefig(paths["sensors"], dpi=150, bbox_inches="tight")
+        plt.close(fig)
+    except Exception as exc:
+        print(f"  Could not draw the sensor map: {exc}")
+
+    # 4) example traces of the bad channels against their nearest neighbours
+    shown = [name for name in final_bads if name in names][:8]
+    if shown and segments:
+        tmin = segments[0]["tmin"]
+        excerpt = raw.copy().crop(tmin=tmin, tmax=min(tmin + 10.0, raw.times[-1])).load_data()
+        fig, axes = plt.subplots(len(shown), 1, figsize=(11, 2.2 * len(shown)), squeeze=False)
+        times = excerpt.times
+        for ax, name in zip(axes[:, 0], shown):
+            neighbours = _neighbours(raw.info, picks, name, k=3)
+            for j, other in enumerate(neighbours):
+                ax.plot(times, excerpt.get_data(picks=[other])[0] * 1e15, color="#9aa3ad",
+                        linewidth=0.6, label="neighbour" if j == 0 else None)
+            ax.plot(times, excerpt.get_data(picks=[name])[0] * 1e15, color="#dc2626",
+                    linewidth=0.8, label=name)
+            ax.set_ylabel("fT")
+            ax.legend(fontsize=7, loc="upper right")
+            ax.grid(color="#e5e7eb", linewidth=0.6)
+        axes[-1, 0].set_xlabel(f"Time (s, from {tmin:g} s)")
+        fig.suptitle(f"{prefix}: bad channels (red) versus their three nearest neighbours (unfiltered)")
+        fig.tight_layout()
+        paths["traces"] = figure_dir / f"{prefix}traces.png"
+        fig.savefig(paths["traces"], dpi=150)
+        plt.close(fig)
+        excerpt.close()
+    return paths
+
+
+# -------------------------------
+# Main
+# -------------------------------
+def main():
+    parser = argparse.ArgumentParser(
+        description="Audit KIT sensors for flat, noisy and outlying channels and record the bad-channel list."
+    )
+    parser.add_argument(
+        "--config", "-c",
+        default=str(Path(__file__).resolve().parent / "pipeline_config_files" / "config_template.yml"),
+        help="Path to YAML config (default: pipeline_config_files/config_template.yml)",
+    )
+    parser.add_argument(
+        "--overwrite", action="store_true",
+        help="Recompute metrics even when a record with the same input and detection settings exists.",
+    )
+    parser.add_argument(
+        "--no-plots", action="store_true", help="Skip the figures (faster).",
+    )
+    args = parser.parse_args()
+
+    cfg_path = Path(args.config).expanduser()
+    if not cfg_path.exists():
+        raise FileNotFoundError(f"Config file not found: {cfg_path}")
+    with open(cfg_path, "r", encoding="utf-8") as handle:
+        CFG = yaml.safe_load(handle) or {}
+    print(f"Loaded config from: {cfg_path.resolve()}")
+
+    # Resolve dataset root (same rule as every other stage)
+    proj_cfg = CFG.get("project", {}) or {}
+    root_override = proj_cfg.get("root_override")
+    if root_override:
+        root = Path(os.path.expandvars(str(root_override))).expanduser()
+        if not root.is_absolute():
+            root = cfg_path.resolve().parent / root
+    else:
+        root_env = proj_cfg.get("root_env", "MEG_DATA")
+        env_val = os.getenv(root_env)
+        if not env_val:
+            raise EnvironmentError(f"{root_env} is not set and project.root_override not provided.")
+        root = Path(env_val).expanduser()
+    if not root.is_absolute():
+        root = cfg_path.resolve().parent / root
+    root = root.resolve()
+    project_name = proj_cfg["name"]
+    bids_root = root / project_name
+    print(f"Resolved BIDS root: {bids_root}")
+
+    sub_cfg = CFG.get("subjects", {}) or {}
+    include = sub_cfg.get("include") or []
+    exclude = set(sub_cfg.get("exclude") or [])
+    selection = BidsSelection.from_config(CFG)
+    settings = _bad_channel_settings(CFG)
+    save_plots = settings["save_plots"] and not args.no_plots
+
+    SRC_ROOT = resolve_kit2fiff_derivative_root(bids_root, CFG)
+    if not SRC_ROOT.exists():
+        raise FileNotFoundError(f"Source derivatives not found: {SRC_ROOT}")
+    current_inputs = current_summary_output_paths(SRC_ROOT, "kit2fiff_summary.csv", "fif_out")
+
+    OUT_ROOT = bids_root / "derivatives" / BAD_CHANNELS_STAGE
+    OUT_ROOT.mkdir(parents=True, exist_ok=True)
+    timestamp_str = datetime.now().strftime("%Y%m%d_%H%M%S")
+    config_save_path = OUT_ROOT / f"config_{timestamp_str}.yml"
+    with open(config_save_path, "w", encoding="utf-8") as handle:
+        yaml.dump(CFG, handle, default_flow_style=False)
+    print(f"Saved copy of config to: {config_save_path}")
+
+    if not settings["enabled"]:
+        print("bad_channels.enabled is false; nothing to do.")
+        return
+
+    subjects_all = sorted(p.name.replace("sub-", "") for p in SRC_ROOT.glob("sub-*") if p.is_dir())
+    subjects = sorted(s for s in (include or subjects_all) if s not in exclude)
+    subjects = selection.filter_subjects(subjects)
+    print(f"Subjects to process ({len(subjects)}): {subjects}")
+
+    summary_rows = []
+    for sub in subjects:
+        print("\n" + "=" * 70)
+        print(f"Subject: {sub}")
+        print("=" * 70)
+        sub_src = SRC_ROOT / f"sub-{sub}"
+        if not sub_src.exists():
+            print(f"No kit2fiff outputs for sub-{sub}; skipping.")
+            continue
+        fif_files = sorted(
+            path for path in sub_src.rglob("*.fif")
+            if current_inputs is None or path.resolve() in current_inputs
+        )
+        if not fif_files:
+            print(f"No FIFF files under {sub_src}; skipping.")
+            continue
+        sub_out_root = OUT_ROOT / f"sub-{sub}"
+        sub_log = sub_out_root / "bad_channel_log.txt"
+        manual = settings["manual"].get(sub, [])
+        ignored = settings["ignore_detected"].get(sub, [])
+
+        for fif_path in fif_files:
+            if fif_path.stem.rsplit("-", 1)[-1].isdigit():
+                continue  # MNE loads split parts through the base FIF.
+            ent = parse_bids_entities_from_name(fif_path)
+            if not selection.matches(ent):
+                continue
+            record_path = bad_channel_record_path(bids_root, ent)
+            out_dir = record_path.parent
+            out_dir.mkdir(parents=True, exist_ok=True)
+            prefix = build_fif_output_name_from_entities(ent, BAD_CHANNELS_DESC)[: -len("_raw.fif")]
+            metrics_path = out_dir / f"{prefix}_metrics.tsv"
+            figure_dir = out_dir / "figures"
+
+            row = {
+                "timestamp": _ts(), "subject": ent.get("subject", sub),
+                "session": ent.get("session", ""), "task": ent.get("task", ""),
+                "run": ent.get("run", ""), "split": ent.get("split", ""),
+                "proc": ent.get("proc", ""), "in_fif": str(fif_path),
+                "record_json": str(record_path), "metrics_tsv": str(metrics_path),
+                "manual": ";".join(manual), "ignored": ";".join(ignored),
+                "status": "success", "error": "",
+            }
+            print(f"\n--- Bad channel audit ---\nIN : {fif_path}\nOUT: {record_path}")
+
+            raw = None
+            table = None
+            segments = []
+            reused = False
+            try:
+                raw = mne.io.read_raw_fif(fif_path, preload=False, verbose=False)
+                picks = mne.pick_types(raw.info, meg=True, ref_meg=False, exclude=[])
+                names = [raw.ch_names[index] for index in picks]
+                pre_existing = [name for name in raw.info["bads"] if name in names]
+                identity = file_identity(fif_path)
+                detection = _detection_settings(settings)
+
+                # Reuse saved metrics when input and detection settings match.
+                if record_path.is_file() and metrics_path.is_file() and not args.overwrite:
+                    try:
+                        saved = json.loads(record_path.read_text(encoding="utf-8"))
+                        if (
+                            saved.get("input") == identity
+                            and saved.get("detection_settings") == detection
+                        ):
+                            table = pd.read_csv(metrics_path, sep="\t", dtype={"ch_name": str})
+                            for key in DETECTORS:
+                                table[f"flag_{key}"] = table[f"flag_{key}"].astype(bool)
+                            table["detected"] = table["detected"].astype(bool)
+                            reused = True
+                            print("  Metrics reused from the existing record (same input and settings).")
+                    except Exception as exc:
+                        print(f"  Existing record not reusable ({exc}); recomputing.")
+                        table = None
+
+                if table is None:
+                    plan = _plan_segments(raw, settings)
+                    print(f"  Analysing {len(plan)} segment(s) of {settings['segments']['duration_s']:g} s "
+                          f"on {len(picks)} KIT gradiometers (ref_meg excluded).")
+                    for index, (tmin, tmax) in enumerate(plan, start=1):
+                        print(f"    segment {index}/{len(plan)}: {tmin:.1f}-{tmax:.1f} s", flush=True)
+                        segments.append(_analyse_segment(raw, tmin, tmax, picks, settings))
+                    table = _aggregate(segments, names, settings)
+                    ranks = [seg["rank"] for seg in segments if seg.get("rank") is not None]
+                    estimated_rank = int(np.median(ranks)) if ranks else ""
+                    errors = sorted({
+                        value for seg in segments for key, value in seg.items() if key.endswith("_error")
+                    })
+                else:
+                    plan = [(seg["tmin"], seg["tmax"]) for seg in saved.get("segments", [])]
+                    estimated_rank = saved.get("estimated_rank", "")
+                    errors = saved.get("detector_errors", [])
+
+                # Decision with the current YAML lists
+                table["pre_existing_bad"] = table["ch_name"].isin(pre_existing)
+                table["manual"] = table["ch_name"].isin(manual)
+                table["ignored"] = table["ch_name"].isin(ignored)
+                table["final_bad"] = (
+                    table["pre_existing_bad"] | table["manual"]
+                    | (table["detected"] & ~table["ignored"])
+                )
+                detected = sorted(table.loc[table["detected"], "ch_name"])
+                final_bads = sorted(table.loc[table["final_bad"], "ch_name"])
+                unknown_manual = sorted(set(manual) - set(names))
+                if unknown_manual:
+                    print(f"  WARNING: manual bad channels not found in this recording: {unknown_manual}")
+
+                by_detector = {
+                    key: sorted(table.loc[table[f"flag_{key}"], "ch_name"]) for key in DETECTORS
+                }
+                record = {
+                    "stage": BAD_CHANNELS_STAGE,
+                    "timestamp": _ts(),
+                    "input": identity,
+                    "subject": ent.get("subject", sub),
+                    "entities": {key: value for key, value in ent.items() if value not in (None, "")},
+                    "channels_evaluated": names,
+                    "n_channels": len(names),
+                    "estimated_rank": estimated_rank,
+                    "segments": [{"tmin": tmin, "tmax": tmax} for tmin, tmax in plan],
+                    "detection_settings": detection,
+                    "decision_settings": settings["decision"],
+                    "by_detector": by_detector,
+                    "pre_existing_bads": pre_existing,
+                    "detected": detected,
+                    "manual": manual,
+                    "ignored": ignored,
+                    "unknown_manual": unknown_manual,
+                    "final_bads": final_bads,
+                    "detector_errors": errors,
+                    "metrics_tsv": str(metrics_path),
+                    "mne_version": mne.__version__,
+                }
+                ordered = [column for column in METRIC_COLUMNS] + [f"flag_{key}" for key in DETECTORS]
+                table[ordered].to_csv(metrics_path, sep="\t", index=False, float_format="%.4f")
+                figure_paths = {}
+                if save_plots and not reused:
+                    figure_paths = _save_figures(
+                        raw, picks, table, segments, final_bads, figure_dir, prefix, settings,
+                    )
+                elif save_plots and reused:
+                    figure_paths = {
+                        key: figure_dir / f"{prefix}{key}.png"
+                        for key in ("psd", "metrics", "sensors", "traces")
+                        if (figure_dir / f"{prefix}{key}.png").is_file()
+                    }
+                    if final_bads != saved.get("final_bads", []) or not figure_paths:
+                        # the decision changed: redraw from fresh segment metrics
+                        plan = _plan_segments(raw, settings)
+                        segments = [_analyse_segment(raw, tmin, tmax, picks, settings) for tmin, tmax in plan[:1]]
+                        figure_paths = _save_figures(
+                            raw, picks, table, segments, final_bads, figure_dir, prefix, settings,
+                        )
+                record["figures"] = {key: str(path) for key, path in figure_paths.items()}
+                record_path.write_text(
+                    json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+                )
+                row.update({
+                    "n_channels": len(names), "estimated_rank": estimated_rank,
+                    "n_segments": len(plan),
+                    **{f"n_{key}": len(by_detector[key]) for key in DETECTORS},
+                    "pre_existing_bads": ";".join(pre_existing),
+                    "detected": ";".join(detected), "final_bads": ";".join(final_bads),
+                    "n_final_bads": len(final_bads),
+                })
+                if errors:
+                    row["error"] = "; ".join(errors)
+                print(f"  detected: {detected or 'none'}")
+                print(f"  final bad channels: {final_bads or 'none'}")
+                for key in DETECTORS:
+                    if by_detector[key]:
+                        print(f"    {key:>10}: {by_detector[key]}")
+                if errors:
+                    print(f"  detector warnings: {errors}")
+            except Exception as exc:
+                row["status"] = "error"
+                row["error"] = f"{type(exc).__name__}: {exc}"
+                print(f"  ERROR: {row['error']}")
+            finally:
+                if raw is not None:
+                    raw.close()
+            summary_rows.append(row)
+            _append_subject_log(sub_log, [
+                f"[{row['timestamp']}] sub={row['subject']} ses={row['session']} "
+                f"run={row['run']} split={row['split']} proc={row['proc']}",
+                f"  IN   : {fif_path}",
+                f"  JSON : {record_path}",
+                f"  DETECTED: {row.get('detected', '')}",
+                f"  MANUAL  : {row.get('manual', '')}   IGNORED: {row.get('ignored', '')}",
+                f"  FINAL   : {row.get('final_bads', '')}",
+                f"  STATUS: {row['status']}{'  ERR: ' + row['error'] if row['error'] else ''}",
+                "",
+            ])
+
+    summary_csv = OUT_ROOT / "bad_channels_summary.csv"
+    summary_df = pd.DataFrame(summary_rows, columns=list(SUMMARY_COLUMNS))
+    summary_df["mne_version"] = mne.__version__
+    summary_df.to_csv(summary_csv, index=False)
+    print(f"\nWrote summary table: {summary_csv} ({len(summary_rows)} rows)")
+
+    render_pipeline_report(CFG, cfg_path, Path(__file__).stem)
+    print("Done.")
+
+
+if __name__ == "__main__":
+    main()

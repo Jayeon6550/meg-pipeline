@@ -45,6 +45,7 @@ REPORT_STAGE_DIRS = (
     "kit2fiff",
     "3-kit_fif_plot_headshape_sensor_alignment",
     "sensor_digitization_coregistration",
+    "3-a-kit_detect_bad_channels",
     "4-kit_apply_filters",
     "filtered_data",
     "5-a-kit_compute_events_STI014",
@@ -61,12 +62,15 @@ REPORT_SUMMARIES = frozenset({
     "alignment_summary.csv", "filter_summary.csv", "events_summary.csv",
     "auto_events_index.csv", "epochs_evoked_summary.csv",
     "coreg_summary.csv", "freesurfer_summary.csv",
+    "coreg_rms_overview.csv", "coreg_rms_group_stats.csv",
+    "bad_channels_summary.csv",
 })
 REPORT_FIGURE_SUFFIXES = frozenset({".png", ".svg", ".pdf"})
 REPORT_LARGE_SUFFIXES = REPORT_FIGURE_SUFFIXES | {".fif", ".mgz", ".nii", ".gz"}
 _FIGURE_STAGE_DIRS = frozenset({
     "2-kit_con_to_fif", "2-kit_con_to_fif_manual", "kit2fiff",
     "3-kit_fif_plot_headshape_sensor_alignment",
+    "3-a-kit_detect_bad_channels",
     "sensor_digitization_coregistration",
     "5-kit_compute_events_single_channel", "triggers_to_events",
 })

@@ -164,9 +164,12 @@ walkthrough with screenshots is on the "Kit2Fiff Tutorial" page.
 
 After every GUI window the manual script rebuilds a cumulative coregistration
 overview from the saved FIFs: ``coreg_rms_overview.csv`` (one row per
-subject), ``coreg_rms_recordings.csv`` (one row per recording) plus a PNG/SVG
-plot of final-fit RMS against pre/post HPI coil displacement. The report shows
-the same plot.
+subject), ``coreg_rms_recordings.csv`` (one row per recording),
+``coreg_rms_group_stats.csv`` (cohort mean, SD, median and range of both
+quantities at subject and recording level) plus a PNG/SVG plot of final-fit
+RMS against pre/post HPI coil displacement with the subject-level mean and
+± 1 SD band drawn in. The console prints the mean ± SD after every refresh and
+the report shows the plot and the statistics table.
 
 What the script does
 --------------------
@@ -211,7 +214,8 @@ Outputs
    <bids_root>/derivatives/2-kit_con_to_fif/          # or 2-kit_con_to_fif_manual/
      kit2fiff_summary.csv
      config_<timestamp>.yml
-     coreg_rms_overview.csv, coreg_rms_recordings.csv, *.png, *.svg   # manual mode
+     coreg_rms_overview.csv, coreg_rms_recordings.csv,            # manual mode
+     coreg_rms_group_stats.csv, coreg_rms_overview.png/.svg
      sub-<id>/
        kit2fiff_log.txt
        [ses-<id>/]

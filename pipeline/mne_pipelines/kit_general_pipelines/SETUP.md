@@ -190,6 +190,7 @@ CONFIG=pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlan
 python -m $MODULE.1-kit_count_sanity_check_single_channel -c $CONFIG
 python -m $MODULE.2-kit_con_to_fif -c $CONFIG
 python -m $MODULE.3-kit_fif_plot_headshape_sensor_alignment -c $CONFIG
+python -m $MODULE.3-a-kit_detect_bad_channels -c $CONFIG
 python -m $MODULE.4-kit_apply_filters -c $CONFIG
 python -m $MODULE.5-a-kit_compute_events_STI014 -c $CONFIG
 python -m $MODULE.6-kit_evoked_response_single_channel -c $CONFIG
@@ -234,8 +235,13 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
     3-kit_fif_plot_headshape_sensor_alignment/
         alignment_summary.csv
         sub-*/ ... .png
+    3-a-kit_detect_bad_channels/
+        bad_channels_summary.csv
+        sub-*/*_desc-badchannels.json, *_desc-badchannels_metrics.tsv
+        sub-*/figures/*.png
     4-kit_apply_filters/
-        ...
+        filter_summary.csv                      ← bad_channels column
+        sub-*/*_desc-filtered_raw.fif           ← info['bads'] from stage 3-a
     5-kit_compute_events_single_channel/
         auto_events_index.csv
         sub-*/ ... .eve  *.tsv
@@ -274,7 +280,7 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
 | Stage 8 cannot import `yaml` in WSL | PyYAML was installed only on Windows | Install `python3-yaml` inside the selected WSL distribution. |
 | `tlmgr: command not found` during PDF render | LaTeX not installed | `quarto install tinytex` |
 | FreeSurfer uses too much CPU or RAM | The automatic plan is too large for this workload | Set `freesurfer.jobs` and `freesurfer.threads_per_subject` explicitly in the YAML, or use the matching CLI options. |
-| Stage 4 reports `existing_output_unverified` | The source, filter settings, or output changed, or an older output has no provenance file | Rerun stage 4 with `--overwrite` after checking the configured filters. |
+| Stage 4 reports `existing_output_unverified` | The source, filter settings, or output changed, the stage 3-a bad-channel list changed, or an older output has no provenance file | Rerun stage 4 with `--overwrite` after checking the configured filters. |
 | Reports show old data after a rerun | The report was not refreshed after the source files changed | Run the `report_generation.refresh` command in §6. |
 | A stage prints `another render is in progress ... Not waiting.` | The VS Code watcher task or another stage is rendering the same report | Nothing to do: that render re-checks the inputs when it finishes and includes this stage's outputs. |
 | A stage prints `quarto render ... exceeded N s and was killed` | Quarto or its Jupyter kernel hung (often while reading from a slow or syncing drive such as Box) | The last report is kept. Check the latest `render_log_*.txt`, then run the `report_generation.refresh` command in §6; raise `reports.render_timeout_s` only if renders legitimately take longer. |

@@ -53,11 +53,17 @@ manual MEG-MRI coregistration.
      - stage-2 ``.fif``
      - ``3-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png``,
        ``alignment_summary.csv``
+   * - 3-a
+     - ``3-a-kit_detect_bad_channels.py``
+     - stage-2 ``.fif``
+     - ``3-a-kit_detect_bad_channels/sub-*/*_desc-badchannels.json``,
+       ``*_desc-badchannels_metrics.tsv``, ``figures/*.png``,
+       ``bad_channels_summary.csv``
    * - 4
      - ``4-kit_apply_filters.py``
-     - stage-2 ``.fif``
-     - ``4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif`` (+ ``.json``
-       provenance), ``filter_summary.csv``
+     - stage-2 ``.fif`` + stage 3-a record
+     - ``4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif`` with
+       ``info['bads']`` set (+ ``.json`` provenance), ``filter_summary.csv``
    * - 5
      - ``5-kit_compute_events_single_channel.py``,
        ``5-kit_compute_events_multi_channel.py`` or
@@ -273,6 +279,12 @@ The main YAML blocks are:
 - ``kit2fiff``: stim decoding (``stim``, ``slope``, ``stimthresh``,
   ``stim_code``), ``coreg.mode: automatic | manual`` and ``n_jobs`` for the
   automatic mode.
+- ``bad_channels``: stage 3-a detectors and thresholds (flat/peak,
+  variance, PSD, line noise, LOF, Maxwell), the segment plan, per-subject
+  ``manual`` and ``ignore_detected`` lists and the decision rule
+  (``decision.min_detectors``). Only the 207 KIT head gradiometers (MNE type
+  ``mag``) are analysed; the reference magnetometers and MEG 092 (``ref_meg``)
+  are excluded everywhere.
 - ``filters``: notch and band-pass settings for stage 4 (defaults when absent:
   notch at the 50 Hz line harmonics, band-pass 1 to 40 Hz).
 - ``events``: ``desc`` label written by stage 5 and read by stage 6,
@@ -305,6 +317,7 @@ required):
    python -m $MODULE.1-kit_count_sanity_check_single_channel -c $CONFIG
    python -m $MODULE.2-kit_con_to_fif -c $CONFIG
    python -m $MODULE.3-kit_fif_plot_headshape_sensor_alignment -c $CONFIG
+   python -m $MODULE.3-a-kit_detect_bad_channels -c $CONFIG
    python -m $MODULE.4-kit_apply_filters -c $CONFIG
    python -m $MODULE.5-a-kit_compute_events_STI014 -c $CONFIG
    python -m $MODULE.6-kit_evoked_response_single_channel -c $CONFIG
@@ -325,6 +338,9 @@ Common options:
 - ``--desc <label>`` (stage 5 variants): override ``events.desc``.
 - ``--show`` (stage 3): open the interactive 3-D alignment plots instead of
   only saving PNGs.
+- ``--no-plots`` (stage 3-a): skip the audit figures. Rerunning stage 3-a
+  with unchanged detection settings reuses the saved metrics and only
+  re-applies the YAML ``manual`` / ``ignore_detected`` lists.
 - ``--dry-run``, ``--force``, ``--jobs``, ``--threads`` (stage 8).
 
 Each Python stage writes a timestamped copy of the YAML it used
@@ -373,9 +389,14 @@ never modified.
      3-kit_fif_plot_headshape_sensor_alignment/
        alignment_summary.csv
        sub-*/...png (+ .json)
+     3-a-kit_detect_bad_channels/
+       bad_channels_summary.csv
+       sub-*/sub-*_..._desc-badchannels.json          # final bad-channel list + settings
+       sub-*/sub-*_..._desc-badchannels_metrics.tsv   # one row per channel
+       sub-*/figures/*.png                            # PSD, metrics, sensor map, traces
      4-kit_apply_filters/
-       filter_summary.csv
-       sub-*/sub-*_..._desc-filtered_raw.fif (+ .json provenance)
+       filter_summary.csv                             # bad_channels column
+       sub-*/sub-*_..._desc-filtered_raw.fif (+ .json provenance; info['bads'] from 3-a)
      5-a-kit_compute_events_STI014/         # or 5-kit_compute_events_<mode>/
        events_summary.csv                   # auto_events_index.csv for the analog variants
        sub-*/sub-*_..._desc-sti014_events.eve

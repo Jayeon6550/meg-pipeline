@@ -87,6 +87,39 @@ freesurfer:
   # Cropping requires checking mri/orig.mgz for full head coverage afterwards.
   auto_cw256: false
 
+# Bad channel detection (stage 3-a). Audits the 207 KIT head gradiometers
+# (MNE type 'mag'); reference magnetometers and MEG 092 ('ref_meg') are never
+# analysed. The final list is written into info['bads'] by stage 4.
+bad_channels:
+  enabled: true
+  # Channels to mark bad regardless of the detectors, per subject label.
+  manual: {} # e.g. {Y0312: ["MEG 045"]}
+  # Detected channels to keep (false positives), per subject label.
+  ignore_detected: {} # e.g. {Y0312: ["MEG 150"]}
+  # Evenly spaced segments analysed per recording (memory and time bound).
+  segments:
+    count: 8
+    duration_s: 60
+    skip_edges_s: 5
+  bandpass: [1.0, 40.0] # band used for the variance, LOF and rank checks
+  resample_hz: 200 # applied after band-passing, for LOF and variance
+  flat: # annotate_amplitude: consecutive-sample peak-to-peak below threshold_t
+    threshold_t: 1.0e-16
+    bad_percent: 5.0 # % of a segment below threshold -> flagged in that segment
+    min_segment_fraction: 0.5 # fraction of segments flagged -> flat
+  peak: # annotate_amplitude: consecutive-sample step above threshold_t (SQUID jumps)
+    threshold_t: 5.0e-12
+    bad_percent: 5.0
+    min_segment_fraction: 0.5
+  variance: {z_threshold: 5.0} # |robust z| of log10 std across channels
+  psd: {fmin: 1.0, fmax: 40.0, z_threshold: 5.0} # |robust z| of band power
+  line_noise: {enabled: true, z_threshold: 5.0, min_db: 10.0} # mains power vs neighbours
+  lof: {enabled: true, n_neighbors: 20, threshold: 1.5} # find_bad_channels_lof
+  maxwell: {enabled: true, limit: 7.0, duration: 5.0, min_count: 5, min_segment_fraction: 0.5}
+  decision:
+    min_detectors: 2 # flat alone is decisive; others need this many agreeing checks
+  save_plots: true
+
 filters: # Used when executing kit_apply_filters.py
   notch:
     enabled: true # default: true
@@ -174,6 +207,7 @@ reports:
     2-kit_con_to_fif: true
     2-kit_con_to_fif_manual: true
     3-kit_fif_plot_headshape_sensor_alignment: true
+    3-a-kit_detect_bad_channels: true
     4-kit_apply_filters: true
     5-a-kit_compute_events_STI014: true
     5-kit_compute_events_multi_channel: true

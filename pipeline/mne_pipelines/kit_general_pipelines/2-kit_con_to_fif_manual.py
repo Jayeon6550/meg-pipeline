@@ -908,6 +908,11 @@ def _refresh_coreg_rms_overview(derivative_root: Path):
         f"Plot: {overview['png']}",
         flush=True,
     )
+    print(
+        f"[manual] Cohort statistics (mean +/- SD across subjects): "
+        f"{overview['group_stats_text']}. Saved to {overview['group_stats_csv']}",
+        flush=True,
+    )
     return overview
 
 
