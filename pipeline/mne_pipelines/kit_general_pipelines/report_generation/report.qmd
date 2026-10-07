@@ -1462,6 +1462,8 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
         _lof_on = _bcv("lof", "enabled", default=True); _lof_k = _bcv("lof", "n_neighbors", default=20); _lof_t = _bcv("lof", "threshold", default=1.5)
         _mx_on = _bcv("maxwell", "enabled", default=True); _mx_l = _bcv("maxwell", "limit", default=7); _mx_d = _bcv("maxwell", "duration", default=5); _mx_c = _bcv("maxwell", "min_count", default=5); _mx_f = _bcv("maxwell", "min_segment_fraction", default=0.5)
         _mindet = _bcv("decision", "min_detectors", default=2)
+        _rv_cut = _bcv("review", "cut_duration_s", default=30); _rv_rs = _bcv("review", "resample_hz", default=250)
+        _rv_whole = _bcv("review", "whole_recording", default=False); _rv_sc = _bcv("review", "scaling_t", default=2e-12)
         try:
             from pipeline.mne_pipelines.kit_general_pipelines.utilities import NYUAD_KIT_CONSTANTS as _KIT
             _line_hz = _KIT.LINE_FREQUENCY
@@ -1495,15 +1497,29 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "are analysed; `ref_meg`, `misc` and `stim` channels are excluded from every pick "
             "here and downstream. Channels already marked bad in the stage-2 FIF are still "
             "measured (so their metrics appear in the table) and are kept bad.\n\n"
-            "### Pass 1: manual inspection (before any automatic check)\n\n"
+            "### Pass 1: manual inspection (before any automatic result)\n\n"
             "MNE's raw-data browser (`raw.plot`, Qt backend when `mne-qt-browser` is "
-            "installed) opens on the 207 gradiometers with a display-only "
-            f"{_bp[0]}-{_bp[1]} Hz filter, 40 channels and 20 s per screen. Only "
-            "human-provided marks are pre-set: channels already bad in the stage-2 FIF and "
-            "the YAML `bad_channels.manual` list. The reviewer scrolls through the recording "
-            "and clicks a channel name to mark it bad (or to unmark it); closing the window "
-            "stores the inspection result. The automatic checks have not run at this point, "
-            "so this pass is not influenced by them.\n\n"
+            "installed) opens on the 207 gradiometers, 40 channels and 20 s per screen, "
+            f"with a trace scaling of {_rv_sc} T. "
+            + (
+                "The reviewer sees the whole recording, filtered on the fly "
+                f"{_bp[0]}-{_bp[1]} Hz (`bad_channels.review.whole_recording: true`). "
+                if _rv_whole else
+                f"The reviewer sees a review copy made of the first {min(float(_rv_cut), float(_seg_d)):g} s of each of the "
+                f"{_seg_n} automatic segments (the positions the checks analyse), band-passed "
+                f"once {_bp[0]}-{_bp[1]} Hz"
+                + (f" and resampled to {_rv_rs} Hz" if _rv_rs else "")
+                + ", joined end to end; an annotation at the start of each cut gives its "
+                "position in the recording and the joins are marked as `BAD boundary`. "
+                "This opens in seconds, whereas the whole recording would be preloaded and "
+                "filtered by the browser first (`bad_channels.review.cut_duration_s`, "
+                "`resample_hz`, `whole_recording`). "
+            )
+            + "Only human-provided marks are pre-set: channels already bad in the stage-2 FIF and "
+            "the YAML `bad_channels.manual` list. The reviewer clicks a channel name to mark it "
+            "bad (or to unmark it); closing the window stores the inspection result. The "
+            "automatic checks run in the background during this pass and their result is not "
+            "shown before pass 3, so the inspection is not influenced by them.\n\n"
             "### Pass 2, step 1: segment plan\n\n"
             "### Pass 2, step 2: the checks\n\n"
             "**flat and peak (amplitude).** `mne.preprocessing.annotate_amplitude` is run on the "
@@ -1587,7 +1603,11 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "the inspection marks, the candidates, which were confirmed and which rejected, "
             "with timestamps. Reviews persist across reruns; `--review-all` redoes both "
             "passes starting from the previous decision, `--reset-review` discards them, and "
-            "`--no-gui` computes candidates only (status `pending`).\n\n"
+            "`--no-gui` computes candidates only (status `pending`). Candidates that appear "
+            "after a review (a changed decision rule or ignore list applied to the saved "
+            "metrics) are put to the reviewer in this pass on the next interactive run; a "
+            "headless run only records them as unseen. The summary and this report are "
+            "updated after every reviewed recording, not only at the end of the cohort.\n\n"
             "### Outputs and how they are used\n\n"
             "Per recording, `<entities>_desc-badchannels.json` holds the final list, the "
             "candidates, the per-detector lists, the review record (inspection, confirmed, "

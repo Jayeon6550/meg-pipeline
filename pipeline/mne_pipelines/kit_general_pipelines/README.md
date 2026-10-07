@@ -127,13 +127,23 @@ by an algorithm**: the stage runs three passes per recording, in this order.
 1. **Manual inspection (GUI).** MNE's raw-data browser (`raw.plot`, Qt
    backend via `mne-qt-browser`) opens on the 207 KIT head gradiometers
    (MNE type `mag`; the 16 reference magnetometers and MEG 092 are `ref_meg`
-   and never analysed) with a display-only 1-40 Hz filter. Only human-provided
-   marks are pre-set: `info['bads']` of the FIF and the YAML
-   `bad_channels.manual[subject]` list. Click a channel name to mark it bad
-   (grey) or unmark it; close the window to continue. The automatic checks have
-   not run yet, so this pass is unbiased.
+   and never analysed). To open in seconds instead of preloading a 40-minute
+   recording, the browser shows a compact *review copy*: the first
+   `bad_channels.review.cut_duration_s` (30 s) of each automatic segment
+   (8 cuts, 4 min in total, at the positions the checks analyse), band-passed
+   once with `bad_channels.bandpass` and resampled to
+   `bad_channels.review.resample_hz` (250 Hz), joined end to end. Each cut
+   starts with an annotation giving its position in the recording and MNE
+   marks the joins (`BAD boundary`); `review.whole_recording: true` shows the
+   full recording instead. Only human-provided marks are pre-set:
+   `info['bads']` of the FIF and the YAML `bad_channels.manual[subject]`
+   list. Click a channel name to mark it bad (grey) or unmark it; close the
+   window to continue. The reviewer sees no automatic result yet, so this
+   pass is unbiased.
 2. **Automatic checks.** On evenly spaced segments (`bad_channels.segments`,
-   default 8 x 60 s) the stage computes, per channel:
+   default 8 x 60 s) the stage computes, per channel (in an interactive run
+   this happens in a background thread while the reviewer inspects, so there
+   is no wait between the two windows):
 
    | Check | MNE function / metric | Flags a channel when |
    |---|---|---|
@@ -147,7 +157,11 @@ by an algorithm**: the stage runs three passes per recording, in this order.
    A channel becomes a **candidate** when it is flat, or when at least
    `bad_channels.decision.min_detectors` (default 2) of the other checks
    agree; channels in `bad_channels.ignore_detected[subject]` are never
-   proposed. Candidates are proposals, nothing more.
+   proposed. Candidates are proposals, nothing more. A rerun with unchanged
+   input and detection settings reuses the saved metrics and re-applies the
+   current decision rule and ignore list to them; candidates that appear
+   this way after a review are put to the reviewer in pass 3 (headless runs
+   only report them as unseen).
 3. **Human confirmation (GUI).** When there are candidates the reviewer did not
    already mark, the stage opens the saved PSD, metric and trace figures and an
    interactive PSD (click a trace to print its name), prints each candidate's
@@ -163,7 +177,10 @@ timestamps, `review_status`, settings, input identity, estimated rank),
 and four figures (PSD, metric scatter, sensor map, bad channels against their
 nearest neighbours). `bad_channels_summary.csv` has one row per recording
 with `inspection_bads`, `candidates`, `confirmed`, `rejected`,
-`review_status` and `final_bads`.
+`review_status` and `final_bads`; it is rewritten after every recording
+(rows of other recordings are kept, so the stage can be run subject by
+subject or interrupted) and the report is refreshed in the background after
+each reviewed recording, so the report follows the reviews.
 
 Flags: `--no-gui` computes the candidates only and labels nothing
 (`review_status: pending`; the figures and tables are still written, so a
@@ -173,7 +190,8 @@ starting from the previous decision; `--reset-review` discards reviews;
 `--overwrite` recomputes metrics (reviews are kept); `--no-plots` skips
 figures. Rerunning with unchanged input and detection settings reuses the
 saved metrics. `bad_channels.review.scaling_t` sets the browser trace
-scaling. VS Code entries: **(Kidlang) Bad channels: inspect + confirm
+scaling, `review.cut_duration_s` / `review.resample_hz` / `review.whole_recording`
+what the browser shows. VS Code entries: **(Kidlang) Bad channels: inspect + confirm
 (GUI)**, **candidates only (no GUI)**, **redo all reviews (GUI)**.
 
 Stage 4 reads the record through `utilities.final_bad_channels_for_recording`,

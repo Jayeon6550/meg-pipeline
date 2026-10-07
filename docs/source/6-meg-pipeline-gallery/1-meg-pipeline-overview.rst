@@ -33,9 +33,8 @@ Installation
 
 The MNE-based pipelines in this repository run in a dedicated Conda environment
 named ``neurowaves``, defined by
-``pipeline/mne_pipelines/kit_general_pipelines/environment.yml`` (Python 3.11
-or 3.12, ``mne-base``, ``mne-bids``, ``mne-kit-gui`` 2.x, PySide6, PyVista,
-Quarto and the report dependencies). From the repository root:
+``pipeline/mne_pipelines/kit_general_pipelines/environment.yml``. From the
+repository root:
 
 .. code-block:: bash
 
@@ -46,8 +45,8 @@ The full walkthrough (prerequisites, verification, PDF reports, FreeSurfer on
 WSL, IDE setup, troubleshooting) is on the first page of the MNE gallery below
 and in ``pipeline/mne_pipelines/kit_general_pipelines/SETUP.md``. The MNE
 standalone installer is no longer the recommended way to run the lab
-pipelines: it does not ship ``mne-bids``, the KIT GUI or Quarto, and its
-package versions cannot be pinned by the repository.
+pipelines: it lacks some of the pipeline's dependencies and its versions
+cannot be pinned by the repository.
 
 FreeSurfer for source localisation
 """"""""""""""""""""""""""""""""""
@@ -82,6 +81,10 @@ YAML-driven scripts (one config per dataset). Read the pages in this order:
   trigger modes): verify that no triggers were lost and that they are detected
   in the right order. Recommended before any analysis of analog-trigger
   datasets.
+- **Stage 3-a, bad channel detection**: human-in-the-loop audit of the 207
+  KIT gradiometers (inspection in MNE's browser, automatic candidates,
+  confirmation); the resulting list is applied by stage 4 and inherited by
+  every later stage.
 - **Stage 5, compute events**: write the ``.eve`` files from the analog
   trigger lines or from the ``STI 014`` channel; stage 6 epochs from them.
 
@@ -94,6 +97,7 @@ covered on the setup page and in the pipeline's ``README.md``.
 
     notebooks/mne/0-mne_pipeline_kit_general_setup
     notebooks/mne/1-mne_pipeline_kit2fiff
+    notebooks/mne/1-a-mne_pipeline_kit_detect_bad_channels
     notebooks/mne/2-mne_pipeline_trigger_count_sanity_check_single-channel
     notebooks/mne/3-mne_pipeline_compute-events_single-channel
     notebooks/mne/mne_manual-usage_kit2fiff

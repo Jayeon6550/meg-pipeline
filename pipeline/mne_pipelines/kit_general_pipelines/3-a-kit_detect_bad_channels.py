@@ -49,7 +49,7 @@
 # Everything is written per recording as
 #   <entities>_desc-badchannels.json          decision + review + settings + provenance
 #   <entities>_desc-badchannels_metrics.tsv   one row per channel, all metrics
-#   figures/<entities>_desc-badchannels*.png  PSD, metric scatter, sensor map,
+#   figures/<entities>_desc-badchannels_{psd,metrics,sensors,traces}.png
 #                                             example traces
 # and summarised in bad_channels_summary.csv. Stage 4 reads the JSON through
 # utilities.final_bad_channels_for_recording and writes info['bads'] into the
@@ -60,6 +60,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import threading
 import warnings
 from datetime import datetime
 from pathlib import Path
@@ -115,7 +116,11 @@ SUMMARY_COLUMNS = (
     "n_maxwell", "pre_existing_bads", "manual", "ignored",
     "inspection_bads", "candidates", "confirmed", "rejected", "review_status",
     "final_bads", "n_final_bads", "record_json", "metrics_tsv", "status", "error",
+    "mne_version",
 )
+# One summary row per recording; a rerun replaces the row with the same key
+# and keeps every other row, so the summary always covers the whole cohort.
+SUMMARY_KEY = ("subject", "session", "task", "run", "split", "proc")
 
 METRIC_COLUMNS = (
     "ch_name", "pre_existing_bad", "flat_fraction", "peak_fraction",
@@ -138,6 +143,79 @@ def _append_subject_log(sub_log_path: Path, lines):
     with open(sub_log_path, "a", encoding="utf-8") as handle:
         for line in lines:
             handle.write(line.rstrip() + "\n")
+
+
+def _summary_key(row: dict) -> tuple:
+    return tuple("" if row.get(key) is None else str(row.get(key)) for key in SUMMARY_KEY)
+
+
+def _load_summary_rows(summary_csv: Path) -> list[dict]:
+    """Rows already in bad_channels_summary.csv (earlier runs, other subjects)."""
+    if not summary_csv.is_file():
+        return []
+    try:
+        frame = pd.read_csv(summary_csv, dtype=str, keep_default_na=False)
+    except Exception as exc:
+        print(f"Existing summary unreadable ({exc}); starting a new one.")
+        return []
+    return frame.to_dict("records")
+
+
+def _write_summary(summary_csv: Path, rows: list[dict], row: dict | None = None) -> None:
+    """Insert or replace ``row`` (by recording key) and rewrite the CSV."""
+    if row is not None:
+        key = _summary_key(row)
+        rows[:] = [existing for existing in rows if _summary_key(existing) != key]
+        rows.append(dict(row))
+    rows.sort(key=_summary_key)
+    frame = pd.DataFrame(rows, columns=list(SUMMARY_COLUMNS))
+    tmp_path = summary_csv.with_suffix(".csv.tmp")
+    frame.to_csv(tmp_path, index=False)
+    os.replace(tmp_path, summary_csv)
+
+
+class _ReportRefresher:
+    """
+    Re-render the pipeline report in the background after each recording, so
+    the report follows the reviews without waiting for the whole cohort and
+    without delaying the next browser window. Requests that arrive while a
+    render runs are coalesced into one more render; the runner's lock and
+    convergence loop handle a watcher rendering at the same time.
+    """
+
+    def __init__(self, cfg, cfg_path: Path, script_name: str):
+        self._args = (cfg, cfg_path, script_name)
+        self._lock = threading.Lock()
+        self._pending = False
+        self._thread = None
+
+    def request(self) -> None:
+        with self._lock:
+            self._pending = True
+            if self._thread is None or not self._thread.is_alive():
+                self._thread = threading.Thread(
+                    target=self._loop, name="report-refresh", daemon=False,
+                )
+                self._thread.start()
+
+    def _loop(self) -> None:
+        while True:
+            with self._lock:
+                if not self._pending:
+                    return
+                self._pending = False
+            try:
+                render_pipeline_report(*self._args)
+            except Exception as exc:  # the report must never stop the review
+                print(f"[reports] background refresh failed: {exc}")
+
+    def finish(self) -> None:
+        """Wait for a running background render, then render once more if needed."""
+        thread = self._thread
+        if thread is not None and thread.is_alive():
+            print("[reports] waiting for the background render to finish...")
+            thread.join()
+        render_pipeline_report(*self._args)
 
 
 def _as_float(value, default):
@@ -186,6 +264,7 @@ def _bad_channel_settings(cfg) -> dict:
     lof = block.get("lof", {}) or {}
     maxwell = block.get("maxwell", {}) or {}
     decision = block.get("decision", {}) or {}
+    review = block.get("review", {}) or {}
     return {
         "enabled": bool(block.get("enabled", True)),
         "segments": {
@@ -236,7 +315,13 @@ def _bad_channel_settings(cfg) -> dict:
             "min_detectors": max(1, _as_int(decision.get("min_detectors", 2), 2)),
         },
         "review": {
-            "scaling_t": _as_float((block.get("review") or {}).get("scaling_t", 2e-12), 2e-12),
+            "scaling_t": _as_float(review.get("scaling_t", 2e-12), 2e-12),
+            # The browser shows one cut per automatic segment (same positions
+            # along the recording), band-passed once and resampled, so it
+            # opens in seconds instead of preloading the whole recording.
+            "cut_duration_s": max(5.0, _as_float(review.get("cut_duration_s", 30.0), 30.0)),
+            "resample_hz": max(0.0, _as_float(review.get("resample_hz", 250.0), 250.0)),
+            "whole_recording": bool(review.get("whole_recording", False)),
         },
         "manual": _subject_channel_map(block.get("manual")),
         "ignore_detected": _subject_channel_map(block.get("ignore_detected")),
@@ -555,7 +640,7 @@ def _save_figures(raw, picks, table: pd.DataFrame, segments: list[dict],
         ax.grid(color="#e5e7eb", linewidth=0.6)
         ax.legend(fontsize=8, loc="upper right", ncol=2 if len(highlight) > 6 else 1)
         fig.tight_layout()
-        paths["psd"] = figure_dir / f"{prefix}psd.png"
+        paths["psd"] = figure_dir / f"{prefix}_psd.png"
         fig.savefig(paths["psd"], dpi=150)
         plt.close(fig)
 
@@ -599,7 +684,7 @@ def _save_figures(raw, picks, table: pd.DataFrame, segments: list[dict],
         ax.grid(color="#e5e7eb", linewidth=0.6)
         fig.suptitle(f"{prefix}: per-channel metrics (red = automatic candidate)")
         fig.tight_layout()
-        paths["metrics"] = figure_dir / f"{prefix}metrics.png"
+        paths["metrics"] = figure_dir / f"{prefix}_metrics.png"
         fig.savefig(paths["metrics"], dpi=150)
         plt.close(fig)
 
@@ -629,7 +714,7 @@ def _save_figures(raw, picks, table: pd.DataFrame, segments: list[dict],
         axes[-1, 0].set_xlabel(f"Time (s, from {tmin:g} s)")
         fig.suptitle(f"{prefix}: marked channels (red) versus their three nearest neighbours (unfiltered)")
         fig.tight_layout()
-        paths["traces"] = figure_dir / f"{prefix}traces.png"
+        paths["traces"] = figure_dir / f"{prefix}_traces.png"
         fig.savefig(paths["traces"], dpi=150)
         plt.close(fig)
         excerpt.close()
@@ -650,7 +735,7 @@ def _save_sensor_map(raw, final_bads, figure_dir: Path, prefix: str):
             f"{prefix}: final bad channels in red "
             f"({', '.join(final_bads) if final_bads else 'none'})", fontsize=9,
         )
-        path = figure_dir / f"{prefix}sensors.png"
+        path = figure_dir / f"{prefix}_sensors.png"
         fig.savefig(path, dpi=150, bbox_inches="tight")
         plt.close(fig)
         return path
@@ -704,12 +789,73 @@ def _close_figures(figures) -> None:
             pass
 
 
-def _browse_for_bads(raw, picks, names, premarked, title: str, settings: dict) -> tuple[list[str], str]:
+def _mmss(seconds: float) -> str:
+    seconds = max(0, int(round(seconds)))
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def _review_cuts(plan: list[tuple[float, float]], settings: dict) -> list[tuple[float, float]]:
+    """The part of each automatic segment that the browser shows."""
+    if settings["review"]["whole_recording"]:
+        return []
+    duration = settings["review"]["cut_duration_s"]
+    return [(tmin, min(tmax, tmin + duration)) for tmin, tmax in plan]
+
+
+def _build_review_raw(raw, picks, settings: dict, plan: list[tuple[float, float]]):
     """
-    Open MNE's raw-data browser (mne-qt-browser when installed) on the KIT
-    gradiometers with ``premarked`` channels already bad. Clicking a channel
-    name toggles it; closing the window returns. Returns the channels that
-    are marked bad when the window closes, and the browser backend used.
+    The data the reviewer sees in the browser: the KIT gradiometers only, as
+    one cut per automatic segment (the first ``review.cut_duration_s`` seconds
+    of each), band-passed once with ``bandpass`` and resampled to
+    ``review.resample_hz``, then joined end to end. Each cut starts with an
+    annotation giving its position in the original recording, and MNE marks
+    the joins with ``BAD boundary`` / ``EDGE boundary`` annotations. A few
+    minutes of pre-filtered data open in seconds, whereas the whole recording
+    would be preloaded and filtered by the browser first.
+
+    With ``review.whole_recording: true`` the browser gets the full
+    recording and filters on the fly (slow for long recordings). Returns the
+    raw and a description dict for the record.
+    """
+    cuts = _review_cuts(plan, settings)
+    sfreq = float(raw.info["sfreq"])
+    l_freq, h_freq = settings["bandpass"]
+    h_freq = min(h_freq, sfreq / 2.0 - 1.0)
+    if not cuts:
+        review = raw.copy().pick(picks)
+        review.info["bads"] = []
+        return review, {"mode": "whole_recording", "cuts": [], "prefiltered": False,
+                        "bandpass": [l_freq, h_freq], "sfreq": sfreq}
+    resample = settings["review"]["resample_hz"]
+    pieces = []
+    for index, (tmin, tmax) in enumerate(cuts, start=1):
+        piece = raw.copy().crop(tmin=tmin, tmax=tmax).pick(picks).load_data(verbose=False)
+        piece.info["bads"] = []
+        piece.set_annotations(None)
+        piece.filter(l_freq=l_freq, h_freq=h_freq, verbose=False)
+        if 0 < resample < sfreq:
+            piece.resample(resample, verbose=False)
+        piece.set_annotations(mne.Annotations(
+            onset=[0.0], duration=[0.0],
+            description=[f"cut {index}/{len(cuts)}: {_mmss(tmin)}-{_mmss(tmax)} of the recording"],
+        ))
+        pieces.append(piece)
+    review = mne.concatenate_raws(pieces, verbose=False)
+    return review, {
+        "mode": "cuts", "cuts": [{"tmin": tmin, "tmax": tmax} for tmin, tmax in cuts],
+        "total_s": float(sum(tmax - tmin for tmin, tmax in cuts)),
+        "prefiltered": True, "bandpass": [l_freq, h_freq],
+        "sfreq": float(review.info["sfreq"]),
+    }
+
+
+def _browse_for_bads(review_raw, review_info: dict, names, premarked, title: str,
+                     settings: dict) -> tuple[list[str], str]:
+    """
+    Open MNE's raw-data browser (mne-qt-browser when installed) on the review
+    data with ``premarked`` channels already bad. Clicking a channel name
+    toggles it; closing the window returns. Returns the channels that are
+    marked bad when the window closes, and the browser backend used.
     """
     backend = "matplotlib"
     try:
@@ -717,18 +863,45 @@ def _browse_for_bads(raw, picks, names, premarked, title: str, settings: dict) -
         backend = "qt"
     except Exception:
         mne.viz.set_browser_backend("matplotlib", verbose=False)
-    browser_raw = raw.copy()
-    browser_raw.info["bads"] = [name for name in premarked if name in browser_raw.ch_names]
-    sfreq = float(browser_raw.info["sfreq"])
-    l_freq, h_freq = settings["bandpass"]
-    browser_raw.plot(
-        picks=picks, duration=20.0, n_channels=40, highpass=l_freq,
-        lowpass=min(h_freq, sfreq / 2.0 - 1.0), filtorder=4,
-        scalings=dict(mag=settings["review"]["scaling_t"]),
-        title=title, show_scrollbars=True, block=True, verbose=False,
+    review_raw.info["bads"] = [name for name in premarked if name in review_raw.ch_names]
+    filters = {}
+    if not review_info.get("prefiltered"):
+        l_freq, h_freq = review_info["bandpass"]
+        filters = dict(highpass=l_freq, lowpass=h_freq, filtorder=4)
+    review_raw.plot(
+        duration=20.0, n_channels=40, scalings=dict(mag=settings["review"]["scaling_t"]),
+        title=title, show_scrollbars=True, block=True, verbose=False, **filters,
     )
-    marked = sorted(name for name in browser_raw.info["bads"] if name in names)
+    marked = sorted(name for name in review_raw.info["bads"] if name in names)
     return marked, backend
+
+
+def _describe_review_data(review_info: dict) -> str:
+    if review_info.get("mode") == "cuts":
+        cuts = review_info["cuts"]
+        return (f"{len(cuts)} cuts of {cuts[0]['tmax'] - cuts[0]['tmin']:g} s "
+                f"({_mmss(review_info['total_s'])} in total), band-passed "
+                f"{review_info['bandpass'][0]:g}-{review_info['bandpass'][1]:g} Hz at "
+                f"{review_info['sfreq']:g} Hz; the annotation at the start of each cut "
+                "gives its position in the recording")
+    return (f"whole recording, filtered on the fly "
+            f"{review_info['bandpass'][0]:g}-{review_info['bandpass'][1]:g} Hz")
+
+
+def _run_detection(fif_path: Path, picks, names, settings: dict,
+                   plan: list[tuple[float, float]], result: dict, tag: str = "") -> None:
+    """Pass 2 on its own file handle, so it can run while the reviewer inspects."""
+    try:
+        raw = mne.io.read_raw_fif(fif_path, preload=False, verbose=False)
+        segments = []
+        for index, (tmin, tmax) in enumerate(plan, start=1):
+            print(f"    {tag}segment {index}/{len(plan)}: {tmin:.1f}-{tmax:.1f} s", flush=True)
+            segments.append(_analyse_segment(raw, tmin, tmax, picks, settings))
+        raw.close()
+        result["segments"] = segments
+        result["table"] = _aggregate(segments, names, settings)
+    except Exception as exc:  # reported by the caller
+        result["error"] = exc
 
 
 def _print_browser_help() -> None:
@@ -738,25 +911,35 @@ def _print_browser_help() -> None:
     print("Close the browser window to continue.", flush=True)
 
 
-def _inspect_recording(raw, picks, names, human_marks: list[str], prefix: str, settings: dict) -> dict:
+def _inspect_recording(review_raw, review_info: dict, names, human_marks: list[str],
+                       prefix: str, settings: dict) -> dict:
     """Pass 1: unbiased inspection with only human-provided marks pre-set."""
     print("\n" + "-" * 70)
     print(f"[1/3] Manual inspection: {prefix}")
+    print(f"Shown: {_describe_review_data(review_info)}")
     print(f"Pre-marked (human sources only, no automatic check yet): {human_marks or 'none'}")
     _print_browser_help()
     print("-" * 70, flush=True)
     marked, backend = _browse_for_bads(
-        raw, picks, names, human_marks, f"[1/3] Inspection: {prefix}", settings,
+        review_raw, review_info, names, human_marks, f"[1/3] Inspection: {prefix}", settings,
     )
     print(f"Marked after inspection: {marked or 'none'}", flush=True)
-    return {"inspected_at": _ts(), "backend": backend, "pre_marked": sorted(human_marks), "bads": marked}
+    return {"inspected_at": _ts(), "backend": backend, "pre_marked": sorted(human_marks),
+            "bads": marked, "data_shown": review_info}
 
 
-def _confirm_candidates(raw, picks, names, table: pd.DataFrame, inspection_bads: list[str],
-                        candidates: list[str], prefix: str, settings: dict,
-                        figure_paths: dict) -> dict:
-    """Pass 3: show the evidence for the automatic candidates; the reviewer decides."""
-    new_candidates = [name for name in candidates if name not in inspection_bads]
+def _confirm_candidates(raw, picks, review_raw, review_info: dict, names, table: pd.DataFrame,
+                        inspection_bads: list[str], candidates: list[str], prefix: str,
+                        settings: dict, figure_paths: dict,
+                        prompt_only: list[str] | None = None) -> dict:
+    """
+    Pass 3: show the evidence for the automatic candidates; the reviewer decides.
+
+    ``prompt_only`` restricts the candidates put to the reviewer (used when new
+    candidates appear after a review); ``candidates`` is always recorded in full.
+    """
+    to_prompt = candidates if prompt_only is None else prompt_only
+    new_candidates = [name for name in to_prompt if name not in inspection_bads]
     print("\n" + "-" * 70)
     print(f"[3/3] Confirmation of automatic candidates: {prefix}")
     if not new_candidates:
@@ -780,7 +963,8 @@ def _confirm_candidates(raw, picks, names, table: pd.DataFrame, inspection_bads:
     premarked = sorted(set(inspection_bads) | set(new_candidates))
     try:
         marked, backend = _browse_for_bads(
-            raw, picks, names, premarked, f"[3/3] Confirm candidates: {prefix}", settings,
+            review_raw, review_info, names, premarked, f"[3/3] Confirm candidates: {prefix}",
+            settings,
         )
     finally:
         _close_figures(figures)
@@ -792,6 +976,7 @@ def _confirm_candidates(raw, picks, names, table: pd.DataFrame, inspection_bads:
         "confirmed_at": _ts(), "backend": backend, "shown": True,
         "candidates": sorted(candidates), "pre_marked": premarked,
         "bads": marked, "confirmed": confirmed, "rejected": rejected,
+        "data_shown": review_info,
     }
 
 
@@ -892,7 +1077,16 @@ def main():
     subjects = selection.filter_subjects(subjects)
     print(f"Subjects to process ({len(subjects)}): {subjects}")
 
-    summary_rows = []
+    # The summary is rewritten after every recording (merged with the rows of
+    # earlier runs) and the report is refreshed in the background, so a review
+    # shows up in the report as soon as its browser windows close.
+    summary_csv = OUT_ROOT / "bad_channels_summary.csv"
+    summary_rows = _load_summary_rows(summary_csv)
+    if summary_rows:
+        print(f"Existing summary: {summary_csv} ({len(summary_rows)} rows; rows of the "
+              "recordings processed now are replaced, the others are kept)")
+    refresher = _ReportRefresher(CFG, cfg_path, Path(__file__).stem)
+    n_processed = 0
     for sub in subjects:
         print("\n" + "=" * 70)
         print(f"Subject: {sub}")
@@ -970,14 +1164,10 @@ def main():
                 # Which passes run for this recording
                 do_review = (not args.no_gui) and (previous_review is None or args.review_all)
                 inspection = None
-                if do_review:
-                    # ---- Pass 1: unbiased manual inspection (before any automatic check)
-                    start_marks = human_marks
-                    if previous_review is not None:
-                        start_marks = sorted(set(previous_review.get("bads", [])) | set(human_marks))
-                    inspection = _inspect_recording(raw, picks, names, start_marks, prefix, settings)
+                review_raw = None
+                review_info = {}
 
-                # ---- Pass 2: automatic checks (reuse saved metrics when possible)
+                # ---- Pass 2 (part 1): can the saved metrics be reused?
                 if saved and metrics_path.is_file() and not args.overwrite:
                     try:
                         if (
@@ -987,7 +1177,14 @@ def main():
                             table = pd.read_csv(metrics_path, sep="\t", dtype={"ch_name": str})
                             for key in DETECTORS:
                                 table[f"flag_{key}"] = table[f"flag_{key}"].astype(bool)
-                            table["candidate"] = table["candidate"].astype(bool)
+                            # Re-apply the current decision rule to the saved flags, so a
+                            # change of decision.min_detectors needs no recompute.
+                            table["n_detectors"] = table[
+                                [f"flag_{key}" for key in DETECTORS if key != "flat"]
+                            ].sum(axis=1)
+                            table["candidate"] = table["flag_flat"] | (
+                                table["n_detectors"] >= settings["decision"]["min_detectors"]
+                            )
                             reused = True
                             print("  [2/3] Metrics reused from the existing record (same input and settings).")
                     except Exception as exc:
@@ -996,13 +1193,49 @@ def main():
 
                 if table is None:
                     plan = _plan_segments(raw, settings)
+                else:
+                    plan = [(seg["tmin"], seg["tmax"]) for seg in saved.get("segments", [])]
+                    if not plan:
+                        plan = _plan_segments(raw, settings)
+
+                # ---- Pass 2 (part 2): the automatic checks. In an interactive
+                # run they are computed in a background thread while the
+                # reviewer inspects (pass 1), so there is no wait in between;
+                # the reviewer does not see their result until pass 3.
+                worker = None
+                detection_result = {}
+                if table is None:
                     print(f"  [2/3] Automatic checks on {len(plan)} segment(s) of "
                           f"{settings['segments']['duration_s']:g} s, {len(picks)} KIT gradiometers "
-                          "(ref_meg excluded).")
-                    for index, (tmin, tmax) in enumerate(plan, start=1):
-                        print(f"    segment {index}/{len(plan)}: {tmin:.1f}-{tmax:.1f} s", flush=True)
-                        segments.append(_analyse_segment(raw, tmin, tmax, picks, settings))
-                    table = _aggregate(segments, names, settings)
+                          f"(ref_meg excluded){' - running in the background during the inspection' if do_review else ''}.")
+                    if do_review:
+                        worker = threading.Thread(
+                            target=_run_detection, name="bad-channel-detection", daemon=True,
+                            args=(fif_path, picks, names, settings, plan, detection_result, "[2/3] "),
+                        )
+                        worker.start()
+                    else:
+                        _run_detection(fif_path, picks, names, settings, plan, detection_result)
+
+                if do_review:
+                    # ---- Pass 1: unbiased manual inspection (before any automatic result)
+                    review_raw, review_info = _build_review_raw(raw, picks, settings, plan)
+                    start_marks = human_marks
+                    if previous_review is not None:
+                        start_marks = sorted(set(previous_review.get("bads", [])) | set(human_marks))
+                    inspection = _inspect_recording(
+                        review_raw, review_info, names, start_marks, prefix, settings,
+                    )
+
+                if worker is not None:
+                    if worker.is_alive():
+                        print("  [2/3] Waiting for the automatic checks to finish...", flush=True)
+                    worker.join()
+                if table is None:
+                    if "error" in detection_result:
+                        raise detection_result["error"]
+                    segments = detection_result["segments"]
+                    table = detection_result["table"]
                     table = table.rename(columns={"detected": "candidate"})
                     ranks = [seg["rank"] for seg in segments if seg.get("rank") is not None]
                     estimated_rank = int(np.median(ranks)) if ranks else ""
@@ -1010,7 +1243,6 @@ def main():
                         value for seg in segments for key, value in seg.items() if key.endswith("_error")
                     })
                 else:
-                    plan = [(seg["tmin"], seg["tmax"]) for seg in saved.get("segments", [])]
                     estimated_rank = saved.get("estimated_rank", "")
                     errors = saved.get("detector_errors", [])
 
@@ -1034,9 +1266,9 @@ def main():
                 # Evidence figures (drawn with the candidates highlighted)
                 ordered = [column for column in METRIC_COLUMNS] + [f"flag_{key}" for key in DETECTORS]
                 figure_paths = {
-                    key: figure_dir / f"{prefix}{key}.png"
+                    key: figure_dir / f"{prefix}_{key}.png"
                     for key in ("psd", "metrics", "sensors", "traces")
-                    if (figure_dir / f"{prefix}{key}.png").is_file()
+                    if (figure_dir / f"{prefix}_{key}.png").is_file()
                 }
                 need_figures = save_plots and (not reused or not figure_paths.get("psd") or not figure_paths.get("metrics"))
                 if need_figures:
@@ -1051,10 +1283,17 @@ def main():
 
                 # ---- Pass 3: human confirmation of the candidates
                 review = previous_review
+                # Candidates the previous review never saw (new decision rule,
+                # shorter ignore list, ...): they must be put to a reviewer too.
+                unseen = []
+                if previous_review is not None and not do_review:
+                    prev_conf = previous_review.get("confirmation") or {}
+                    seen = set(prev_conf.get("candidates") or []) | set(previous_review.get("bads") or [])
+                    unseen = [name for name in candidates if name not in seen]
                 if do_review:
                     confirmation = _confirm_candidates(
-                        raw, picks, names, table, inspection["bads"], candidates, prefix,
-                        settings, figure_paths,
+                        raw, picks, review_raw, review_info, names, table, inspection["bads"],
+                        candidates, prefix, settings, figure_paths,
                     )
                     review = {
                         "status": "reviewed",
@@ -1064,6 +1303,37 @@ def main():
                         "reviewed_at": confirmation["confirmed_at"],
                         "started_from": "previous_review" if previous_review is not None else "fresh",
                     }
+                elif unseen and not args.no_gui:
+                    print(f"  New candidate(s) since the last review: {unseen}; "
+                          "opening the confirmation pass for them.")
+                    prev_conf = previous_review.get("confirmation") or {}
+                    previous_bads = sorted(previous_review.get("bads") or [])
+                    if review_raw is None:
+                        review_raw, review_info = _build_review_raw(raw, picks, settings, plan)
+                    confirmation = _confirm_candidates(
+                        raw, picks, review_raw, review_info, names, table, previous_bads,
+                        candidates, prefix, settings, figure_paths, prompt_only=unseen,
+                    )
+                    # Keep the earlier confirmations/rejections that still hold.
+                    marked = set(confirmation["bads"])
+                    confirmation["confirmed"] = sorted(
+                        (set(prev_conf.get("confirmed") or []) & marked) | set(confirmation["confirmed"])
+                    )
+                    confirmation["rejected"] = sorted(
+                        (set(prev_conf.get("rejected") or []) - marked) | set(confirmation["rejected"])
+                    )
+                    review = {
+                        "status": "reviewed",
+                        "inspection": previous_review.get("inspection"),
+                        "confirmation": confirmation,
+                        "bads": sorted(marked | set(manual)),
+                        "reviewed_at": confirmation["confirmed_at"],
+                        "started_from": "previous_review",
+                    }
+                    unseen = []
+                elif unseen:
+                    print(f"  NOTE: {len(unseen)} new candidate(s) since the last review are NOT applied "
+                          f"until a reviewer sees them (run without --no-gui): {unseen}")
                 if review is not None and review.get("status") == "reviewed":
                     final_bads = sorted(set(review["bads"]) | set(manual))
                     review_status = "reviewed"
@@ -1101,6 +1371,7 @@ def main():
                     "ignored": ignored,
                     "unknown_manual": unknown_manual,
                     "candidates": candidates,
+                    "unseen_candidates": unseen,
                     "review_status": review_status,
                     "review": review,
                     "final_bads": final_bads,
@@ -1122,6 +1393,13 @@ def main():
                                                settings, keys=("traces",))
                         figure_paths.update(traces)
                 record["figures"] = {key: str(path) for key, path in figure_paths.items()}
+                for key in ("psd", "metrics", "sensors", "traces"):
+                    legacy = figure_dir / f"{prefix}{key}.png"  # names written before 2026-10-07
+                    if key in figure_paths and legacy.is_file():
+                        try:
+                            legacy.unlink()
+                        except OSError:
+                            pass
                 record_path.write_text(
                     json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
                 )
@@ -1132,6 +1410,7 @@ def main():
                     "pre_existing_bads": ";".join(pre_existing),
                     "inspection_bads": ";".join(inspection_bads),
                     "candidates": ";".join(candidates),
+                    "unseen_candidates": ";".join(unseen),
                     "confirmed": ";".join(confirmed), "rejected": ";".join(rejected),
                     "review_status": review_status,
                     "final_bads": ";".join(final_bads), "n_final_bads": len(final_bads),
@@ -1146,28 +1425,36 @@ def main():
             finally:
                 if raw is not None:
                     raw.close()
-            summary_rows.append(row)
+            row["mne_version"] = mne.__version__
+            _write_summary(summary_csv, summary_rows, row)
+            n_processed += 1
             _append_subject_log(sub_log, [
                 f"[{row['timestamp']}] sub={row['subject']} ses={row['session']} "
                 f"run={row['run']} split={row['split']} proc={row['proc']}",
                 f"  IN   : {fif_path}",
                 f"  JSON : {record_path}",
                 f"  INSPECTION: {row.get('inspection_bads', '')}",
-                f"  CANDIDATES: {row.get('candidates', '')}   confirmed: {row.get('confirmed', '')}   rejected: {row.get('rejected', '')}",
+                f"  CANDIDATES: {row.get('candidates', '')}   confirmed: {row.get('confirmed', '')}   "
+                f"rejected: {row.get('rejected', '')}   unseen: {row.get('unseen_candidates', '')}",
                 f"  MANUAL    : {row.get('manual', '')}   IGNORED: {row.get('ignored', '')}",
                 f"  REVIEW    : {row.get('review_status', '')}",
                 f"  FINAL     : {row.get('final_bads', '')}",
                 f"  STATUS: {row['status']}{'  ERR: ' + row['error'] if row['error'] else ''}",
                 "",
             ])
+            if not args.no_gui:
+                # Interactive run: the report follows each reviewed recording.
+                refresher.request()
+        if args.no_gui and n_processed:
+            # Headless run: one refresh per subject is enough.
+            refresher.request()
 
-    summary_csv = OUT_ROOT / "bad_channels_summary.csv"
-    summary_df = pd.DataFrame(summary_rows, columns=list(SUMMARY_COLUMNS))
-    summary_df["mne_version"] = mne.__version__
-    summary_df.to_csv(summary_csv, index=False)
-    print(f"\nWrote summary table: {summary_csv} ({len(summary_rows)} rows)")
+    if not summary_csv.is_file():
+        _write_summary(summary_csv, summary_rows)
+    print(f"\nSummary table: {summary_csv} ({len(summary_rows)} rows, "
+          f"{n_processed} recording(s) processed in this run)")
 
-    render_pipeline_report(CFG, cfg_path, Path(__file__).stem)
+    refresher.finish()
     print("Done.")
 
 

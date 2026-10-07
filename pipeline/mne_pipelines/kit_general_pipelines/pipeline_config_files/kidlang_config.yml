@@ -102,8 +102,11 @@ bad_channels:
   decision:
     min_detectors: 2 # flat alone is decisive; others need this many agreeing checks
   save_plots: true
-  review: # --review opens MNE's raw browser with the automatic list pre-marked
+  review: # MNE's raw browser, used for the inspection (pass 1) and confirmation (pass 3)
     scaling_t: 2.0e-12 # browser trace scaling for the KIT gradiometers (T)
+    cut_duration_s: 30 # seconds shown from the start of each automatic segment (8 x 30 s = 4 min)
+    resample_hz: 250 # rate of the browser data after the one-off band-pass (0 = recording rate)
+    whole_recording: false # true = browser gets the entire recording and filters on the fly (slow)
 
 events:
   desc: sti014 # matches stage 5-a's default --desc output label

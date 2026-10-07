@@ -282,9 +282,10 @@ The main YAML blocks are:
 - ``bad_channels``: stage 3-a detectors and thresholds (flat/peak,
   variance, PSD, line noise, LOF, Maxwell), the segment plan, per-subject
   ``manual`` and ``ignore_detected`` lists and the decision rule
-  (``decision.min_detectors``). Only the 207 KIT head gradiometers (MNE type
-  ``mag``) are analysed; the reference magnetometers and MEG 092 (``ref_meg``)
-  are excluded everywhere.
+  (``decision.min_detectors``) and what the browser shows during the review
+  (``review.cut_duration_s``, ``review.resample_hz``, ``review.scaling_t``).
+  Only the 207 KIT head gradiometers (MNE type ``mag``) are analysed; the
+  reference magnetometers and MEG 092 (``ref_meg``) are excluded everywhere.
 - ``filters``: notch and band-pass settings for stage 4 (defaults when absent:
   notch at the 50 Hz line harmonics, band-pass 1 to 40 Hz).
 - ``events``: ``desc`` label written by stage 5 and read by stage 6,
@@ -338,15 +339,13 @@ Common options:
 - ``--desc <label>`` (stage 5 variants): override ``events.desc``.
 - ``--show`` (stage 3): open the interactive 3-D alignment plots instead of
   only saving PNGs.
-- ``--no-plots`` (stage 3-a): skip the audit figures. Rerunning stage 3-a
-  with unchanged detection settings reuses the saved metrics and only
-  re-applies the YAML ``manual`` / ``ignore_detected`` lists.
-- ``--review`` (stage 3-a): confirm the bad channels in MNE's own viewers.
-  For each unreviewed recording the script opens the saved PSD and metric
-  figures, an interactive PSD and the raw-data browser with the automatic
-  list pre-marked; click a channel name to toggle it, close the browser to
-  save. ``--review-all`` reopens reviewed recordings, ``--reset-review``
-  returns to the automatic decision.
+- ``--no-gui`` (stage 3-a): compute the automatic candidates only and label
+  nothing (``review_status: pending``); the default run opens the inspection
+  and confirmation browsers for every recording not yet reviewed.
+  ``--review-all`` redoes the review of reviewed recordings,
+  ``--reset-review`` discards the saved reviews, ``--no-plots`` skips the
+  audit figures. Rerunning stage 3-a with unchanged input and detection
+  settings reuses the saved metrics. Details on the bad channel page.
 - ``--dry-run``, ``--force``, ``--jobs``, ``--threads`` (stage 8).
 
 Each Python stage writes a timestamped copy of the YAML it used

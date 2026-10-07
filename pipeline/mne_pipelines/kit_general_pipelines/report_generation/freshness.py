@@ -113,6 +113,12 @@ def report_inputs(bids_root: Path, config_path: Path) -> list[Path]:
                     or path.name.lower().endswith(".png.json")
                 )
             )
+        if stage_name == "3-a-kit_detect_bad_channels":
+            # The report shows the review outcome and the flagged-channel
+            # metrics of every recording; a review can change without any
+            # figure changing (--no-plots), so hash the records themselves.
+            paths.extend(stage_dir.rglob("*_desc-badchannels.json"))
+            paths.extend(stage_dir.rglob("*_desc-badchannels_metrics.tsv"))
         if stage_name == "3-kit_fif_plot_headshape_sensor_alignment":
             audit = stage_dir / "alignment_summary.csv"
             if audit.is_file():
