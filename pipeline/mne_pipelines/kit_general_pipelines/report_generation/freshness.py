@@ -43,9 +43,11 @@ REPORT_STAGE_DIRS = (
     "2-kit_con_to_fif",
     "2-kit_con_to_fif_manual",
     "kit2fiff",
-    "3-kit_fif_plot_headshape_sensor_alignment",
+    "2-a-kit_fif_plot_headshape_sensor_alignment",
+    "3-kit_fif_plot_headshape_sensor_alignment",  # name before 2026-10-07
     "sensor_digitization_coregistration",
     "3-a-kit_detect_bad_channels",
+    "3-b-kit_ica",
     "4-kit_apply_filters",
     "filtered_data",
     "5-a-kit_compute_events_STI014",
@@ -67,14 +69,17 @@ REPORT_SUMMARIES = frozenset({
     "coreg_summary.csv", "freesurfer_summary.csv",
     "coreg_rms_overview.csv", "coreg_rms_group_stats.csv",
     "bad_channels_summary.csv", "freesurfer_qc_summary.csv",
+    "ica_summary.csv",
     "freesurfer_qc_metrics.tsv",
 })
 REPORT_FIGURE_SUFFIXES = frozenset({".png", ".svg", ".pdf"})
 REPORT_LARGE_SUFFIXES = REPORT_FIGURE_SUFFIXES | {".fif", ".mgz", ".nii", ".gz"}
 _FIGURE_STAGE_DIRS = frozenset({
     "2-kit_con_to_fif", "2-kit_con_to_fif_manual", "kit2fiff",
-    "3-kit_fif_plot_headshape_sensor_alignment",
+    "2-a-kit_fif_plot_headshape_sensor_alignment",
+    "3-kit_fif_plot_headshape_sensor_alignment",  # name before 2026-10-07
     "3-a-kit_detect_bad_channels",
+    "3-b-kit_ica",
     "sensor_digitization_coregistration",
     "5-kit_compute_events_single_channel", "triggers_to_events",
     "7-a-freesurfer_qc", "8-kit_mri_coreg",
@@ -124,7 +129,11 @@ def report_inputs(bids_root: Path, config_path: Path) -> list[Path]:
             # figure changing (--no-plots), so hash the records themselves.
             paths.extend(stage_dir.rglob("*_desc-badchannels.json"))
             paths.extend(stage_dir.rglob("*_desc-badchannels_metrics.tsv"))
-        if stage_name == "3-kit_fif_plot_headshape_sensor_alignment":
+        if stage_name == "3-b-kit_ica":
+            paths.extend(stage_dir.rglob("*_desc-ica.json"))
+            paths.extend(stage_dir.rglob("*_desc-ica_scores.tsv"))
+        if stage_name in ("2-a-kit_fif_plot_headshape_sensor_alignment",
+                          "3-kit_fif_plot_headshape_sensor_alignment"):
             audit = stage_dir / "alignment_summary.csv"
             if audit.is_file():
                 with audit.open("r", encoding="utf-8-sig", newline="") as handle:

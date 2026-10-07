@@ -48,10 +48,10 @@ performs the manual MEG-MRI coregistration.
      - ``.con``, ``.mrk``, laser head shape and digitizer points ``.txt``
      - ``2-kit_con_to_fif/`` or ``2-kit_con_to_fif_manual/`` with
        ``sub-*/*_desc-rawkit_raw.fif`` and ``kit2fiff_summary.csv``
-   * - 3
-     - ``3-kit_fif_plot_headshape_sensor_alignment.py``
+   * - 2-a
+     - ``2-a-kit_fif_plot_headshape_sensor_alignment.py`` (QC of stage 2)
      - stage-2 ``.fif``
-     - ``3-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png``,
+     - ``2-a-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png``,
        ``alignment_summary.csv``
    * - 3-a
      - ``3-a-kit_detect_bad_channels.py``
@@ -59,11 +59,19 @@ performs the manual MEG-MRI coregistration.
      - ``3-a-kit_detect_bad_channels/sub-*/*_desc-badchannels.json``,
        ``*_desc-badchannels_metrics.tsv``, ``figures/*.png``,
        ``bad_channels_summary.csv``
+   * - 3-b
+     - ``3-b-kit_ica.py`` (interactive: COGNESTIC ICA, proposals reviewed in
+       MNE's source browser)
+     - stage-2 ``.fif`` + stage 3-a record
+     - ``3-b-kit_ica/sub-*/*_desc-ica_ica.fif`` (solution incl. exclusions),
+       ``*_desc-ica.json``, ``*_desc-ica_scores.tsv``, ``figures/*.png``,
+       ``ica_summary.csv``
    * - 4
      - ``4-kit_apply_filters.py``
-     - stage-2 ``.fif`` + stage 3-a record
+     - stage-2 ``.fif`` + stage 3-a and 3-b records
      - ``4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif`` with
-       ``info['bads']`` set (+ ``.json`` provenance), ``filter_summary.csv``
+       ``info['bads']`` set and the reviewed ICA applied (+ ``.json``
+       provenance), ``filter_summary.csv``
    * - 5
      - ``5-kit_compute_events_single_channel.py``,
        ``5-kit_compute_events_multi_channel.py`` or
@@ -112,7 +120,7 @@ Prerequisites
   `Miniforge <https://github.com/conda-forge/miniforge>`_ (conda-forge first,
   all platforms). Check with ``conda --version``.
 - **A desktop session with working OpenGL** for the manual GUIs (stage 2
-  manual mode, stages 7-a and 8) and the 3-D plots of stage 3.
+  manual mode, stages 7-a and 8) and the 3-D plots of stage 2-a.
 - **Disk space**: several GB for the environment plus space for the datasets,
   their ``derivatives/`` and FreeSurfer outputs.
 
@@ -257,8 +265,9 @@ required):
 
    python -m $MODULE.1-kit_count_sanity_check_single_channel -c $CONFIG
    python -m $MODULE.2-kit_con_to_fif -c $CONFIG
-   python -m $MODULE.3-kit_fif_plot_headshape_sensor_alignment -c $CONFIG
+   python -m $MODULE.2-a-kit_fif_plot_headshape_sensor_alignment -c $CONFIG
    python -m $MODULE.3-a-kit_detect_bad_channels -c $CONFIG
+   python -m $MODULE.3-b-kit_ica -c $CONFIG
    python -m $MODULE.4-kit_apply_filters -c $CONFIG
    python -m $MODULE.5-a-kit_compute_events_STI014 -c $CONFIG
    python -m $MODULE.6-kit_evoked_response_single_channel -c $CONFIG
@@ -278,8 +287,12 @@ Common options:
 - ``--overwrite`` (stages 2, 4, 5, 6): rebuild outputs that already exist.
   Without it, existing outputs are skipped and reported as such.
 - ``--desc <label>`` (stage 5 variants): override ``events.desc``.
-- ``--show`` (stage 3): open the interactive 3-D alignment plots instead of
+- ``--show`` (stage 2-a): open the interactive 3-D alignment plots instead of
   only saving PNGs.
+- ``--no-gui``, ``--review-all``, ``--reset-review``, ``--overwrite``,
+  ``--no-plots``, ``--save-cleaned`` (stage 3-b): fit and propose without
+  reviewing, redo or discard reviews, refit, skip figures, also write the
+  cleaned recording. Details on the ICA page.
 - ``--no-gui`` (stage 3-a): compute the automatic candidates only and label
   nothing (``review_status: pending``); the default run opens the inspection
   and confirmation browsers for every recording not yet reviewed.
@@ -337,7 +350,7 @@ never modified.
          sub-*_..._desc-coreg.png           # automatic mode
          *_edited.txt                       # digitizer points without the last 3 columns
          kit2fiff_log.txt
-     3-kit_fif_plot_headshape_sensor_alignment/
+     2-a-kit_fif_plot_headshape_sensor_alignment/
        alignment_summary.csv
        sub-*/...png (+ .json)
      3-a-kit_detect_bad_channels/
@@ -345,9 +358,15 @@ never modified.
        sub-*/sub-*_..._desc-badchannels.json          # final bad-channel list + settings
        sub-*/sub-*_..._desc-badchannels_metrics.tsv   # one row per channel
        sub-*/figures/*.png                            # PSD, metrics, sensor map, traces
+     3-b-kit_ica/
+       ica_summary.csv
+       sub-*/sub-*_..._desc-ica_ica.fif               # ICA solution incl. reviewed exclusions
+       sub-*/sub-*_..._desc-ica.json                  # proposals, review, settings
+       sub-*/sub-*_..._desc-ica_scores.tsv            # one row per component
+       sub-*/figures/*.png                            # components, scores, properties, overlays
      4-kit_apply_filters/
-       filter_summary.csv                             # bad_channels column
-       sub-*/sub-*_..._desc-filtered_raw.fif (+ .json provenance; info['bads'] from 3-a)
+       filter_summary.csv                             # bad_channels, ica_excluded columns
+       sub-*/sub-*_..._desc-filtered_raw.fif (+ .json provenance; info['bads'] from 3-a, ICA from 3-b applied)
      5-a-kit_compute_events_STI014/         # or 5-kit_compute_events_<mode>/
        events_summary.csv                   # auto_events_index.csv for the analog variants
        sub-*/sub-*_..._desc-sti014_events.eve

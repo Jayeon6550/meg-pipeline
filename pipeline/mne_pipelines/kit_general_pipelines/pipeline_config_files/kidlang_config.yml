@@ -152,6 +152,45 @@ bad_channels:
     use_opengl: false # draw on the GPU (fast even with antialiasing; needs a working OpenGL driver)
     whole_recording: false # true = browser gets the entire recording and filters on the fly (slow)
 
+ica: # Stage 3-b: ICA artefact decomposition (COGNESTIC / MNE recipe), reviewed by a human
+  enabled: true
+  fit:
+    l_freq: 1.0 # high-pass of the copy the ICA is fitted on (slow drifts hurt the decomposition)
+    h_freq: 40 # low-pass of that copy. COGNESTIC's sample data was already 0-40 Hz; broadband KIT data
+    #            needs ~90 components and >15 min without it, 1-40 Hz gives ~23 components in under a minute
+    n_components: 0.9 # fraction of variance to keep (< 1) or a number of components
+    method: fastica
+    max_iter: auto
+    random_state: 97 # ICA is not deterministic; a fixed seed makes reruns identical
+    decim: 5 # use every 5th sample when fitting (speed)
+    max_duration_s: 0 # fit on the first N seconds only (0 = whole recording)
+    reject_t: null # peak-to-peak rejection while fitting, in T (e.g. 5.0e-12); null = none
+  ecg: # heartbeat components: find_bads_ecg on a synthetic ECG built from the MEG channels
+    enabled: true
+    method: correlation # as in COGNESTIC ('ctps' is MNE's other option)
+    threshold: auto
+    ch_name: null # a real ECG channel name if one was recorded
+  eog: # blink components: only when an EOG or proxy channel exists (KIT has none by default)
+    enabled: false
+    channels: [] # e.g. ["MISC 001"]
+    threshold: 3.0
+  muscle: # find_bads_muscle (MNE >= 1.1), opt-in
+    enabled: false
+    threshold: 0.5
+  manual_exclude: {} # components always removed, per subject: {Y0312: [3, 7]}
+  review: # the source browser and the inspection figures
+    n_cuts: 8 # cuts of the high-passed data shown (evenly spaced)
+    cut_duration_s: 30
+    skip_edges_s: 5
+    resample_hz: 150
+    window_s: 10 # seconds per browser page
+    antialiasing: false
+    use_opengl: false
+    whole_recording: false # true = browse the entire high-passed recording (slow to open)
+    max_properties: 8 # at most this many property figures of proposed components are opened
+  save_plots: true
+  save_cleaned: false # also write <entities>_desc-icaclean_raw.fif (large); stage 4 applies the ICA itself
+
 events:
   desc: sti014 # matches stage 5-a's default --desc output label
   # Stage 6 reads events from this branch when it runs. null searches all
@@ -187,8 +226,9 @@ reports:
     1-kit_count_sanity_check_multi_channel: true
     2-kit_con_to_fif: true
     2-kit_con_to_fif_manual: true
-    3-kit_fif_plot_headshape_sensor_alignment: true
+    2-a-kit_fif_plot_headshape_sensor_alignment: true
     3-a-kit_detect_bad_channels: true
+    3-b-kit_ica: true
     4-kit_apply_filters: true
     5-a-kit_compute_events_STI014: true
     5-kit_compute_events_multi_channel: true

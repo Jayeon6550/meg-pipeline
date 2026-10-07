@@ -71,7 +71,7 @@
             "name": "(Kidlang) Plot headshape sensor alignment",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-kit_fif_plot_headshape_sensor_alignment.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-a-kit_fif_plot_headshape_sensor_alignment.py",
             "console": "integratedTerminal",
             "args": [
                 "-c",
@@ -126,6 +126,59 @@
             "noDebug": true,
             "python": "${command:python.interpreterPath}",
             "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-a-kit_detect_bad_channels.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
+                "--review-all"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(Kidlang) ICA: fit + review (GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-b-kit_ica.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(Kidlang) ICA: fit only (no GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-b-kit_ica.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
+                "--no-gui"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(Kidlang) ICA: redo all reviews (GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-b-kit_ica.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -213,7 +266,7 @@
             "name": "PLOT coreg sensor-laserhead",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-kit_fif_plot_headshape_sensor_alignment.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-a-kit_fif_plot_headshape_sensor_alignment.py",
             "console": "integratedTerminal",
             "args": [
                 "-c",

@@ -35,7 +35,7 @@ Which one runs is selected in the YAML:
 ignores ``n_jobs``.
 
 Run this stage after BIDS-structuring the dataset (see :ref:`data_naming`) and
-before every other MEG stage; stages 3 to 7 read the FIFs it produces.
+before every other MEG stage; stages 2-a to 7 read the FIFs it produces.
 
 What you need to provide
 ------------------------

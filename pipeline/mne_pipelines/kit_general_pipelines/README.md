@@ -23,9 +23,10 @@ described in §4 of `SETUP.md`.
 |---|---|---|---|
 | 1 | `1-kit_count_sanity_check_single_channel.py` | raw `.con`, `events.csv` | `1-kit_count_sanity_check_single_channel/sanity_check_overview.csv` |
 | 2 | `2-kit_con_to_fif.py` (automatic) or `2-kit_con_to_fif_manual.py` (GUI) | `.con`, `.mrk`, ELP, HSP | selected step-2 folder under `derivatives/`, containing `sub-*/*_desc-rawkit_raw.fif` |
-| 3 | `3-kit_fif_plot_headshape_sensor_alignment.py` | step-2 `.fif` with digitizer and device-to-head transform | `3-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png`, `alignment_summary.csv` |
+| 2-a | `2-a-kit_fif_plot_headshape_sensor_alignment.py` (QC of the conversion) | step-2 `.fif` with digitizer and device-to-head transform | `2-a-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png`, `alignment_summary.csv` |
 | 3-a | `3-a-kit_detect_bad_channels.py` (GUI: inspect, automatic candidates, confirm) | step-2 `.fif` | `3-a-kit_detect_bad_channels/sub-*/*_desc-badchannels.json` (human decision), `*_desc-badchannels_metrics.tsv`, `figures/*.png`, `bad_channels_summary.csv` |
-| 4 | `4-kit_apply_filters.py` | step-2 `.fif` + stage 3-a bad-channel record | `4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif` with `info['bads']` set (+ `.json` provenance) |
+| 3-b | `3-b-kit_ica.py` (GUI: COGNESTIC ICA, proposals reviewed in MNE's source browser) | step-2 `.fif` + stage 3-a record | `3-b-kit_ica/sub-*/*_desc-ica_ica.fif` (solution incl. exclusions), `*_desc-ica.json`, `*_desc-ica_scores.tsv`, `figures/*.png`, `ica_summary.csv` |
+| 4 | `4-kit_apply_filters.py` | step-2 `.fif` + stage 3-a and 3-b records | `4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif` with `info['bads']` set and the reviewed ICA applied (+ `.json` provenance) |
 | 5 | `5-kit_compute_events_single_channel.py`, `5-kit_compute_events_multi_channel.py`, or `5-a-kit_compute_events_STI014.py` | raw `.con` + events JSON (single/multi channel) or step-2 `.fif` (STI 014) | Branch-specific `.eve` files, detail tables, and optional plots |
 | 6 | `6-kit_evoked_response_single_channel.py` | filtered `.fif` + `.eve` | `6-kit_evoked_response_single_channel/epochs_evoked_summary.csv` + per-event-type `_epo.fif` / `_ave.fif` |
 | 7 | `7-freesurfer_reconstruction.py` (Linux/WSL) | `sub-*/anat/*_T1w.nii[.gz]`, when present | `7-freesurfer_reconstruction/subjects/sub-*` (recon-all + `surf/lh.seghead` scalp from `mkheadsurf`), `freesurfer_summary.csv`; records template fallback when T1w is absent |
@@ -220,6 +221,47 @@ explains every pass, every check and its parameters with the values used in
 the run, then shows the summary table and, per recording, the candidates'
 metrics, the review outcome and the figures in a collapsed block.
 
+### ICA artefact decomposition (stage 3-b)
+
+`3-b-kit_ica.py` follows the COGNESTIC recipe
+(`08_EEG_MEG/A_1_Artifact_Correction.ipynb`, after the MNE ICA tutorial):
+the 207 gradiometers minus the stage 3-a bad channels are copied and
+band-pass filtered between `ica.fit.l_freq` and `ica.fit.h_freq` (1 to
+40 Hz; COGNESTIC only high-passes because its sample data was already 0-40
+Hz, whereas broadband KIT data would need ~90 components and a fit of tens
+of minutes), `ICA(n_components=0.9,
+method="fastica", max_iter="auto", random_state=97)` is fitted with
+`decim`, `find_bads_ecg` (synthetic ECG from the MEG average, correlation,
+z-score threshold `auto`) and, when channels are configured,
+`find_bads_eog` (and optionally `find_bads_muscle`) propose components,
+and the solution is applied to the **unfiltered** data. **No component is
+removed without a human**: the review opens the component topographies
+(click one for its properties), the match scores, the properties of the
+proposed components, the sources of the heartbeat-locked average and a
+before/after overlay, then MNE's source browser (`plot_sources`, on
+`ica.review.n_cuts` cuts of the high-passed data) with the proposals
+pre-marked; clicking a component name toggles it, closing the window
+decides. The solution is saved with `ica.save` including `exclude`
+(`<entities>_desc-ica_ica.fif`), next to `<entities>_desc-ica.json`
+(proposals, scores, review, settings, input identity),
+`<entities>_desc-ica_scores.tsv` and the figures; `ica_summary.csv` is
+rewritten after every recording and the report refreshed in the background.
+While one recording is reviewed the next one is fitted in a background
+process. Flags: `--no-gui` (fit and propose only, `review_status: pending`),
+`--review-all`, `--reset-review`, `--overwrite` (refit), `--no-plots`,
+`--save-cleaned` (also write `<entities>_desc-icaclean_raw.fif`, large).
+VS Code entries: **(Kidlang) ICA: fit + review (GUI)**, **fit only (no
+GUI)**, **redo all reviews (GUI)**.
+
+Stage 4 reads the record through `utilities.final_ica_for_recording` and
+applies the reviewed exclusions (`ica.apply`) after marking the bad channels
+and before filtering, so no second copy of the raw data is needed; the
+exclusions go into the provenance sidecar and the `ica_excluded` /
+`ica_source` columns of `filter_summary.csv`, and a filtered FIF whose
+exclusions changed is reported as `existing_output_unverified`. For a
+pending recording only the `manual_exclude` components are removed and
+stage 4 warns.
+
 ### FreeSurfer reconstruction on WSL or Linux/HPC (stage 7)
 
 Stage 7 is a Python job. On this Windows setup, the VS Code launch entry forwards
@@ -373,6 +415,7 @@ One file controls every stage. The full schema and per-key documentation are in 
 - `bids_selection` — optional include and exclude filters for BIDS filename entities in the MEG stages (1–6 and 8).
 - `kit2fiff` — KIT→FIF stim-channel decoding (`stim`, `slope`, `stimthresh`, `stim_code`), coregistration selection (`coreg.mode`: `automatic` or `manual`), **subject-level parallelism** for automatic mode (`n_jobs`), and the automatic **conservative drop policy** (`coreg.min_improvement_abs_mm`, `coreg.min_improvement_rel`).
 - `bad_channels` — stage 3-a detectors, thresholds, segment plan, per-subject `manual` and `ignore_detected` lists, decision rule.
+- `ica` — stage 3-b fit (`l_freq`, `n_components`, `method`, `random_state`, `decim`), proposers (`ecg`, `eog`, `muscle`), per-subject `manual_exclude`, review browser settings.
 - `filters` — notch + bandpass settings for stage 4.
 - `events` — event-detection parameters for stage 5 / 5-a.
 - `epoching` — global and per-event-type epoch windows for stage 6.

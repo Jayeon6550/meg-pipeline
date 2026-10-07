@@ -121,7 +121,7 @@ reports:
     1-kit_count_sanity_check_multi_channel: true
     2-kit_con_to_fif: true
     2-kit_con_to_fif_manual: true
-    3-kit_fif_plot_headshape_sensor_alignment: true
+    2-a-kit_fif_plot_headshape_sensor_alignment: true
     4-kit_apply_filters: true
     5-a-kit_compute_events_STI014: true
     5-kit_compute_events_multi_channel: true

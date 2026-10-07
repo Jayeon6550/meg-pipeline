@@ -26,6 +26,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     current_summary_output_paths,
     file_identity as _file_identity,
     final_bad_channels_for_recording,
+    final_ica_for_recording,
     parse_bids_entities_from_name,
     resolve_kit2fiff_derivative_root,
 )
@@ -237,6 +238,31 @@ def main():
             elif bads_status == "no_record":
                 print("  No stage 3-a bad-channel record; keeping the FIF's own info['bads'].")
 
+            # ICA decided by stage 3-b for this recording (if any): applied to
+            # the unfiltered data before filtering, as the COGNESTIC recipe does.
+            ica_fif, ica_exclude, ica_status, ica_record = final_ica_for_recording(
+                bids_root, ent, fif_path
+            )
+            if ica_status == "stale_input":
+                print(
+                    f"  WARNING: ICA record {ica_record} was computed from a different version "
+                    "of this FIF; rerun 3-b-kit_ica. Applying its exclusions anyway."
+                )
+            elif ica_status == "pending_review":
+                print(
+                    "  WARNING: stage 3-b has ICA proposals for this recording that no reviewer "
+                    "has confirmed (review_status 'pending'); only the YAML manual_exclude "
+                    "components are removed. Run 3-b-kit_ica with the GUI, then rerun stage 4 "
+                    "with --overwrite."
+                )
+            elif ica_status == "missing_solution":
+                print(f"  WARNING: ICA record {ica_record} has no _ica.fif next to it; no ICA applied.")
+            elif ica_status == "no_record":
+                print("  No stage 3-b ICA record; no ICA applied.")
+            if ica_fif is not None and not ica_exclude:
+                print("  ICA record found but nothing is excluded; no ICA applied.")
+            apply_ica = ica_fif is not None and bool(ica_exclude)
+
             if out_path.exists() and not args.overwrite:
                 existing_raw = None
                 try:
@@ -258,6 +284,8 @@ def main():
                         and provenance.get("bad_channels") != sorted(stage_bads)
                     ):
                         raise ValueError("bad-channel list changed since this FIF was filtered")
+                    if sorted(provenance.get("ica_excluded", [])) != (sorted(ica_exclude) if apply_ica else []):
+                        raise ValueError("ICA exclusions changed since this FIF was filtered")
                     existing_status, existing_error = "skipped", ""
                     print(f"  Exists → {out_path.name} (skip; use --overwrite to replace)")
                 except Exception as exc:
@@ -277,6 +305,8 @@ def main():
                     "bandpass_l_freq": l_freq, "bandpass_h_freq": h_freq,
                     "bad_channels": ";".join(sorted(stage_bads)),
                     "bad_channel_source": bads_status,
+                    "ica_excluded": ";".join(str(i) for i in ica_exclude) if apply_ica else "",
+                    "ica_source": ica_status,
                     "status": existing_status, "error": existing_error,
                 })
                 continue
@@ -301,6 +331,16 @@ def main():
                 raw.info["bads"] = applied_bads
                 if applied_bads:
                     print(f"  Bad channels marked in the output: {applied_bads}")
+                if apply_ica:
+                    operation = "applying ICA"
+                    from mne.preprocessing import read_ica
+                    ica = read_ica(ica_fif, verbose=False)
+                    missing = sorted(set(ica.ch_names) - set(raw.ch_names))
+                    if missing:
+                        raise ValueError(f"ICA solution needs channels absent from this FIF: {missing[:5]}")
+                    ica.exclude = list(ica_exclude)
+                    ica.apply(raw, verbose=False)
+                    print(f"  ICA applied: removed components {ica_exclude} ({len(ica.ch_names)} channels)")
                 # Notch filter (line frequency + harmonics)
                 if notch_enabled:
                     operation = "notch filtering"
@@ -325,6 +365,10 @@ def main():
                         "bad_channels_in_output": list(applied_bads),
                         "bad_channel_source": bads_status,
                         "bad_channel_record": str(bads_record) if bads_status != "no_record" else "",
+                        "ica_excluded": list(ica_exclude) if apply_ica else [],
+                        "ica_source": ica_status,
+                        "ica_record": str(ica_record) if ica_status != "no_record" else "",
+                        "ica_fif": str(ica_fif) if apply_ica else "",
                     }, indent=2, sort_keys=True) + "\n",
                     encoding="utf-8",
                 )
@@ -355,6 +399,8 @@ def main():
                 "bandpass_h_freq": h_freq,
                 "bad_channels": ";".join(applied_bads),
                 "bad_channel_source": bads_status,
+                "ica_excluded": ";".join(str(i) for i in ica_exclude) if apply_ica else "",
+                "ica_source": ica_status,
                 "status": status,
                 "error": err_msg,
             })
@@ -368,6 +414,7 @@ def main():
                 f"  NOTCH: {'on' if notch_enabled else 'off'}  (line={getattr(C, 'LINE_FREQUENCY', None)} Hz)",
                 f"  BP  : {l_freq}-{h_freq} Hz",
                 f"  BADS: {', '.join(applied_bads) if applied_bads else 'none'} (source: {bads_status})",
+                f"  ICA : {('removed ' + ', '.join(str(i) for i in ica_exclude)) if apply_ica else 'not applied'} (source: {ica_status})",
                 f"  STATUS: {status}{'  ERR: ' + err_msg if err_msg else ''}",
                 "",
             ]
@@ -378,7 +425,8 @@ def main():
     summary_df = pd.DataFrame(summary_rows, columns=[
         "timestamp", "subject", "session", "task", "run", "split", "proc",
         "in_fif", "out_fif", "notch_enabled", "line_freq", "bandpass_l_freq",
-        "bandpass_h_freq", "bad_channels", "bad_channel_source", "status", "error",
+        "bandpass_h_freq", "bad_channels", "bad_channel_source", "ica_excluded", "ica_source",
+        "status", "error",
     ])
     summary_df["mne_version"] = mne.__version__
     summary_df.to_csv(summary_csv, index=False)

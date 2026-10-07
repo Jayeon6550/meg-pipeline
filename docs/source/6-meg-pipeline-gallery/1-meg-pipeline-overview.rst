@@ -211,10 +211,13 @@ Read the pages in this order:
   KIT gradiometers (inspection in MNE's browser, automatic candidates,
   confirmation); the resulting list is applied by stage 4 and inherited by
   every later stage.
+- **Stage 3-b, ICA**: COGNESTIC-style ICA (fit on a 1 Hz high-passed copy,
+  ECG/EOG proposals, review in MNE's source browser); stage 4 applies the
+  reviewed exclusions to the unfiltered data before filtering.
 - **Stage 5, compute events**: write the ``.eve`` files from the analog
   trigger lines or from the ``STI 014`` channel; stage 6 epochs from them.
 
-Stages 3 (sensor and head-shape alignment plots), 4 (filtering), 6 (epochs and
+Stages 2-a (sensor and head-shape alignment plots, a QC of the conversion), 4 (filtering), 6 (epochs and
 evoked responses), 7 (manual MEG-MRI coregistration) and 8 (FreeSurfer) are
 covered on the setup page and in the pipeline's ``README.md``.
 
@@ -224,6 +227,7 @@ covered on the setup page and in the pipeline's ``README.md``.
     notebooks/mne/0-mne_pipeline_kit_general_setup
     notebooks/mne/1-mne_pipeline_kit2fiff
     notebooks/mne/1-a-mne_pipeline_kit_detect_bad_channels
+    notebooks/mne/1-b-mne_pipeline_kit_ica
     notebooks/mne/2-mne_pipeline_trigger_count_sanity_check_single-channel
     notebooks/mne/3-mne_pipeline_compute-events_single-channel
     notebooks/mne/mne_manual-usage_kit2fiff

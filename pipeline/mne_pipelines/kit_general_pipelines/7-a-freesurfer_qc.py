@@ -149,7 +149,8 @@ METRICS = {
     "source_fov_mm": ("Largest field of view of the source T1w", "mm", None),
     "used_cw256": ("recon-all ran with -cw256 (crop to 256 mm)", "", None),
     "scalp_vertices": ("Scalp surface vertices (lh.seghead)", "", None),
-    "scalp_euler_characteristic": ("Scalp mesh Euler characteristic (2 = closed)", "", None),
+    "scalp_euler_characteristic": ("Scalp mesh Euler characteristic (2 = sphere-like; handles lower it)", "", None),
+    "scalp_boundary_edges": ("Scalp mesh open (boundary) edges", "", None),
     "scalp_brain_min_mm": ("Minimum scalp-to-pial distance", "mm", None),
     "scalp_brain_p1_mm": ("1st percentile scalp-to-pial distance", "mm", None),
     **{f"fov_clip_{face}": (f"Scalp vertices on the {face} FOV face", "fraction", None) for face in FACES},
@@ -480,9 +481,12 @@ def _compute_metrics(subject_dir: Path) -> dict:
 
 
 def _fov_fractions(subject_dir: Path, metrics: dict, tolerance_mm: float) -> dict:
-    scalp_rr = nib.freesurfer.read_geometry(str(seghead_path(subject_dir)))[0]
+    """Scalp vertices on each face of the volume, and open edges of the scalp mesh."""
+    scalp_rr, scalp_tris = nib.freesurfer.read_geometry(str(seghead_path(subject_dir)))
     lower, upper = np.array(metrics["volume_lower_mm"]), np.array(metrics["volume_upper_mm"])
-    out = {}
+    edges = np.sort(np.concatenate([scalp_tris[:, [0, 1]], scalp_tris[:, [1, 2]], scalp_tris[:, [2, 0]]]), axis=1)
+    _, counts = np.unique(edges, axis=0, return_counts=True)
+    out = {"scalp_boundary_edges": int(np.sum(counts == 1))}
     for face, (axis, use_min) in FACE_AXES.items():
         if use_min:
             on_face = scalp_rr[:, axis] <= lower[axis] + tolerance_mm
@@ -533,12 +537,23 @@ def _flags(subject: str, metrics: dict, cohort_z: dict, settings: dict, scalp_wa
     if distance is not None and distance < settings["min_scalp_brain_mm"]:
         flags.append({"metric": "scalp_brain_min_mm", "value": distance, "z": None,
                       "rule": f"scalp closer than {settings['min_scalp_brain_mm']:g} mm to the pial surface"})
-    if metrics.get("scalp_euler_characteristic") not in (None, 2):
-        flags.append({"metric": "scalp_euler_characteristic", "value": metrics.get("scalp_euler_characteristic"),
-                      "z": None, "rule": "scalp mesh is not a closed genus-0 surface"})
+    if metrics.get("scalp_boundary_edges"):
+        flags.append({"metric": "scalp_boundary_edges", "value": metrics.get("scalp_boundary_edges"),
+                      "z": None, "rule": "scalp mesh is open (has boundary edges)"})
+    # MNE topology warnings: flag those about the dense scalp (it states the
+    # vertex count); warnings about the decimated medium/sparse meshes (one
+    # or two defective vertices after decimation) are kept as notes.
+    dense = f"/ {metrics.get('scalp_vertices')} vertices"
     for message in scalp_warnings:
-        flags.append({"metric": "scalp_surface", "value": None, "z": None, "rule": f"MNE warning: {message}"})
+        if dense in message:
+            flags.append({"metric": "scalp_surface", "value": None, "z": None,
+                          "rule": f"MNE warning on the dense scalp: {message.splitlines()[0]}"})
     return flags
+
+
+def _scalp_notes(metrics: dict, scalp_warnings: list[str]) -> list[str]:
+    dense = f"/ {metrics.get('scalp_vertices')} vertices"
+    return [message.splitlines()[0] for message in scalp_warnings if dense not in message]
 
 
 # -------------------------------
@@ -900,6 +915,7 @@ def _review_dialog(subject: str, subject_dir: Path, entry: dict, settings: dict,
         f"<b>{subject}</b><br>recon-all -cw256: {'yes' if metrics.get('used_cw256') else 'no'}; "
         f"source FOV {_fmt(metrics.get('source_fov_mm'))} mm<br>"
         f"Scalp files: {entry.get('scalp_files_status', '')}"
+        + "".join(f"<br><i>Decimated scalp note: {note}</i>" for note in entry.get("scalp_notes", []))
     )
     header.setWordWrap(True)
     side.addWidget(header)
@@ -1248,6 +1264,7 @@ def main():
         entry["cohort_z"] = {key: float(z_frame.at[subject, key]) for key in z_frame.columns
                              if subject in z_frame.index and pd.notna(z_frame.at[subject, key])}
         entry["flags"] = _flags(subject, entry["metrics"], entry["cohort_z"], settings, entry["scalp_warnings"])
+        entry["scalp_notes"] = _scalp_notes(entry["metrics"], entry["scalp_warnings"])
 
     # ---- Pass 3: figures, review, records.
     summary_path = out_root / "freesurfer_qc_summary.csv"
@@ -1329,6 +1346,7 @@ def main():
             "scalp_files_status": entry.get("scalp_files_status", ""),
             "scalp_files": {key: str(path) for key, path in head_surface_paths(subjects_dir, subject).items()},
             "scalp_warnings": entry.get("scalp_warnings", []),
+            "scalp_notes": entry.get("scalp_notes", []),
             "metrics": entry.get("metrics", {}), "cohort_z": entry.get("cohort_z", {}),
             "flags": entry.get("flags", []), "figures": entry.get("figures", {}),
             "review": entry.get("review"), "previous_review": entry.get("previous_review"),

@@ -892,3 +892,74 @@ def final_bad_channels_for_recording(
         except OSError:
             status = "stale_input"
     return bads, status, record_path
+
+
+# ---------------------------------------------------------------------------
+# Stage 3-b (ICA) record, read by stage 4
+# ---------------------------------------------------------------------------
+ICA_STAGE = "3-b-kit_ica"
+ICA_DESC = "ica"  # BIDS desc label of the per-recording record and solution
+
+
+def ica_record_path(bids_root: str | Path, entities: Mapping) -> Path:
+    """Where stage 3-b stores the ICA decision for one recording."""
+    stage_root = Path(bids_root) / "derivatives" / ICA_STAGE
+    subject = entities.get("subject") or entities.get("sub")
+    out_dir = stage_root / f"sub-{subject}"
+    session = entities.get("session") or entities.get("ses")
+    if session:
+        out_dir = out_dir / f"ses-{session}"
+    name = build_fif_output_name_from_entities(dict(entities), ICA_DESC)
+    return out_dir / (name[: -len("_raw.fif")] + ".json")
+
+
+def read_ica_record(record_path: str | Path) -> dict | None:
+    """Load a stage 3-b record, or None when it is absent or unreadable."""
+    try:
+        with open(record_path, "r", encoding="utf-8") as handle:
+            record = json.load(handle)
+        if not isinstance(record, dict) or "exclude" not in record or "ica_fif" not in record:
+            return None
+        return record
+    except (OSError, ValueError):
+        return None
+
+
+def final_ica_for_recording(
+    bids_root: str | Path, entities: Mapping, source_fif: str | Path | None = None,
+) -> tuple[Path | None, list[int], str, Path]:
+    """
+    ICA decision of stage 3-b for one recording.
+
+    Returns ``(ica_fif, exclude, status, record_path)`` where ``ica_fif`` is
+    the saved solution (``mne.preprocessing.read_ica``), ``exclude`` the
+    component indices to remove and ``status`` one of ``"ok"`` (reviewed
+    record, computed from the same FIF), ``"pending_review"`` (fitted and
+    proposed, but no human confirmed the proposals; ``exclude`` then holds
+    only the YAML ``manual_exclude`` components), ``"stale_input"`` (record
+    made from a different version of the source FIF; returned anyway so the
+    caller can decide), ``"missing_solution"`` (record without its
+    ``_ica.fif``) or ``"no_record"``.
+    """
+    record_path = ica_record_path(bids_root, entities)
+    record = read_ica_record(record_path)
+    if record is None:
+        return None, [], "no_record", record_path
+    ica_fif = Path(str(record.get("ica_fif", "")))
+    if not ica_fif.is_absolute():
+        ica_fif = record_path.parent / ica_fif
+    exclude = sorted({int(index) for index in record.get("exclude", [])})
+    if not ica_fif.is_file():
+        return None, exclude, "missing_solution", record_path
+    status = "ok"
+    if record.get("review_status", "reviewed") != "reviewed":
+        status = "pending_review"
+    if source_fif is not None:
+        try:
+            current = file_identity(source_fif)
+            saved = record.get("input") or {}
+            if saved.get("size") != current["size"] or saved.get("mtime_ns") != current["mtime_ns"]:
+                status = "stale_input"
+        except OSError:
+            status = "stale_input"
+    return ica_fif, exclude, status, record_path
