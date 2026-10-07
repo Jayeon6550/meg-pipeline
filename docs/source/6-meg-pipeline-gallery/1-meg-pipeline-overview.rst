@@ -33,47 +33,167 @@ Installation
 
 The MNE-based pipelines in this repository run in a dedicated Conda environment
 named ``neurowaves``, defined by
-``pipeline/mne_pipelines/kit_general_pipelines/environment.yml``. From the
-repository root:
-
-.. code-block:: bash
-
-   conda env create -f pipeline/mne_pipelines/kit_general_pipelines/environment.yml
-   conda activate neurowaves
-
-The full walkthrough (prerequisites, verification, PDF reports, FreeSurfer on
-WSL, IDE setup, troubleshooting) is on the first page of the MNE gallery below
-and in ``pipeline/mne_pipelines/kit_general_pipelines/SETUP.md``. The MNE
-standalone installer is no longer the recommended way to run the lab
-pipelines: it lacks some of the pipeline's dependencies and its versions
-cannot be pinned by the repository.
+``pipeline/mne_pipelines/kit_general_pipelines/environment.yml``. Creating,
+verifying and updating it is described on
+:doc:`notebooks/mne/0-mne_pipeline_kit_general_setup`. The MNE standalone
+installer is no longer the recommended way to run the lab pipelines: it lacks
+some of the pipeline's dependencies and its versions cannot be pinned by the
+repository.
 
 FreeSurfer for source localisation
 """"""""""""""""""""""""""""""""""
 
 Source localisation with MNE needs a FreeSurfer reconstruction of each
-participant's T1w MRI. FreeSurfer runs on Linux. On Windows, configure WSL2
-and install FreeSurfer in an Ubuntu distribution following
-https://surfer.nmr.mgh.harvard.edu/fswiki/FS7_wsl_ubuntu; the distribution's
-files are reachable from the Windows explorer at ``\\wsl$\Ubuntu``.
+participant's T1w MRI. FreeSurfer runs on Linux (on Windows, inside WSL2), and
+stage 8 of the KIT general pipeline runs it for a whole BIDS dataset. Its
+installation is described on :ref:`kit_setup_freesurfer`.
 
-Stage 8 of the KIT general pipeline (``8-freesurfer_reconstruction_script.py``)
-drives ``recon-all`` for every subject of a BIDS dataset, plans jobs and
-threads from the available CPUs and RAM, resumes incomplete subjects and
-records an audit CSV. On Windows the script forwards the work into WSL.
-Subjects without a T1w image are handled with the ``fsaverage`` template in
-stage 7.
+.. _kit_pipeline_project_config:
+
+Starting a project with the general MNE-KIT pipeline
+""""""""""""""""""""""""""""""""""""""""""""""""""""
+
+You have acquired MEG-KIT data at NYUAD, organised it in BIDS following the
+lab's naming convention (see :ref:`data_naming`: directory structure, entity
+order, and the naming rules for ``.con``, ``.mrk``, laser-scan head shape and
+empty-room files), and want to start pre-processing. The pipeline finds every
+file through these BIDS names, so a dataset that does not follow the convention
+will be partly or entirely skipped. The layout it expects is:
+
+.. code-block:: text
+
+   <datasets parent>/                 # value of MEG_DATA or project.root_override
+       <project name>/                # project.name: the BIDS root
+           dataset_description.json
+           participants.tsv
+           sub-001/
+               anat/sub-001_T1w.nii.gz        # only needed for stage 8
+               ses-01/                        # only if the subject has several sessions
+                   meg/
+                       sub-001_ses-01_task-<task>_run-01_meg.con
+                       sub-001_ses-01_task-<task>_run-01_proc-CALMnoisereduction_meg.con
+                       sub-001_ses-01_task-rest_acq-<N>_space-ALS_markers.mrk
+                       sub-001_ses-01_acq-head_headshape.txt
+                       sub-001_ses-01_acq-points_headshape.txt
+           derivatives/               # created by the pipeline, one folder per stage
+
+The KIT general pipeline is a sequence of numbered scripts driven by **one YAML
+config per dataset**, passed to every stage with ``-c`` / ``--config``. Before
+running any stage, create a preliminary config for your project as follows.
+
+1. **Copy the template** and name it after your project:
+
+   .. code-block:: bash
+
+      cd pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files
+      cp config_template.yml <project>_config.yml
+
+   Relative paths written inside the YAML are resolved from the folder that
+   contains the YAML, not from the folder you launch the scripts from.
+
+2. **Point it at your dataset** (``project`` block). The pipeline builds the
+   BIDS root as ``<parent>/<project.name>``:
+
+   - ``name``: the exact name of your BIDS root folder (case-sensitive on
+     Linux), for example ``"kidlang"``.
+   - ``root_env`` / ``root_override``: where ``<parent>`` comes from. Either keep
+     ``root_override: null`` and set the environment variable named by
+     ``root_env`` (default ``MEG_DATA``) to the parent folder in the shell that
+     runs the stages (or before starting VS Code):
+
+     .. code-block:: bash
+
+        export MEG_DATA=/path/to/datasets_parent      # Linux / macOS
+        $env:MEG_DATA = "D:\MEG_Data"                  # Windows PowerShell
+
+     or write the parent folder directly in ``root_override``. On Windows use
+     forward slashes, single quotes or doubled backslashes (``"D:/MEG_Data"``,
+     ``'D:\MEG_Data'`` or ``"D:\\MEG_Data"``): a single backslash inside double
+     quotes breaks the YAML.
+
+3. **Choose the subjects** (``subjects`` block). Labels are written without
+   the ``sub-`` prefix. ``include: []`` processes every ``sub-*`` folder found
+   in the BIDS root; ``exclude`` always skips the listed labels (pilots,
+   unusable subjects). For a first run, restrict ``include`` to one or two
+   subjects, for example ``include: ["001"]``.
+
+4. **Choose the recordings** (``bids_selection`` block). Every filter left as
+   ``[]`` means "all". Values are the labels as they appear in the file names,
+   without the entity prefix (``"01"``, not ``"ses-01"``). Set at least:
+
+   - ``tasks``: your task label(s) if the dataset holds more than one task.
+   - ``processings``: whether to process the raw or the CALM noise-reduced
+     ``.con`` files. ``[null]`` selects raw files only (no ``proc-`` entity),
+     ``[CALMnoisereduction]`` the CALM files only, and ``[]`` processes both as
+     separate recordings.
+
+   The other filters (``sessions``, ``acquisitions``, ``runs``, ``splits``,
+   ``recordings``, ``spaces``, ``descriptions``) can stay empty unless you want
+   to process a subset. The nested ``exclude`` block removes matches, for
+   example ``exclude: {tasks: [rest]}``.
+
+5. **Reports** (``reports`` block). Set ``formats: ["html"]`` unless PDF
+   reports are set up (see :ref:`kit_setup_pdf_reports`).
+
+6. **Leave every other block at its template value** for now (``kit2fiff``,
+   ``bad_channels``, ``filters``, ``events``, ``epoching``, ``plots``,
+   ``freesurfer``). Do not delete them: they are read by later stages.
+
+The keys changed in a typical preliminary config are therefore only:
+
+.. code-block:: yaml
+
+   project:
+     name: "myproject"
+     root_env: "MEG_DATA"
+     root_override: null
+   subjects:
+     include: ["001"]
+     exclude: []
+   bids_selection:
+     tasks: ["mytask"]
+     processings: [null]
+   reports:
+     formats: ["html"]
+
+Every stage prints the BIDS root it resolved when it starts. On your first run,
+check that this path is your dataset folder; if it is not, fix ``project.name``
+or the parent folder before going further.
+
+The settings that are specific to each processing step are described on the
+page of that step below, and you complete the same YAML as you progress:
+
+- ``kit2fiff`` (stage 2): trigger decoding (``stim``, ``slope``,
+  ``stimthresh``, ``stim_code``), ``coreg.mode: automatic | manual`` and
+  ``n_jobs`` for the automatic mode.
+- ``events.multi_channel.max_onset_skew_ms`` (stages 1 and 5): grouping of
+  binary-coded triggers.
+- ``bad_channels`` (stage 3-a): segment plan, detector thresholds (flat/peak,
+  variance, PSD, line noise, LOF, Maxwell), decision rule
+  (``decision.min_detectors``), per-subject ``manual`` and
+  ``ignore_detected`` lists, and the review browser settings.
+- ``filters`` (stage 4): notch and band-pass. When the block is absent, stage 4
+  applies a notch at the 50 Hz harmonics and a 1 to 40 Hz band-pass.
+- ``events`` and ``plots`` (stage 5): the ``desc`` label written by stage 5
+  and read by stage 6, the ``source`` branch used by stage 6, ``find_events``
+  kwargs for the STI 014 variant, and the stim-channel plots.
+- ``epoching`` (stage 6): global ``tmin``, ``tmax`` and ``baseline`` plus
+  per-event-code ``windows``.
+- ``freesurfer`` (stage 8): ``missing_anat: fsaverage | error``, resource
+  planning (``jobs``, ``threads_per_subject``) and ``auto_cw256``.
+- ``reports`` (all stages): per-script switches, ``quarto_env`` and
+  ``output_dir``.
+
+The commented ``config_template.yml`` remains the reference for every key, and
+``kidlang_config.yml`` is a complete worked example.
 
 Order of pages for the general MNE-KIT pipeline
 """""""""""""""""""""""""""""""""""""""""""""""
 
-You have acquired MEG-KIT data at NYUAD, organised it in BIDS, and want to
-start pre-processing. The KIT general pipeline is a sequence of numbered,
-YAML-driven scripts (one config per dataset). Read the pages in this order:
+Read the pages in this order:
 
 - **Environment setup and running**: create the ``neurowaves`` environment,
-  point the YAML at your dataset, run the stages, find the outputs and the
-  auto-generated report.
+  run the stages, find the outputs and the auto-generated report.
 - **Stage 2, KIT to FIFF**: convert the raw ``.con`` files (with and without
   CALM noise reduction) to ``.fif`` with head shape and markers, automatically
   or through the GUI.

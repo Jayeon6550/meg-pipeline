@@ -125,7 +125,9 @@ stage-2 recording for the rest of the pipeline. **No channel is labelled bad
 by an algorithm**: the stage runs three passes per recording, in this order.
 
 1. **Manual inspection (GUI).** MNE's raw-data browser (`raw.plot`, Qt
-   backend via `mne-qt-browser`) opens on the 207 KIT head gradiometers
+   backend via `mne-qt-browser`, which must be installed: the matplotlib
+   fallback is far too slow; run without the debugger, Ctrl+F5) opens on the
+   207 KIT head gradiometers
    (MNE type `mag`; the 16 reference magnetometers and MEG 092 are `ref_meg`
    and never analysed). To open in seconds instead of preloading a 40-minute
    recording, the browser shows a compact *review copy*: the first
@@ -142,8 +144,9 @@ by an algorithm**: the stage runs three passes per recording, in this order.
    pass is unbiased.
 2. **Automatic checks.** On evenly spaced segments (`bad_channels.segments`,
    default 8 x 60 s) the stage computes, per channel (in an interactive run
-   this happens in a background thread while the reviewer inspects, so there
-   is no wait between the two windows):
+   this happens in a separate process while the reviewer inspects, with BLAS
+   threads capped so the browser stays responsive; about 40 s per KidLang
+   recording with the default checks):
 
    | Check | MNE function / metric | Flags a channel when |
    |---|---|---|
@@ -152,7 +155,7 @@ by an algorithm**: the stage runs three passes per recording, in this order.
    | psd | robust z-score of mean log power in `psd.fmin`-`psd.fmax` (Welch) | abs(z) >= `psd.z_threshold` |
    | line_noise | mains power relative to neighbouring bands (dB), robust z-score | z >= `line_noise.z_threshold` and ratio >= `line_noise.min_db` |
    | lof | `mne.preprocessing.find_bad_channels_lof` (Local Outlier Factor, MNE >= 1.7) | median outlier factor >= `lof.threshold` |
-   | maxwell | `mne.preprocessing.find_bad_channels_maxwell` with `ignore_ref=True` (experimental on KIT: no fine calibration) | flagged noisy in at least `min_segment_fraction` of the segments; its flat list feeds the flat check |
+   | maxwell | `mne.preprocessing.find_bad_channels_maxwell` with `ignore_ref=True` (opt-in via `maxwell.enabled: true`; experimental on KIT, no fine calibration, ~40 s per segment) | flagged noisy in at least `min_segment_fraction` of the segments; its flat list feeds the flat check |
 
    A channel becomes a **candidate** when it is flat, or when at least
    `bad_channels.decision.min_detectors` (default 2) of the other checks

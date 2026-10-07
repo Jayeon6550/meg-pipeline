@@ -20,8 +20,8 @@ runs three passes, always in this order:
 
 1. **Manual inspection** in MNE's raw-data browser, before any automatic
    result exists (unbiased).
-2. **Automatic checks**, computed in the background while you inspect, which
-   turn the MNE bad-channel detectors into a list of *candidates*.
+2. **Automatic checks**, computed in a separate process while you inspect,
+   which turn the MNE bad-channel detectors into a list of *candidates*.
 3. **Human confirmation**, where the candidates are shown pre-marked in the
    browser together with their metrics and figures; what is still marked when
    the window closes is the decision.
@@ -49,9 +49,12 @@ What you need to provide
   with ``kit2fiff_summary.csv`` and the ``*_desc-rawkit_raw.fif`` files. Only
   FIFs listed in the summary are processed; split parts (``*_raw-1.fif``) are
   read through their base file.
-- A desktop session with a display. The GUI needs a Qt binding (PySide6 is
-  in the ``neurowaves`` environment); ``mne-qt-browser`` is used when
-  installed (faster, recommended) and MNE's matplotlib browser otherwise.
+- A desktop session with a display, a Qt binding (PySide6 or PyQt5) and
+  ``mne-qt-browser`` (both in the ``neurowaves`` recipe). Without
+  ``mne-qt-browser`` MNE falls back to its matplotlib browser, which redraws
+  every scroll and is far too slow for 207 channels; the console prints the
+  backend used. Start the stage with *Run Without Debugging* (Ctrl+F5) in VS
+  Code: under the debugger the browser is noticeably slower.
 - ``scikit-learn`` for the LOF check (in the environment). Without it the LOF
   column is empty and the other checks still run.
 
@@ -88,8 +91,8 @@ settings:
      psd:        {fmin: 1.0, fmax: 40.0, z_threshold: 5.0}
      line_noise: {enabled: true, z_threshold: 5.0, min_db: 10.0}
      lof:        {enabled: true, n_neighbors: 20, threshold: 1.5}
-     maxwell:    {enabled: true, limit: 7.0, duration: 5.0, min_count: 5,
-                  min_segment_fraction: 0.5}
+     maxwell:    {enabled: false, limit: 7.0, duration: 5.0, min_count: 5,
+                  min_segment_fraction: 0.5}   # opt-in, ~40 s per segment
      decision:
        min_detectors: 2         # flat alone proposes; other checks need this many in agreement
      save_plots: true
@@ -218,10 +221,13 @@ In the browser:
 Pass 2: automatic checks
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-In an interactive run the checks are computed in a background thread while
-pass 1 is open, so there is no wait between the two windows (the console
-shows their progress; with ``--no-gui`` they run in the foreground). The
-stage analyses ``segments.count`` segments of ``segments.duration_s``
+In an interactive run the checks are computed in a separate process (not a
+thread, so they never compete with the browser for Python's interpreter
+lock; its BLAS threads are capped at half the cores) while pass 1 is open,
+so there is normally no wait between the two windows: with the default
+checks a 42-minute KidLang recording takes about 40 s, and the console
+shows the progress and the total time. With ``--no-gui`` they run in the
+foreground. The stage analyses ``segments.count`` segments of ``segments.duration_s``
 seconds, evenly spaced between ``skip_edges_s`` after the start and before
 the end of the recording (a short recording gets fewer or one segment). On
 each segment, for each of the 207 gradiometers:
@@ -274,7 +280,9 @@ each segment, for each of the 207 gradiometers:
      - ``mne.preprocessing.find_bad_channels_maxwell`` (Signal Space
        Separation residuals, ``limit`` / ``duration`` / ``min_count``), with
        ``ignore_ref=True`` and a head-frame then device-frame attempt.
-       Experimental on KIT data (no fine-calibration file).
+       **Opt-in** (``maxwell.enabled: true``): experimental on KIT data (no
+       fine-calibration file) and about 40 s per segment, so 5 minutes per
+       recording.
      - flagged noisy in at least ``maxwell.min_segment_fraction`` of the
        segments
    * - *rank*
@@ -437,9 +445,17 @@ Edge cases & safeguards
 Troubleshooting
 ---------------
 
-- **The browser takes minutes to open**: ``review.whole_recording`` is
-  probably ``true``, or ``review.cut_duration_s`` is very long. The default
-  cuts open in seconds.
+- **The browser takes minutes to open or scrolls slowly**: check the
+  ``Shown:`` line (``review.whole_recording`` should be ``false``) and the
+  backend printed with the inspection result: ``matplotlib`` means
+  ``mne-qt-browser`` is missing from the interpreter you selected (install
+  it with ``pip install mne-qt-browser``). Running under the VS Code
+  debugger also slows the browser; use Ctrl+F5. With the Qt browser and
+  the default cuts the window opens about 10 s after the recording starts.
+- **Long wait after closing the inspection window**: the automatic checks
+  are still running; the console shows the segment progress. Keep
+  ``maxwell.enabled: false`` unless you need that check, or lower
+  ``segments.count``.
 - **Traces look flat or clipped**: adjust ``review.scaling_t`` (larger value
   = smaller traces) or use ``+`` / ``-`` in the browser.
 - **Too many or too few candidates**: raise or lower the ``z_threshold``

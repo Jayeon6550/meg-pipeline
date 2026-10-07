@@ -7,13 +7,12 @@ Author: Hadi Zaatiti <hadi.zaatiti@nyu.edu>
 This page is the entry point for the **NeuroWaves KIT general pipeline**, the
 YAML-driven set of numbered scripts under
 ``pipeline/mne_pipelines/kit_general_pipelines/``. It explains how to create the
-Python environment, how to point the pipeline at a BIDS dataset, how to run each
-stage, and where the outputs land. The following pages describe individual
-stages in more detail.
+Python environment, how to run each stage, and where the outputs land. The
+following pages describe individual stages in more detail.
 
-The pipeline is dataset-agnostic: one YAML config per dataset drives every
-stage. The **KidLang** study is the worked example used throughout
-(``pipeline_config_files/kidlang_config.yml``).
+Preparing the BIDS dataset and its YAML config is described in
+:ref:`kit_pipeline_project_config`. The **KidLang** study is the worked
+example used throughout (``pipeline_config_files/kidlang_config.yml``).
 
 .. important::
 
@@ -179,6 +178,8 @@ With ``neurowaves`` activated, from the repository root:
    # (3) Report toolchain self-check (kernel, LaTeX)
    quarto check
 
+.. _kit_setup_pdf_reports:
+
 Optional: PDF reports
 ^^^^^^^^^^^^^^^^^^^^^
 
@@ -189,8 +190,7 @@ Let Quarto install a small one, once per machine:
 
    quarto install tinytex
 
-If you do not need PDFs, set ``reports.formats: ["html"]`` in the YAML (the
-KidLang config already does this).
+.. _kit_setup_freesurfer:
 
 Optional: FreeSurfer for stage 8
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -212,7 +212,12 @@ Windows ``neurowaves`` interpreter and forwards the work into WSL, where
    python3 -c "import sys, yaml; print(sys.version)"
 
 Set ``FREESURFER_WSL_DISTRO`` before starting VS Code if FreeSurfer lives in a
-distribution other than ``Ubuntu-22.04``.
+distribution other than ``Ubuntu-22.04``. The distribution's files are
+reachable from the Windows explorer at ``\\wsl$\<distribution>``.
+
+Stage 8 runs ``recon-all`` for every selected subject, plans jobs and threads
+from the available CPUs and RAM, resumes incomplete subjects and records an
+audit CSV.
 
 IDE setup
 ^^^^^^^^^
@@ -223,87 +228,11 @@ stage (including the KidLang-specific ones) and ``.vscode/tasks.json`` tasks
 that refresh the Quarto report. All launch entries set
 ``PYTHONPATH=${workspaceFolder}`` so the ``pipeline`` package is importable.
 
-Point the pipeline at your data
--------------------------------
-
-Every stage takes one YAML config with ``-c`` / ``--config``. Copy
-``pipeline_config_files/config_template.yml`` for a new dataset, or use the
-prepared ``pipeline_config_files/kidlang_config.yml``.
-
-The BIDS root is resolved as ``<parent>/<project.name>``, where ``<parent>`` is
-either ``project.root_override`` or the environment variable named by
-``project.root_env`` (default ``MEG_DATA``):
-
-.. code-block:: yaml
-
-   project:
-     name: "kidlang"           # dataset folder name
-     root_env: "MEG_DATA"      # parent folder of the dataset
-     # root_override: "D:/MEG_Data"   # alternative: explicit parent path
-
-   subjects:
-     include: []               # [] = all subjects found in the BIDS root
-     exclude: []
-
-Set the variable in the shell that launches the stages (or in VS Code before
-opening the workspace):
-
-.. code-block:: bash
-
-   # Linux / macOS
-   export MEG_DATA=/path/to/datasets_parent
-
-.. code-block:: powershell
-
-   # Windows PowerShell
-   $env:MEG_DATA = "D:\MEG_Data"
-
-Relative ``root_override`` / ``MEG_DATA`` values are resolved from the YAML
-file's directory, not from the shell's current directory.
-
-.. warning:: Windows paths in YAML
-
-   YAML double-quoted strings treat ``\`` as an escape, so
-   ``root_override: "D:\MEG_Data"`` fails to parse. Use forward slashes
-   (``"D:/MEG_Data"``), single quotes (``'D:\MEG_Data'``) or doubled
-   backslashes (``"D:\\MEG_Data"``).
-
-The main YAML blocks are:
-
-- ``project`` and ``subjects``: dataset location and subject loop (all stages).
-- ``bids_selection``: optional include filters on BIDS entities (``sessions``,
-  ``tasks``, ``acquisitions``, ``runs``, ``processings``, ``recordings``,
-  ``spaces``, ``splits``, ``descriptions``) plus a nested ``exclude`` block.
-  ``processings: [null]`` selects files without a ``proc-`` entity,
-  ``processings: [CALMnoisereduction]`` only the CALM-processed ones.
-- ``kit2fiff``: stim decoding (``stim``, ``slope``, ``stimthresh``,
-  ``stim_code``), ``coreg.mode: automatic | manual`` and ``n_jobs`` for the
-  automatic mode.
-- ``bad_channels``: stage 3-a detectors and thresholds (flat/peak,
-  variance, PSD, line noise, LOF, Maxwell), the segment plan, per-subject
-  ``manual`` and ``ignore_detected`` lists and the decision rule
-  (``decision.min_detectors``) and what the browser shows during the review
-  (``review.cut_duration_s``, ``review.resample_hz``, ``review.scaling_t``).
-  Only the 207 KIT head gradiometers (MNE type ``mag``) are analysed; the
-  reference magnetometers and MEG 092 (``ref_meg``) are excluded everywhere.
-- ``filters``: notch and band-pass settings for stage 4 (defaults when absent:
-  notch at the 50 Hz line harmonics, band-pass 1 to 40 Hz).
-- ``events``: ``desc`` label written by stage 5 and read by stage 6,
-  ``source`` branch for stage 6, ``find_events`` kwargs for the STI 014
-  variant, ``multi_channel.max_onset_skew_ms`` for binary-coded triggers.
-- ``epoching``: global ``tmin``/``tmax``/``baseline`` plus per-event
-  ``windows`` for stage 6.
-- ``freesurfer``: stage-8 switches, ``missing_anat: fsaverage | error``,
-  resource planning (``jobs``, ``threads_per_subject``), ``auto_cw256``.
-- ``plots``: stim-channel plots saved by stage 5.
-- ``reports``: ``enabled``, per-script switches, ``formats``, ``quarto_env``,
-  ``output_dir``.
-
-The two config files in ``pipeline_config_files/`` are fully commented and are
-the reference for every key.
-
 Run the stages
 --------------
+
+Every stage takes the dataset's YAML config with ``-c`` / ``--config`` (see
+:ref:`kit_pipeline_project_config` for creating it).
 
 Run the scripts as modules from the **repository root** so that the local
 ``pipeline`` package is importable (no ``pip install`` of the repository is

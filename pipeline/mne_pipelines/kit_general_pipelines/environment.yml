@@ -43,7 +43,7 @@ dependencies:
   # Use one Qt binding, excluding the releases marked incompatible by MNE.
   - pyside6>=6.5,!=6.7.0,!=6.8.0,!=6.8.0.1,!=6.9.1,<7
   - qtpy>=2.4
-  - mne-qt-browser>=0.6,<1 # optional: interactive raw.plot() browser when inspecting FIFs
+  - mne-qt-browser>=0.6,<1 # raw-data browser used by stage 3-a (the matplotlib fallback is very slow)
   - matplotlib>=3.7
   - pyvista>=0.43
   - pyvistaqt>=0.11       # MNE's desktop 3-D/coregistration backend

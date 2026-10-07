@@ -115,7 +115,9 @@ bad_channels:
   psd: {fmin: 1.0, fmax: 40.0, z_threshold: 5.0} # |robust z| of band power
   line_noise: {enabled: true, z_threshold: 5.0, min_db: 10.0} # mains power vs neighbours
   lof: {enabled: true, n_neighbors: 20, threshold: 1.5} # find_bad_channels_lof
-  maxwell: {enabled: true, limit: 7.0, duration: 5.0, min_count: 5, min_segment_fraction: 0.5}
+  # Maxwell (SSS) check: experimental on KIT (no fine calibration) and ~40 s per
+  # segment, so it is opt-in; the other checks run in a few seconds per segment.
+  maxwell: {enabled: false, limit: 7.0, duration: 5.0, min_count: 5, min_segment_fraction: 0.5}
   decision:
     min_detectors: 2 # flat alone is decisive; others need this many agreeing checks
   save_plots: true

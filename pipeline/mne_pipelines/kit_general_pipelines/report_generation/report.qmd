@@ -1460,7 +1460,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
         _psd_lo = _bcv("psd", "fmin", default=1); _psd_hi = _bcv("psd", "fmax", default=40); _psd_z = _bcv("psd", "z_threshold", default=5)
         _ln_on = _bcv("line_noise", "enabled", default=True); _ln_z = _bcv("line_noise", "z_threshold", default=5); _ln_db = _bcv("line_noise", "min_db", default=10)
         _lof_on = _bcv("lof", "enabled", default=True); _lof_k = _bcv("lof", "n_neighbors", default=20); _lof_t = _bcv("lof", "threshold", default=1.5)
-        _mx_on = _bcv("maxwell", "enabled", default=True); _mx_l = _bcv("maxwell", "limit", default=7); _mx_d = _bcv("maxwell", "duration", default=5); _mx_c = _bcv("maxwell", "min_count", default=5); _mx_f = _bcv("maxwell", "min_segment_fraction", default=0.5)
+        _mx_on = _bcv("maxwell", "enabled", default=False); _mx_l = _bcv("maxwell", "limit", default=7); _mx_d = _bcv("maxwell", "duration", default=5); _mx_c = _bcv("maxwell", "min_count", default=5); _mx_f = _bcv("maxwell", "min_segment_fraction", default=0.5)
         _mindet = _bcv("decision", "min_detectors", default=2)
         _rv_cut = _bcv("review", "cut_duration_s", default=30); _rv_rs = _bcv("review", "resample_hz", default=250)
         _rv_whole = _bcv("review", "whole_recording", default=False); _rv_sc = _bcv("review", "scaling_t", default=2e-12)
@@ -1518,8 +1518,8 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             + "Only human-provided marks are pre-set: channels already bad in the stage-2 FIF and "
             "the YAML `bad_channels.manual` list. The reviewer clicks a channel name to mark it "
             "bad (or to unmark it); closing the window stores the inspection result. The "
-            "automatic checks run in the background during this pass and their result is not "
-            "shown before pass 3, so the inspection is not influenced by them.\n\n"
+            "automatic checks run in a separate process during this pass and their result is "
+            "not shown before pass 3, so the inspection is not influenced by them.\n\n"
             "### Pass 2, step 1: segment plan\n\n"
             "### Pass 2, step 2: the checks\n\n"
             "**flat and peak (amplitude).** `mne.preprocessing.annotate_amplitude` is run on the "

@@ -21,9 +21,9 @@
 #                 (dB), robust z-score across channels.
 #   lof           mne.preprocessing.find_bad_channels_lof (Local Outlier
 #                 Factor across channels, MNE >= 1.7).
-#   maxwell       mne.preprocessing.find_bad_channels_maxwell (optional; SSS
-#                 based, experimental on KIT data: no fine-calibration file,
-#                 reference sensors ignored).
+#   maxwell       mne.preprocessing.find_bad_channels_maxwell (opt-in, off by
+#                 default: SSS based, experimental on KIT data (no fine
+#                 calibration, reference sensors ignored) and ~40 s/segment).
 #   rank          mne.compute_rank of the band-passed segment (information).
 #
 # Decision: NOTHING is labelled bad without a human. Per recording the stage
@@ -35,7 +35,8 @@
 #      automatic checks have not run yet.
 #   2. Automatic checks: the detectors above produce *candidates* (flat, or at
 #      least bad_channels.decision.min_detectors agreeing checks), minus the
-#      YAML `ignore_detected` list.
+#      YAML `ignore_detected` list. In an interactive run they are computed in
+#      a separate process while the inspection browser is open.
 #   3. Confirmation (GUI): when there are candidates the reviewer has not
 #      already marked, the PSD, metric and trace figures and an interactive
 #      PSD open beside the browser, which is pre-marked with the reviewer's
@@ -59,6 +60,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
 import os
 import threading
 import warnings
@@ -66,12 +68,24 @@ from datetime import datetime
 from pathlib import Path
 
 import sys
+import time
 
 import matplotlib
 
 # Interactive by default (inspection and confirmation in MNE's browser);
 # --no-gui computes the candidates headlessly without labelling anything.
-GUI_REQUESTED = "--no-gui" not in sys.argv[1:] and "-h" not in sys.argv[1:] and "--help" not in sys.argv[1:]
+
+
+def _in_worker_process() -> bool:
+    """True inside the spawned pass-2 worker (also while it re-imports this module)."""
+    process = multiprocessing.current_process()
+    return multiprocessing.parent_process() is not None or bool(getattr(process, "_inheriting", False))
+
+
+GUI_REQUESTED = (
+    "--no-gui" not in sys.argv[1:] and "-h" not in sys.argv[1:] and "--help" not in sys.argv[1:]
+    and not _in_worker_process()  # the pass-2 worker process never draws
+)
 GUI_AVAILABLE = False
 if GUI_REQUESTED:
     try:
@@ -305,7 +319,8 @@ def _bad_channel_settings(cfg) -> dict:
             "threshold": _as_float(lof.get("threshold", 1.5), 1.5),
         },
         "maxwell": {
-            "enabled": bool(maxwell.get("enabled", True)),
+            # Off by default: experimental on KIT and about 40 s per segment.
+            "enabled": bool(maxwell.get("enabled", False)),
             "limit": _as_float(maxwell.get("limit", 7.0), 7.0),
             "duration": _as_float(maxwell.get("duration", 5.0), 5.0),
             "min_count": max(1, _as_int(maxwell.get("min_count", 5), 5)),
@@ -393,7 +408,7 @@ def _line_noise_db(psd: np.ndarray, freqs: np.ndarray, line_freq: float):
 
 def _analyse_segment(raw, tmin: float, tmax: float, picks, settings: dict) -> dict:
     """Run every detector on one segment and return per-channel arrays."""
-    seg = raw.copy().crop(tmin=tmin, tmax=tmax).load_data()
+    seg = raw.copy().crop(tmin=tmin, tmax=tmax).load_data(verbose=False)
     seg.info["bads"] = []  # evaluate every head sensor, including pre-marked ones
     sfreq = float(seg.info["sfreq"])
     names = [seg.ch_names[index] for index in picks]
@@ -904,6 +919,59 @@ def _run_detection(fif_path: Path, picks, names, settings: dict,
         result["error"] = exc
 
 
+def _detection_worker(fif_path: str, picks, names, settings: dict, plan, conn) -> None:
+    """Entry point of the pass-2 subprocess; sends the result back over ``conn``."""
+    result = {}
+    try:
+        _run_detection(Path(fif_path), picks, names, settings, plan, result, tag="[2/3] ")
+        if "error" in result:
+            conn.send({"error": f"{type(result['error']).__name__}: {result['error']}"})
+        else:
+            conn.send({"segments": result["segments"], "table": result["table"]})
+    except Exception as exc:
+        try:
+            conn.send({"error": f"{type(exc).__name__}: {exc}"})
+        except Exception:
+            pass
+    finally:
+        conn.close()
+
+
+def _start_detection_process(fif_path: Path, picks, names, settings: dict, plan):
+    """
+    Run pass 2 in a separate process while the reviewer inspects. A process,
+    not a thread: the checks are CPU bound and would otherwise share the GIL
+    with the browser, which then draws and scrolls sluggishly. The worker's
+    BLAS thread count is capped so cores stay free for the GUI. Returns
+    ``(process, connection)`` or ``None`` when the process cannot start.
+    """
+    n_threads = str(max(1, min(8, (os.cpu_count() or 2) // 2)))
+    keys = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS")
+    previous = {key: os.environ.get(key) for key in keys}
+    for key in keys:
+        os.environ[key] = n_threads  # inherited by the child only
+    try:
+        ctx = multiprocessing.get_context("spawn")
+        parent_conn, child_conn = ctx.Pipe(duplex=False)
+        proc = ctx.Process(
+            target=_detection_worker, name="bad-channel-detection", daemon=True,
+            args=(str(fif_path), list(map(int, picks)), list(names), settings, list(plan), child_conn),
+        )
+        proc.start()
+        child_conn.close()
+        return proc, parent_conn
+    except Exception as exc:
+        print(f"  [2/3] Could not start the background process ({exc}); "
+              "the checks will run after the inspection.")
+        return None
+    finally:
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
 def _print_browser_help() -> None:
     print("In the browser: click a channel NAME to toggle bad/good (bad = grey),")
     print("arrow keys scroll channels/time, 'home'/'end' change the window length,")
@@ -1204,22 +1272,21 @@ def main():
                 # the reviewer does not see their result until pass 3.
                 worker = None
                 detection_result = {}
+                t_detect = time.perf_counter()
                 if table is None:
                     print(f"  [2/3] Automatic checks on {len(plan)} segment(s) of "
                           f"{settings['segments']['duration_s']:g} s, {len(picks)} KIT gradiometers "
-                          f"(ref_meg excluded){' - running in the background during the inspection' if do_review else ''}.")
+                          f"(ref_meg excluded){' - running in a background process during the inspection' if do_review else ''}.")
                     if do_review:
-                        worker = threading.Thread(
-                            target=_run_detection, name="bad-channel-detection", daemon=True,
-                            args=(fif_path, picks, names, settings, plan, detection_result, "[2/3] "),
-                        )
-                        worker.start()
+                        worker = _start_detection_process(fif_path, picks, names, settings, plan)
                     else:
                         _run_detection(fif_path, picks, names, settings, plan, detection_result)
 
                 if do_review:
                     # ---- Pass 1: unbiased manual inspection (before any automatic result)
+                    t_review = time.perf_counter()
                     review_raw, review_info = _build_review_raw(raw, picks, settings, plan)
+                    print(f"  Review copy ready in {time.perf_counter() - t_review:.1f} s.", flush=True)
                     start_marks = human_marks
                     if previous_review is not None:
                         start_marks = sorted(set(previous_review.get("bads", [])) | set(human_marks))
@@ -1228,12 +1295,25 @@ def main():
                     )
 
                 if worker is not None:
-                    if worker.is_alive():
+                    proc, conn = worker
+                    if proc.is_alive():
                         print("  [2/3] Waiting for the automatic checks to finish...", flush=True)
-                    worker.join()
+                    try:
+                        detection_result = conn.recv()
+                    except EOFError:
+                        detection_result = {"error": "the background process ended without a result"}
+                    proc.join()
+                    if "error" in detection_result:
+                        print(f"  [2/3] Background checks failed ({detection_result['error']}); "
+                              "running them now.")
+                        detection_result = {}
+                        _run_detection(fif_path, picks, names, settings, plan, detection_result)
+                elif table is None and do_review:
+                    _run_detection(fif_path, picks, names, settings, plan, detection_result)
                 if table is None:
                     if "error" in detection_result:
                         raise detection_result["error"]
+                    print(f"  [2/3] Automatic checks done in {time.perf_counter() - t_detect:.0f} s.", flush=True)
                     segments = detection_result["segments"]
                     table = detection_result["table"]
                     table = table.rename(columns={"detected": "candidate"})
