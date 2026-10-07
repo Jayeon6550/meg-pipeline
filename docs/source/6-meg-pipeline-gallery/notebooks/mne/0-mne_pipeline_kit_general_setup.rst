@@ -24,8 +24,9 @@ What the pipeline does
 ----------------------
 
 Each numbered script is one stage. Stages 1 to 6 operate on the MEG recordings,
-stage 8 reconstructs the anatomy with FreeSurfer, and stage 7 performs the
-manual MEG-MRI coregistration.
+stage 7 reconstructs the anatomy with FreeSurfer and builds the scalp surface,
+stage 7-a puts every reconstruction in front of a reviewer, and stage 8
+performs the manual MEG-MRI coregistration.
 
 .. list-table::
    :header-rows: 1
@@ -76,19 +77,28 @@ manual MEG-MRI coregistration.
      - ``6-kit_evoked_response_single_channel/sub-*/*_epo.fif``, ``*_ave.fif``,
        ``epochs_evoked_summary.csv``
    * - 7
-     - ``7-kit_mri_coreg.py``
-     - stage-2 ``.fif`` + stage-8 reconstruction or ``fsaverage``
-     - manual GUI; ``7-kit_mri_coreg/sub-*/sub-*-trans.fif``,
-       ``coreg_summary.csv``
-   * - 8
-     - ``8-freesurfer_reconstruction_script.py``
+     - ``7-freesurfer_reconstruction.py``
      - ``sub-*/anat/*_T1w.nii[.gz]`` (Linux/WSL/HPC)
-     - ``8-freesurfer_reconstruction_script/subjects/sub-*``,
+     - ``7-freesurfer_reconstruction/subjects/sub-*`` (recon-all and the
+       ``surf/lh.seghead`` scalp from ``mkheadsurf``),
        ``freesurfer_summary.csv``, ``runs/<run-id>/``
+   * - 7-a
+     - ``7-a-freesurfer_qc.py``
+     - stage-7 reconstructions
+     - MNE scalp surfaces ``bem/sub-*-head-*.fif``;
+       ``7-a-freesurfer_qc/sub-*/sub-*_desc-reconqc.json`` (reviewer's
+       verdict), figures, ``freesurfer_qc_summary.csv``
+   * - 8
+     - ``8-kit_mri_coreg.py``
+     - stage-2 ``.fif`` + 7-a-approved reconstruction or ``fsaverage``
+     - manual GUI; ``8-kit_mri_coreg/sub-*/sub-*-trans.fif`` with
+       provenance and QA, ``coreg_summary.csv``
 
-Run stages 1 to 6 in order against the same YAML. Run stage 8 before stage 7
-when subject MRIs exist; stage 7 falls back to the ``fsaverage`` template for
-subjects without a T1w image. After every successful stage the pipeline
+Run stages 1 to 6 in order against the same YAML. For the anatomy run 7, then
+7-a, then 8: coregistration needs the reconstruction and its scalp surface, and
+stage 8 uses an individual MRI only after a ``pass`` or ``pass_with_note``
+verdict in 7-a. Stage 8 falls back to the ``fsaverage`` template for subjects
+without a T1w image (or with a ``use_fsaverage`` verdict). After every successful stage the pipeline
 re-renders an incremental Quarto report under
 ``<bids_root>/derivatives/pipeline_report/_output/report.html``.
 
@@ -102,7 +112,7 @@ Prerequisites
   `Miniforge <https://github.com/conda-forge/miniforge>`_ (conda-forge first,
   all platforms). Check with ``conda --version``.
 - **A desktop session with working OpenGL** for the manual GUIs (stage 2
-  manual mode, stage 7) and the 3-D plots of stage 3.
+  manual mode, stages 7-a and 8) and the 3-D plots of stage 3.
 - **Disk space**: several GB for the environment plus space for the datasets,
   their ``derivatives/`` and FreeSurfer outputs.
 
@@ -192,7 +202,7 @@ Let Quarto install a small one, once per machine:
 
 .. _kit_setup_freesurfer:
 
-Optional: FreeSurfer for stage 8
+Optional: FreeSurfer for stage 7
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 FreeSurfer is not installed by Conda. Install it on the Linux host that will run
@@ -201,7 +211,7 @@ following `FreeSurfer on WSL <https://surfer.nmr.mgh.harvard.edu/fswiki/FS7_wsl_
 and provide its license (``FS_LICENSE`` or ``freesurfer.license_file`` in the
 YAML).
 
-On Windows, ``8-freesurfer_reconstruction_script.py`` is launched with the
+On Windows, ``7-freesurfer_reconstruction.py`` is launched with the
 Windows ``neurowaves`` interpreter and forwards the work into WSL, where
 ``python3`` and PyYAML must exist:
 
@@ -215,9 +225,10 @@ Set ``FREESURFER_WSL_DISTRO`` before starting VS Code if FreeSurfer lives in a
 distribution other than ``Ubuntu-22.04``. The distribution's files are
 reachable from the Windows explorer at ``\\wsl$\<distribution>``.
 
-Stage 8 runs ``recon-all`` for every selected subject, plans jobs and threads
-from the available CPUs and RAM, resumes incomplete subjects and records an
-audit CSV.
+Stage 7 runs ``recon-all`` for every selected subject, plans jobs and threads
+from the available CPUs and RAM, resumes incomplete subjects, creates the
+scalp surface with ``mkheadsurf`` and records an audit CSV. freeview (part of
+FreeSurfer) can be opened from the stage 7-a review window through WSLg.
 
 IDE setup
 ^^^^^^^^^
@@ -252,9 +263,10 @@ required):
    python -m $MODULE.5-a-kit_compute_events_STI014 -c $CONFIG
    python -m $MODULE.6-kit_evoked_response_single_channel -c $CONFIG
 
-   # Anatomy (Linux/WSL/HPC) and manual MEG-MRI coregistration
-   python -m $MODULE.8-freesurfer_reconstruction_script -c $CONFIG
-   python -m $MODULE.7-kit_mri_coreg -c $CONFIG
+   # Anatomy (Linux/WSL/HPC), reconstruction QC, manual MEG-MRI coregistration
+   python -m $MODULE.7-freesurfer_reconstruction -c $CONFIG
+   python -m $MODULE.7-a-freesurfer_qc -c $CONFIG
+   python -m $MODULE.8-kit_mri_coreg -c $CONFIG
 
 The variable assignments are Bash syntax; in PowerShell spell out the module
 and config paths. Running a script by file path also works when
@@ -275,7 +287,12 @@ Common options:
   ``--reset-review`` discards the saved reviews, ``--no-plots`` skips the
   audit figures. Rerunning stage 3-a with unchanged input and detection
   settings reuses the saved metrics. Details on the bad channel page.
-- ``--dry-run``, ``--force``, ``--jobs``, ``--threads`` (stage 8).
+- ``--dry-run``, ``--force``, ``--jobs``, ``--threads`` (stage 7).
+- ``--no-gui``, ``--review-all``, ``--reset-review``, ``--overwrite``,
+  ``--no-plots`` (stage 7-a): as in stage 3-a; ``--no-gui`` computes metrics,
+  flags and figures and leaves the verdicts ``pending``.
+- ``--redo``, ``--qa-only``, ``--no-plots`` (stage 8): reopen the GUI for
+  verified transforms, or only recompute the distance QA.
 
 Each Python stage writes a timestamped copy of the YAML it used
 (``config_<timestamp>.yml``) into its own derivatives folder.
@@ -293,7 +310,7 @@ The KidLang configuration
   ``events.source: sti014`` and ``events.find_events`` kwargs
   (``stim_channel: "STI 014"``, ``shortest_event: 1``, ``min_duration: 0.002``).
 - ``freesurfer.auto_cw256: true`` retries subjects whose field of view exceeds
-  256 with ``-cw256``; ``missing_anat: fsaverage`` lets stage 7 use the
+  256 with ``-cw256`` (stage 7-a checks the crop); ``missing_anat: fsaverage`` lets stage 8 use the
   template for subjects without a T1w.
 - ``reports.formats: ["html"]`` so no LaTeX is needed.
 - There is no ``filters`` or ``epoching`` block, so stages 4 and 6 use their
@@ -339,14 +356,20 @@ never modified.
        epochs_evoked_summary.csv
        sub-*/sub-*_..._desc-epo_raw_ev<code>_epo.fif     # one epochs file per event code
        sub-*/sub-*_..._desc-evk_raw_ave.fif               # all evoked responses of the recording
-     7-kit_mri_coreg/
-       coreg_summary.csv
-       sub-*/sub-*-trans.fif                # saved from the GUI
-       subjects/fsaverage/                  # template copy when needed
-     8-freesurfer_reconstruction_script/
-       subjects/sub-*/                      # SUBJECTS_DIR
+     7-freesurfer_reconstruction/
+       subjects/sub-*/                      # SUBJECTS_DIR (surf/lh.seghead, bem/*-head-*.fif)
        freesurfer_summary.csv
        runs/<run-id>/{freesurfer_summary.csv, run_metadata.txt, config.yml, logs/}
+     7-a-freesurfer_qc/
+       freesurfer_qc_summary.csv
+       freesurfer_qc_metrics.tsv
+       sub-*/sub-*_desc-reconqc.json        # metrics, flags, verdict
+       sub-*/figures/*.png
+     8-kit_mri_coreg/
+       coreg_summary.csv
+       sub-*/sub-*-trans.fif                # saved from the GUI
+       sub-*/sub-*-trans.json               # provenance and QA distances
+       subjects/fsaverage/                  # template copy when needed
      pipeline_report/
        _output/report.html [report.pdf]
        render_log_<timestamp>.txt
@@ -358,7 +381,7 @@ The report (``report_generation/report.qmd``) is rendered with Quarto after
 each stage when ``reports.enabled: true``. Quarto is found on ``PATH``, through
 ``reports.quarto_path``, or via ``conda run -n <reports.quarto_env>``. To
 re-render without re-running any processing (for example after pulling a new
-report template, or on a workstation after stage 8 ran on a compute node):
+report template, or on a workstation after stage 7 ran on a compute node):
 
 .. code-block:: bash
 
@@ -406,7 +429,7 @@ Troubleshooting
    * - GUI cannot initialise Qt / OpenGL
      - No desktop session or wrong interpreter
      - Select the ``neurowaves`` interpreter and run on a machine with a display
-   * - Stage 8 cannot import ``yaml`` in WSL
+   * - Stage 7 cannot import ``yaml`` in WSL
      - PyYAML installed on Windows only
      - ``sudo apt install python3-yaml`` inside the WSL distribution
    * - Stage 4 reports ``existing_output_unverified``

@@ -24,7 +24,7 @@ The dependencies are grouped by the work they support:
 
 The recipe uses conda-forge only and selects OpenBLAS. `mne-base` supplies MNE
 without installing every optional MNE application. The GUI dependencies are
-listed explicitly, including the PyVista Qt backend used by stage 7.
+listed explicitly, including the PyVista Qt backend used by stages 7-a and 8.
 
 New environments use KIT GUI 2.x with Qt. The manual conversion script
 already supports this GUI; Mayavi/Traits are needed only by its older 1.x
@@ -115,7 +115,7 @@ reports:
   formats: ["html"]   # drop "pdf"
 ```
 
-### 4b. FreeSurfer and WSL for stage 8
+### 4b. FreeSurfer and WSL for stage 7
 
 The environment does not install FreeSurfer or its license. Install FreeSurfer
 separately on the Linux reconstruction host and provide `FREESURFER_HOME` and
@@ -196,9 +196,12 @@ python -m $MODULE.4-kit_apply_filters -c $CONFIG
 python -m $MODULE.5-a-kit_compute_events_STI014 -c $CONFIG
 python -m $MODULE.6-kit_evoked_response_single_channel -c $CONFIG
 
-# Stage 8 runs recon-all in Linux/WSL and plans jobs/threads from current resources.
-python -m $MODULE.8-freesurfer_reconstruction_script -c $CONFIG
-python -m $MODULE.7-kit_mri_coreg -c $CONFIG
+# Stage 7 runs recon-all + mkheadsurf in Linux/WSL and plans jobs/threads from current resources.
+python -m $MODULE.7-freesurfer_reconstruction -c $CONFIG
+# Stage 7-a: reconstruction QC, one review window per subject (--no-gui = compute only).
+python -m $MODULE.7-a-freesurfer_qc -c $CONFIG
+# Stage 8: MNE coregistration GUI for 7-a-approved subjects.
+python -m $MODULE.8-kit_mri_coreg -c $CONFIG
 ```
 
 These variable assignments use Bash syntax. In PowerShell, use the full module
@@ -207,7 +210,7 @@ from the repository root makes the local `pipeline` package importable without
 installing the repository as a Python distribution.
 
 With `reports.enabled: true`, the scripts request a report refresh after writing
-their summaries. Stage 8 also writes a standalone CSV audit on the FreeSurfer
+their summaries. Stage 7 also writes a standalone CSV audit on the FreeSurfer
 host. If Quarto is unavailable there, refresh the report later on a computer
 with Quarto:
 
@@ -248,14 +251,24 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
         sub-*/ ... .eve  *.tsv
     6-kit_evoked_response_single_channel/
         epochs_evoked_summary.csv
-    7-kit_mri_coreg/
-        coreg_summary.csv
-        sub-*/sub-*-trans.fif                   ← save from the GUI
-    8-freesurfer_reconstruction_script/
+    7-freesurfer_reconstruction/
         subjects/sub-*/                         ← recon-all outputs (SUBJECTS_DIR)
+            surf/lh.seghead                     ← scalp (mkheadsurf, stage 7)
+            bem/sub-*-head-{dense,medium,sparse}.fif  ← MNE scalp (stage 7-a)
+            bem/sub-*-fiducials.fif             ← MRI fiducials saved in the GUI (stage 8)
         freesurfer_summary.csv                  ← latest per-subject audit
         runs/<run-id>/
             freesurfer_summary.csv
+    7-a-freesurfer_qc/
+        freesurfer_qc_summary.csv               ← verdict + key metrics per subject
+        freesurfer_qc_metrics.tsv               ← all metrics with cohort z-scores
+        sub-*/sub-*_desc-reconqc.json           ← metrics, flags, verdict, provenance
+        sub-*/figures/*.png
+    8-kit_mri_coreg/
+        coreg_summary.csv                       ← one row per subject, with QA distances
+        sub-*/sub-*-trans.fif                   ← save from the GUI
+        sub-*/sub-*-trans.json                  ← provenance + QA
+        sub-*/figures/sub-*_desc-coregqa.png
             run_metadata.txt
             logs/sub-*.log
     pipeline_report/                              ← the rendered report
@@ -278,7 +291,7 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
 | `ScannerError: while scanning a double-quoted scalar` on YAML load | Backslash in a double-quoted Windows path | See the Windows path note in §6. Use forward slashes or single quotes. |
 | GUI cannot initialize Qt/OpenGL | No desktop/display, incompatible driver, or wrong interpreter | Select the `neurowaves` interpreter and run on a machine with a working graphical session. |
 | `No module named 'pipeline'` | The script was launched without the repository on Python's import path | Run `python -m pipeline.mne_pipelines.kit_general_pipelines.<script-name>` from the repository root. |
-| Stage 8 cannot import `yaml` in WSL | PyYAML was installed only on Windows | Install `python3-yaml` inside the selected WSL distribution. |
+| Stage 7 cannot import `yaml` in WSL | PyYAML was installed only on Windows | Install `python3-yaml` inside the selected WSL distribution. |
 | `tlmgr: command not found` during PDF render | LaTeX not installed | `quarto install tinytex` |
 | FreeSurfer uses too much CPU or RAM | The automatic plan is too large for this workload | Set `freesurfer.jobs` and `freesurfer.threads_per_subject` explicitly in the YAML, or use the matching CLI options. |
 | Stage 4 reports `existing_output_unverified` | The source, filter settings, or output changed, the stage 3-a bad-channel list changed, or an older output has no provenance file | Rerun stage 4 with `--overwrite` after checking the configured filters. |

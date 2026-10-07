@@ -98,8 +98,12 @@ settings:
      save_plots: true
      review:
        scaling_t: 2.0e-12       # browser trace scaling for the gradiometers (tesla per division)
-       cut_duration_s: 30       # seconds shown from the start of each segment (8 x 30 s = 4 min)
-       resample_hz: 250         # rate of the browser data (0 = the recording's rate)
+       cut_duration_s: 20       # seconds shown from the start of each segment (8 x 20 s = 2:40)
+       resample_hz: 150         # rate of the browser data (0 = the recording's rate)
+       window_s: 10             # seconds per browser page
+       n_channels: 40           # channels per browser page
+       antialiasing: false      # smoother traces; seconds per redraw with Qt 6 software rendering
+       use_opengl: false        # GPU drawing, fast even with antialiasing (needs an OpenGL driver)
        whole_recording: false   # true = browser shows the entire recording (slow)
 
 ``manual`` and ``ignore_detected`` are keyed by subject label with or without
@@ -188,12 +192,13 @@ For each recording the stage first builds a compact **review copy** of the
 data, because handing a 40-minute recording to the browser means it is
 preloaded and filtered in full before the window appears:
 
-- the first ``review.cut_duration_s`` seconds (30 s) of each automatic
-  segment are cropped, so the 8 cuts (4 minutes in total) sit at the same
+- the first ``review.cut_duration_s`` seconds (20 s) of each automatic
+  segment are cropped, so the 8 cuts (2:40 in total) sit at the same
   positions along the recording as the data the checks analyse;
 - only the 207 gradiometers are kept, each cut is band-passed once with
   ``bandpass`` (1 to 40 Hz) and resampled to ``review.resample_hz``
-  (250 Hz), then the cuts are joined end to end;
+  (150 Hz; the band-passed signal has nothing above 40 Hz, so this loses
+  no information), then the cuts are joined end to end;
 - an annotation at the start of each cut tells where it comes from
   (``cut 3/8: 10:55-11:25 of the recording``) and MNE marks every join with
   ``BAD boundary`` / ``EDGE boundary`` annotations.
@@ -203,8 +208,17 @@ the browser filtering on the fly (several minutes to open for KidLang
 recordings).
 
 The browser (``raw.plot``, Qt backend from ``mne-qt-browser``) opens on this
-review copy, 40 channels and 20 s at a time, with the trace scaling from
-``review.scaling_t``. Only **human-provided** marks are pre-set:
+review copy, ``review.n_channels`` (40) channels and ``review.window_s``
+(10 s) at a time, with the trace scaling from ``review.scaling_t``. Every
+scroll or key press redraws one page, so the page size and the drawing mode
+decide how snappy the browser feels. The stage forces the browser's
+antialiasing to ``review.antialiasing`` and passes ``review.use_opengl``:
+mne-qt-browser otherwise restores antialiasing from its saved settings, and
+with Qt 6 software rendering that costs seconds per redraw (measured on the
+lab workstation, MNE 1.13 with PySide6 6.11: 3.7 s per scroll antialiased,
+113 ms without antialiasing, 51 ms antialiased on the GPU with
+``use_opengl: true``). The value the stage sets is saved by the browser on
+close, so it also applies to any other ``raw.plot`` you open afterwards. Only **human-provided** marks are pre-set:
 ``info['bads']`` of the stage-2 FIF and ``bad_channels.manual[subject]``.
 No automatic result is visible yet.
 
@@ -445,13 +459,22 @@ Edge cases & safeguards
 Troubleshooting
 ---------------
 
-- **The browser takes minutes to open or scrolls slowly**: check the
-  ``Shown:`` line (``review.whole_recording`` should be ``false``) and the
-  backend printed with the inspection result: ``matplotlib`` means
-  ``mne-qt-browser`` is missing from the interpreter you selected (install
-  it with ``pip install mne-qt-browser``). Running under the VS Code
-  debugger also slows the browser; use Ctrl+F5. With the Qt browser and
+- **Every click or scroll takes seconds**: that is antialiased software
+  rendering on Qt 6 (the ``Browser drawing:`` console line shows what the
+  stage set). Keep ``review.antialiasing: false``, or set
+  ``review.use_opengl: true`` on a machine with a working GPU driver to have
+  smooth traces at no cost. Also check the backend printed with the
+  inspection result: ``matplotlib`` means ``mne-qt-browser`` is missing from
+  the interpreter you selected (the stage warns at start; install it with
+  ``pip install mne-qt-browser``). Running under the VS Code debugger makes
+  every click several times slower; the stage warns at start when it
+  detects one, the GUI launch entries set ``noDebug``, and Ctrl+F5 does the
+  same for any entry.
+- **The browser takes long to open**: check the ``Shown:`` line
+  (``review.whole_recording`` should be ``false``). With the Qt browser and
   the default cuts the window opens about 10 s after the recording starts.
+  For an even lighter page lower ``review.window_s``, ``review.n_channels``
+  or ``review.resample_hz``.
 - **Long wait after closing the inspection window**: the automatic checks
   are still running; the console shows the segment progress. Keep
   ``maxwell.enabled: false`` unless you need that check, or lower

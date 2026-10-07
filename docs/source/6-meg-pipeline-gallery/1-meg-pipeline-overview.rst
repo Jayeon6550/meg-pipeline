@@ -45,7 +45,9 @@ FreeSurfer for source localisation
 
 Source localisation with MNE needs a FreeSurfer reconstruction of each
 participant's T1w MRI. FreeSurfer runs on Linux (on Windows, inside WSL2), and
-stage 8 of the KIT general pipeline runs it for a whole BIDS dataset. Its
+stage 7 of the KIT general pipeline runs it for a whole BIDS dataset, and
+stage 7-a has every reconstruction checked by a reviewer before the MEG-MRI
+coregistration (stage 8) uses it. Its
 installation is described on :ref:`kit_setup_freesurfer`.
 
 .. _kit_pipeline_project_config:
@@ -67,7 +69,7 @@ will be partly or entirely skipped. The layout it expects is:
            dataset_description.json
            participants.tsv
            sub-001/
-               anat/sub-001_T1w.nii.gz        # only needed for stage 8
+               anat/sub-001_T1w.nii.gz        # only needed for stage 7
                ses-01/                        # only if the subject has several sessions
                    meg/
                        sub-001_ses-01_task-<task>_run-01_meg.con
@@ -179,8 +181,12 @@ page of that step below, and you complete the same YAML as you progress:
   kwargs for the STI 014 variant, and the stim-channel plots.
 - ``epoching`` (stage 6): global ``tmin``, ``tmax`` and ``baseline`` plus
   per-event-code ``windows``.
-- ``freesurfer`` (stage 8): ``missing_anat: fsaverage | error``, resource
-  planning (``jobs``, ``threads_per_subject``) and ``auto_cw256``.
+- ``freesurfer`` (stage 7): ``missing_anat: fsaverage | error``, resource
+  planning (``jobs``, ``threads_per_subject``), ``auto_cw256`` and the
+  ``mkheadsurf`` scalp surface (``scalp_surface``, ``scalp_threshold``).
+- ``freesurfer_qc`` (stage 7-a): flag thresholds, figures, freeview button and
+  YAML verdict overrides.
+- ``coregistration`` (stage 8): ``require_mri_qc`` and the QA figures.
 - ``reports`` (all stages): per-script switches, ``quarto_env`` and
   ``output_dir``.
 

@@ -127,8 +127,9 @@ reports:
     5-kit_compute_events_multi_channel: true
     5-kit_compute_events_single_channel: true
     6-kit_evoked_response_single_channel: true
-    7-kit_mri_coreg: true
-    8-freesurfer_reconstruction_script: true
+    7-freesurfer_reconstruction: true
+    7-a-freesurfer_qc: true
+    8-kit_mri_coreg: true
     report_template_refresh: true
   formats: ["html", "pdf"]      # any subset
   fail_on_error: false          # if true, a render failure raises in the pipeline
@@ -146,8 +147,10 @@ reports:
 - **Table of contents**: section headings are emitted from `output: asis` cells. Do not add the R-only `message: false` option to those cells: on the Jupyter engine it keeps a `div.cell` wrapper around the output and Quarto then drops the headings inside it from the TOC. Python and MNE warnings are silenced in the first cell instead.
 - **Portable HTML**: saved PNG and SVG plots are embedded in the HTML report. PDF stimulus plots are identified by their derivative path and should be opened from the dataset.
 - **Coregistration review**: automatic mode shows kept and dropped coils per recording. Manual mode shows a cumulative subject overview from verified saved FIF records, with a 300 dpi PNG, vector SVG, subject-level `coreg_rms_overview.csv`, and per-recording `coreg_rms_recordings.csv` in the stage-2 derivative folder. Each subject has one unlabeled point: the horizontal and vertical coordinates are duration-weighted arithmetic means of final-fit RMS and pre/post HPI coil displacement. Duration comes from saved Raw sample count divided by sampling frequency, including matching KIT-header or FIF-header recovery for existing saves. A true single-marker recording contributes 0 mm displacement. Invalid marker pairs and older records without a trustworthy displacement remain unknown and do not contribute to that coordinate's average; a subject with no known displacement is displayed at the plot baseline with a distinct unknown-value marker. This marker-based displacement is not exact head motion during the recording.
-- **FreeSurfer reconstruction audit**: reports per-subject T1 input, run/resume/skip action, status, duration, output directory, and log paths from the latest stage-8 run.
-- **Incremental**: processing sections appear in numeric script order when their relevant outputs are available, regardless of execution time. Re-rendering after a pipeline step adds or refreshes those sections. Stage 3 uses its latest alignment audit to show only plots whose source FIF still matches; older reports without an audit label their images as unverified. Stage 7 shows the saved participant transforms and rechecks readability and saved input provenance before displaying a current status.
+- **FreeSurfer reconstruction audit**: reports per-subject T1 input, run/resume/skip action, status, duration, scalp-surface status, output directory, and log paths from the latest stage-7 run.
+- **Reconstruction QC (stage 7-a)**: explains every check and parameter, shows the review status and verdicts (rechecked against the current files), per-subject metrics and flags, cohort statistics, and the evidence figures per subject in collapsed blocks.
+- **MRI coregistration (stage 8)**: rechecks each transform and its provenance, shows head-shape-to-scalp and fiducial distances per subject with cohort mean ± SD, median and range, and the 3-D QA figures.
+- **Incremental**: processing sections appear in numeric script order when their relevant outputs are available, regardless of execution time. Re-rendering after a pipeline step adds or refreshes those sections. Stage 3 uses its latest alignment audit to show only plots whose source FIF still matches; older reports without an audit label their images as unverified. Stage 8 shows the saved participant transforms and rechecks readability and saved input provenance before displaying a current status.
 
 For stage 6, set `events.desc` to the label emitted by the chosen stage-5
 script. Each stage-5 variant uses this YAML value unless its `--desc` option

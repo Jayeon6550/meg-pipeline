@@ -15,7 +15,7 @@ subjects:
 
 # Optional selection filters (empty => all)
 bids_selection:
-  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stage 8
+  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stages 7 and 7-a
   sessions: [] # e.g., ["01", "02"]
   tasks: [] # e.g., ["language"]
   acquisitions: [] # e.g., ["highres"] (acq-...)
@@ -63,13 +63,13 @@ kit2fiff:
     # Minimum fractional RMS reduction required (0.5 = 50% better fit).
     min_improvement_rel: 0.5
 
-# FreeSurfer anatomical reconstruction (stage 8, Linux/WSL/HPC)
+# FreeSurfer anatomical reconstruction and scalp surface (stage 7, Linux/WSL/HPC)
 freesurfer:
   enabled: true
   # fsaverage = use template in manual coregistration; error = report missing T1w.
   # A failed reconstruction with an existing T1w never falls back automatically.
   missing_anat: fsaverage
-  # null -> <bids_root>/derivatives/8-freesurfer_reconstruction_script/subjects
+  # null -> <bids_root>/derivatives/7-freesurfer_reconstruction/subjects
   subjects_dir: null
   # Leave these null when FreeSurfer setup populated the environment.
   freesurfer_home: null
@@ -86,6 +86,44 @@ freesurfer:
   # Archives a cached oversized mri/orig.mgz so FreeSurfer rebuilds the crop.
   # Cropping requires checking mri/orig.mgz for full head coverage afterwards.
   auto_cw256: false
+  # Scalp surface surf/lh.seghead for coregistration (FreeSurfer mkheadsurf after
+  # recon-all; MNE's make_scalp_surfaces threshold).
+  scalp_surface: true
+  scalp_threshold: 20
+
+# Reconstruction QC (stage 7-a, Windows/MNE). Builds MNE's scalp surfaces from
+# stage 7's lh.seghead, computes metrics, flags candidates and shows every
+# reconstruction to a reviewer. Flags never decide; the reviewer's verdict does.
+freesurfer_qc:
+  enabled: true
+  save_plots: true
+  # Cohort robust z-score (median/MAD, this dataset only) that flags a metric.
+  outlier_z: 3.0
+  # No cohort z flags below this many reconstructions.
+  min_cohort: 5
+  # FreeSurfer's Talairach QA z vs buckner40; recon-all itself fails below -9.
+  talairach_z_min: -9.0
+  # Flag when more than this fraction of scalp vertices lie on a non-inferior
+  # face of the conformed volume (clipped nose/vertex/sides, e.g. after -cw256).
+  fov_clip_fraction: 0.002
+  # mkheadsurf closes the mesh about 2 mm inside a cut edge, hence 3 mm.
+  fov_clip_tolerance_mm: 3.0
+  # Flag when the scalp surface comes closer than this to the pial surface.
+  min_scalp_brain_mm: 3.0
+  mosaic_slices: 12
+  # Offer an "Open in freeview (WSL)" button in the review window.
+  freeview: true
+  wsl_distro: null # null -> FREESURFER_WSL_DISTRO or Ubuntu-22.04
+  # Verdicts given in the YAML instead of the GUI (count as human decisions).
+  # verdict: pass | pass_with_note | fail_needs_edit | use_fsaverage; note required unless pass.
+  override: {} # e.g. {Y0312: {verdict: pass_with_note, note: "small dura inclusion, frontal"}}
+
+# MEG-MRI coregistration (stage 8, MNE GUI).
+coregistration:
+  # Individual MRIs need a stage 7-a verdict of pass or pass_with_note.
+  require_mri_qc: true
+  # 3-D QA figure (scalp, head-shape points coloured by distance, sensors).
+  save_plots: true
 
 # Bad channel detection (stage 3-a). Audits the 207 KIT head gradiometers
 # (MNE type 'mag'); reference magnetometers and MEG 092 ('ref_meg') are never
@@ -123,8 +161,12 @@ bad_channels:
   save_plots: true
   review: # MNE's raw browser, used for the inspection (pass 1) and confirmation (pass 3)
     scaling_t: 2.0e-12 # browser trace scaling for the KIT gradiometers (T)
-    cut_duration_s: 30 # seconds shown from the start of each automatic segment (8 x 30 s = 4 min)
-    resample_hz: 250 # rate of the browser data after the one-off band-pass (0 = recording rate)
+    cut_duration_s: 20 # seconds shown from the start of each automatic segment (8 x 20 s = 2:40)
+    resample_hz: 150 # rate of the browser data after the one-off band-pass (0 = recording rate)
+    window_s: 10 # seconds per browser page (fewer points per redraw = snappier scrolling)
+    n_channels: 40 # channels per browser page
+    antialiasing: false # smoother traces, but seconds per redraw with Qt 6 software rendering
+    use_opengl: false # draw on the GPU (fast even with antialiasing; needs a working OpenGL driver)
     whole_recording: false # true = browser gets the entire recording and filters on the fly (slow)
 
 filters: # Used when executing kit_apply_filters.py
@@ -220,8 +262,9 @@ reports:
     5-kit_compute_events_multi_channel: true
     5-kit_compute_events_single_channel: true
     6-kit_evoked_response_single_channel: true
-    7-kit_mri_coreg: true
-    8-freesurfer_reconstruction_script: true
+    7-freesurfer_reconstruction: true
+    7-a-freesurfer_qc: true
+    8-kit_mri_coreg: true
     report_template_refresh: true # refresh command/watch trigger
   formats: ["html", "pdf"] # any subset of ["html", "pdf"]
   fail_on_error: false # if true, a failing quarto raises in the pipeline script

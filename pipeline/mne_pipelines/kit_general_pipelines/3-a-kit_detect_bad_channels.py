@@ -59,6 +59,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import multiprocessing
 import os
@@ -334,9 +335,16 @@ def _bad_channel_settings(cfg) -> dict:
             # The browser shows one cut per automatic segment (same positions
             # along the recording), band-passed once and resampled, so it
             # opens in seconds instead of preloading the whole recording.
-            "cut_duration_s": max(5.0, _as_float(review.get("cut_duration_s", 30.0), 30.0)),
-            "resample_hz": max(0.0, _as_float(review.get("resample_hz", 250.0), 250.0)),
+            "cut_duration_s": max(5.0, _as_float(review.get("cut_duration_s", 20.0), 20.0)),
+            "resample_hz": max(0.0, _as_float(review.get("resample_hz", 150.0), 150.0)),
             "whole_recording": bool(review.get("whole_recording", False)),
+            # Browser page: what is redrawn on every scroll or key press.
+            "window_s": max(2.0, _as_float(review.get("window_s", 10.0), 10.0)),
+            "n_channels": max(5, _as_int(review.get("n_channels", 40), 40)),
+            # Drawing: antialiased traces cost seconds per redraw with Qt 6
+            # software rendering; OpenGL (GPU) makes them cheap again.
+            "antialiasing": bool(review.get("antialiasing", False)),
+            "use_opengl": bool(review.get("use_opengl", False)),
         },
         "manual": _subject_channel_map(block.get("manual")),
         "ignore_detected": _subject_channel_map(block.get("ignore_detected")),
@@ -879,16 +887,53 @@ def _browse_for_bads(review_raw, review_info: dict, names, premarked, title: str
     except Exception:
         mne.viz.set_browser_backend("matplotlib", verbose=False)
     review_raw.info["bads"] = [name for name in premarked if name in review_raw.ch_names]
-    filters = {}
+    kwargs = dict(
+        duration=settings["review"]["window_s"], n_channels=settings["review"]["n_channels"],
+        scalings=dict(mag=settings["review"]["scaling_t"]),
+        title=title, show_scrollbars=True, verbose=False,
+    )
     if not review_info.get("prefiltered"):
         l_freq, h_freq = review_info["bandpass"]
-        filters = dict(highpass=l_freq, lowpass=h_freq, filtorder=4)
-    review_raw.plot(
-        duration=20.0, n_channels=40, scalings=dict(mag=settings["review"]["scaling_t"]),
-        title=title, show_scrollbars=True, block=True, verbose=False, **filters,
-    )
+        kwargs.update(highpass=l_freq, lowpass=h_freq, filtorder=4)
+    if backend == "qt":
+        # Open without blocking, apply the drawing settings (mne-qt-browser
+        # restores antialiasing from QSettings, and with Qt 6 software
+        # rendering that costs seconds per redraw), then block until closed.
+        fig = review_raw.plot(block=False, show=True, use_opengl=settings["review"]["use_opengl"], **kwargs)
+        _apply_browser_drawing_settings(fig, settings)
+        _block_browser(fig)
+    else:
+        review_raw.plot(block=True, **kwargs)
     marked = sorted(name for name in review_raw.info["bads"] if name in names)
     return marked, backend
+
+
+def _apply_browser_drawing_settings(fig, settings: dict) -> None:
+    """Force antialiasing to the configured value on an open mne-qt-browser."""
+    wanted = bool(settings["review"]["antialiasing"])
+    try:
+        current = bool(getattr(fig.mne, "antialiasing", wanted))
+        if current != wanted:
+            fig._toggle_antialiasing()  # redraws; saved to QSettings on close
+        print(f"  Browser drawing: antialiasing {'on' if wanted else 'off'}, "
+              f"OpenGL {'on' if getattr(fig.mne, 'use_opengl', False) else 'off'}.", flush=True)
+    except Exception as exc:  # pragma: no cover - depends on the browser version
+        print(f"  (could not apply the browser drawing settings: {exc})")
+
+
+def _block_browser(fig) -> None:
+    """Run the Qt event loop until the browser window is closed."""
+    try:
+        from mne.viz.utils import _show_browser
+        _show_browser(show=False, block=True, fig=fig)
+        return
+    except Exception:
+        pass
+    from qtpy.QtWidgets import QApplication
+    app = QApplication.instance()
+    while not getattr(fig, "_closed", False):
+        app.processEvents()
+        time.sleep(0.02)
 
 
 def _describe_review_data(review_info: dict) -> str:
@@ -1088,6 +1133,19 @@ def main():
             "neurowaves environment). Run on a machine with a display, or pass --no-gui to "
             "compute the automatic candidates only."
         )
+    if not args.no_gui and ("debugpy" in sys.modules or "pydevd" in sys.modules or sys.gettrace() is not None):
+        print("=" * 70)
+        print("WARNING: running under a debugger. The raw-data browser is pure Python and")
+        print("becomes several times slower when traced. Start the stage with")
+        print("'Run Without Debugging' (Ctrl+F5 in VS Code) or from a terminal.")
+        print("=" * 70, flush=True)
+    if not args.no_gui:
+        try:
+            importlib.import_module("mne_qt_browser")
+        except Exception:
+            print("WARNING: mne-qt-browser is not installed in this interpreter; MNE's matplotlib "
+                  "browser will be used, which is very slow for 207 channels. Install it with "
+                  "'pip install mne-qt-browser'.", flush=True)
 
     cfg_path = Path(args.config).expanduser()
     if not cfg_path.exists():

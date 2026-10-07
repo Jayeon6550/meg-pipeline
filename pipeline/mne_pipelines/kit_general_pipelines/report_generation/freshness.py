@@ -54,8 +54,11 @@ REPORT_STAGE_DIRS = (
     "triggers_to_events",
     "6-kit_evoked_response_single_channel",
     "epochs_evoked",
-    "7-kit_mri_coreg",
-    "8-freesurfer_reconstruction_script",
+    "7-freesurfer_reconstruction",
+    "8-freesurfer_reconstruction_script",  # before the 2026-10 renumbering
+    "7-a-freesurfer_qc",
+    "8-kit_mri_coreg",
+    "7-kit_mri_coreg",  # before the 2026-10 renumbering
 )
 REPORT_SUMMARIES = frozenset({
     "sanity_check_overview.csv", "kit2fiff_summary.csv",
@@ -63,7 +66,8 @@ REPORT_SUMMARIES = frozenset({
     "auto_events_index.csv", "epochs_evoked_summary.csv",
     "coreg_summary.csv", "freesurfer_summary.csv",
     "coreg_rms_overview.csv", "coreg_rms_group_stats.csv",
-    "bad_channels_summary.csv",
+    "bad_channels_summary.csv", "freesurfer_qc_summary.csv",
+    "freesurfer_qc_metrics.tsv",
 })
 REPORT_FIGURE_SUFFIXES = frozenset({".png", ".svg", ".pdf"})
 REPORT_LARGE_SUFFIXES = REPORT_FIGURE_SUFFIXES | {".fif", ".mgz", ".nii", ".gz"}
@@ -73,6 +77,7 @@ _FIGURE_STAGE_DIRS = frozenset({
     "3-a-kit_detect_bad_channels",
     "sensor_digitization_coregistration",
     "5-kit_compute_events_single_channel", "triggers_to_events",
+    "7-a-freesurfer_qc", "8-kit_mri_coreg",
 })
 
 
@@ -127,7 +132,10 @@ def report_inputs(bids_root: Path, config_path: Path) -> list[Path]:
                         source = row.get("input_fif")
                         if source:
                             paths.append(local_data_path(source))
-        if stage_name == "7-kit_mri_coreg":
+        if stage_name == "7-a-freesurfer_qc":
+            # Verdicts and flags live in the per-subject records.
+            paths.extend(stage_dir.rglob("*_desc-reconqc.json"))
+        if stage_name in ("8-kit_mri_coreg", "7-kit_mri_coreg"):
             audit = stage_dir / "coreg_summary.csv"
             if audit.is_file():
                 with audit.open("r", encoding="utf-8-sig", newline="") as handle:
@@ -148,7 +156,8 @@ def report_inputs(bids_root: Path, config_path: Path) -> list[Path]:
                             inputs = saved.get("inputs", {})
                             identities = [
                                 saved.get("transform"), inputs.get("inst_fif"),
-                                inputs.get("mri_image"),
+                                inputs.get("mri_image"), inputs.get("head_surface"),
+                                inputs.get("recon_done"),
                                 *(inputs.get("source_t1w") or []),
                             ]
                             paths.extend(
