@@ -186,7 +186,7 @@ Outputs
 
    <bids_root>/derivatives/5-kit_compute_events_single_channel/     # or ..._multi_channel/
      auto_events_index.csv
-     config_<timestamp>.yml
+     configs/config_<timestamp>.yml
      sub-<id>/[ses-<id>/]
        sub-<id>..._desc-autopulses_events.eve
        sub-<id>..._desc-autopulses_events_detail.tsv
@@ -194,7 +194,7 @@ Outputs
 
    <bids_root>/derivatives/5-a-kit_compute_events_STI014/
      events_summary.csv
-     config_<timestamp>.yml
+     configs/config_<timestamp>.yml
      sub-<id>/[ses-<id>/]
        sub-<id>..._desc-sti014_events.eve
        sub-<id>..._desc-sti014_events_detail.tsv

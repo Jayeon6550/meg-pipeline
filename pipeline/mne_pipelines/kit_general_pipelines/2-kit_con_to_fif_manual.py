@@ -47,6 +47,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
     render_pipeline_report,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    config_copy_dir,
     BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
@@ -1310,7 +1311,7 @@ def main():
     script_name = Path(__file__).stem
     derivative_root = bids_root / "derivatives" / script_name
     derivative_root.mkdir(parents=True, exist_ok=True)
-    config_copy = derivative_root / (
+    config_copy = config_copy_dir(derivative_root) / (
         f"config_{datetime.now().strftime('%Y%m%d_%H%M%S')}.yml"
     )
     with open(config_copy, "w", encoding="utf-8") as config_file:

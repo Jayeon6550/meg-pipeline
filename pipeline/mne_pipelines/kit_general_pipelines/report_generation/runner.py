@@ -22,7 +22,8 @@ after its summary CSV has been written. This module then:
 5. Runs ``quarto render report.qmd`` from that temporary directory, then
    publishes ``_output/`` only after all requested formats succeed. A failed
    render leaves the previous report available.
-6. Writes a timestamped log at ``<workspace>/render_log_<YYYYMMDD_HHMMSS_microseconds>.txt``.
+6. Writes a timestamped log at ``<workspace>/logs/render_log_<YYYYMMDD_HHMMSS_microseconds>.txt``
+   (the newest ``MAX_RENDER_LOGS`` are kept).
 
 The scripts directory in the repo is therefore never written to by the render;
 all artifacts live under ``derivatives/`` alongside the data.
@@ -33,7 +34,10 @@ Pipeline stages and the template watcher (``refresh.py --watch``) share one
 workspace, so they coordinate through a lock file and a freshness stamp
 (see ``freshness.py``):
 
-* Only one render runs per workspace at a time (``<workspace>/.render.lock``).
+* Only one render runs per workspace at a time (``<workspace>/state/render.lock``).
+* Renders happen in ``<workspace>/staging/render-*`` and the previous report is parked in
+  ``<workspace>/staging/previous-output-*`` during publication; both are removed afterwards,
+  and whatever an interrupted run left behind is removed at the start of the next render.
 * A producer that cannot get the lock within ``reports.lock_wait_s`` seconds
   (default 30) does **not** block: it returns ``RENDER_DEFERRED`` because the
   current lock holder re-checks the report inputs after its render and renders
@@ -252,6 +256,7 @@ def render_pipeline_report(
         return RENDER_DEFERRED
 
     try:
+        _tidy_workspace(workspace)  # we hold the lock: every leftover is stale
         bids_root = _resolve_bids_root(cfg, config_abs)
         current = _safe_fingerprint(bids_root, config_abs)
         if current is not None and freshness.is_fresh(
@@ -315,16 +320,21 @@ def _render_once(
     # Render in a sibling project directory so a failed template refresh leaves the last
     # published HTML/PDF in place. This also avoids stale Quarto cell caches.
     try:
-        staging = Path(tempfile.mkdtemp(prefix="pipeline-report-staging-", dir=workspace.parent))
+        staging_root = workspace / freshness.STAGING_DIR
+        staging_root.mkdir(parents=True, exist_ok=True)
+        staging = Path(tempfile.mkdtemp(prefix="render-", dir=staging_root))
     except OSError as exc:
         msg = f"[reports] could not create a temporary render directory: {exc}"
         print(msg)
         if fail_on_error:
             raise RuntimeError(msg) from exc
         return RENDER_UNAVAILABLE
-    log_path = workspace / (
+    log_dir = workspace / freshness.LOG_DIR
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_path = log_dir / (
         f"render_log_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.txt"
     )
+    _prune_render_logs(log_dir)
     try:
         try:
             shutil.copy2(QMD_PATH, staging / "report.qmd")
@@ -419,14 +429,17 @@ def _render_once(
                     if fail_on_error:
                         raise RuntimeError(f"[reports] could not publish report: {exc}") from exc
                 else:
+                    # Keep the template that produced the published report next to it.
+                    source_dir = workspace / "_output" / "source"
                     for name in ("report.qmd", "_quarto.yml"):
                         source = staging / name
                         if source.is_file():
                             try:
-                                shutil.copy2(source, workspace / name)
+                                source_dir.mkdir(parents=True, exist_ok=True)
+                                shutil.copy2(source, source_dir / name)
                             except OSError as exc:
-                                log_f.write(f"# could not copy {name} into workspace: {exc}\n")
-                                print(f"[reports] warning: could not copy {name} into workspace: {exc}")
+                                log_f.write(f"# could not copy {name} into {source_dir}: {exc}\n")
+                                print(f"[reports] warning: could not copy {name} into {source_dir}: {exc}")
 
         output_dir = workspace / "_output"
         if overall_rc == 0:
@@ -439,7 +452,7 @@ def _render_once(
         return overall_rc
     finally:
         try:
-            _remove_render_directory(staging, workspace.parent, "pipeline-report-staging-")
+            _remove_render_directory(staging, workspace / freshness.STAGING_DIR, "render-")
         except (OSError, ValueError) as exc:
             print(f"[reports] warning: could not remove temporary render directory {staging}: {exc}")
 
@@ -550,7 +563,9 @@ def _acquire_workspace_lock(workspace: Path, *, wait_s: float):
     held by another process after ``wait_s`` seconds. Raises ``OSError`` only
     when the lock file itself cannot be opened.
     """
-    handle = (workspace / ".render.lock").open("a+b")
+    state_dir = workspace / freshness.STATE_DIR
+    state_dir.mkdir(parents=True, exist_ok=True)
+    handle = (state_dir / "render.lock").open("a+b")
     try:
         handle.seek(0, os.SEEK_END)
         if handle.tell() == 0:
@@ -581,6 +596,85 @@ def _acquire_workspace_lock(workspace: Path, *, wait_s: float):
         raise
 
 
+MAX_RENDER_LOGS = 30
+
+
+def _prune_render_logs(log_dir: Path, keep: int = MAX_RENDER_LOGS) -> None:
+    """Keep only the newest render logs."""
+    try:
+        logs = sorted(log_dir.glob("render_log_*.txt"))
+    except OSError:
+        return
+    for old in logs[:-keep] if keep > 0 else logs:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+
+
+def _tidy_workspace(workspace: Path) -> None:
+    """
+    Remove what an interrupted render left behind and migrate the layout used
+    before 2026-10-07 (logs, lock and stamp in the workspace root, staging
+    folders next to it). Called only while holding the render lock, so every
+    staging or previous-output folder found is stale.
+    """
+    staging_root = workspace / freshness.STAGING_DIR
+    for pattern, parent, prefix in (
+        ("render-*", staging_root, "render-"),
+        ("previous-output-*", staging_root, "previous-output-"),
+        ("pipeline-report-staging-*", workspace.parent, "pipeline-report-staging-"),
+        (".previous-output-*", workspace, ".previous-output-"),
+    ):
+        try:
+            leftovers = [path for path in parent.glob(pattern) if path.is_dir()]
+        except OSError:
+            continue
+        for path in leftovers:
+            try:
+                _remove_render_directory(path, parent, prefix)
+                print(f"[reports] removed stale render folder {path}")
+            except (OSError, ValueError) as exc:
+                print(f"[reports] warning: could not remove stale render folder {path}: {exc}")
+    log_dir = workspace / freshness.LOG_DIR
+    try:
+        legacy_logs = sorted(workspace.glob("render_log_*.txt"))
+    except OSError:
+        legacy_logs = []
+    if legacy_logs:
+        log_dir.mkdir(parents=True, exist_ok=True)
+        for log in legacy_logs:
+            try:
+                log.replace(log_dir / log.name)
+            except OSError:
+                pass
+        _prune_render_logs(log_dir)
+    legacy_stamp = workspace / ".report_refresh.json"
+    if legacy_stamp.is_file():
+        target = freshness.stamp_path(workspace)
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.is_file():
+                legacy_stamp.unlink()
+            else:
+                legacy_stamp.replace(target)
+        except OSError:
+            pass
+    for legacy_name in ("_quarto.yml", "report.qmd"):  # kept in _output/source/ since 2026-10-07
+        legacy_file = workspace / legacy_name
+        if legacy_file.is_file():
+            try:
+                legacy_file.unlink()
+            except OSError:
+                pass
+    legacy_lock = workspace / ".render.lock"
+    if legacy_lock.is_file():
+        try:
+            legacy_lock.unlink()  # fails while an older watcher still holds it; retried next time
+        except OSError:
+            pass
+
+
 def _remove_render_directory(path: Path, parent: Path, prefix: str) -> None:
     """Delete only a generated child directory of the expected parent."""
     if not os.path.lexists(path):
@@ -593,7 +687,9 @@ def _remove_render_directory(path: Path, parent: Path, prefix: str) -> None:
 def _publish_output(staged_output: Path, workspace: Path) -> None:
     """Keep the previous report until the new output is ready to publish."""
     output = workspace / "_output"
-    previous = workspace / f".previous-output-{uuid4().hex}"
+    staging_root = workspace / freshness.STAGING_DIR
+    staging_root.mkdir(parents=True, exist_ok=True)
+    previous = staging_root / f"previous-output-{uuid4().hex}"
     moved_previous = False
     if os.path.lexists(output):
         output.rename(previous)
@@ -606,7 +702,7 @@ def _publish_output(staged_output: Path, workspace: Path) -> None:
         raise
     if moved_previous:
         try:
-            _remove_render_directory(previous, workspace, ".previous-output-")
+            _remove_render_directory(previous, staging_root, "previous-output-")
         except (OSError, ValueError) as exc:
             print(f"[reports] warning: could not remove previous output backup {previous}: {exc}")
 

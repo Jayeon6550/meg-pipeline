@@ -230,7 +230,7 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
 <bids_root>/derivatives/
     1-kit_count_sanity_check_single_channel/
         sanity_check_overview.csv
-        config_<timestamp>.yml
+        configs/config_<timestamp>.yml          ← every stage keeps the YAML of each run here
     2-kit_con_to_fif/            # or 2-kit_con_to_fif_manual/
         sub-Y0312/
             sub-Y0312_..._desc-rawkit_raw.fif
@@ -281,9 +281,10 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
         _output/
             report.html
             report.pdf
-        render_log_<timestamp>.txt
-        .quarto/                                  ← Quarto cache
-        _output/, _freeze/                        ← Quarto's working dirs
+            source/report.qmd, _quarto.yml        ← the template that produced it
+        logs/render_log_<timestamp>.txt           ← newest 30 kept
+        state/render.lock, report_refresh.json    ← render lock and freshness stamp
+        staging/                                  ← transient render folders, empty between renders
 ```
 
 ---
@@ -303,9 +304,9 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
 | Stage 4 reports `existing_output_unverified` | The source, filter settings, or output changed, the stage 3-a bad-channel list or the stage 3-b ICA exclusions changed, or an older output has no provenance file | Rerun stage 4 with `--overwrite` after checking the configured filters. |
 | Reports show old data after a rerun | The report was not refreshed after the source files changed | Run the `report_generation.refresh` command in §6. |
 | A stage prints `another render is in progress ... Not waiting.` | The VS Code watcher task or another stage is rendering the same report | Nothing to do: that render re-checks the inputs when it finishes and includes this stage's outputs. |
-| A stage prints `quarto render ... exceeded N s and was killed` | Quarto or its Jupyter kernel hung (often while reading from a slow or syncing drive such as Box) | The last report is kept. Check the latest `render_log_*.txt`, then run the `report_generation.refresh` command in §6; raise `reports.render_timeout_s` only if renders legitimately take longer. |
+| A stage prints `quarto render ... exceeded N s and was killed` | Quarto or its Jupyter kernel hung (often while reading from a slow or syncing drive such as Box) | The last report is kept. Check the latest `logs/render_log_*.txt`, then run the `report_generation.refresh` command in §6; raise `reports.render_timeout_s` only if renders legitimately take longer. |
 
-If the report itself fails to render, the full Quarto stderr is in `<bids_root>/derivatives/pipeline_report/render_log_<timestamp>.txt`. The numbered scripts continue even if the render fails (unless you set `reports.fail_on_error: true`).
+If the report itself fails to render, the full Quarto stderr is in `<bids_root>/derivatives/pipeline_report/logs/render_log_<timestamp>.txt`. The numbered scripts continue even if the render fails (unless you set `reports.fail_on_error: true`).
 
 ---
 

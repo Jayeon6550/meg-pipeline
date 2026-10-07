@@ -108,6 +108,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
     render_pipeline_report,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (  # noqa: E402
+    config_copy_dir,
     BAD_CHANNELS_DESC,
     BAD_CHANNELS_STAGE,
     BidsSelection,
@@ -1189,7 +1190,7 @@ def main():
     OUT_ROOT = bids_root / "derivatives" / BAD_CHANNELS_STAGE
     OUT_ROOT.mkdir(parents=True, exist_ok=True)
     timestamp_str = datetime.now().strftime("%Y%m%d_%H%M%S")
-    config_save_path = OUT_ROOT / f"config_{timestamp_str}.yml"
+    config_save_path = config_copy_dir(OUT_ROOT) / f"config_{timestamp_str}.yml"
     with open(config_save_path, "w", encoding="utf-8") as handle:
         yaml.dump(CFG, handle, default_flow_style=False)
     print(f"Saved copy of config to: {config_save_path}")

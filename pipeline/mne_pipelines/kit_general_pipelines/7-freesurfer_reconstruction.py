@@ -1417,7 +1417,8 @@ def _run(args: argparse.Namespace, original_argv: list[str]) -> int:
     log_root.mkdir(parents=True, exist_ok=False)
     result_root.mkdir(parents=True, exist_ok=True)
     run_root.mkdir(parents=True, exist_ok=True)
-    config_snapshot = stage_root / f"config_{run_id}.yml"
+    config_snapshot = stage_root / "configs" / f"config_{run_id}.yml"
+    config_snapshot.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(settings.config_path, config_snapshot)
     run_config_snapshot = run_root / "config.yml"
     shutil.copy2(settings.config_path, run_config_snapshot)

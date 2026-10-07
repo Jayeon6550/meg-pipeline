@@ -213,7 +213,7 @@ Outputs
 
    <bids_root>/derivatives/2-kit_con_to_fif/          # or 2-kit_con_to_fif_manual/
      kit2fiff_summary.csv
-     config_<timestamp>.yml
+     configs/config_<timestamp>.yml
      coreg_rms_overview.csv, coreg_rms_recordings.csv,            # manual mode
      coreg_rms_group_stats.csv, coreg_rms_overview.png/.svg
      sub-<id>/

@@ -142,7 +142,7 @@ Outputs
 
    <bids_root>/derivatives/1-kit_count_sanity_check_single_channel/
      sanity_check_overview.csv
-     config_<timestamp>.yml
+     configs/config_<timestamp>.yml
      sub-<id>/
        sub-<id>[_ses-<id>]_task-<task>[_run-<n>]_desc-sanitycheck_log.txt
 

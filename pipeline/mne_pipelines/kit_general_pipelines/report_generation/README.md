@@ -25,14 +25,14 @@ The runner:
    `PATH`, it automatically falls back to `conda run` in the registered
    `neurowaves` environment.
 
-The published `_output/report.html`, `_output/report.pdf`, and `render_log_<timestamp>.txt` live **inside the workspace**, never in this source directory. Temporary Quarto caches are removed after rendering. A failed render keeps the last published report. Re-rendering after each pipeline step incrementally fills in the report's sections. Set `QUARTO_PYTHON` before launching a stage to select a different report interpreter.
+The published `_output/report.html`, `_output/report.pdf` (with the template that produced them in `_output/source/`) and the render logs in `logs/` (newest 30 kept) live **inside the workspace**, never in this source directory. Renders run in `<workspace>/staging/render-*`, which is removed afterwards; whatever an interrupted run left behind (including the `pipeline-report-staging-*` folders older versions created next to the workspace) is removed at the start of the next render. A failed render keeps the last published report. Re-rendering after each pipeline step incrementally fills in the report's sections. Set `QUARTO_PYTHON` before launching a stage to select a different report interpreter.
 
 ## One render at a time, never a stuck stage
 
 Pipeline stages and the template watcher (`refresh.py --watch`, started
 automatically by the VS Code task **Watch Quarto reports**) share the same
-workspace. They coordinate through `<workspace>/.render.lock` and the freshness
-stamp `<workspace>/.report_refresh.json` (logic in `freshness.py`, shared by
+workspace. They coordinate through `<workspace>/state/render.lock` and the freshness
+stamp `<workspace>/state/report_refresh.json` (logic in `freshness.py`, shared by
 both):
 
 - **Lock.** Only one `quarto render` runs per workspace. A producer that cannot
@@ -53,7 +53,7 @@ both):
   logged with `# TIMED OUT`, the lock is released, the last published report is
   kept and `render_pipeline_report` returns `RENDER_TIMED_OUT`. The watcher
   retries after a minute; a stage simply continues. If a render keeps timing
-  out, open the latest `render_log_*.txt`, fix the cause and run the refresh
+  out, open the latest `logs/render_log_*.txt`, fix the cause and run the refresh
   command below.
 
 Return codes of `render_pipeline_report`: `0` rendered or already up to date,

@@ -194,7 +194,8 @@ preloaded and filtered in full before the window appears:
 
 - the first ``review.cut_duration_s`` seconds (20 s) of each automatic
   segment are cropped, so the 8 cuts (2:40 in total) sit at the same
-  positions along the recording as the data the checks analyse;
+  positions along the recording as the data the checks analyse (the
+  segment plan is described under pass 2 below);
 - only the 207 gradiometers are kept, each cut is band-passed once with
   ``bandpass`` (1 to 40 Hz) and resampled to ``review.resample_hz``
   (150 Hz; the band-passed signal has nothing above 40 Hz, so this loses
@@ -241,10 +242,45 @@ lock; its BLAS threads are capped at half the cores) while pass 1 is open,
 so there is normally no wait between the two windows: with the default
 checks a 42-minute KidLang recording takes about 40 s, and the console
 shows the progress and the total time. With ``--no-gui`` they run in the
-foreground. The stage analyses ``segments.count`` segments of ``segments.duration_s``
-seconds, evenly spaced between ``skip_edges_s`` after the start and before
-the end of the recording (a short recording gets fewer or one segment). On
-each segment, for each of the 207 gradiometers:
+foreground.
+
+**Segment plan.** The checks do not run on the whole recording but on
+``segments.count`` (8) windows of ``segments.duration_s`` (60 s) spread
+evenly over it:
+
+- the first and last ``segments.skip_edges_s`` (5 s) are skipped (the
+  system settling, the participant moving at the start and the end);
+- the window starts are placed with equal gaps between ``skip_edges_s``
+  and ``total - skip_edges_s - duration_s`` (``numpy.linspace``), so the
+  first window begins right after the skipped start and the last one ends
+  right before the skipped end. For a 42.5-minute KidLang split the windows
+  start at about 5, 360, 714, 1069, 1424, 1779, 2133 and 2488 s;
+- a recording shorter than ``count x duration_s`` gets as many
+  non-overlapping windows as fit (the 5-minute second split gets 4); a
+  recording shorter than one window is analysed as a single window;
+- the boundaries are stored in the recording's record (``segments``), and
+  the review copy of pass 1 is cut from the same windows, so the reviewer
+  looks where the checks looked.
+
+Why windows rather than the whole recording:
+
+1. **Coverage from start to end.** Channels that are intermittently bad,
+   die part-way or start noisy are caught by the per-segment rules: flat
+   and peak must occur in at least ``min_segment_fraction`` (0.5) of the
+   segments, and the other metrics are the median over segments, so one
+   transient artefact never flags a channel.
+2. **Bounded memory and time.** A 60 s window of 207 channels at 1000 Hz
+   is about 100 MB; all checks on 8 windows take about half a minute per
+   recording, whereas the whole 42-minute recording would mean several
+   gigabytes per filtered copy.
+3. **Stable spectra.** Welch's method with 2 s windows on 60 s gives about
+   30 averaged periodograms per segment.
+
+8 x 60 s = 8 minutes of data per recording is a conservative choice;
+``segments.count`` and ``duration_s`` can be raised for recordings with
+rare, short faults, at a proportional cost in time.
+
+On each segment, for each of the 207 gradiometers:
 
 .. list-table::
    :header-rows: 1
@@ -354,7 +390,7 @@ stages are not touched.
 .. code-block:: text
 
    <bids_root>/derivatives/3-a-kit_detect_bad_channels/
-     config_<timestamp>.yml                 # copy of the config used by each run
+     configs/config_<timestamp>.yml                 # copy of the config used by each run
      bad_channels_summary.csv               # one row per recording, whole cohort
      sub-<id>/
        bad_channel_log.txt                  # one block per processed recording

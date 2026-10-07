@@ -1167,7 +1167,8 @@ def main():
 
     out_root = bids_root / "derivatives" / MRI_QC_STAGE
     out_root.mkdir(parents=True, exist_ok=True)
-    snapshot = out_root / f"config_{datetime.now().strftime('%Y%m%d_%H%M%S')}.yml"
+    snapshot = out_root / "configs" / f"config_{datetime.now().strftime('%Y%m%d_%H%M%S')}.yml"
+    snapshot.parent.mkdir(parents=True, exist_ok=True)
     with open(snapshot, "w", encoding="utf-8") as handle:
         yaml.dump(CFG, handle, default_flow_style=False)
     print(f"Saved copy of config to: {snapshot}")

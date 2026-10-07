@@ -307,8 +307,10 @@ Common options:
 - ``--redo``, ``--qa-only``, ``--no-plots`` (stage 8): reopen the GUI for
   verified transforms, or only recompute the distance QA.
 
-Each Python stage writes a timestamped copy of the YAML it used
-(``config_<timestamp>.yml``) into its own derivatives folder.
+Each Python stage writes a timestamped copy of the YAML it used into
+``<stage>/configs/config_<timestamp>.yml`` (the report reads the newest one
+to show the parameters of the run; copies that older runs left in the stage
+root are moved into ``configs/`` on the next run).
 
 The KidLang configuration
 ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -390,8 +392,10 @@ never modified.
        sub-*/sub-*-trans.json               # provenance and QA distances
        subjects/fsaverage/                  # template copy when needed
      pipeline_report/
-       _output/report.html [report.pdf]
-       render_log_<timestamp>.txt
+       _output/report.html [report.pdf]       # + source/report.qmd, _quarto.yml
+       logs/render_log_<timestamp>.txt        # newest 30 kept
+       state/render.lock, report_refresh.json
+       staging/                               # transient, empty between renders
 
 Report
 ^^^^^^
@@ -462,10 +466,10 @@ Troubleshooting
      - Nothing to do; that render includes this stage's outputs
    * - ``quarto render ... exceeded N s and was killed``
      - Quarto or its Jupyter kernel hung, often on a slow or syncing drive
-     - Check the latest ``render_log_*.txt`` and run the refresh command
+     - Check the latest ``logs/render_log_*.txt`` and run the refresh command
 
 If a render fails, the Quarto stderr is in
-``<bids_root>/derivatives/pipeline_report/render_log_<timestamp>.txt``. The
+``<bids_root>/derivatives/pipeline_report/logs/render_log_<timestamp>.txt``. The
 stages continue after a failed render unless ``reports.fail_on_error: true``.
 
 Further reading in the repository

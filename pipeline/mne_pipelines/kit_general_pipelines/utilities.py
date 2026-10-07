@@ -2,11 +2,14 @@ import sys
 import re
 import csv
 import json
+import shutil
 
+from datetime import datetime
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
 from typing import List, Dict, Mapping
 
+import yaml
 import mne
 from mne_bids import find_matching_paths
 import numpy as np
@@ -963,3 +966,53 @@ def final_ica_for_recording(
         except OSError:
             status = "stale_input"
     return ica_fif, exclude, status, record_path
+
+
+# ---------------------------------------------------------------------------
+# Per-run copies of the YAML configuration (every stage)
+# ---------------------------------------------------------------------------
+CONFIG_COPY_DIR = "configs"  # <stage derivatives root>/configs/config_<timestamp>.yml
+
+
+def config_copy_dir(stage_root: str | Path) -> Path:
+    """
+    The folder that holds a stage's timestamped config copies (created).
+    Copies that runs before 2026-10-07 left in the stage root are moved in.
+    """
+    root = Path(stage_root)
+    path = root / CONFIG_COPY_DIR
+    path.mkdir(parents=True, exist_ok=True)
+    try:
+        for legacy in root.glob("config_*.yml"):
+            if legacy.is_file() and not (path / legacy.name).exists():
+                legacy.replace(path / legacy.name)
+    except OSError:
+        pass
+    return path
+
+
+def save_config_copy(cfg, stage_root: str | Path, *, source_path: str | Path | None = None,
+                     timestamp: str | None = None) -> Path:
+    """
+    Record the configuration a run used as ``<stage_root>/configs/config_<timestamp>.yml``.
+    ``cfg`` is dumped as YAML; with ``source_path`` the file is copied verbatim instead.
+    """
+    stamp = timestamp or datetime.now().strftime("%Y%m%d_%H%M%S")
+    target = config_copy_dir(stage_root) / f"config_{stamp}.yml"
+    if source_path is not None:
+        shutil.copy2(source_path, target)
+    else:
+        with open(target, "w", encoding="utf-8") as handle:
+            yaml.dump(cfg, handle, default_flow_style=False)
+    return target
+
+
+def latest_config_copy(stage_root: str | Path) -> Path | None:
+    """Newest config copy of a stage: ``configs/`` first, then the stage root (runs before 2026-10-07)."""
+    root = Path(stage_root)
+    for folder in (root / CONFIG_COPY_DIR, root):
+        if folder.is_dir():
+            copies = sorted(folder.glob("config_*.yml"))
+            if copies:
+                return copies[-1]
+    return None

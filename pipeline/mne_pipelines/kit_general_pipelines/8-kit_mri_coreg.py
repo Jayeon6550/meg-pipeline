@@ -61,6 +61,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.freesurfer_common import (
 )
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    config_copy_dir,
     BidsSelection,
     current_summary_output_paths,
     parse_bids_entities_from_name,
@@ -447,7 +448,7 @@ def main():
     )
 
     stage_root.mkdir(parents=True, exist_ok=True)
-    config_snapshot = stage_root / (
+    config_snapshot = config_copy_dir(stage_root) / (
         "config_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         + "_" + uuid4().hex[:8] + ".yml"
     )

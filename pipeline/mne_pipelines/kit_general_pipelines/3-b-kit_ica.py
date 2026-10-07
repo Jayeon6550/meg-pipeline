@@ -87,6 +87,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
     render_pipeline_report,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (  # noqa: E402
+    config_copy_dir,
     ICA_DESC,
     ICA_STAGE,
     BidsSelection,
@@ -957,7 +958,7 @@ def main():
 
     OUT_ROOT = bids_root / "derivatives" / ICA_STAGE
     OUT_ROOT.mkdir(parents=True, exist_ok=True)
-    config_save_path = OUT_ROOT / f"config_{datetime.now().strftime('%Y%m%d_%H%M%S')}.yml"
+    config_save_path = config_copy_dir(OUT_ROOT) / f"config_{datetime.now().strftime('%Y%m%d_%H%M%S')}.yml"
     with open(config_save_path, "w", encoding="utf-8") as handle:
         yaml.dump(CFG, handle, default_flow_style=False)
     print(f"Saved copy of config to: {config_save_path}")

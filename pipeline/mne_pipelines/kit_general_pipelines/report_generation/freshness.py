@@ -11,7 +11,7 @@ The *fingerprint* hashes every file that ``report.qmd`` displays: the template
 files, the dataset YAML, the stage summary CSVs and configuration snapshots,
 saved figures and their sidecars, and the provenance recorded by stages 3 and
 7. A successful render records the fingerprint it rendered in
-``<workspace>/.report_refresh.json`` (the *stamp*). A producer that acquires the
+``<workspace>/state/report_refresh.json`` (the *stamp*). A producer that acquires the
 render lock and finds the stamp equal to the current fingerprint has nothing to
 do; a producer that finishes a render and finds the fingerprint changed renders
 again so the published report never misses outputs written while it ran.
@@ -32,7 +32,10 @@ REPORT_DIR = Path(__file__).resolve().parent
 QMD_PATH = REPORT_DIR / "report.qmd"
 QUARTO_YML_PATH = REPORT_DIR / "_quarto.yml"
 
-STAMP_NAME = ".report_refresh.json"
+STAMP_NAME = "report_refresh.json"
+STATE_DIR = "state"      # <workspace>/state/: render lock and freshness stamp
+LOG_DIR = "logs"         # <workspace>/logs/: render logs
+STAGING_DIR = "staging"  # <workspace>/staging/: transient render and previous-output folders
 
 # Inputs actually displayed by report.qmd. Keep legacy derivative names here so
 # refreshing an older dataset also notices its saved summaries and figures.
@@ -108,7 +111,8 @@ def report_inputs(bids_root: Path, config_path: Path) -> list[Path]:
         stage_dir = derivatives / stage_name
         if not stage_dir.is_dir():
             continue
-        paths.extend(stage_dir.glob("config_*.yml"))
+        paths.extend(stage_dir.glob("config_*.yml"))  # copies written before 2026-10-07
+        paths.extend((stage_dir / "configs").glob("config_*.yml"))
         paths.extend(
             stage_dir / summary_name for summary_name in REPORT_SUMMARIES
             if (stage_dir / summary_name).is_file()
@@ -154,7 +158,12 @@ def report_inputs(bids_root: Path, config_path: Path) -> list[Path]:
                             paths.append(local_data_path(transform))
                         snapshot = row.get("config_snapshot")
                         if snapshot:
-                            paths.append(local_data_path(snapshot))
+                            snapshot_path = local_data_path(snapshot)
+                            if not snapshot_path.is_file():  # moved into configs/ on 2026-10-07
+                                moved = snapshot_path.parent / "configs" / snapshot_path.name
+                                if moved.is_file():
+                                    snapshot_path = moved
+                            paths.append(snapshot_path)
                         provenance = row.get("trans_provenance")
                         if not provenance:
                             continue
@@ -210,7 +219,7 @@ def has_expected_outputs(workspace: Path, formats: Iterable[str]) -> bool:
 
 
 def stamp_path(workspace: Path) -> Path:
-    return Path(workspace) / STAMP_NAME
+    return Path(workspace) / STATE_DIR / STAMP_NAME
 
 
 def is_fresh(
@@ -250,8 +259,8 @@ def write_stamp(
     if rendered_by:
         stamp["rendered_by"] = rendered_by
     workspace = Path(workspace)
-    workspace.mkdir(parents=True, exist_ok=True)
     target = stamp_path(workspace)
+    target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_name(f"{STAMP_NAME}.{os.getpid()}.tmp")
     try:
         temporary.write_text(json.dumps(stamp, indent=2) + "\n", encoding="utf-8")

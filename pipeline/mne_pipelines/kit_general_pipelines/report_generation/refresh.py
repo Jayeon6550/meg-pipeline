@@ -66,7 +66,7 @@ class Target:
 
     @property
     def stamp_path(self) -> Path:
-        return self.workspace / STAMP_NAME
+        return freshness.stamp_path(self.workspace)
 
     def has_any_output(self) -> bool:
         return any(
@@ -198,7 +198,9 @@ def _current_report_config(candidates: Sequence[Target]) -> Target | None:
     workspace = candidates[0].workspace
     known = {target.config_path: target for target in candidates}
     stamped: tuple[float, Target] | None = None
-    stamp_path = workspace / STAMP_NAME
+    stamp_path = freshness.stamp_path(workspace)
+    if not stamp_path.is_file() and (workspace / ".report_refresh.json").is_file():
+        stamp_path = workspace / ".report_refresh.json"  # layout before 2026-10-07
     try:
         stamp = json.loads(stamp_path.read_text(encoding="utf-8"))
         if not isinstance(stamp, Mapping):
@@ -210,7 +212,7 @@ def _current_report_config(candidates: Sequence[Target]) -> Target | None:
     except (OSError, ValueError, TypeError):
         pass
     logs: list[tuple[float, Path]] = []
-    for log_path in workspace.glob("render_log_*.txt"):
+    for log_path in list((workspace / freshness.LOG_DIR).glob("render_log_*.txt")) + list(workspace.glob("render_log_*.txt")):
         try:
             logs.append((log_path.stat().st_mtime, log_path))
         except OSError:

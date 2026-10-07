@@ -657,24 +657,25 @@ elif root_env:
         bids_root = os.path.join(root_parent, project_name)
 
 def get_latest_config(dir_path):
-    """Finds the latest config_*.yml file in the directory."""
+    """Latest config_*.yml of a stage: in <stage>/configs/ (since 2026-10-07), else in the stage root."""
     if not os.path.exists(dir_path):
         return None, None
-    
-    config_files = [f for f in os.listdir(dir_path) if f.startswith("config_") and f.endswith(".yml")]
-    if not config_files:
-        return None, None
-        
-    # Sort by timestamp in filename (config_YYYYMMDD_HHMMSS.yml)
-    config_files.sort(reverse=True)
-    latest_file = config_files[0]
-    
-    try:
-        with open(os.path.join(dir_path, latest_file), 'r') as f:
-            cfg = yaml.safe_load(f)
-        return latest_file, cfg
-    except Exception as e:
-        return None, None
+    for folder in (os.path.join(dir_path, "configs"), dir_path):
+        if not os.path.isdir(folder):
+            continue
+        config_files = [f for f in os.listdir(folder) if f.startswith("config_") and f.endswith(".yml")]
+        if not config_files:
+            continue
+        # Sort by timestamp in filename (config_YYYYMMDD_HHMMSS.yml)
+        config_files.sort(reverse=True)
+        latest_file = config_files[0]
+        try:
+            with open(os.path.join(folder, latest_file), 'r') as f:
+                cfg = yaml.safe_load(f)
+            return latest_file, cfg
+        except Exception:
+            return None, None
+    return None, None
 
 def display_config_info(filename, cfg, relevant_keys=None, config_dir=None):
     """Display a saved stage config, its summary, and the field guide link."""
@@ -1506,7 +1507,9 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 f"{_bp[0]}-{_bp[1]} Hz (`bad_channels.review.whole_recording: true`). "
                 if _rv_whole else
                 f"The reviewer sees a review copy made of the first {min(float(_rv_cut), float(_seg_d)):g} s of each of the "
-                f"{_seg_n} automatic segments (the positions the checks analyse), band-passed "
+                f"{_seg_n} automatic segments (the segment plan of pass 2, step 1 below: evenly spaced "
+                f"{_seg_d} s windows from {_seg_s} s after the start to {_seg_s} s before the end of the "
+                "recording, so the reviewer looks at the same places the checks analyse), band-passed "
                 f"once {_bp[0]}-{_bp[1]} Hz"
                 + (f" and resampled to {_rv_rs} Hz" if _rv_rs else "")
                 + ", joined end to end; an annotation at the start of each cut gives its "
@@ -1521,6 +1524,30 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "automatic checks run in a separate process during this pass and their result is "
             "not shown before pass 3, so the inspection is not influenced by them.\n\n"
             "### Pass 2, step 1: segment plan\n\n"
+            "The checks do not run on the whole recording but on "
+            f"`bad_channels.segments.count` = {_seg_n} windows of `segments.duration_s` = {_seg_d} s, "
+            f"spread evenly over the recording: the first `segments.skip_edges_s` = {_seg_s} s and the "
+            f"last {_seg_s} s are skipped (settling of the system, the participant moving at the "
+            "start and end), and the window starts are placed with equal gaps between "
+            f"{_seg_s} s and the end minus {_seg_s} s minus {_seg_d} s, so the first window begins "
+            "right after the skipped start and the last one ends right before the skipped end. "
+            f"A recording shorter than {_seg_n} x {_seg_d} s gets as many non-overlapping windows as "
+            f"fit (for example {int(max(1, (300 - 2 * float(_seg_s)) // float(_seg_d)))} for a 5 min split); "
+            "one that is shorter than a single window is "
+            "analysed as one window. The segment boundaries are stored in each recording's record "
+            "and the review copy of pass 1 is cut from the same windows.\n\n"
+            "Why windows rather than the whole recording: (1) coverage from start to end, which is "
+            "what detects channels that are intermittently bad, die part-way or start noisy, through "
+            "the per-segment rules below (flat and peak must occur in at least "
+            f"`min_segment_fraction` = {_flat_f} of the segments, the other metrics are the median over "
+            "segments, so one transient artefact never flags a channel); (2) bounded memory and time: "
+            f"a {_seg_d} s window of 207 channels at 1000 Hz is about 100 MB and all checks on "
+            f"{_seg_n} windows take about half a minute, whereas a 42-minute recording would be "
+            "several gigabytes per copy; (3) stable spectra: Welch with 2 s windows on "
+            f"{_seg_d} s gives about {int(float(_seg_d) / 2)} averaged periodograms per segment. "
+            f"{_seg_n} x {_seg_d} s = {int(_seg_n) * int(float(_seg_d)) / 60:g} min of data per recording "
+            "is a conservative choice; `segments.count` and `duration_s` can be raised for recordings "
+            "with rare, short faults, at a proportional cost in time.\n\n"
             "### Pass 2, step 2: the checks\n\n"
             "**flat and peak (amplitude).** `mne.preprocessing.annotate_amplitude` is run on the "
             "unfiltered segment. For each channel it looks at the peak-to-peak step between "

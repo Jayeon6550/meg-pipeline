@@ -267,7 +267,7 @@ Outputs
 .. code-block:: text
 
    <bids_root>/derivatives/3-b-kit_ica/
-     config_<timestamp>.yml
+     configs/config_<timestamp>.yml
      ica_summary.csv                       # one row per recording, whole cohort, rewritten after every recording
      sub-<id>/
        ica_log.txt

@@ -20,6 +20,7 @@ import mne
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    config_copy_dir,
     BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
@@ -160,7 +161,7 @@ def main():
 
     # Save a copy of the config file with timestamp
     timestamp_str = datetime.now().strftime("%Y%m%d_%H%M%S")
-    config_save_path = OUT_ROOT / f"config_{timestamp_str}.yml"
+    config_save_path = config_copy_dir(OUT_ROOT) / f"config_{timestamp_str}.yml"
     with open(config_save_path, 'w') as f:
         yaml.dump(CFG, f, default_flow_style=False)
     print(f"Saved copy of config to: {config_save_path}")

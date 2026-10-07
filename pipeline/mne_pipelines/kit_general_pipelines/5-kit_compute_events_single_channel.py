@@ -22,6 +22,7 @@ mne.viz.set_browser_backend("matplotlib")
 
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    config_copy_dir,
     BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     bids_name_from_entities,
@@ -109,7 +110,7 @@ from datetime import datetime
 
 # Save a copy of the config file with timestamp
 timestamp_str = datetime.now().strftime("%Y%m%d_%H%M%S")
-config_save_path = DERIV_ROOT / f"config_{timestamp_str}.yml"
+config_save_path = config_copy_dir(DERIV_ROOT) / f"config_{timestamp_str}.yml"
 with open(config_save_path, 'w') as f:
     yaml.dump(CFG, f, default_flow_style=False)
 print(f"Saved copy of config to: {config_save_path}")
