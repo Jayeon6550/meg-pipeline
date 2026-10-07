@@ -231,10 +231,10 @@ def main():
                 )
             elif bads_status == "pending_review":
                 print(
-                    "  WARNING: stage 3-a has automatic candidates for this recording that no "
-                    "reviewer has confirmed (review_status 'pending'); only human-provided "
-                    "bad channels are applied. Run 3-a-kit_detect_bad_channels with the GUI "
-                    "to confirm or reject the candidates, then rerun stage 4 with --overwrite."
+                    "  WARNING: stage 3-a has not been reviewed for this recording (review_status "
+                    "'pending'); only human-provided bad channels are applied, automatic candidates "
+                    "(if any) are not. Run 3-a-kit_detect_bad_channels with the GUI, then rerun "
+                    "stage 4 with --overwrite."
                 )
             elif bads_status == "no_record":
                 print("  No stage 3-a bad-channel record; keeping the FIF's own info['bads'].")
@@ -251,9 +251,9 @@ def main():
                 )
             elif ica_status == "pending_review":
                 print(
-                    "  WARNING: stage 3-b has ICA proposals for this recording that no reviewer "
-                    "has confirmed (review_status 'pending'); only the YAML manual_exclude "
-                    "components are removed. Run 3-b-kit_ica with the GUI, then rerun stage 4 "
+                    "  WARNING: stage 3-b has not been reviewed for this recording (review_status "
+                    "'pending'); only the YAML manual_exclude components are removed, automatic "
+                    "proposals (if any) are not. Run 3-b-kit_ica with the GUI, then rerun stage 4 "
                     "with --overwrite."
                 )
             elif ica_status == "missing_solution":

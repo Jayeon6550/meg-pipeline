@@ -267,7 +267,7 @@ Outputs
 .. code-block:: text
 
    <bids_root>/derivatives/3-b-kit_ica/
-     configs/config_<timestamp>.yml
+     config_<timestamp>.yml
      ica_summary.csv                       # one row per recording, whole cohort, rewritten after every recording
      sub-<id>/
        ica_log.txt
@@ -339,6 +339,10 @@ refreshed in the background after every recording.
 Edge cases & safeguards
 -----------------------
 
+- **Short recordings or no channels**: a recording shorter than 10 s, or
+  one with fewer than two gradiometers left after the bad channels, is
+  refused with a clear error (``status: error``); the review cuts of a
+  short recording shrink to what exists.
 - **FIF changed since the fit** (stage 2 rerun): the solution is refitted
   on the next run; stage 4 reports ``stale_input`` until then.
 - **Bad-channel list changed** (stage 3-a rerun): the solution is refitted,

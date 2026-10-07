@@ -382,13 +382,24 @@ def _robust_z(values: np.ndarray) -> np.ndarray:
     return z
 
 
+MIN_RECORDING_S = 2.0  # shorter recordings cannot be analysed (no spectrum, no filter)
+
+
 def _plan_segments(raw, settings: dict) -> list[tuple[float, float]]:
-    total = raw.n_times / raw.info["sfreq"]
+    """
+    Evenly spaced analysis windows (tmin, tmax) in seconds, all within the
+    recording. Edge cases: a recording shorter than 2 x skip_edges_s loses
+    the edge skipping; one shorter than a window is analysed as a single
+    window; one too short for `count` windows gets as many as fit.
+    """
+    total = float(raw.times[-1])  # last valid time, so every tmax can be cropped
+    if total < MIN_RECORDING_S:
+        raise ValueError(f"recording too short to analyse ({total:.2f} s < {MIN_RECORDING_S:g} s)")
     skip = settings["segments"]["skip_edges_s"]
     duration = settings["segments"]["duration_s"]
     count = settings["segments"]["count"]
     available = total - 2 * skip
-    if available <= 0:
+    if available < MIN_RECORDING_S:
         skip, available = 0.0, total
     if available <= duration:
         return [(skip, skip + available)]
@@ -1266,6 +1277,8 @@ def main():
                 raw = mne.io.read_raw_fif(fif_path, preload=False, verbose=False)
                 picks = mne.pick_types(raw.info, meg=True, ref_meg=False, exclude=[])
                 names = [raw.ch_names[index] for index in picks]
+                if len(names) < 3:
+                    raise ValueError(f"only {len(names)} KIT gradiometer(s) in this FIF; nothing to audit")
                 pre_existing = [name for name in raw.info["bads"] if name in names]
                 identity = file_identity(fif_path)
                 detection = _detection_settings(settings)
@@ -1333,7 +1346,7 @@ def main():
                 detection_result = {}
                 t_detect = time.perf_counter()
                 if table is None:
-                    print(f"  [2/3] Automatic checks on {len(plan)} segment(s) of "
+                    print(f"  [2/3] Automatic checks on {len(plan)} segment(s) of up to "
                           f"{settings['segments']['duration_s']:g} s, {len(picks)} KIT gradiometers "
                           f"(ref_meg excluded){' - running in a background process during the inspection' if do_review else ''}.")
                     if do_review:
@@ -1501,6 +1514,7 @@ def main():
                     "channels_evaluated": names,
                     "n_channels": len(names),
                     "estimated_rank": estimated_rank,
+                    "duration_s": float(raw.times[-1]),
                     "segments": [{"tmin": tmin, "tmax": tmax} for tmin, tmax in plan],
                     "detection_settings": detection,
                     "decision_settings": settings["decision"],

@@ -244,41 +244,54 @@ checks a 42-minute KidLang recording takes about 40 s, and the console
 shows the progress and the total time. With ``--no-gui`` they run in the
 foreground.
 
-**Segment plan.** The checks do not run on the whole recording but on
-``segments.count`` (8) windows of ``segments.duration_s`` (60 s) spread
-evenly over it:
+**Segment plan: which parts of the recording are analysed.** The checks
+do *not* read the whole recording, and they do *not* cut it into
+consecutive pieces. They take ``segments.count`` (8) **snapshots** of
+``segments.duration_s`` (60 s) each, spread at equal intervals over the
+recording; everything between two snapshots is skipped:
 
-- the first and last ``segments.skip_edges_s`` (5 s) are skipped (the
-  system settling, the participant moving at the start and the end);
-- the window starts are placed with equal gaps between ``skip_edges_s``
-  and ``total - skip_edges_s - duration_s`` (``numpy.linspace``), so the
-  first window begins right after the skipped start and the last one ends
-  right before the skipped end. For a 42.5-minute KidLang split the windows
-  start at about 5, 360, 714, 1069, 1424, 1779, 2133 and 2488 s;
-- a recording shorter than ``count x duration_s`` gets as many
-  non-overlapping windows as fit (the 5-minute second split gets 4); a
-  recording shorter than one window is analysed as a single window;
-- the boundaries are stored in the recording's record (``segments``), and
-  the review copy of pass 1 is cut from the same windows, so the reviewer
-  looks where the checks looked.
+- the first and the last ``segments.skip_edges_s`` (5 s) of the recording
+  are never used (the system settling, the participant moving at the start
+  and the end);
+- the 8 snapshots are placed so that the first starts right after the
+  skipped start, the last ends right before the skipped end, and the gaps
+  between them are all equal: for a recording of *T* seconds the starts are
+  5 s, 5 s + g, 5 s + 2g, ... with g = (T - 10 - 60) / 7;
+- a recording too short for 8 non-overlapping snapshots gets as many as
+  fit (a 5-minute recording gets 4); a recording shorter than one snapshot
+  is analysed whole.
 
-Why windows rather than the whole recording:
+Example, a 42.5-minute KidLang split (T = 2550 s): the snapshots start at
+5, 360, 714, 1069, 1424, 1779, 2133 and 2488 s, one about every 5 minutes;
+8 minutes of data are analysed out of 42.5::
+
+   time (s)  0    5      65          360    420               2488  2548 2550
+             |----[######]-----------[######]----- ... -------[######]----|
+                  snapshot 1          snapshot 2               snapshot 8
+             ####### = 60 s analysed by every check      ----- = skipped
+
+The exact windows of every recording are stored in its record
+(``segments``) and drawn as a timeline in the report; the review copy of
+pass 1 is cut from the same windows (the first ``review.cut_duration_s``
+seconds of each), so the reviewer looks where the checks looked.
+
+Why snapshots rather than the whole recording:
 
 1. **Coverage from start to end.** Channels that are intermittently bad,
    die part-way or start noisy are caught by the per-segment rules: flat
    and peak must occur in at least ``min_segment_fraction`` (0.5) of the
-   segments, and the other metrics are the median over segments, so one
+   snapshots, and the other metrics are the median over snapshots, so one
    transient artefact never flags a channel.
-2. **Bounded memory and time.** A 60 s window of 207 channels at 1000 Hz
-   is about 100 MB; all checks on 8 windows take about half a minute per
-   recording, whereas the whole 42-minute recording would mean several
-   gigabytes per filtered copy.
-3. **Stable spectra.** Welch's method with 2 s windows on 60 s gives about
-   30 averaged periodograms per segment.
+2. **Bounded memory and time.** One 60 s snapshot of 207 channels at
+   1000 Hz is about 100 MB; all checks on 8 snapshots take about half a
+   minute per recording, whereas the whole 42-minute recording would mean
+   several gigabytes per filtered copy.
+3. **Stable spectra.** Welch's method with 2 s windows on 60 s averages
+   about 30 periodograms per snapshot.
 
-8 x 60 s = 8 minutes of data per recording is a conservative choice;
-``segments.count`` and ``duration_s`` can be raised for recordings with
-rare, short faults, at a proportional cost in time.
+8 x 60 s is a conservative default. Raising ``segments.count`` brings the
+snapshots closer together (at ``count`` = T / ``duration_s`` they become
+consecutive and cover everything), at a proportional cost in time.
 
 On each segment, for each of the 207 gradiometers:
 
@@ -390,7 +403,7 @@ stages are not touched.
 .. code-block:: text
 
    <bids_root>/derivatives/3-a-kit_detect_bad_channels/
-     configs/config_<timestamp>.yml                 # copy of the config used by each run
+     config_<timestamp>.yml                 # copy of the config used by each run
      bad_channels_summary.csv               # one row per recording, whole cohort
      sub-<id>/
        bad_channel_log.txt                  # one block per processed recording
@@ -480,6 +493,13 @@ Edge cases & safeguards
 -----------------------
 
 - **No stage-2 output for a subject**: skipped with a message.
+- **Short recordings**: shorter than 2 s, the recording is refused with a
+  clear error (``status: error`` in the summary); shorter than two edge
+  skips plus one window (130 s by default), the edge skipping is dropped
+  or reduced and the whole recording is analysed as a single window (a
+  10 s file gives one 10 s window); shorter than ``count`` windows, as
+  many non-overlapping windows as fit. The review copy follows the same
+  windows, so it is never longer than the recording.
 - **FIF changed since the review** (stage 2 rerun): the review is kept and a
   note suggests ``--review-all``; stage 4 reports ``stale_input``.
 - **Manual channel not in the recording**: warning, recorded in

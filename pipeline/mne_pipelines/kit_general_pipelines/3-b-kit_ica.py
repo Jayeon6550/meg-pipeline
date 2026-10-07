@@ -87,8 +87,8 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
     render_pipeline_report,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (  # noqa: E402
-    config_copy_dir,
     ICA_DESC,
+    config_copy_dir,
     ICA_STAGE,
     BidsSelection,
     build_fif_output_name_from_entities,
@@ -366,12 +366,16 @@ def _load_fit_raw(raw, names: list[str], aux: list[str], settings: dict):
     return fit_raw
 
 
+MIN_FIT_S = 10.0  # the ICA needs at least this much data (COGNESTIC crops its demo to 60 s)
+
+
 def _plan_cuts(raw, settings: dict) -> list[tuple[float, float]]:
-    total = raw.n_times / raw.info["sfreq"]
+    """Review cuts (tmin, tmax), all within the recording (see stage 3-a's segment plan)."""
+    total = float(raw.times[-1])  # last valid time, so every tmax can be cropped
     rv = settings["review"]
     skip, duration, count = rv["skip_edges_s"], rv["cut_duration_s"], rv["n_cuts"]
     available = total - 2 * skip
-    if available <= 0:
+    if available < 1.0:
         skip, available = 0.0, total
     if available <= duration:
         return [(skip, skip + available)]
@@ -640,6 +644,10 @@ def _automatic_part(fif_path: str, names: list[str], aux: list[str], settings: d
     from mne.preprocessing import read_ica
     t0 = time.perf_counter()
     raw = mne.io.read_raw_fif(fif_path, preload=False, verbose=False)
+    if len(names) < 2:
+        raise ValueError(f"only {len(names)} channel(s) left to decompose (all others bad?)")
+    if float(raw.times[-1]) < MIN_FIT_S:
+        raise ValueError(f"recording too short for an ICA ({raw.times[-1]:.1f} s < {MIN_FIT_S:g} s)")
     print(f"    {tag}loading and high-pass filtering {len(names)} channels "
           f"({raw.times[-1] / 60:.1f} min)...", flush=True)
     fit_raw = _load_fit_raw(raw, names, aux, settings)

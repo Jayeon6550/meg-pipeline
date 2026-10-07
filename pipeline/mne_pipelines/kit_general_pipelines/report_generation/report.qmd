@@ -1523,31 +1523,70 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "bad (or to unmark it); closing the window stores the inspection result. The "
             "automatic checks run in a separate process during this pass and their result is "
             "not shown before pass 3, so the inspection is not influenced by them.\n\n"
-            "### Pass 2, step 1: segment plan\n\n"
-            "The checks do not run on the whole recording but on "
-            f"`bad_channels.segments.count` = {_seg_n} windows of `segments.duration_s` = {_seg_d} s, "
-            f"spread evenly over the recording: the first `segments.skip_edges_s` = {_seg_s} s and the "
-            f"last {_seg_s} s are skipped (settling of the system, the participant moving at the "
-            "start and end), and the window starts are placed with equal gaps between "
-            f"{_seg_s} s and the end minus {_seg_s} s minus {_seg_d} s, so the first window begins "
-            "right after the skipped start and the last one ends right before the skipped end. "
-            f"A recording shorter than {_seg_n} x {_seg_d} s gets as many non-overlapping windows as "
-            f"fit (for example {int(max(1, (300 - 2 * float(_seg_s)) // float(_seg_d)))} for a 5 min split); "
-            "one that is shorter than a single window is "
-            "analysed as one window. The segment boundaries are stored in each recording's record "
-            "and the review copy of pass 1 is cut from the same windows.\n\n"
-            "Why windows rather than the whole recording: (1) coverage from start to end, which is "
-            "what detects channels that are intermittently bad, die part-way or start noisy, through "
-            "the per-segment rules below (flat and peak must occur in at least "
-            f"`min_segment_fraction` = {_flat_f} of the segments, the other metrics are the median over "
-            "segments, so one transient artefact never flags a channel); (2) bounded memory and time: "
-            f"a {_seg_d} s window of 207 channels at 1000 Hz is about 100 MB and all checks on "
-            f"{_seg_n} windows take about half a minute, whereas a 42-minute recording would be "
-            "several gigabytes per copy; (3) stable spectra: Welch with 2 s windows on "
-            f"{_seg_d} s gives about {int(float(_seg_d) / 2)} averaged periodograms per segment. "
-            f"{_seg_n} x {_seg_d} s = {int(_seg_n) * int(float(_seg_d)) / 60:g} min of data per recording "
-            "is a conservative choice; `segments.count` and `duration_s` can be raised for recordings "
-            "with rare, short faults, at a proportional cost in time.\n\n"
+            "### Pass 2, step 1: segment plan (which parts of the recording are analysed)\n\n"
+            "The checks do **not** read the whole recording and they do **not** cut it into "
+            f"consecutive pieces. They take `bad_channels.segments.count` = {_seg_n} *snapshots* of "
+            f"`segments.duration_s` = {_seg_d} s each, spread at equal intervals over the recording, and "
+            "everything between two snapshots is skipped. In detail:\n\n"
+            f"1. the first and the last `segments.skip_edges_s` = {_seg_s} s of the recording are never "
+            "used (the system settling, the participant moving at the start and the end);\n"
+            f"2. the {_seg_n} snapshots are placed so that the first one starts right after the skipped "
+            "start, the last one ends right before the skipped end, and the gaps between them are all "
+            "equal: for a recording of T seconds the starts are "
+            f"{_seg_s} s, {_seg_s} s + g, {_seg_s} s + 2g, ... where g = (T - 2 x {_seg_s} - {_seg_d}) / {int(_seg_n) - 1 if int(_seg_n) > 1 else 1} s;\n"
+            f"3. a recording too short for {_seg_n} non-overlapping snapshots gets as many as fit "
+            f"(a 5 min recording gets {int(min(int(_seg_n), max(1, (300 - 2 * float(_seg_s)) // float(_seg_d))))}); a recording shorter "
+            "than one snapshot is analysed whole.\n\n"
+            f"Example, a 42.5 min KidLang recording (T = 2550 s): snapshots of {_seg_d} s starting at "
+            + ", ".join(f"{int(round(_s))}" for _s in (
+                [float(_seg_s) + k * ((2550 - 2 * float(_seg_s) - float(_seg_d)) / max(1, int(_seg_n) - 1))
+                 for k in range(int(_seg_n))] if int(_seg_n) > 1 else [float(_seg_s)]))
+            + f" s, that is one every {int(round((2550 - 2 * float(_seg_s) - float(_seg_d)) / max(1, int(_seg_n) - 1) / 60))} min, "
+            f"{int(_seg_n) * int(float(_seg_d)) / 60:g} min of data analysed out of 42.5. "
+            "The exact windows of every recording are stored in its record (`segments`) and drawn "
+            "below; the review copy of pass 1 is cut from the same windows, so the reviewer looks "
+            "where the checks looked.\n\n"
+            "Why snapshots rather than the whole recording: (1) they cover the recording from "
+            "start to end, which is what detects channels that are intermittently bad, die part-way "
+            "or start noisy (the per-segment rules below require flat or peak behaviour in at least "
+            f"`min_segment_fraction` = {_flat_f} of the snapshots, and take the median of the other "
+            "metrics over snapshots, so one transient artefact never flags a channel); (2) memory and "
+            f"time stay bounded: one {_seg_d} s snapshot of 207 channels at 1000 Hz is about 100 MB and "
+            f"all checks on {_seg_n} snapshots take about half a minute, where the whole recording would "
+            "be several gigabytes per filtered copy; (3) the spectra are stable: Welch with 2 s windows "
+            f"on {_seg_d} s averages about {int(float(_seg_d) / 2)} periodograms per snapshot. "
+            f"{_seg_n} x {_seg_d} s is a conservative default; raising `segments.count` makes the "
+            "snapshots closer together (at `count` = T / `duration_s` they become consecutive and "
+            "cover everything), at a proportional cost in time.\n\n"
+        ))
+        # Timeline of the snapshots actually analysed (from the first available record)
+        try:
+            _plan_record = None
+            for _row in pd.read_csv(badch_summary, dtype=str).fillna("").itertuples():
+                _rp = _local_artifact_path(getattr(_row, "record_json", ""))
+                if _rp and os.path.isfile(_rp):
+                    _plan_record = json.load(open(_rp, "r", encoding="utf-8")); _plan_label = os.path.basename(_rp).replace("_desc-badchannels.json", "")
+                    break
+            _segs = (_plan_record or {}).get("segments") or []
+            if _segs:
+                import matplotlib.pyplot as _plt
+                _total = float(_plan_record.get("duration_s") or (max(float(x["tmax"]) for x in _segs) + float(_seg_s)))
+                _fig, _ax = _plt.subplots(figsize=(10, 1.6))
+                _ax.broken_barh([(0, _total)], (0.3, 0.4), color="#e5e7eb")
+                _ax.broken_barh([(float(x["tmin"]), float(x["tmax"]) - float(x["tmin"])) for x in _segs], (0.3, 0.4), color="#2563a6")
+                _cut = min(float(_rv_cut), float(_seg_d))
+                _ax.broken_barh([(float(x["tmin"]), _cut) for x in _segs], (0.72, 0.12), color="#f59e0b")
+                for _k, x in enumerate(_segs, start=1):
+                    _ax.text(float(x["tmin"]) + (float(x["tmax"]) - float(x["tmin"])) / 2, 0.18, str(_k), ha="center", va="top", fontsize=8)
+                _ax.set_xlim(0, _total); _ax.set_ylim(0, 1); _ax.set_yticks([])
+                _ax.set_xlabel("time in the recording (s)")
+                _ax.set_title(f"{_plan_label}: the {len(_segs)} snapshots the checks analyse (blue) and the cuts the reviewer sees (orange)", fontsize=9)
+                for _sp in ("top", "right", "left"):
+                    _ax.spines[_sp].set_visible(False)
+                _plt.tight_layout(); _plt.show(); _plt.close(_fig)
+        except Exception as _exc:
+            display(Markdown(f"*(segment timeline unavailable: {_exc})*"))
+        display(Markdown(
             "### Pass 2, step 2: the checks\n\n"
             "**flat and peak (amplitude).** `mne.preprocessing.annotate_amplitude` is run on the "
             "unfiltered segment. For each channel it looks at the peak-to-peak step between "
