@@ -24,7 +24,7 @@ described in §4 of `SETUP.md`.
 | 1 | `1-kit_count_sanity_check_single_channel.py` | raw `.con`, `events.csv` | `1-kit_count_sanity_check_single_channel/sanity_check_overview.csv` |
 | 2 | `2-kit_con_to_fif.py` (automatic) or `2-kit_con_to_fif_manual.py` (GUI) | `.con`, `.mrk`, ELP, HSP | selected step-2 folder under `derivatives/`, containing `sub-*/*_desc-rawkit_raw.fif` |
 | 3 | `3-kit_fif_plot_headshape_sensor_alignment.py` | step-2 `.fif` with digitizer and device-to-head transform | `3-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png`, `alignment_summary.csv` |
-| 3-a | `3-a-kit_detect_bad_channels.py` | step-2 `.fif` | `3-a-kit_detect_bad_channels/sub-*/*_desc-badchannels.json` (decision), `*_desc-badchannels_metrics.tsv`, `figures/*.png`, `bad_channels_summary.csv` |
+| 3-a | `3-a-kit_detect_bad_channels.py` (GUI: inspect, automatic candidates, confirm) | step-2 `.fif` | `3-a-kit_detect_bad_channels/sub-*/*_desc-badchannels.json` (human decision), `*_desc-badchannels_metrics.tsv`, `figures/*.png`, `bad_channels_summary.csv` |
 | 4 | `4-kit_apply_filters.py` | step-2 `.fif` + stage 3-a bad-channel record | `4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif` with `info['bads']` set (+ `.json` provenance) |
 | 5 | `5-kit_compute_events_single_channel.py`, `5-kit_compute_events_multi_channel.py`, or `5-a-kit_compute_events_STI014.py` | raw `.con` + events JSON (single/multi channel) or step-2 `.fif` (STI 014) | Branch-specific `.eve` files, detail tables, and optional plots |
 | 6 | `6-kit_evoked_response_single_channel.py` | filtered `.fif` + `.eve` | `6-kit_evoked_response_single_channel/epochs_evoked_summary.csv` + per-event-type `_epo.fif` / `_ave.fif` |
@@ -120,47 +120,72 @@ statistics".
 
 ### Bad channel detection (stage 3-a)
 
-`3-a-kit_detect_bad_channels.py` audits every KIT head sensor of each stage-2
-recording and records the bad-channel decision for the rest of the pipeline.
-Channel types as MNE reads the NYUAD KIT files: the 207 head sensors are KIT
-axial gradiometers typed `mag`; the 16 reference magnetometers and MEG 092 (a
-broken sensor retyped as a reference) are `ref_meg`. Only the 207 `mag`
-channels are analysed; `ref_meg` channels are excluded from every pick here
-and in the later stages.
+`3-a-kit_detect_bad_channels.py` establishes the bad-channel list of each
+stage-2 recording for the rest of the pipeline. **No channel is labelled bad
+by an algorithm**: the stage runs three passes per recording, in this order.
 
-The checks run on evenly spaced segments (`bad_channels.segments`) so a
-40-minute recording never has to be loaded whole:
+1. **Manual inspection (GUI).** MNE's raw-data browser (`raw.plot`, Qt
+   backend via `mne-qt-browser`) opens on the 207 KIT head gradiometers
+   (MNE type `mag`; the 16 reference magnetometers and MEG 092 are `ref_meg`
+   and never analysed) with a display-only 1-40 Hz filter. Only human-provided
+   marks are pre-set: `info['bads']` of the FIF and the YAML
+   `bad_channels.manual[subject]` list. Click a channel name to mark it bad
+   (grey) or unmark it; close the window to continue. The automatic checks have
+   not run yet, so this pass is unbiased.
+2. **Automatic checks.** On evenly spaced segments (`bad_channels.segments`,
+   default 8 x 60 s) the stage computes, per channel:
 
-| Check | MNE function / metric | Flags a channel when |
-|---|---|---|
-| flat, peak | `mne.preprocessing.annotate_amplitude` on unfiltered data (consecutive-sample peak-to-peak) | below `flat.threshold_t` or above `peak.threshold_t` for more than `bad_percent` of a segment, in at least `min_segment_fraction` of the segments |
-| variance | robust z-score (median/MAD across channels) of log10 standard deviation, 1 to 40 Hz, resampled | abs(z) >= `variance.z_threshold` |
-| psd | robust z-score of mean log power in `psd.fmin`-`psd.fmax` (Welch) | abs(z) >= `psd.z_threshold` |
-| line_noise | mains power relative to neighbouring bands (dB), robust z-score | z >= `line_noise.z_threshold` and ratio >= `line_noise.min_db` |
-| lof | `mne.preprocessing.find_bad_channels_lof` (Local Outlier Factor, MNE >= 1.7) | median outlier factor >= `lof.threshold` |
-| maxwell | `mne.preprocessing.find_bad_channels_maxwell` with `ignore_ref=True` (experimental on KIT: no fine calibration) | flagged noisy in at least `min_segment_fraction` of the segments; its flat list feeds the flat check |
+   | Check | MNE function / metric | Flags a channel when |
+   |---|---|---|
+   | flat, peak | `mne.preprocessing.annotate_amplitude` on unfiltered data (consecutive-sample peak-to-peak) | below `flat.threshold_t` or above `peak.threshold_t` for more than `bad_percent` of a segment, in at least `min_segment_fraction` of the segments |
+   | variance | robust z-score (median/MAD across channels) of log10 standard deviation, 1 to 40 Hz, resampled | abs(z) >= `variance.z_threshold` |
+   | psd | robust z-score of mean log power in `psd.fmin`-`psd.fmax` (Welch) | abs(z) >= `psd.z_threshold` |
+   | line_noise | mains power relative to neighbouring bands (dB), robust z-score | z >= `line_noise.z_threshold` and ratio >= `line_noise.min_db` |
+   | lof | `mne.preprocessing.find_bad_channels_lof` (Local Outlier Factor, MNE >= 1.7) | median outlier factor >= `lof.threshold` |
+   | maxwell | `mne.preprocessing.find_bad_channels_maxwell` with `ignore_ref=True` (experimental on KIT: no fine calibration) | flagged noisy in at least `min_segment_fraction` of the segments; its flat list feeds the flat check |
 
-Decision: a channel is **detected** when it is flat, or when at least
-`bad_channels.decision.min_detectors` (default 2) of the other checks agree.
-The final list is `pre-existing info['bads'] + manual + (detected - ignore_detected)`,
-with `manual` and `ignore_detected` given per subject in the YAML. Per
-recording the stage writes `<entities>_desc-badchannels.json` (decision,
-per-detector lists, settings, input identity, estimated rank),
-`<entities>_desc-badchannels_metrics.tsv` (every metric for every channel) and
-four figures (PSD, metric scatter, sensor map, bad channels against their
-nearest neighbours). `bad_channels_summary.csv` has one row per recording.
+   A channel becomes a **candidate** when it is flat, or when at least
+   `bad_channels.decision.min_detectors` (default 2) of the other checks
+   agree; channels in `bad_channels.ignore_detected[subject]` are never
+   proposed. Candidates are proposals, nothing more.
+3. **Human confirmation (GUI).** When there are candidates the reviewer did not
+   already mark, the stage opens the saved PSD, metric and trace figures and an
+   interactive PSD (click a trace to print its name), prints each candidate's
+   metrics, and reopens the browser with the reviewer's marks plus the
+   candidates pre-set. Keeping a candidate marked confirms it; clicking its
+   name rejects it. The channels still marked when the browser closes, plus
+   the YAML `manual` list, are the decision.
 
-Rerunning with the same input and detection settings reuses the saved metrics
-and only re-applies the YAML lists, so editing `manual` / `ignore_detected`
-is cheap; `--overwrite` forces recomputation and `--no-plots` skips figures.
+Per recording the stage writes `<entities>_desc-badchannels.json` (final
+list, candidates, per-detector lists, inspection / confirmed / rejected with
+timestamps, `review_status`, settings, input identity, estimated rank),
+`<entities>_desc-badchannels_metrics.tsv` (every metric for every channel)
+and four figures (PSD, metric scatter, sensor map, bad channels against their
+nearest neighbours). `bad_channels_summary.csv` has one row per recording
+with `inspection_bads`, `candidates`, `confirmed`, `rejected`,
+`review_status` and `final_bads`.
+
+Flags: `--no-gui` computes the candidates only and labels nothing
+(`review_status: pending`; the figures and tables are still written, so a
+batch run on a server can precompute the evidence and the GUI run afterwards
+only confirms); `--review-all` redoes both passes for reviewed recordings,
+starting from the previous decision; `--reset-review` discards reviews;
+`--overwrite` recomputes metrics (reviews are kept); `--no-plots` skips
+figures. Rerunning with unchanged input and detection settings reuses the
+saved metrics. `bad_channels.review.scaling_t` sets the browser trace
+scaling. VS Code entries: **(Kidlang) Bad channels: inspect + confirm
+(GUI)**, **candidates only (no GUI)**, **redo all reviews (GUI)**.
 
 Stage 4 reads the record through `utilities.final_bad_channels_for_recording`,
 writes the list into `info['bads']` of the filtered FIF, stores it in the
 provenance sidecar and the `bad_channels` column of `filter_summary.csv`, and
 reports an existing filtered FIF as `existing_output_unverified` when the list
-changed (rerun stage 4 with `--overwrite`). ICA and epoching then inherit the
-bad channels from the FIF. The report shows the summary table and, per
-recording, the flagged channels' metrics and figures in a collapsed block.
+changed (rerun stage 4 with `--overwrite`). For a recording whose candidates
+are still `pending`, stage 4 applies only the human-provided channels and
+warns. ICA and epoching inherit the bad channels from the FIF. The report
+explains every pass, every check and its parameters with the values used in
+the run, then shows the summary table and, per recording, the candidates'
+metrics, the review outcome and the figures in a collapsed block.
 
 ### FreeSurfer reconstruction on WSL or Linux/HPC
 

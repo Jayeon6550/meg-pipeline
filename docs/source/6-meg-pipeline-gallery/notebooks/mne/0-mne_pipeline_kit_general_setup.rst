@@ -341,6 +341,12 @@ Common options:
 - ``--no-plots`` (stage 3-a): skip the audit figures. Rerunning stage 3-a
   with unchanged detection settings reuses the saved metrics and only
   re-applies the YAML ``manual`` / ``ignore_detected`` lists.
+- ``--review`` (stage 3-a): confirm the bad channels in MNE's own viewers.
+  For each unreviewed recording the script opens the saved PSD and metric
+  figures, an interactive PSD and the raw-data browser with the automatic
+  list pre-marked; click a channel name to toggle it, close the browser to
+  save. ``--review-all`` reopens reviewed recordings, ``--reset-review``
+  returns to the automatic decision.
 - ``--dry-run``, ``--force``, ``--jobs``, ``--threads`` (stage 8).
 
 Each Python stage writes a timestamped copy of the YAML it used

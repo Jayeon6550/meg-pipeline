@@ -190,7 +190,8 @@ CONFIG=pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlan
 python -m $MODULE.1-kit_count_sanity_check_single_channel -c $CONFIG
 python -m $MODULE.2-kit_con_to_fif -c $CONFIG
 python -m $MODULE.3-kit_fif_plot_headshape_sensor_alignment -c $CONFIG
-python -m $MODULE.3-a-kit_detect_bad_channels -c $CONFIG
+python -m $MODULE.3-a-kit_detect_bad_channels -c $CONFIG            # GUI: inspect, candidates, confirm
+# (python -m $MODULE.3-a-kit_detect_bad_channels -c $CONFIG --no-gui  # candidates only, labels nothing)
 python -m $MODULE.4-kit_apply_filters -c $CONFIG
 python -m $MODULE.5-a-kit_compute_events_STI014 -c $CONFIG
 python -m $MODULE.6-kit_evoked_response_single_channel -c $CONFIG

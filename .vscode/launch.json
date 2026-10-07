@@ -82,7 +82,8 @@
             }
         },
         {
-            "name": "(Kidlang) Detect bad channels",
+            // Interactive (default): inspection browser, automatic candidates, confirmation browser, per recording.
+            "name": "(Kidlang) Bad channels: inspect + confirm (GUI)",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
@@ -94,8 +95,44 @@
                 "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
             ],
             "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            // Headless: computes the automatic candidates only; nothing is labelled bad (review_status pending).
+            "name": "(Kidlang) Bad channels: candidates only (no GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-a-kit_detect_bad_channels.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
+                "--no-gui"
+            ],
+            "env": {
                 "PYTHONPATH": "${workspaceFolder}",
                 "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            // Redo inspection + confirmation for recordings already reviewed (starts from the previous decision).
+            "name": "(Kidlang) Bad channels: redo all reviews (GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-a-kit_detect_bad_channels.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
+                "--review-all"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
             }
         },
         {

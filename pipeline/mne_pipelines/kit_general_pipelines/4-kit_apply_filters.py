@@ -227,6 +227,13 @@ def main():
                     "different version of this FIF; rerun 3-a-kit_detect_bad_channels. "
                     "Applying its list anyway."
                 )
+            elif bads_status == "pending_review":
+                print(
+                    "  WARNING: stage 3-a has automatic candidates for this recording that no "
+                    "reviewer has confirmed (review_status 'pending'); only human-provided "
+                    "bad channels are applied. Run 3-a-kit_detect_bad_channels with the GUI "
+                    "to confirm or reject the candidates, then rerun stage 4 with --overwrite."
+                )
             elif bads_status == "no_record":
                 print("  No stage 3-a bad-channel record; keeping the FIF's own info['bads'].")
 

@@ -864,8 +864,10 @@ def final_bad_channels_for_recording(
     Bad channels decided by stage 3-a for one recording.
 
     Returns ``(bad_channels, status, record_path)`` where status is one of
-    ``"ok"`` (record found and, when ``source_fif`` is given, written from the
-    same file), ``"stale_input"`` (record exists but was computed from a
+    ``"ok"`` (reviewed record found and, when ``source_fif`` is given, written
+    from the same file), ``"pending_review"`` (stage 3-a computed candidates
+    but no human has confirmed them yet; the list holds only human-provided
+    channels), ``"stale_input"`` (record exists but was computed from a
     different version of the source FIF; the list is still returned so the
     caller can decide), or ``"no_record"`` (stage 3-a has not run for this
     recording; an empty list is returned).
@@ -876,6 +878,8 @@ def final_bad_channels_for_recording(
         return [], "no_record", record_path
     bads = sorted({str(name) for name in record.get("final_bads", [])})
     status = "ok"
+    if record.get("review_status", "reviewed") != "reviewed":
+        status = "pending_review"
     if source_fif is not None:
         try:
             current = file_identity(source_fif)

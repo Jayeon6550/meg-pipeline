@@ -26,11 +26,28 @@
 #                 reference sensors ignored).
 #   rank          mne.compute_rank of the band-passed segment (information).
 #
-# Decision: a channel is *detected* when it is flat, or when at least
-# bad_channels.decision.min_detectors of the other checks flag it. The final
-# list is (pre-existing info['bads'] + YAML manual list + detected) minus the
-# YAML ignore list. Everything is written per recording as
-#   <entities>_desc-badchannels.json          decision + settings + provenance
+# Decision: NOTHING is labelled bad without a human. Per recording the stage
+# runs three passes, in this order:
+#   1. Inspection (GUI): MNE's raw-data browser opens on the 207 gradiometers
+#      with only human-provided marks pre-set (info['bads'] of the stage-2 FIF
+#      and the YAML `manual` list). Click a channel name to toggle it bad;
+#      close the browser to continue. This pass is deliberately unbiased: the
+#      automatic checks have not run yet.
+#   2. Automatic checks: the detectors above produce *candidates* (flat, or at
+#      least bad_channels.decision.min_detectors agreeing checks), minus the
+#      YAML `ignore_detected` list.
+#   3. Confirmation (GUI): when there are candidates the reviewer has not
+#      already marked, the PSD, metric and trace figures and an interactive
+#      PSD open beside the browser, which is pre-marked with the reviewer's
+#      marks plus the candidates. Whatever is still marked when the browser
+#      closes is the decision; unmarked candidates are recorded as rejected.
+# The final list is the reviewer's decision plus the YAML `manual` channels.
+# With --no-gui the stage only computes and stores the candidates
+# (review_status "pending"): final_bads then holds human-provided channels
+# only, and stage 4 warns that proposals are waiting for review. Reviews are
+# kept across reruns until --review-all (redo) or --reset-review (discard).
+# Everything is written per recording as
+#   <entities>_desc-badchannels.json          decision + review + settings + provenance
 #   <entities>_desc-badchannels_metrics.tsv   one row per channel, all metrics
 #   figures/<entities>_desc-badchannels*.png  PSD, metric scatter, sensor map,
 #                                             example traces
@@ -47,9 +64,24 @@ import warnings
 from datetime import datetime
 from pathlib import Path
 
+import sys
+
 import matplotlib
 
-matplotlib.use("Agg")
+# Interactive by default (inspection and confirmation in MNE's browser);
+# --no-gui computes the candidates headlessly without labelling anything.
+GUI_REQUESTED = "--no-gui" not in sys.argv[1:] and "-h" not in sys.argv[1:] and "--help" not in sys.argv[1:]
+GUI_AVAILABLE = False
+if GUI_REQUESTED:
+    try:
+        matplotlib.use("QtAgg")
+        import matplotlib.backends.backend_qtagg  # noqa: F401  (verifies a Qt binding exists)
+        GUI_AVAILABLE = True
+    except Exception as exc:  # pragma: no cover - no Qt binding on this machine
+        print(f"[gui] Qt backend unavailable ({exc}).")
+        matplotlib.use("Agg")
+else:
+    matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import mne  # noqa: E402
 import numpy as np  # noqa: E402
@@ -80,7 +112,8 @@ SUMMARY_COLUMNS = (
     "timestamp", "subject", "session", "task", "run", "split", "proc",
     "in_fif", "n_channels", "estimated_rank", "n_segments",
     "n_flat", "n_peak", "n_variance", "n_psd", "n_line_noise", "n_lof",
-    "n_maxwell", "pre_existing_bads", "detected", "manual", "ignored",
+    "n_maxwell", "pre_existing_bads", "manual", "ignored",
+    "inspection_bads", "candidates", "confirmed", "rejected", "review_status",
     "final_bads", "n_final_bads", "record_json", "metrics_tsv", "status", "error",
 )
 
@@ -88,7 +121,8 @@ METRIC_COLUMNS = (
     "ch_name", "pre_existing_bad", "flat_fraction", "peak_fraction",
     "std_log10", "std_z", "psd_db", "psd_z", "line_noise_db", "line_noise_z",
     "lof_score", "maxwell_noisy_fraction", "maxwell_flat_fraction",
-    "detectors", "n_detectors", "detected", "manual", "ignored", "final_bad",
+    "detectors", "n_detectors", "candidate", "manual", "ignored",
+    "inspection_bad", "confirmed_bad", "rejected_candidate", "final_bad",
 )
 
 
@@ -200,6 +234,9 @@ def _bad_channel_settings(cfg) -> dict:
         },
         "decision": {
             "min_detectors": max(1, _as_int(decision.get("min_detectors", 2), 2)),
+        },
+        "review": {
+            "scaling_t": _as_float((block.get("review") or {}).get("scaling_t", 2e-12), 2e-12),
         },
         "manual": _subject_channel_map(block.get("manual")),
         "ignore_detected": _subject_channel_map(block.get("ignore_detected")),
@@ -474,7 +511,7 @@ def _neighbours(info, picks, target: str, k: int = 3) -> list[str]:
 
 def _save_figures(raw, picks, table: pd.DataFrame, segments: list[dict],
                   final_bads: list[str], figure_dir: Path, prefix: str,
-                  settings: dict) -> dict:
+                  settings: dict, keys=("psd", "metrics", "sensors", "traces")) -> dict:
     """PSD, metric scatter, sensor map and example traces; returns the paths."""
     figure_dir.mkdir(parents=True, exist_ok=True)
     names = list(table["ch_name"])
@@ -483,10 +520,11 @@ def _save_figures(raw, picks, table: pd.DataFrame, segments: list[dict],
     ].iloc[0]]
     paths = {}
     colors = plt.cm.tab10.colors
+    keys = set(keys)
 
     # 1) PSD
     spectra = [seg for seg in segments if "psd" in seg]
-    if spectra:
+    if spectra and "psd" in keys:
         psd = np.median(np.stack([seg["psd"] for seg in spectra]), axis=0)
         freqs = spectra[0]["freqs"]
         fig, ax = plt.subplots(figsize=(11, 5.5))
@@ -501,7 +539,7 @@ def _save_figures(raw, picks, table: pd.DataFrame, segments: list[dict],
         for j, name in enumerate(highlight):
             index = names.index(name)
             is_flat = bool(table.loc[table["ch_name"] == name, "flag_flat"].iloc[0])
-            label = f"{name} ({'bad' if name in final_bads else 'detected, ignored'}"
+            label = f"{name} ({'marked' if name in final_bads else 'candidate'}"
             label += ", flat: below axis)" if is_flat else ")"
             ax.plot(freqs, db[index], color=colors[j % 10], linewidth=1.4, label=label)
         ax.axvspan(float(C.LINE_FREQUENCY) - 1, float(C.LINE_FREQUENCY) + 1,
@@ -524,65 +562,56 @@ def _save_figures(raw, picks, table: pd.DataFrame, segments: list[dict],
     # 2) metric scatter (z-scores clipped to +/-15 so one dead channel does
     #    not squash the axis; the TSV keeps the raw values)
     clip = 15.0
-    std_z = table["std_z"].clip(-clip, clip)
-    psd_z = table["psd_z"].clip(-clip, clip)
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
-    detected = table["detected"].to_numpy()
-    ax = axes[0]
-    ax.scatter(std_z, table["lof_score"], s=18, color="#9aa3ad", label="channel")
-    ax.scatter(std_z[detected], table["lof_score"][detected], s=36,
-               color="#dc2626", label="detected")
-    ax.axvline(settings["variance"]["z_threshold"], color="#dc2626", linestyle="--", linewidth=0.8)
-    ax.axvline(-settings["variance"]["z_threshold"], color="#dc2626", linestyle="--", linewidth=0.8)
-    ax.axhline(settings["lof"]["threshold"], color="#2563a6", linestyle="--", linewidth=0.8)
-    ax.set_xlabel(f"Variance z-score (log10 std, 1-40 Hz; clipped at ±{clip:g})")
-    ax.set_ylabel("LOF outlier factor")
-    for name in highlight:
-        row = table[table["ch_name"] == name].iloc[0]
-        ax.annotate(name, (float(np.clip(row["std_z"], -clip, clip)), row["lof_score"]), fontsize=7,
-                    xytext=(3, 3), textcoords="offset points")
-    ax.legend(fontsize=8)
-    ax.grid(color="#e5e7eb", linewidth=0.6)
-    ax = axes[1]
-    ax.scatter(psd_z, table["line_noise_db"], s=18, color="#9aa3ad")
-    ax.scatter(psd_z[detected], table["line_noise_db"][detected], s=36, color="#dc2626")
-    ax.axvline(settings["psd"]["z_threshold"], color="#dc2626", linestyle="--", linewidth=0.8)
-    ax.axvline(-settings["psd"]["z_threshold"], color="#dc2626", linestyle="--", linewidth=0.8)
-    ax.axhline(settings["line_noise"]["min_db"], color="#f59e0b", linestyle="--", linewidth=0.8)
-    ax.set_xlabel(f"Band power z-score ({settings['psd']['fmin']:g}-{settings['psd']['fmax']:g} Hz; clipped at ±{clip:g})")
-    ax.set_ylabel(f"Line noise at {C.LINE_FREQUENCY} Hz (dB above neighbours)")
-    for name in highlight:
-        row = table[table["ch_name"] == name].iloc[0]
-        ax.annotate(name, (float(np.clip(row["psd_z"], -clip, clip)), row["line_noise_db"]), fontsize=7,
-                    xytext=(3, 3), textcoords="offset points")
-    ax.grid(color="#e5e7eb", linewidth=0.6)
-    fig.suptitle(f"{prefix}: per-channel metrics (red = detected)")
-    fig.tight_layout()
-    paths["metrics"] = figure_dir / f"{prefix}metrics.png"
-    fig.savefig(paths["metrics"], dpi=150)
-    plt.close(fig)
+    if "metrics" not in keys:
+        detected = None
+    if "metrics" in keys:
+        std_z = table["std_z"].clip(-clip, clip)
+        psd_z = table["psd_z"].clip(-clip, clip)
+        fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+        detected = table["detected"].to_numpy()
+        ax = axes[0]
+        ax.scatter(std_z, table["lof_score"], s=18, color="#9aa3ad", label="channel")
+        ax.scatter(std_z[detected], table["lof_score"][detected], s=36,
+                   color="#dc2626", label="candidate")
+        ax.axvline(settings["variance"]["z_threshold"], color="#dc2626", linestyle="--", linewidth=0.8)
+        ax.axvline(-settings["variance"]["z_threshold"], color="#dc2626", linestyle="--", linewidth=0.8)
+        ax.axhline(settings["lof"]["threshold"], color="#2563a6", linestyle="--", linewidth=0.8)
+        ax.set_xlabel(f"Variance z-score (log10 std, 1-40 Hz; clipped at ±{clip:g})")
+        ax.set_ylabel("LOF outlier factor")
+        for name in highlight:
+            row = table[table["ch_name"] == name].iloc[0]
+            ax.annotate(name, (float(np.clip(row["std_z"], -clip, clip)), row["lof_score"]), fontsize=7,
+                        xytext=(3, 3), textcoords="offset points")
+        ax.legend(fontsize=8)
+        ax.grid(color="#e5e7eb", linewidth=0.6)
+        ax = axes[1]
+        ax.scatter(psd_z, table["line_noise_db"], s=18, color="#9aa3ad")
+        ax.scatter(psd_z[detected], table["line_noise_db"][detected], s=36, color="#dc2626")
+        ax.axvline(settings["psd"]["z_threshold"], color="#dc2626", linestyle="--", linewidth=0.8)
+        ax.axvline(-settings["psd"]["z_threshold"], color="#dc2626", linestyle="--", linewidth=0.8)
+        ax.axhline(settings["line_noise"]["min_db"], color="#f59e0b", linestyle="--", linewidth=0.8)
+        ax.set_xlabel(f"Band power z-score ({settings['psd']['fmin']:g}-{settings['psd']['fmax']:g} Hz; clipped at ±{clip:g})")
+        ax.set_ylabel(f"Line noise at {C.LINE_FREQUENCY} Hz (dB above neighbours)")
+        for name in highlight:
+            row = table[table["ch_name"] == name].iloc[0]
+            ax.annotate(name, (float(np.clip(row["psd_z"], -clip, clip)), row["line_noise_db"]), fontsize=7,
+                        xytext=(3, 3), textcoords="offset points")
+        ax.grid(color="#e5e7eb", linewidth=0.6)
+        fig.suptitle(f"{prefix}: per-channel metrics (red = automatic candidate)")
+        fig.tight_layout()
+        paths["metrics"] = figure_dir / f"{prefix}metrics.png"
+        fig.savefig(paths["metrics"], dpi=150)
+        plt.close(fig)
 
     # 3) sensor map with the final bad channels in red
-    try:
-        info = raw.info.copy()
-        info["bads"] = [name for name in final_bads if name in info.ch_names]
-        fig = mne.viz.plot_sensors(
-            info, kind="topomap", ch_type="mag", show_names=False, show=False,
-        )
-        fig.set_size_inches(6.5, 6.5)
-        fig.suptitle(
-            f"{prefix}: final bad channels in red "
-            f"({', '.join(final_bads) if final_bads else 'none'})", fontsize=9,
-        )
-        paths["sensors"] = figure_dir / f"{prefix}sensors.png"
-        fig.savefig(paths["sensors"], dpi=150, bbox_inches="tight")
-        plt.close(fig)
-    except Exception as exc:
-        print(f"  Could not draw the sensor map: {exc}")
+    if "sensors" in keys:
+        sensors_path = _save_sensor_map(raw, final_bads, figure_dir, prefix)
+        if sensors_path is not None:
+            paths["sensors"] = sensors_path
 
     # 4) example traces of the bad channels against their nearest neighbours
     shown = [name for name in final_bads if name in names][:8]
-    if shown and segments:
+    if shown and segments and "traces" in keys:
         tmin = segments[0]["tmin"]
         excerpt = raw.copy().crop(tmin=tmin, tmax=min(tmin + 10.0, raw.times[-1])).load_data()
         fig, axes = plt.subplots(len(shown), 1, figsize=(11, 2.2 * len(shown)), squeeze=False)
@@ -598,13 +627,172 @@ def _save_figures(raw, picks, table: pd.DataFrame, segments: list[dict],
             ax.legend(fontsize=7, loc="upper right")
             ax.grid(color="#e5e7eb", linewidth=0.6)
         axes[-1, 0].set_xlabel(f"Time (s, from {tmin:g} s)")
-        fig.suptitle(f"{prefix}: bad channels (red) versus their three nearest neighbours (unfiltered)")
+        fig.suptitle(f"{prefix}: marked channels (red) versus their three nearest neighbours (unfiltered)")
         fig.tight_layout()
         paths["traces"] = figure_dir / f"{prefix}traces.png"
         fig.savefig(paths["traces"], dpi=150)
         plt.close(fig)
         excerpt.close()
     return paths
+
+
+def _save_sensor_map(raw, final_bads, figure_dir: Path, prefix: str):
+    """Sensor layout with the final bad channels in red; returns the PNG path."""
+    figure_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        info = raw.info.copy()
+        info["bads"] = [name for name in final_bads if name in info.ch_names]
+        fig = mne.viz.plot_sensors(
+            info, kind="topomap", ch_type="mag", show_names=False, show=False,
+        )
+        fig.set_size_inches(6.5, 6.5)
+        fig.suptitle(
+            f"{prefix}: final bad channels in red "
+            f"({', '.join(final_bads) if final_bads else 'none'})", fontsize=9,
+        )
+        path = figure_dir / f"{prefix}sensors.png"
+        fig.savefig(path, dpi=150, bbox_inches="tight")
+        plt.close(fig)
+        return path
+    except Exception as exc:
+        print(f"  Could not draw the sensor map: {exc}")
+        return None
+
+
+def _open_context_figures(raw, picks, prefix: str, settings: dict, figure_paths: dict,
+                          keys=("psd", "metrics", "traces")) -> list:
+    """Open the saved evidence figures and an interactive PSD; return the figures."""
+    open_figures = []
+    for key in keys:
+        path = figure_paths.get(key)
+        if path and Path(path).is_file():
+            try:
+                image = plt.imread(str(path))
+                height = max(4.0, 11.0 * image.shape[0] / image.shape[1])
+                fig, ax = plt.subplots(figsize=(11, height))
+                ax.imshow(image)
+                ax.axis("off")
+                fig.canvas.manager.set_window_title(f"{key}: {prefix}")
+                fig.tight_layout()
+                fig.show()
+                open_figures.append(fig)
+            except Exception as exc:
+                print(f"  Could not open saved figure {path}: {exc}")
+    try:
+        tmin, tmax = _plan_segments(raw, settings)[0]
+        seg = raw.copy().crop(tmin=tmin, tmax=tmax).load_data()
+        seg.info["bads"] = []
+        fmax = min(100.0, seg.info["sfreq"] / 2.0 - 1.0)
+        spectrum = seg.compute_psd(method="welch", picks=picks, fmin=0.5, fmax=fmax,
+                                   n_fft=int(min(seg.n_times, 2 * seg.info["sfreq"])), verbose=False)
+        fig = spectrum.plot(picks=picks, exclude=(), show=False, spatial_colors=True)
+        fig.suptitle(f"{prefix}: PSD of segment {tmin:g}-{tmax:g} s (click a trace to print its name)")
+        fig.canvas.manager.set_window_title(f"interactive PSD: {prefix}")
+        fig.show()
+        open_figures.append(fig)
+        seg.close()
+    except Exception as exc:
+        print(f"  Interactive PSD unavailable: {exc}")
+    return open_figures
+
+
+def _close_figures(figures) -> None:
+    for fig in figures:
+        try:
+            plt.close(fig)
+        except Exception:
+            pass
+
+
+def _browse_for_bads(raw, picks, names, premarked, title: str, settings: dict) -> tuple[list[str], str]:
+    """
+    Open MNE's raw-data browser (mne-qt-browser when installed) on the KIT
+    gradiometers with ``premarked`` channels already bad. Clicking a channel
+    name toggles it; closing the window returns. Returns the channels that
+    are marked bad when the window closes, and the browser backend used.
+    """
+    backend = "matplotlib"
+    try:
+        mne.viz.set_browser_backend("qt", verbose=False)
+        backend = "qt"
+    except Exception:
+        mne.viz.set_browser_backend("matplotlib", verbose=False)
+    browser_raw = raw.copy()
+    browser_raw.info["bads"] = [name for name in premarked if name in browser_raw.ch_names]
+    sfreq = float(browser_raw.info["sfreq"])
+    l_freq, h_freq = settings["bandpass"]
+    browser_raw.plot(
+        picks=picks, duration=20.0, n_channels=40, highpass=l_freq,
+        lowpass=min(h_freq, sfreq / 2.0 - 1.0), filtorder=4,
+        scalings=dict(mag=settings["review"]["scaling_t"]),
+        title=title, show_scrollbars=True, block=True, verbose=False,
+    )
+    marked = sorted(name for name in browser_raw.info["bads"] if name in names)
+    return marked, backend
+
+
+def _print_browser_help() -> None:
+    print("In the browser: click a channel NAME to toggle bad/good (bad = grey),")
+    print("arrow keys scroll channels/time, 'home'/'end' change the window length,")
+    print("'+'/'-' change the scaling, 'a' opens the annotation tool.")
+    print("Close the browser window to continue.", flush=True)
+
+
+def _inspect_recording(raw, picks, names, human_marks: list[str], prefix: str, settings: dict) -> dict:
+    """Pass 1: unbiased inspection with only human-provided marks pre-set."""
+    print("\n" + "-" * 70)
+    print(f"[1/3] Manual inspection: {prefix}")
+    print(f"Pre-marked (human sources only, no automatic check yet): {human_marks or 'none'}")
+    _print_browser_help()
+    print("-" * 70, flush=True)
+    marked, backend = _browse_for_bads(
+        raw, picks, names, human_marks, f"[1/3] Inspection: {prefix}", settings,
+    )
+    print(f"Marked after inspection: {marked or 'none'}", flush=True)
+    return {"inspected_at": _ts(), "backend": backend, "pre_marked": sorted(human_marks), "bads": marked}
+
+
+def _confirm_candidates(raw, picks, names, table: pd.DataFrame, inspection_bads: list[str],
+                        candidates: list[str], prefix: str, settings: dict,
+                        figure_paths: dict) -> dict:
+    """Pass 3: show the evidence for the automatic candidates; the reviewer decides."""
+    new_candidates = [name for name in candidates if name not in inspection_bads]
+    print("\n" + "-" * 70)
+    print(f"[3/3] Confirmation of automatic candidates: {prefix}")
+    if not new_candidates:
+        print("No automatic candidate beyond what you already marked; nothing to confirm.")
+        print("-" * 70, flush=True)
+        return {
+            "confirmed_at": _ts(), "backend": "", "shown": False,
+            "candidates": sorted(candidates), "pre_marked": sorted(inspection_bads),
+            "bads": sorted(inspection_bads), "confirmed": [], "rejected": [],
+        }
+    print("Candidates proposed by the automatic checks (pre-marked in the browser):")
+    for name in new_candidates:
+        row = table.loc[table["ch_name"] == name].iloc[0]
+        print(f"  {name}: {row['detectors']}  | std z {row['std_z']:.1f}, psd z {row['psd_z']:.1f}, "
+              f"line {row['line_noise_db']:.1f} dB, lof {row['lof_score']:.2f}, "
+              f"flat {row['flat_fraction']:.2f}, peak {row['peak_fraction']:.2f}")
+    print("Keep a candidate marked to confirm it, click its name to reject it.")
+    _print_browser_help()
+    print("-" * 70, flush=True)
+    figures = _open_context_figures(raw, picks, prefix, settings, figure_paths)
+    premarked = sorted(set(inspection_bads) | set(new_candidates))
+    try:
+        marked, backend = _browse_for_bads(
+            raw, picks, names, premarked, f"[3/3] Confirm candidates: {prefix}", settings,
+        )
+    finally:
+        _close_figures(figures)
+    confirmed = sorted(name for name in new_candidates if name in marked)
+    rejected = sorted(name for name in new_candidates if name not in marked)
+    print(f"Decision: bad = {marked or 'none'} (confirmed {confirmed or 'none'}, rejected {rejected or 'none'})",
+          flush=True)
+    return {
+        "confirmed_at": _ts(), "backend": backend, "shown": True,
+        "candidates": sorted(candidates), "pre_marked": premarked,
+        "bads": marked, "confirmed": confirmed, "rejected": rejected,
+    }
 
 
 # -------------------------------
@@ -626,7 +814,27 @@ def main():
     parser.add_argument(
         "--no-plots", action="store_true", help="Skip the figures (faster).",
     )
+    parser.add_argument(
+        "--no-gui", action="store_true",
+        help="Compute the automatic candidates only; label nothing. Records get "
+             "review_status 'pending' until the stage is run with the GUI.",
+    )
+    parser.add_argument(
+        "--review-all", action="store_true",
+        help="Redo the inspection and confirmation for recordings already reviewed "
+             "(the browser starts from the previous decision).",
+    )
+    parser.add_argument(
+        "--reset-review", action="store_true",
+        help="Discard saved reviews; recordings become 'pending' again.",
+    )
     args = parser.parse_args()
+    if not args.no_gui and not GUI_AVAILABLE:
+        raise SystemExit(
+            "Interactive mode needs a desktop session with a Qt binding (PySide6 is in the "
+            "neurowaves environment). Run on a machine with a display, or pass --no-gui to "
+            "compute the automatic candidates only."
+        )
 
     cfg_path = Path(args.config).expanduser()
     if not cfg_path.exists():
@@ -741,10 +949,37 @@ def main():
                 identity = file_identity(fif_path)
                 detection = _detection_settings(settings)
 
-                # Reuse saved metrics when input and detection settings match.
-                if record_path.is_file() and metrics_path.is_file() and not args.overwrite:
+                saved = {}
+                if record_path.is_file():
                     try:
-                        saved = json.loads(record_path.read_text(encoding="utf-8"))
+                        saved = json.loads(record_path.read_text(encoding="utf-8")) or {}
+                    except Exception as exc:
+                        print(f"  Existing record unreadable ({exc}).")
+                        saved = {}
+                previous_review = None
+                if not args.reset_review and isinstance(saved.get("review"), dict):
+                    previous_review = saved["review"]
+                    if saved.get("input") != identity:
+                        print("  NOTE: the saved review was made on a different version of this FIF; "
+                              "it is kept but worth redoing (--review-all).")
+                unknown_manual = sorted(set(manual) - set(names))
+                if unknown_manual:
+                    print(f"  WARNING: manual bad channels not found in this recording: {unknown_manual}")
+                human_marks = sorted((set(pre_existing) | set(manual)) & set(names))
+
+                # Which passes run for this recording
+                do_review = (not args.no_gui) and (previous_review is None or args.review_all)
+                inspection = None
+                if do_review:
+                    # ---- Pass 1: unbiased manual inspection (before any automatic check)
+                    start_marks = human_marks
+                    if previous_review is not None:
+                        start_marks = sorted(set(previous_review.get("bads", [])) | set(human_marks))
+                    inspection = _inspect_recording(raw, picks, names, start_marks, prefix, settings)
+
+                # ---- Pass 2: automatic checks (reuse saved metrics when possible)
+                if saved and metrics_path.is_file() and not args.overwrite:
+                    try:
                         if (
                             saved.get("input") == identity
                             and saved.get("detection_settings") == detection
@@ -752,21 +987,23 @@ def main():
                             table = pd.read_csv(metrics_path, sep="\t", dtype={"ch_name": str})
                             for key in DETECTORS:
                                 table[f"flag_{key}"] = table[f"flag_{key}"].astype(bool)
-                            table["detected"] = table["detected"].astype(bool)
+                            table["candidate"] = table["candidate"].astype(bool)
                             reused = True
-                            print("  Metrics reused from the existing record (same input and settings).")
+                            print("  [2/3] Metrics reused from the existing record (same input and settings).")
                     except Exception as exc:
                         print(f"  Existing record not reusable ({exc}); recomputing.")
                         table = None
 
                 if table is None:
                     plan = _plan_segments(raw, settings)
-                    print(f"  Analysing {len(plan)} segment(s) of {settings['segments']['duration_s']:g} s "
-                          f"on {len(picks)} KIT gradiometers (ref_meg excluded).")
+                    print(f"  [2/3] Automatic checks on {len(plan)} segment(s) of "
+                          f"{settings['segments']['duration_s']:g} s, {len(picks)} KIT gradiometers "
+                          "(ref_meg excluded).")
                     for index, (tmin, tmax) in enumerate(plan, start=1):
                         print(f"    segment {index}/{len(plan)}: {tmin:.1f}-{tmax:.1f} s", flush=True)
                         segments.append(_analyse_segment(raw, tmin, tmax, picks, settings))
                     table = _aggregate(segments, names, settings)
+                    table = table.rename(columns={"detected": "candidate"})
                     ranks = [seg["rank"] for seg in segments if seg.get("rank") is not None]
                     estimated_rank = int(np.median(ranks)) if ranks else ""
                     errors = sorted({
@@ -777,23 +1014,75 @@ def main():
                     estimated_rank = saved.get("estimated_rank", "")
                     errors = saved.get("detector_errors", [])
 
-                # Decision with the current YAML lists
                 table["pre_existing_bad"] = table["ch_name"].isin(pre_existing)
                 table["manual"] = table["ch_name"].isin(manual)
                 table["ignored"] = table["ch_name"].isin(ignored)
-                table["final_bad"] = (
-                    table["pre_existing_bad"] | table["manual"]
-                    | (table["detected"] & ~table["ignored"])
-                )
-                detected = sorted(table.loc[table["detected"], "ch_name"])
-                final_bads = sorted(table.loc[table["final_bad"], "ch_name"])
-                unknown_manual = sorted(set(manual) - set(names))
-                if unknown_manual:
-                    print(f"  WARNING: manual bad channels not found in this recording: {unknown_manual}")
-
+                # Candidates = automatic detections minus the YAML ignore list.
+                # They are proposals only; a human confirms them in pass 3.
+                table["candidate"] = table["candidate"] & ~table["ignored"]
+                candidates = sorted(table.loc[table["candidate"], "ch_name"])
                 by_detector = {
                     key: sorted(table.loc[table[f"flag_{key}"], "ch_name"]) for key in DETECTORS
                 }
+                print(f"  Automatic candidates: {candidates or 'none'}")
+                for key in DETECTORS:
+                    if by_detector[key]:
+                        print(f"    {key:>10}: {by_detector[key]}")
+                if errors:
+                    print(f"  detector warnings: {errors}")
+
+                # Evidence figures (drawn with the candidates highlighted)
+                ordered = [column for column in METRIC_COLUMNS] + [f"flag_{key}" for key in DETECTORS]
+                figure_paths = {
+                    key: figure_dir / f"{prefix}{key}.png"
+                    for key in ("psd", "metrics", "sensors", "traces")
+                    if (figure_dir / f"{prefix}{key}.png").is_file()
+                }
+                need_figures = save_plots and (not reused or not figure_paths.get("psd") or not figure_paths.get("metrics"))
+                if need_figures:
+                    if not segments:
+                        plan_fig = _plan_segments(raw, settings)
+                        segments = [_analyse_segment(raw, plan_fig[0][0], plan_fig[0][1], picks, settings)]
+                    table["detected"] = table["candidate"]
+                    highlight = sorted(set(candidates) | set(human_marks))
+                    figure_paths = _save_figures(
+                        raw, picks, table, segments, highlight, figure_dir, prefix, settings,
+                    )
+
+                # ---- Pass 3: human confirmation of the candidates
+                review = previous_review
+                if do_review:
+                    confirmation = _confirm_candidates(
+                        raw, picks, names, table, inspection["bads"], candidates, prefix,
+                        settings, figure_paths,
+                    )
+                    review = {
+                        "status": "reviewed",
+                        "inspection": inspection,
+                        "confirmation": confirmation,
+                        "bads": sorted(set(confirmation["bads"]) | set(manual)),
+                        "reviewed_at": confirmation["confirmed_at"],
+                        "started_from": "previous_review" if previous_review is not None else "fresh",
+                    }
+                if review is not None and review.get("status") == "reviewed":
+                    final_bads = sorted(set(review["bads"]) | set(manual))
+                    review_status = "reviewed"
+                else:
+                    # No human decision yet: only human-provided channels are bad.
+                    final_bads = human_marks
+                    review_status = "pending"
+                    if candidates:
+                        print(f"  PENDING REVIEW: {len(candidates)} candidate(s) are NOT applied until "
+                              "a reviewer confirms them (run without --no-gui).")
+                inspection_bads = (review or {}).get("inspection", {}).get("bads", []) if review else []
+                confirmed = (review or {}).get("confirmation", {}).get("confirmed", []) if review else []
+                rejected = (review or {}).get("confirmation", {}).get("rejected", []) if review else []
+                table["inspection_bad"] = table["ch_name"].isin(inspection_bads)
+                table["confirmed_bad"] = table["ch_name"].isin(confirmed)
+                table["rejected_candidate"] = table["ch_name"].isin(rejected)
+                table["final_bad"] = table["ch_name"].isin(final_bads)
+                table["detected"] = table["candidate"]
+
                 record = {
                     "stage": BAD_CHANNELS_STAGE,
                     "timestamp": _ts(),
@@ -808,35 +1097,30 @@ def main():
                     "decision_settings": settings["decision"],
                     "by_detector": by_detector,
                     "pre_existing_bads": pre_existing,
-                    "detected": detected,
                     "manual": manual,
                     "ignored": ignored,
                     "unknown_manual": unknown_manual,
+                    "candidates": candidates,
+                    "review_status": review_status,
+                    "review": review,
                     "final_bads": final_bads,
                     "detector_errors": errors,
                     "metrics_tsv": str(metrics_path),
                     "mne_version": mne.__version__,
                 }
-                ordered = [column for column in METRIC_COLUMNS] + [f"flag_{key}" for key in DETECTORS]
                 table[ordered].to_csv(metrics_path, sep="\t", index=False, float_format="%.4f")
-                figure_paths = {}
-                if save_plots and not reused:
-                    figure_paths = _save_figures(
-                        raw, picks, table, segments, final_bads, figure_dir, prefix, settings,
-                    )
-                elif save_plots and reused:
-                    figure_paths = {
-                        key: figure_dir / f"{prefix}{key}.png"
-                        for key in ("psd", "metrics", "sensors", "traces")
-                        if (figure_dir / f"{prefix}{key}.png").is_file()
-                    }
-                    if final_bads != saved.get("final_bads", []) or not figure_paths:
-                        # the decision changed: redraw from fresh segment metrics
-                        plan = _plan_segments(raw, settings)
-                        segments = [_analyse_segment(raw, tmin, tmax, picks, settings) for tmin, tmax in plan[:1]]
-                        figure_paths = _save_figures(
-                            raw, picks, table, segments, final_bads, figure_dir, prefix, settings,
-                        )
+                if save_plots:
+                    # Sensor map and traces always show the final (human) decision.
+                    sensors_path = _save_sensor_map(raw, final_bads, figure_dir, prefix)
+                    if sensors_path is not None:
+                        figure_paths["sensors"] = sensors_path
+                    if final_bads != sorted(set(candidates) | set(human_marks)) or not figure_paths.get("traces"):
+                        if not segments:
+                            plan_fig = _plan_segments(raw, settings)
+                            segments = [_analyse_segment(raw, plan_fig[0][0], plan_fig[0][1], picks, settings)]
+                        traces = _save_figures(raw, picks, table, segments, final_bads, figure_dir, prefix,
+                                               settings, keys=("traces",))
+                        figure_paths.update(traces)
                 record["figures"] = {key: str(path) for key, path in figure_paths.items()}
                 record_path.write_text(
                     json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
@@ -846,18 +1130,15 @@ def main():
                     "n_segments": len(plan),
                     **{f"n_{key}": len(by_detector[key]) for key in DETECTORS},
                     "pre_existing_bads": ";".join(pre_existing),
-                    "detected": ";".join(detected), "final_bads": ";".join(final_bads),
-                    "n_final_bads": len(final_bads),
+                    "inspection_bads": ";".join(inspection_bads),
+                    "candidates": ";".join(candidates),
+                    "confirmed": ";".join(confirmed), "rejected": ";".join(rejected),
+                    "review_status": review_status,
+                    "final_bads": ";".join(final_bads), "n_final_bads": len(final_bads),
                 })
                 if errors:
                     row["error"] = "; ".join(errors)
-                print(f"  detected: {detected or 'none'}")
-                print(f"  final bad channels: {final_bads or 'none'}")
-                for key in DETECTORS:
-                    if by_detector[key]:
-                        print(f"    {key:>10}: {by_detector[key]}")
-                if errors:
-                    print(f"  detector warnings: {errors}")
+                print(f"  final bad channels ({review_status}): {final_bads or 'none'}")
             except Exception as exc:
                 row["status"] = "error"
                 row["error"] = f"{type(exc).__name__}: {exc}"
@@ -871,9 +1152,11 @@ def main():
                 f"run={row['run']} split={row['split']} proc={row['proc']}",
                 f"  IN   : {fif_path}",
                 f"  JSON : {record_path}",
-                f"  DETECTED: {row.get('detected', '')}",
-                f"  MANUAL  : {row.get('manual', '')}   IGNORED: {row.get('ignored', '')}",
-                f"  FINAL   : {row.get('final_bads', '')}",
+                f"  INSPECTION: {row.get('inspection_bads', '')}",
+                f"  CANDIDATES: {row.get('candidates', '')}   confirmed: {row.get('confirmed', '')}   rejected: {row.get('rejected', '')}",
+                f"  MANUAL    : {row.get('manual', '')}   IGNORED: {row.get('ignored', '')}",
+                f"  REVIEW    : {row.get('review_status', '')}",
+                f"  FINAL     : {row.get('final_bads', '')}",
                 f"  STATUS: {row['status']}{'  ERR: ' + row['error'] if row['error'] else ''}",
                 "",
             ])
