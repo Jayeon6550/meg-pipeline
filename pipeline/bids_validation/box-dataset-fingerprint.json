@@ -2060,6 +2060,34 @@
    "size": 883267872
   },
   {
+   "id": "2508994124966",
+   "modified": "2026-10-06T00:10:42-07:00",
+   "path": "MGPA/sub-06/ses-03/README.md",
+   "sha1": "e28a4232125fc99c96e92346edf7ab029eb7c8e7",
+   "size": 94
+  },
+  {
+   "id": "2508936975811",
+   "modified": "2026-10-05T23:25:35-07:00",
+   "path": "MGPA/sub-06/ses-03/sub_06_laserscan_points.txt",
+   "sha1": "72de98ef24f05d4f9afa96614970ceac39cd4382",
+   "size": 670
+  },
+  {
+   "id": "2508956121363",
+   "modified": "2026-10-05T23:24:51-07:00",
+   "path": "MGPA/sub-06/ses-03/sub_06_laserscan_project.fsn",
+   "sha1": "e8a3092787148d48cc623f1cb1e3ae4aca89e61a",
+   "size": 516198
+  },
+  {
+   "id": "2508944942384",
+   "modified": "2026-10-05T23:25:25-07:00",
+   "path": "MGPA/sub-06/ses-03/sub_06_laserscan_surface.txt",
+   "sha1": "a81c7b3a386a7ca30f3683e8d5941565945b156f",
+   "size": 171391
+  },
+  {
    "id": "2400073826078",
    "modified": "2026-08-10T01:27:40-07:00",
    "path": "MGPA/sub-100PD/sub-gaya_photodiode-patch-100.con",
@@ -36598,39 +36626,102 @@
    "size": 1464
   },
   {
+   "id": "2506969683800",
+   "modified": "2026-10-05T01:18:44-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/config_20261005_121844.yml",
+   "sha1": "4e9206bf4f9a7f5a9d1ba964dd1e2a85917a148c",
+   "size": 1456
+  },
+  {
+   "id": "2507015262653",
+   "modified": "2026-10-05T01:48:40-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/config_20261005_124840.yml",
+   "sha1": "4e9206bf4f9a7f5a9d1ba964dd1e2a85917a148c",
+   "size": 1456
+  },
+  {
+   "id": "2507012070985",
+   "modified": "2026-10-05T01:50:59-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/config_20261005_125059.yml",
+   "sha1": "89bdcf15975a14f0553070f10dc0fc61c1720af2",
+   "size": 1464
+  },
+  {
+   "id": "2507017750990",
+   "modified": "2026-10-05T01:52:15-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/config_20261005_125215.yml",
+   "sha1": "4e9206bf4f9a7f5a9d1ba964dd1e2a85917a148c",
+   "size": 1456
+  },
+  {
+   "id": "2507368444630",
+   "modified": "2026-10-05T05:30:05-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/config_20261005_163005.yml",
+   "sha1": "1179b2a23524fae534a986813e7f435116065514",
+   "size": 1500
+  },
+  {
+   "id": "2507407820496",
+   "modified": "2026-10-05T05:54:31-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/config_20261005_165431.yml",
+   "sha1": "1179b2a23524fae534a986813e7f435116065514",
+   "size": 1500
+  },
+  {
+   "id": "2508712412694",
+   "modified": "2026-10-05T20:55:17-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/config_20261006_075517.yml",
+   "sha1": "1179b2a23524fae534a986813e7f435116065514",
+   "size": 1500
+  },
+  {
+   "id": "2508763648031",
+   "modified": "2026-10-05T21:20:51-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/config_20261006_082051.yml",
+   "sha1": "1179b2a23524fae534a986813e7f435116065514",
+   "size": 1500
+  },
+  {
+   "id": "2508836687475",
+   "modified": "2026-10-05T22:14:28-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/coreg_rms_group_stats.csv",
+   "sha1": "8d2dd0683baa087b0e4a23bbcf7993543d66dd80",
+   "size": 716
+  },
+  {
    "id": "2499283975157",
-   "modified": "2026-10-01T22:47:22-07:00",
+   "modified": "2026-10-05T21:21:37-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/coreg_rms_overview.csv",
-   "sha1": "a083d87d12cabcfb9033275a1b61951af2c651fe",
-   "size": 549
+   "sha1": "e764b0d24315e3d93cca040814e479e3715c2f03",
+   "size": 899
   },
   {
    "id": "2499282932453",
-   "modified": "2026-10-01T23:52:13-07:00",
+   "modified": "2026-10-05T22:14:29-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/coreg_rms_overview.png",
-   "sha1": "80d0a97ae1e85e7263ee8cde3951aa64ee067108",
-   "size": 161434
+   "sha1": "96adbb8a479ce7c63505c1ce8b40ae39a652f522",
+   "size": 262855
   },
   {
    "id": "2499296121356",
-   "modified": "2026-10-02T00:04:06-07:00",
+   "modified": "2026-10-05T22:14:30-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/coreg_rms_overview.svg",
-   "sha1": "a98e98d56a1a84d16cd81ae150028c5a77b6c4e9",
-   "size": 53673
+   "sha1": "39c8c8c2520b3f8cec8048c4f2e379e405804ea5",
+   "size": 73050
   },
   {
    "id": "2500973368589",
-   "modified": "2026-10-01T22:33:01-07:00",
+   "modified": "2026-10-05T21:21:37-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/coreg_rms_recordings.csv",
-   "sha1": "0ae4b87d78d7f154860f7aba5b34cafd8e6dee9f",
-   "size": 7356
+   "sha1": "0853f1f08cec74332dd53237fef4431dea84847f",
+   "size": 14149
   },
   {
    "id": "2499295161037",
-   "modified": "2026-10-02T00:04:06-07:00",
+   "modified": "2026-10-05T21:21:37-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/kit2fiff_summary.csv",
-   "sha1": "ae42a30da0751d9781052e3599c79c548fcaf125",
-   "size": 1861
+   "sha1": "6fa0660400c1c0787123d8104f8a4f9de3fcfd4d",
+   "size": 54090
   },
   {
    "id": "2499284882051",
@@ -36830,17 +36921,73 @@
   },
   {
    "id": "2499365790108",
-   "modified": "2026-10-01T05:15:59-07:00",
+   "modified": "2026-10-05T21:21:34-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0372/kit2fiff_log.txt",
-   "sha1": "776e0548361936b121a007c66e71498b3263d0ca",
-   "size": 1424
+   "sha1": "dbf8b80c298602e94d5ac1ddc09392e53289b69c",
+   "size": 9268
   },
   {
    "id": "2499360361630",
-   "modified": "2026-10-01T05:08:39-07:00",
+   "modified": "2026-10-05T21:20:52-07:00",
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0372/sub-Y0372_acq-points_headshape_edited.txt",
-   "sha1": "0fd46e166d17acf3c93a00991c47fe7901d60d89",
+   "sha1": "50b6784f91a20c7aa0e16c2e2ca5abbf51ec6562",
    "size": 222
+  },
+  {
+   "id": "2508729594157",
+   "modified": "2026-10-05T21:16:11-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0372/sub-Y0372_acq-points_headshape_edited_fixed.txt",
+   "sha1": "926a8ef72e64afc25864daea522d7def747c97d5",
+   "size": 232
+  },
+  {
+   "id": "2508763635821",
+   "modified": "2026-10-05T21:21:28-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0372/sub-Y0372_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw-1.fif",
+   "sha1": "2553f937fee9c87c06ee747c5980c7dc66cca267",
+   "size": 441239758
+  },
+  {
+   "id": "2508771270614",
+   "modified": "2026-10-05T21:21:25-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0372/sub-Y0372_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "08ad57152fb1c7062a629ba3b397693e1ce449a4",
+   "size": 2145690185
+  },
+  {
+   "id": "2508765604738",
+   "modified": "2026-10-05T21:21:28-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0372/sub-Y0372_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "d4caf14a957cdf7cb7354004f588e41c7d9e28eb",
+   "size": 1060
+  },
+  {
+   "id": "2508756331194",
+   "modified": "2026-10-05T21:16:58-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0372/sub-Y0372_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "bf8f8054e74264196529924cd90296af1ff3a967",
+   "size": 296289229
+  },
+  {
+   "id": "2508749519581",
+   "modified": "2026-10-05T21:16:58-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0372/sub-Y0372_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "bde68d4b58cacea1e0186e2dcb29b131f8dccb53",
+   "size": 1058
+  },
+  {
+   "id": "2507406287388",
+   "modified": "2026-10-05T05:55:02-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0372/sub-Y0372_task-rest_acq-1_space-ALS_markers.txt",
+   "sha1": "de51bba6c9bcb9734e4bbc876783b7a020b09e2b",
+   "size": 503
+  },
+  {
+   "id": "2507410000155",
+   "modified": "2026-10-05T05:55:13-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0372/sub-Y0372_task-rest_acq-2_space-ALS_markers.txt",
+   "sha1": "064c201fa0f6edb620fe960da7d9c5616645a2f9",
+   "size": 503
   },
   {
    "id": "2499374315657",
@@ -37198,6 +37345,461 @@
    "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0380/sub-Y0380_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
    "sha1": "7a829b7195bfeac0a190f9e49a9e4c96f42910ea",
    "size": 1058
+  },
+  {
+   "id": "2507018378302",
+   "modified": "2026-10-05T02:08:42-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0381/kit2fiff_log.txt",
+   "sha1": "b16875118dfc78b5b20f2553f8a884042195564c",
+   "size": 6128
+  },
+  {
+   "id": "2507000092666",
+   "modified": "2026-10-05T01:49:17-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0381/sub-Y0381_acq-points_headshape_edited.txt",
+   "sha1": "8416a47f5437b127e2351f4a0a2809d461dff349",
+   "size": 206
+  },
+  {
+   "id": "2507029678851",
+   "modified": "2026-10-05T02:07:13-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0381/sub-Y0381_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "7e30b3b2b5817f245b8eb78e7612a2186671396c",
+   "size": 795830521
+  },
+  {
+   "id": "2507033053565",
+   "modified": "2026-10-05T02:07:13-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0381/sub-Y0381_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "627edba15fb554f01776ac5699f73b710011d678",
+   "size": 1064
+  },
+  {
+   "id": "2507048425799",
+   "modified": "2026-10-05T02:08:12-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0381/sub-Y0381_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "c4b988e0cf5e0554fe6cc59f6fc8aaed3b937d68",
+   "size": 1729269049
+  },
+  {
+   "id": "2507048749720",
+   "modified": "2026-10-05T02:08:12-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0381/sub-Y0381_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "99bf0f357b4f19b6bd3c607ba7097fddb995cb23",
+   "size": 1066
+  },
+  {
+   "id": "2507039329307",
+   "modified": "2026-10-05T02:08:40-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0381/sub-Y0381_task-kidlang_split-3_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "2741de32bfe081019fe10c162b41a9767948f10d",
+   "size": 319859113
+  },
+  {
+   "id": "2507035921602",
+   "modified": "2026-10-05T02:08:40-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0381/sub-Y0381_task-kidlang_split-3_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "7512c5a602d8ba1c1b6d4cded54da28c18f8ff1a",
+   "size": 1064
+  },
+  {
+   "id": "2507028580274",
+   "modified": "2026-10-05T02:09:41-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0382/kit2fiff_log.txt",
+   "sha1": "b03673963d35b345c98606679f998c34314c93d2",
+   "size": 2844
+  },
+  {
+   "id": "2507035496489",
+   "modified": "2026-10-05T02:08:42-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0382/sub-Y0382_acq-points_headshape_edited.txt",
+   "sha1": "d2246b2c67d1c4fdc17fa0fa562422831c364695",
+   "size": 206
+  },
+  {
+   "id": "2507053705441",
+   "modified": "2026-10-05T02:09:14-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0382/sub-Y0382_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw-1.fif",
+   "sha1": "0a27dc372a166c072defb71ec90cc518bbd66920",
+   "size": 135842434
+  },
+  {
+   "id": "2507055174532",
+   "modified": "2026-10-05T02:09:13-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0382/sub-Y0382_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "c793157c795ebdb7c52c4abd50ee4f8c0fb42e61",
+   "size": 2145613613
+  },
+  {
+   "id": "2507034604766",
+   "modified": "2026-10-05T02:09:14-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0382/sub-Y0382_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "d3dda4fb4205c12e7741169d683039ff6c66b3ae",
+   "size": 1060
+  },
+  {
+   "id": "2507045831561",
+   "modified": "2026-10-05T02:09:37-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0382/sub-Y0382_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "9fcb20cbfdca1c266a1994ee50544eda7bfc29b1",
+   "size": 317800993
+  },
+  {
+   "id": "2507052673377",
+   "modified": "2026-10-05T02:09:37-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0382/sub-Y0382_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "608289e1aae2a0485302f5b94dae0f54df0be253",
+   "size": 1058
+  },
+  {
+   "id": "2507050808592",
+   "modified": "2026-10-05T02:11:09-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0383/kit2fiff_log.txt",
+   "sha1": "d79eacbeaceea5597cc7e367f7c20d17ea839146",
+   "size": 2844
+  },
+  {
+   "id": "2507031716451",
+   "modified": "2026-10-05T02:09:41-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0383/sub-Y0383_acq-points_headshape_edited.txt",
+   "sha1": "63469e95a4df6b1e86745acf018bdd03c239dab7",
+   "size": 216
+  },
+  {
+   "id": "2507060519217",
+   "modified": "2026-10-05T02:10:44-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0383/sub-Y0383_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw-1.fif",
+   "sha1": "bf30653711895c46ba5eb554b384985cfd02f0a8",
+   "size": 468906586
+  },
+  {
+   "id": "2507065053017",
+   "modified": "2026-10-05T02:10:41-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0383/sub-Y0383_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "ba896ed60271ced3d74392d292b04c9208ddb391",
+   "size": 2145600581
+  },
+  {
+   "id": "2507028594743",
+   "modified": "2026-10-05T02:10:44-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0383/sub-Y0383_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "677d3ee9534d58ad2f5a82d55d2bbd67c6c53f26",
+   "size": 1060
+  },
+  {
+   "id": "2507060341581",
+   "modified": "2026-10-05T02:11:02-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0383/sub-Y0383_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "036c0255898dbbab718b8deb29e0e60fe0a3e4fb",
+   "size": 304423753
+  },
+  {
+   "id": "2507049052600",
+   "modified": "2026-10-05T02:11:02-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0383/sub-Y0383_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "21b0b609ce0d545c4a69e53eea0b393d68d0590f",
+   "size": 1058
+  },
+  {
+   "id": "2507055606526",
+   "modified": "2026-10-05T02:12:28-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0384/kit2fiff_log.txt",
+   "sha1": "e05b147ac060e4adf3efa420ac2e622c937a7223",
+   "size": 2844
+  },
+  {
+   "id": "2507053220465",
+   "modified": "2026-10-05T02:11:09-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0384/sub-Y0384_acq-points_headshape_edited.txt",
+   "sha1": "043dab0392d1f7b39fa3715fe08dab52a2b6a921",
+   "size": 214
+  },
+  {
+   "id": "2507063902932",
+   "modified": "2026-10-05T02:11:55-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0384/sub-Y0384_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw-1.fif",
+   "sha1": "bd39998db46afb72c8b264f963e34a64eee9c708",
+   "size": 337342102
+  },
+  {
+   "id": "2507074635811",
+   "modified": "2026-10-05T02:11:51-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0384/sub-Y0384_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "3bc62c75757bce7cea003fc62c922ab83a295bd5",
+   "size": 2145622145
+  },
+  {
+   "id": "2507055851116",
+   "modified": "2026-10-05T02:11:55-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0384/sub-Y0384_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "d61f0ed305cb74244ec1719ebf0d08b694d72c09",
+   "size": 1060
+  },
+  {
+   "id": "2507062974611",
+   "modified": "2026-10-05T02:12:24-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0384/sub-Y0384_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "9f267b00edbcd9ce5de2157fc31b60a0121d2f80",
+   "size": 304445317
+  },
+  {
+   "id": "2507051026940",
+   "modified": "2026-10-05T02:12:24-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0384/sub-Y0384_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "b6cd0eb0ad622980d4f9af0c3112c404750a5300",
+   "size": 1058
+  },
+  {
+   "id": "2507064073720",
+   "modified": "2026-10-05T02:15:57-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0387/kit2fiff_log.txt",
+   "sha1": "22e3a6544ccdc924f9008adc62676be0d582df59",
+   "size": 2844
+  },
+  {
+   "id": "2507060262546",
+   "modified": "2026-10-05T02:12:28-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0387/sub-Y0387_acq-points_headshape_edited.txt",
+   "sha1": "4247317792115080c9909333cf0f96b1d708a97a",
+   "size": 223
+  },
+  {
+   "id": "2507080594973",
+   "modified": "2026-10-05T02:15:06-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0387/sub-Y0387_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw-1.fif",
+   "sha1": "283abaa5e37246e8775e9d586e3d7bd01e546820",
+   "size": 275681374
+  },
+  {
+   "id": "2507067551710",
+   "modified": "2026-10-05T02:15:04-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0387/sub-Y0387_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "319cf3b5370a7bfc89c2563a1d5fe5192bda2f71",
+   "size": 2145642377
+  },
+  {
+   "id": "2507064491950",
+   "modified": "2026-10-05T02:15:06-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0387/sub-Y0387_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "6cf5589d6c2ba88ec880e152430af6b9ab6d3c44",
+   "size": 1060
+  },
+  {
+   "id": "2507063125903",
+   "modified": "2026-10-05T02:15:36-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0387/sub-Y0387_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "6a1d8589f149cdb4e16e3a33799bb4974569f9fa",
+   "size": 304465549
+  },
+  {
+   "id": "2507061716445",
+   "modified": "2026-10-05T02:15:36-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0387/sub-Y0387_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "b51d2cc3f20254fa6777e4562b88cb1fbc8797f5",
+   "size": 1057
+  },
+  {
+   "id": "2507076851342",
+   "modified": "2026-10-05T02:17:21-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0388/kit2fiff_log.txt",
+   "sha1": "878887768a338e315a1fda09f2b579d1667e7fa6",
+   "size": 2842
+  },
+  {
+   "id": "2507070537062",
+   "modified": "2026-10-05T02:15:57-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0388/sub-Y0388_acq-points_headshape_edited.txt",
+   "sha1": "dcad265a4264935330be56a6d321973aee92ac7b",
+   "size": 218
+  },
+  {
+   "id": "2507070976364",
+   "modified": "2026-10-05T02:16:48-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0388/sub-Y0388_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw-1.fif",
+   "sha1": "397891ad273de3fdfb1a5b2b4ec410645dfb1e67",
+   "size": 1056947902
+  },
+  {
+   "id": "2507070035652",
+   "modified": "2026-10-05T02:16:40-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0388/sub-Y0388_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "d7965620fd51437b8c428df86133be5db650930e",
+   "size": 2145616745
+  },
+  {
+   "id": "2507048137774",
+   "modified": "2026-10-05T02:16:48-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0388/sub-Y0388_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "2eda8340187b25a1e605faf2482d06c44f44b94b",
+   "size": 1059
+  },
+  {
+   "id": "2507077381206",
+   "modified": "2026-10-05T02:17:06-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0388/sub-Y0388_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "bd7d16ab10e03666fc5f81bcb541ec46f890bc23",
+   "size": 306495949
+  },
+  {
+   "id": "2507059508590",
+   "modified": "2026-10-05T02:17:06-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0388/sub-Y0388_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "a225c6103d385960a836a3fc8b961db4e9431356",
+   "size": 1056
+  },
+  {
+   "id": "2507070490839",
+   "modified": "2026-10-05T02:18:51-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0390/kit2fiff_log.txt",
+   "sha1": "62eee1dc878468bbe6d79cf3fa8cbec7520ec0d8",
+   "size": 4524
+  },
+  {
+   "id": "2507054387966",
+   "modified": "2026-10-05T02:17:21-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0390/sub-Y0390_acq-points_headshape_edited.txt",
+   "sha1": "b0dc3e2b19d2725464845690585c323039c83d3c",
+   "size": 203
+  },
+  {
+   "id": "2507085973350",
+   "modified": "2026-10-05T02:17:34-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0390/sub-Y0390_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "c4f23742fe80802e8b00232081466697fb0f9b2a",
+   "size": 595367617
+  },
+  {
+   "id": "2507059438862",
+   "modified": "2026-10-05T02:17:34-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0390/sub-Y0390_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "460d19eec37fc908ebf47d0811a2f54c631a4359",
+   "size": 1064
+  },
+  {
+   "id": "2507091186211",
+   "modified": "2026-10-05T02:18:28-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0390/sub-Y0390_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "d2f06fc2f6653d39dbd94170cd88268e6a7acb71",
+   "size": 1841323009
+  },
+  {
+   "id": "2507076856584",
+   "modified": "2026-10-05T02:18:28-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0390/sub-Y0390_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "045c40c2c3f609f645046809b81f1934f5b81b53",
+   "size": 1066
+  },
+  {
+   "id": "2507071914062",
+   "modified": "2026-10-05T02:18:47-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0390/sub-Y0390_task-kidlang_split-3_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "b5cf6ffb38c19fb1c9939ac23a85da2f3bf2d257",
+   "size": 299299009
+  },
+  {
+   "id": "2507053329428",
+   "modified": "2026-10-05T02:18:47-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0390/sub-Y0390_task-kidlang_split-3_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "4a070fb5d336c9ca21f42af4042d61c63c5df7fe",
+   "size": 1064
+  },
+  {
+   "id": "2507067203991",
+   "modified": "2026-10-05T02:19:58-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0392/kit2fiff_log.txt",
+   "sha1": "e8e71500739251929b8a365c5bacdeb2b468438f",
+   "size": 2845
+  },
+  {
+   "id": "2507070887718",
+   "modified": "2026-10-05T02:18:51-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0392/sub-Y0392_acq-points_headshape_edited.txt",
+   "sha1": "028c380edeaee460cbe05bc88900614f17a6cf69",
+   "size": 211
+  },
+  {
+   "id": "2507094769290",
+   "modified": "2026-10-05T02:19:27-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0392/sub-Y0392_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw-1.fif",
+   "sha1": "4abf5b9f4d8c058732766044308964ee88c63ab8",
+   "size": 244803202
+  },
+  {
+   "id": "2507090329230",
+   "modified": "2026-10-05T02:19:25-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0392/sub-Y0392_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "24b3596f153626aece0b724b58b8044884ec24a7",
+   "size": 2145604685
+  },
+  {
+   "id": "2507086537407",
+   "modified": "2026-10-05T02:19:27-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0392/sub-Y0392_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "fbb59c4ad276e34ed004a527c866aa4300588905",
+   "size": 1060
+  },
+  {
+   "id": "2507101450928",
+   "modified": "2026-10-05T02:19:51-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0392/sub-Y0392_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "1c57cf983d6bf3f300dc4fb890c31487c428562a",
+   "size": 316764049
+  },
+  {
+   "id": "2507075380255",
+   "modified": "2026-10-05T02:19:51-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0392/sub-Y0392_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "1ec3581cf1b1885e92d15e18d8e52cfccc37b3a0",
+   "size": 1058
+  },
+  {
+   "id": "2507087668288",
+   "modified": "2026-10-05T02:21:20-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0393/kit2fiff_log.txt",
+   "sha1": "a181cee21ac7a19f0506f43ac51393b211c5d6c0",
+   "size": 2843
+  },
+  {
+   "id": "2507080041453",
+   "modified": "2026-10-05T02:19:58-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0393/sub-Y0393_acq-points_headshape_edited.txt",
+   "sha1": "2674a6967efdb9fbd4175697072ed35c2d8e8c35",
+   "size": 218
+  },
+  {
+   "id": "2507082417591",
+   "modified": "2026-10-05T02:20:42-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0393/sub-Y0393_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw-1.fif",
+   "sha1": "b02b22b655ca688cce29bf522ae9997abd865dd3",
+   "size": 571727626
+  },
+  {
+   "id": "2507088359444",
+   "modified": "2026-10-05T02:20:35-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0393/sub-Y0393_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "4dff43e3759c534fcf54360649127444140cfad3",
+   "size": 2145620021
+  },
+  {
+   "id": "2507077791788",
+   "modified": "2026-10-05T02:20:42-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0393/sub-Y0393_task-kidlang_split-1_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "80ba2db2550955748b0494ef0f1907b78a7f24b9",
+   "size": 1060
+  },
+  {
+   "id": "2507095835289",
+   "modified": "2026-10-05T02:21:09-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0393/sub-Y0393_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw.fif",
+   "sha1": "59a572eed5952f6420787c20a94e866ac0c7cdde",
+   "size": 297247081
+  },
+  {
+   "id": "2507092096343",
+   "modified": "2026-10-05T02:21:09-07:00",
+   "path": "kidlang/derivatives/2-kit_con_to_fif_manual/sub-Y0393/sub-Y0393_task-kidlang_split-2_proc-CALMnoisereduction_desc-rawkit_raw_marker_selection.json",
+   "sha1": "e491fc57bccc178b041a3db6a3df61c16874e767",
+   "size": 1057
   },
   {
    "id": "2494391106812",
@@ -193622,11 +194224,11 @@
    "size": 646
   },
   {
-   "id": "2501141745312",
-   "modified": "2026-10-02T00:04:36-07:00",
+   "id": "2508767848770",
+   "modified": "2026-10-05T21:22:28-07:00",
    "path": "kidlang/derivatives/pipeline_report/_output/report.html",
-   "sha1": "c065cf0305390ea12f81d93b37d82e58b9f06c69",
-   "size": 2474277
+   "sha1": "01d720a9616521cdffa651b592f7af2cad72225a",
+   "size": 2553132
   },
   {
    "id": "2492763380672",
@@ -193860,11 +194462,165 @@
    "size": 1511
   },
   {
+   "id": "2506878707391",
+   "modified": "2026-10-05T00:12:40-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_111209_152935.txt",
+   "sha1": "d6c517d59884704f1f1a9ce502923a60c9753ff1",
+   "size": 1986
+  },
+  {
+   "id": "2506878966281",
+   "modified": "2026-10-05T00:13:10-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_111244_948759.txt",
+   "sha1": "301d31d22ececdf4be6345e06914d14bbd7fbe2b",
+   "size": 1986
+  },
+  {
+   "id": "2506969938191",
+   "modified": "2026-10-05T01:19:16-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_121847_642169.txt",
+   "sha1": "587baa4ec964684a79955f34b2eaeb50c0bf07ed",
+   "size": 1986
+  },
+  {
+   "id": "2506971121965",
+   "modified": "2026-10-05T01:19:46-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_121920_384523.txt",
+   "sha1": "0e8df88c57b541ab0ef9a6b4e3286dc0f8993e8d",
+   "size": 1986
+  },
+  {
+   "id": "2507015459369",
+   "modified": "2026-10-05T01:49:07-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_124844_561499.txt",
+   "sha1": "a6f31b08697ce406e80d0ac61343bc807ef939bb",
+   "size": 1986
+  },
+  {
+   "id": "2507020034354",
+   "modified": "2026-10-05T01:50:03-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_124939_825141.txt",
+   "sha1": "bc222e3e6ba7fb30f225faa256f40779f78d3cdd",
+   "size": 1986
+  },
+  {
+   "id": "2507010299228",
+   "modified": "2026-10-05T01:51:29-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_125103_082802.txt",
+   "sha1": "0ea38d9c0094bf467ead632c45f5df95dd617722",
+   "size": 1986
+  },
+  {
+   "id": "2507025002215",
+   "modified": "2026-10-05T01:51:55-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_125129_903207.txt",
+   "sha1": "20ec74d6c8813d403e807c41366c68dd9e08bc6b",
+   "size": 1986
+  },
+  {
+   "id": "2507014105776",
+   "modified": "2026-10-05T01:52:25-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_125202_113801.txt",
+   "sha1": "339c1020f267cfa1dc270c4739bdec7550fc9499",
+   "size": 1986
+  },
+  {
+   "id": "2507003613026",
+   "modified": "2026-10-05T01:53:00-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_125229_606764.txt",
+   "sha1": "21f649306c9d1b722569fb0c2f25ee319f59c634",
+   "size": 1986
+  },
+  {
+   "id": "2507041573812",
+   "modified": "2026-10-05T02:08:50-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_130720_123544.txt",
+   "sha1": "7d0c4105c3d52086dc7ed46fb3982e7be4179f83",
+   "size": 1986
+  },
+  {
+   "id": "2507040493569",
+   "modified": "2026-10-05T02:10:11-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_130854_412776.txt",
+   "sha1": "a781c6c9486b0d518cbd89066011bfacad979a85",
+   "size": 1986
+  },
+  {
+   "id": "2507046615642",
+   "modified": "2026-10-05T02:11:44-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_131016_185861.txt",
+   "sha1": "16173152103dc709e153d4cde0684c8cfb129f8e",
+   "size": 1986
+  },
+  {
+   "id": "2507039118450",
+   "modified": "2026-10-05T02:12:40-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_131148_294285.txt",
+   "sha1": "2dd1dc310cf16b3b667738f5e79d7b0ddb9d80aa",
+   "size": 1986
+  },
+  {
+   "id": "2507064907045",
+   "modified": "2026-10-05T02:14:09-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_131244_889546.txt",
+   "sha1": "40c907f4798cef02db0411505e5523b555959311",
+   "size": 1986
+  },
+  {
+   "id": "2507075879823",
+   "modified": "2026-10-05T02:16:54-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_131526_448464.txt",
+   "sha1": "21be9e3e57800774973a108a8a628c3e74ba48d8",
+   "size": 1986
+  },
+  {
+   "id": "2507052736773",
+   "modified": "2026-10-05T03:46:11-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_131658_790300.txt",
+   "sha1": "30db4bff796e34466e0d080fd177a3784a43584e",
+   "size": 1986
+  },
+  {
+   "id": "2507202904258",
+   "modified": "2026-10-05T03:46:57-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_144616_087767.txt",
+   "sha1": "bd4314e7a761d38439044b236b678e88cbaadfb6",
+   "size": 1986
+  },
+  {
+   "id": "2507368379866",
+   "modified": "2026-10-05T05:33:40-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_163310_881683.txt",
+   "sha1": "7d878bed18128fe9777d6faa67955bc55b06d14e",
+   "size": 2043
+  },
+  {
+   "id": "2507402732681",
+   "modified": "2026-10-05T05:50:30-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261005_165003_142006.txt",
+   "sha1": "c8057240a74f95309d94b759c9ed386669b2cb7c",
+   "size": 2043
+  },
+  {
+   "id": "2508759463152",
+   "modified": "2026-10-05T21:20:30-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261006_082001_022628.txt",
+   "sha1": "40f809bfe6889b4160dd586e5c9c2056cd97a6b0",
+   "size": 2043
+  },
+  {
+   "id": "2508760571165",
+   "modified": "2026-10-05T21:22:28-07:00",
+   "path": "kidlang/derivatives/pipeline_report/render_log_20261006_082138_461662.txt",
+   "sha1": "fa2ca3c1f32c078aac069bc71527886dc1b86564",
+   "size": 2043
+  },
+  {
    "id": "2492756949230",
-   "modified": "2026-10-01T22:47:12-07:00",
+   "modified": "2026-10-05T05:45:22-07:00",
    "path": "kidlang/derivatives/pipeline_report/report.qmd",
-   "sha1": "f6c2bb720dcf48f7f88c3c3fd1a9358fd0edb6a3",
-   "size": 116164
+   "sha1": "0801e5f0da4960c92cfceebd06868b7ef912c81e",
+   "size": 115769
   },
   {
    "id": "2034993526989",
@@ -194420,6 +195176,13 @@
    "size": 3549420
   },
   {
+   "id": "2507022675809",
+   "modified": "2026-10-05T21:19:39-07:00",
+   "path": "kidlang/sub-Y0372/README.md",
+   "sha1": "c632aab997c1073cf23a30fa4bd5512e89b17f38",
+   "size": 156
+  },
+  {
    "id": "1959302630043",
    "modified": "2022-06-08T01:07:59-07:00",
    "path": "kidlang/sub-Y0372/Y0372_info.docx",
@@ -194561,10 +195324,10 @@
   },
   {
    "id": "1959302094963",
-   "modified": "2022-06-07T05:45:09-07:00",
+   "modified": "2026-10-05T21:18:38-07:00",
    "path": "kidlang/sub-Y0372/meg/sub-Y0372_acq-points_headshape.txt",
-   "sha1": "1d51380cac19ce7b719fcecb5d47a86eaeffa257",
-   "size": 670
+   "sha1": "c7aa65e7c6406f9b91485a3c666144a10e9e7302",
+   "size": 676
   },
   {
    "id": "1959299641370",
@@ -194600,13 +195363,6 @@
    "path": "kidlang/sub-Y0372/meg/sub-Y0372_task-rest_acq-3_space-ALS_markers.mrk",
    "sha1": "27e8320f9f53df819ccfcc0cd52b7bbe05eb550a",
    "size": 3549420
-  },
-  {
-   "id": "2499367375085",
-   "modified": "2026-10-01T05:14:50-07:00",
-   "path": "kidlang/sub-Y0372/meg/sub-Y0372_task-rest_acq-mrk_averaged.txt",
-   "sha1": "41d44f4137d497d6e39adca99eb8ccdf4aaa05fe",
-   "size": 503
   },
   {
    "id": "1959302301441",
@@ -344759,7 +345515,7 @@
    "size": 1434
   }
  ],
- "fingerprint": "be2ecb370225f7c55dcd9b34699a51bce1cea0c01a34ae937baa540ec040b720",
- "generated": "2026-10-03T21:26:39+00:00",
- "n_files": 49251
+ "fingerprint": "46fac4f1b052fc31bafe8659a26826e7dbbf3ab56da80fb48254fe6d31f5a167",
+ "generated": "2026-10-06T20:40:30+00:00",
+ "n_files": 49359
 }
