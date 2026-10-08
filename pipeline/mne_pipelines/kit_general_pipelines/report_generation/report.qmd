@@ -31,6 +31,12 @@ mne.set_log_level("ERROR")
 # HTML report (the PDF shows them in full inside a framed box).
 COLLAPSIBLE_TABLE_ROWS = 10
 
+# Tables with more than this many columns are marked as "wide": in HTML their
+# cells do not wrap and the table scrolls horizontally inside the body column
+# (see the `.wide-table` CSS in `_quarto.yml`). Narrow key/value tables keep
+# wrapping so long values stay readable.
+WIDE_TABLE_COLUMNS = 6
+
 # Path to the config file.
 #
 # When this report is rendered by the pipeline (`render_pipeline_report` in
@@ -69,6 +75,9 @@ def _md_table(df) -> str:
     characters render as literal text (no table rendered).
     """
     table = _escape_md_inline(_portable_report_text(df.to_markdown(index=False)))
+    if df.shape[1] > WIDE_TABLE_COLUMNS:
+        # Fenced div: Pandoc keeps the class in HTML and ignores it in PDF.
+        table = "::: {.wide-table}\n\n" + table + "\n\n:::"
     if len(df) > COLLAPSIBLE_TABLE_ROWS:
         return _collapsible_block(
             table, f"Table with {len(df)} rows (click to expand)"
@@ -731,7 +740,10 @@ def display_config_info(filename, cfg, relevant_keys=None, config_dir=None):
 
     if config_dir:
         try:
-            with open(os.path.join(config_dir, filename), "r", encoding="utf-8") as saved_config:
+            saved_path = os.path.join(config_dir, "configs", filename)  # layout since 2026-10-07
+            if not os.path.isfile(saved_path):
+                saved_path = os.path.join(config_dir, filename)
+            with open(saved_path, "r", encoding="utf-8") as saved_config:
                 _display_collapsible_yaml(
                     saved_config.read(), "Show saved stage configuration YAML"
                 )
@@ -1587,7 +1599,8 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
         except Exception as _exc:
             display(Markdown(f"*(segment timeline unavailable: {_exc})*"))
         display(Markdown(
-            "### Pass 2, step 2: the checks\n\n"
+            # the blank lines separate this block from the figure output above
+            "\n\n### Pass 2, step 2: the checks\n\n"
             "**flat and peak (amplitude).** `mne.preprocessing.annotate_amplitude` is run on the "
             "unfiltered segment. For each channel it looks at the peak-to-peak step between "
             "consecutive samples and finds stretches longer than "
