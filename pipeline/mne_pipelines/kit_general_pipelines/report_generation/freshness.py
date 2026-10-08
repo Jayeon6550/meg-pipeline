@@ -1,0 +1,269 @@
+"""
+report_generation.freshness
+===========================
+
+Shared bookkeeping that tells every report producer (the numbered pipeline
+stages through ``runner.render_pipeline_report`` and the template watcher in
+``refresh.py``) whether the published report already reflects the current
+inputs.
+
+The *fingerprint* hashes every file that ``report.qmd`` displays: the template
+files, the dataset YAML, the stage summary CSVs and configuration snapshots,
+saved figures and their sidecars, and the provenance recorded by stages 3 and
+7. A successful render records the fingerprint it rendered in
+``<workspace>/state/report_refresh.json`` (the *stamp*). A producer that acquires the
+render lock and finds the stamp equal to the current fingerprint has nothing to
+do; a producer that finishes a render and finds the fingerprint changed renders
+again so the published report never misses outputs written while it ran.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import os
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Iterable, Mapping
+
+REPORT_DIR = Path(__file__).resolve().parent
+QMD_PATH = REPORT_DIR / "report.qmd"
+QUARTO_YML_PATH = REPORT_DIR / "_quarto.yml"
+
+STAMP_NAME = "report_refresh.json"
+STATE_DIR = "state"      # <workspace>/state/: render lock and freshness stamp
+LOG_DIR = "logs"         # <workspace>/logs/: render logs
+STAGING_DIR = "staging"  # <workspace>/staging/: transient render and previous-output folders
+
+# Inputs actually displayed by report.qmd. Keep legacy derivative names here so
+# refreshing an older dataset also notices its saved summaries and figures.
+REPORT_STAGE_DIRS = (
+    "1-kit_count_sanity_check_single_channel",
+    "1-kit_count_sanity_check_multi_channel",
+    "sanity_check",
+    "2-kit_con_to_fif",
+    "2-kit_con_to_fif_manual",
+    "kit2fiff",
+    "2-a-kit_fif_plot_headshape_sensor_alignment",
+    "3-kit_fif_plot_headshape_sensor_alignment",  # name before 2026-10-07
+    "sensor_digitization_coregistration",
+    "3-a-kit_detect_bad_channels",
+    "3-b-kit_ica",
+    "4-kit_apply_filters",
+    "filtered_data",
+    "5-a-kit_compute_events_STI014",
+    "5-kit_compute_events_multi_channel",
+    "5-kit_compute_events_single_channel",
+    "triggers_to_events",
+    "6-kit_evoked_response_single_channel",
+    "epochs_evoked",
+    "7-freesurfer_reconstruction",
+    "8-freesurfer_reconstruction_script",  # before the 2026-10 renumbering
+    "7-a-freesurfer_qc",
+    "8-kit_mri_coreg",
+    "7-kit_mri_coreg",  # before the 2026-10 renumbering
+)
+REPORT_SUMMARIES = frozenset({
+    "sanity_check_overview.csv", "kit2fiff_summary.csv",
+    "alignment_summary.csv", "filter_summary.csv", "events_summary.csv",
+    "auto_events_index.csv", "epochs_evoked_summary.csv",
+    "coreg_summary.csv", "freesurfer_summary.csv",
+    "coreg_rms_overview.csv", "coreg_rms_group_stats.csv",
+    "bad_channels_summary.csv", "freesurfer_qc_summary.csv",
+    "ica_summary.csv",
+    "freesurfer_qc_metrics.tsv",
+})
+REPORT_FIGURE_SUFFIXES = frozenset({".png", ".svg", ".pdf"})
+REPORT_LARGE_SUFFIXES = REPORT_FIGURE_SUFFIXES | {".fif", ".mgz", ".nii", ".gz"}
+_FIGURE_STAGE_DIRS = frozenset({
+    "2-kit_con_to_fif", "2-kit_con_to_fif_manual", "kit2fiff",
+    "2-a-kit_fif_plot_headshape_sensor_alignment",
+    "3-kit_fif_plot_headshape_sensor_alignment",  # name before 2026-10-07
+    "3-a-kit_detect_bad_channels",
+    "3-b-kit_ica",
+    "sensor_digitization_coregistration",
+    "5-kit_compute_events_single_channel", "triggers_to_events",
+    "7-a-freesurfer_qc", "8-kit_mri_coreg",
+})
+
+
+def local_data_path(value: str) -> Path:
+    """Translate shared Windows/WSL paths before checking artifact freshness."""
+    normalized = value.replace("\\", "/")
+    wsl = re.fullmatch(r"/mnt/([A-Za-z])/(.+)", normalized)
+    windows = re.fullmatch(r"([A-Za-z]):/(.+)", normalized)
+    if os.name == "nt" and wsl:
+        return Path(f"{wsl.group(1).upper()}:/{wsl.group(2)}")
+    if os.name != "nt" and windows:
+        root = Path(f"/mnt/{windows.group(1).lower()}")
+        if root.is_dir():
+            return root / windows.group(2)
+    return Path(value)
+
+
+def report_inputs(bids_root: Path, config_path: Path) -> list[Path]:
+    """Files whose content or presence changes the visible report."""
+    paths = [QMD_PATH, QUARTO_YML_PATH, Path(config_path)]
+    derivatives = Path(bids_root) / "derivatives"
+    for stage_name in REPORT_STAGE_DIRS:
+        stage_dir = derivatives / stage_name
+        if not stage_dir.is_dir():
+            continue
+        paths.extend(stage_dir.glob("config_*.yml"))  # copies written before 2026-10-07
+        paths.extend((stage_dir / "configs").glob("config_*.yml"))
+        paths.extend(
+            stage_dir / summary_name for summary_name in REPORT_SUMMARIES
+            if (stage_dir / summary_name).is_file()
+        )
+        # Figures can be nested under each subject. Their sidecars record the
+        # MNE version and, for stage 3, the source FIF provenance.
+        if stage_name in _FIGURE_STAGE_DIRS:
+            paths.extend(
+                path for path in stage_dir.rglob("*")
+                if path.is_file() and (
+                    path.suffix.lower() in REPORT_FIGURE_SUFFIXES
+                    or path.name.lower().endswith(".png.json")
+                )
+            )
+        if stage_name == "3-a-kit_detect_bad_channels":
+            # The report shows the review outcome and the flagged-channel
+            # metrics of every recording; a review can change without any
+            # figure changing (--no-plots), so hash the records themselves.
+            paths.extend(stage_dir.rglob("*_desc-badchannels.json"))
+            paths.extend(stage_dir.rglob("*_desc-badchannels_metrics.tsv"))
+        if stage_name == "3-b-kit_ica":
+            paths.extend(stage_dir.rglob("*_desc-ica.json"))
+            paths.extend(stage_dir.rglob("*_desc-ica_scores.tsv"))
+        if stage_name in ("2-a-kit_fif_plot_headshape_sensor_alignment",
+                          "3-kit_fif_plot_headshape_sensor_alignment"):
+            audit = stage_dir / "alignment_summary.csv"
+            if audit.is_file():
+                with audit.open("r", encoding="utf-8-sig", newline="") as handle:
+                    for row in csv.DictReader(handle):
+                        source = row.get("input_fif")
+                        if source:
+                            paths.append(local_data_path(source))
+        if stage_name == "7-a-freesurfer_qc":
+            # Verdicts and flags live in the per-subject records.
+            paths.extend(stage_dir.rglob("*_desc-reconqc.json"))
+        if stage_name in ("8-kit_mri_coreg", "7-kit_mri_coreg"):
+            audit = stage_dir / "coreg_summary.csv"
+            if audit.is_file():
+                with audit.open("r", encoding="utf-8-sig", newline="") as handle:
+                    for row in csv.DictReader(handle):
+                        transform = row.get("trans_fif")
+                        if transform:
+                            paths.append(local_data_path(transform))
+                        snapshot = row.get("config_snapshot")
+                        if snapshot:
+                            snapshot_path = local_data_path(snapshot)
+                            if not snapshot_path.is_file():  # moved into configs/ on 2026-10-07
+                                moved = snapshot_path.parent / "configs" / snapshot_path.name
+                                if moved.is_file():
+                                    snapshot_path = moved
+                            paths.append(snapshot_path)
+                        provenance = row.get("trans_provenance")
+                        if not provenance:
+                            continue
+                        sidecar = local_data_path(provenance)
+                        paths.append(sidecar)
+                        try:
+                            saved = json.loads(sidecar.read_text(encoding="utf-8"))
+                            inputs = saved.get("inputs", {})
+                            identities = [
+                                saved.get("transform"), inputs.get("inst_fif"),
+                                inputs.get("mri_image"), inputs.get("head_surface"),
+                                inputs.get("recon_done"),
+                                *(inputs.get("source_t1w") or []),
+                            ]
+                            paths.extend(
+                                local_data_path(item["path"])
+                                for item in identities
+                                if isinstance(item, Mapping) and item.get("path")
+                            )
+                        except (OSError, ValueError, TypeError, AttributeError):
+                            pass
+    return sorted(set(paths))
+
+
+def fingerprint(bids_root: Path, config_path: Path) -> str:
+    """Hash templates and report data, including figure inventory changes."""
+    digest = hashlib.sha256()
+    for path in report_inputs(bids_root, config_path):
+        digest.update(str(path).encode("utf-8"))
+        digest.update(b"\0")
+        try:
+            stat = path.stat()
+            if path.suffix.lower() in REPORT_LARGE_SUFFIXES:
+                # Large plots are immutable render inputs in normal use. Size
+                # and nanosecond mtime detect replacement without rereading
+                # every image on each two-second watch poll.
+                digest.update(f"{stat.st_size}:{stat.st_mtime_ns}".encode("ascii"))
+            else:
+                with path.open("rb") as handle:
+                    while chunk := handle.read(1024 * 1024):
+                        digest.update(chunk)
+        except FileNotFoundError:
+            digest.update(b"<missing>")
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def has_expected_outputs(workspace: Path, formats: Iterable[str]) -> bool:
+    return all(
+        (Path(workspace) / "_output" / f"report.{fmt}").is_file()
+        for fmt in formats
+    )
+
+
+def stamp_path(workspace: Path) -> Path:
+    return Path(workspace) / STATE_DIR / STAMP_NAME
+
+
+def is_fresh(
+    workspace: Path, config_path: Path, formats: Iterable[str], current: str,
+) -> bool:
+    """True when the published outputs were rendered from ``current``."""
+    formats = sorted(formats)
+    if not has_expected_outputs(workspace, formats):
+        return False
+    try:
+        stamp = json.loads(stamp_path(workspace).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(stamp, Mapping):
+        return False
+    stamped_formats = stamp.get("formats")
+    if not isinstance(stamped_formats, list):
+        return False
+    return (
+        stamp.get("fingerprint") == current
+        and stamp.get("config_path") == str(config_path)
+        and sorted(stamped_formats) == formats
+    )
+
+
+def write_stamp(
+    workspace: Path, config_path: Path, formats: Iterable[str], current: str,
+    *, rendered_by: str | None = None,
+) -> None:
+    """Record that the published report reflects ``current`` (atomic replace)."""
+    stamp = {
+        "fingerprint": current,
+        "config_path": str(config_path),
+        "formats": sorted(formats),
+        "rendered_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    if rendered_by:
+        stamp["rendered_by"] = rendered_by
+    workspace = Path(workspace)
+    target = stamp_path(workspace)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(f"{STAMP_NAME}.{os.getpid()}.tmp")
+    try:
+        temporary.write_text(json.dumps(stamp, indent=2) + "\n", encoding="utf-8")
+        temporary.replace(target)
+    finally:
+        temporary.unlink(missing_ok=True)

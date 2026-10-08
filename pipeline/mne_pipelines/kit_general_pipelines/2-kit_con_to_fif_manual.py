@@ -4,8 +4,10 @@ The script mirrors the BIDS discovery and CON/MRK pairing policy used by
 ``2-kit_con_to_fif.py``. For each recording it opens the unmodified MNE
 KIT-to-FIFF GUI with the CON, marker, edited ELP, and HSP files already loaded.
 The GUI's existing ``Save FIFF...`` dialog starts at the pipeline's intended
-output path. The user performs the save in the GUI; this script never creates
-the FIF automatically.
+output path, every ``Browse`` dialog opens in the folder of the file currently
+loaded in that field, and the marker ``Save as`` dialogs start in the
+recording's derivatives folder. The user performs the save in the GUI; this
+script never creates the FIF automatically.
 
 Manual processing is deliberately serial: one GUI is closed before the next
 recording is opened. Each FIF is saved only when the operator uses Save FIFF.
@@ -45,6 +47,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
     render_pipeline_report,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    config_copy_dir,
     BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
@@ -209,35 +212,124 @@ def _populate_gui_model(
         )
 
 
-@contextmanager
-def _prefilled_save_dialog(out_path: Path):
-    """Give the original GUI save dialog the pipeline output as its default.
+def _default_marker_save_path(out_path: Path, requested: str) -> Path:
+    """Default target for the GUI's marker ``Save as`` dialogs.
 
-    This does not alter the GUI layout, controls, or save implementation. It
-    only replaces the initial filename supplied to the GUI's native save-file
-    dialog while the window is open.
+    Source markers keep their original basename (as ``.txt``, the only format
+    the GUI writes). The derived "New Marker" has no file of its own; name it
+    after the recording so it sits next to the FIF it belongs to.
+    """
+    out_dir = out_path.parent
+    name = Path(requested).name if requested else ""
+    if name and Path(name).suffix.lower() in {".mrk", ".sqd", ".txt", ".pickled"}:
+        return out_dir / Path(name).with_suffix(".txt").name
+    stem = out_path.name
+    for suffix in ("_desc-rawkit_raw.fif", "_raw.fif", ".fif"):
+        if stem.endswith(suffix):
+            stem = stem[: -len(suffix)]
+            break
+    return out_dir / f"{stem}_desc-combined_markers.txt"
+
+
+@contextmanager
+def _pipeline_file_dialogs(out_path: Path, raw_dir: Path):
+    """Point every GUI file dialog at the pipeline's folders.
+
+    This does not alter the GUI layout, controls, or save implementation. While
+    the window is open it only changes the starting location of the native
+    dialogs:
+
+    * ``Save FIFF...``: the pipeline output path (``out_path``).
+    * Marker ``Save as`` (sources and New Marker): the recording's folder under
+      ``derivatives/2-kit_con_to_fif_manual/``.
+    * Every ``Browse`` button: the folder of the file currently loaded in that
+      field, or the recording's BIDS ``meg`` folder when the field is empty.
     """
     from mne_kit_gui import _kit2fiff_gui as gui_module
 
     destination = str(out_path.resolve())
+    out_dir = out_path.resolve().parent
+    raw_dir = Path(raw_dir).resolve()
+
     if hasattr(gui_module, "QFileDialog"):
+        # Qt implementation (mne-kit-gui 2.x). The marker panel lives in a
+        # sibling module with its own module-level QFileDialog reference.
+        try:
+            from mne_kit_gui import _marker_gui as marker_module
+        except ImportError:  # pragma: no cover - older layouts
+            marker_module = None
+        patched_modules = [
+            module for module in (gui_module, marker_module)
+            if module is not None and hasattr(module, "QFileDialog")
+        ]
         original_dialog = gui_module.QFileDialog
 
-        class _PrefilledQFileDialog(original_dialog):
+        def _save_target(caption, requested):
+            caption = str(caption or "")
+            if caption == "Save FIFF":
+                return destination
+            if caption == "Save Markers":
+                return str(_default_marker_save_path(out_path, requested or ""))
+            if requested and Path(str(requested)).is_absolute():
+                return str(requested)
+            return str(out_dir / Path(str(requested)).name) if requested else str(out_dir)
+
+        class _PipelineQFileDialog(original_dialog):
             @staticmethod
             def getSaveFileName(*args, **kwargs):
                 positional = list(args)
+                out_dir.mkdir(parents=True, exist_ok=True)
+                caption = positional[1] if len(positional) >= 2 else kwargs.get("caption")
                 if len(positional) >= 3:
-                    positional[2] = destination
+                    positional[2] = _save_target(caption, positional[2])
                 else:
-                    kwargs["dir"] = destination
+                    kwargs["dir"] = _save_target(caption, kwargs.get("dir"))
                 return original_dialog.getSaveFileName(*positional, **kwargs)
 
-        gui_module.QFileDialog = _PrefilledQFileDialog
+            @staticmethod
+            def getOpenFileName(*args, **kwargs):
+                positional = list(args)
+                if len(positional) >= 3:
+                    if not positional[2]:
+                        positional[2] = str(raw_dir)
+                elif not kwargs.get("dir"):
+                    kwargs["dir"] = str(raw_dir)
+                return original_dialog.getOpenFileName(*positional, **kwargs)
+
+        frame_cls = getattr(gui_module, "Kit2FiffFrame", None)
+        original_browse = getattr(frame_cls, "_browse_file", None)
+
+        def _browse_from_current(self, edit, wildcard, callback):
+            # All five Browse buttons (markers, data, HSP, fiducials) route
+            # through this method; the line edit mirrors the loaded file.
+            current = ""
+            try:
+                current = str(edit.text()).strip()
+            except Exception:  # pragma: no cover - defensive against widget types
+                current = ""
+            start = raw_dir
+            if current:
+                parent = Path(current).expanduser().parent
+                if parent.is_dir():
+                    start = parent
+            path, _ = gui_module.QFileDialog.getOpenFileName(
+                self, "Select File", str(start), wildcard
+            )
+            if path:
+                edit.setText(path)
+                callback(path)
+
+        for module in patched_modules:
+            module.QFileDialog = _PipelineQFileDialog
+        if original_browse is not None:
+            frame_cls._browse_file = _browse_from_current
         try:
             yield
         finally:
-            gui_module.QFileDialog = original_dialog
+            for module in patched_modules:
+                module.QFileDialog = original_dialog
+            if original_browse is not None:
+                frame_cls._browse_file = original_browse
         return
 
     # Compatibility with the Traits/Pyface implementation in
@@ -310,6 +402,8 @@ def _run_manual_gui(
     print("Adjust marker/coregistration settings in the GUI.")
     print("Press the GUI's 'Save FIFF...' button to write the output.")
     print("Its save dialog is pre-filled with the output path shown above.")
+    print("Browse buttons open in the folder of the loaded file; marker 'Save as'")
+    print(f"dialogs start in {out_path.parent}")
     print("After the GUI reports that the file is saved, close the window.")
     print("Closing without pressing 'Save FIFF...' does not create a FIF.")
     print("-" * 70)
@@ -328,7 +422,7 @@ def _run_manual_gui(
         app = QApplication.instance()
         if app is None:
             raise RuntimeError("mne-kit-gui did not initialize a Qt application")
-        with _prefilled_save_dialog(out_path), _capture_gui_saves(
+        with _pipeline_file_dialogs(out_path, con_file.parent), _capture_gui_saves(
             model, out_path, mrk_files, pairing_warning
         ) as saved:
             frame.raise_()
@@ -347,15 +441,13 @@ def _run_manual_gui(
     # This panel listens for marker-point changes. Instantiate it before
     # setting marker files so its 3D point objects receive the initial load.
     _ = frame.marker_panel
-    save_panel = frame.kit2fiff_panel
     _populate_gui_model(model, con_file, mrk_files, fid_file, hsp_file)
-    with _prefilled_save_dialog(out_path), _capture_gui_saves(
+    with _pipeline_file_dialogs(out_path, con_file.parent), _capture_gui_saves(
         model, out_path, mrk_files, pairing_warning
     ) as saved:
+        # The GUI's close handler keeps the window open until its Save FIFF
+        # queue finishes; keep save capture active until that handler returns.
         frame.configure_traits()
-        if save_panel.queue.unfinished_tasks:
-            print("[manual] Waiting for queued GUI FIF save(s) to finish.", flush=True)
-        save_panel.queue.join()
     return saved
 
 
@@ -817,6 +909,11 @@ def _refresh_coreg_rms_overview(derivative_root: Path):
         f"Plot: {overview['png']}",
         flush=True,
     )
+    print(
+        f"[manual] Cohort statistics (mean +/- SD across subjects): "
+        f"{overview['group_stats_text']}. Saved to {overview['group_stats_csv']}",
+        flush=True,
+    )
     return overview
 
 
@@ -1214,7 +1311,7 @@ def main():
     script_name = Path(__file__).stem
     derivative_root = bids_root / "derivatives" / script_name
     derivative_root.mkdir(parents=True, exist_ok=True)
-    config_copy = derivative_root / (
+    config_copy = config_copy_dir(derivative_root) / (
         f"config_{datetime.now().strftime('%Y%m%d_%H%M%S')}.yml"
     )
     with open(config_copy, "w", encoding="utf-8") as config_file:

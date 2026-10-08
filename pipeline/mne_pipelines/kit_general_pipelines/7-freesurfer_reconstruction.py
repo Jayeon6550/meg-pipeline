@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
-"""Run FreeSurfer recon-all for BIDS subjects selected by the pipeline YAML.
+"""Stage 7: FreeSurfer recon-all and the scalp surface for BIDS subjects.
+
+For every subject selected by the pipeline YAML with exactly one T1w image,
+run ``recon-all -all`` (resuming incomplete runs), verify completion, then
+create the dense scalp surface ``surf/lh.seghead`` with FreeSurfer's
+``mkheadsurf`` (the call MNE's ``make_scalp_surfaces`` makes, thresholds
+``freesurfer.scalp_threshold``, default 20). The MNE coregistration GUI
+(stage 8) needs that scalp surface; stage 7-a converts it to MNE's
+``bem/<subject>-head-{dense,medium,sparse}.fif`` and puts every
+reconstruction in front of a reviewer before stage 8 may use it.
 
 On Windows this entry point forwards the run into the configured WSL distro;
 the reconstruction itself and all FreeSurfer commands run inside Linux.
@@ -30,8 +39,20 @@ from pathlib import Path
 from typing import Any, Iterable
 
 
-SCRIPT_NAME = "8-freesurfer_reconstruction_script"
-SCRIPT_VERSION = "2.5"
+def _load_freesurfer_common():
+    """Load freesurfer_common.py by path: WSL has no pipeline package or MNE."""
+    module_path = Path(__file__).resolve().parent / "freesurfer_common.py"
+    spec = importlib.util.spec_from_file_location("kit_freesurfer_common", module_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Could not load {module_path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+FS_COMMON = _load_freesurfer_common()
+SCRIPT_NAME = FS_COMMON.RECON_STAGE
+SCRIPT_VERSION = "3.0"
 DEFAULT_WSL_DISTRO = "Ubuntu-22.04"
 MEMORY_GIB_PER_ADDITIONAL_SUBJECT = 4.0
 MIN_SINGLE_RECON_MEMORY_GIB = 8.0
@@ -39,25 +60,11 @@ MEMORY_RESERVE_FRACTION = 0.10
 MIN_MEMORY_RESERVE_GIB = 2.0
 WINDOWS_PATH_RE = re.compile(r"^([A-Za-z]):[\\/](.*)$")
 SUBJECT_RE = re.compile(r"^sub-[A-Za-z0-9]+$")
-SUCCESS_RE = re.compile(r"recon-all.*(?:finished without error|exited without errors)", re.I)
+SUCCESS_RE = FS_COMMON.SUCCESS_RE
 WIDE_FOV_RE = re.compile(r"ERROR!\s*FOV\s*=\s*([0-9.]+)\s*>\s*256", re.I)
-RECON_TERMINAL_RE = re.compile(
-    r"recon-all.*(?:exited with ERRORS|finished without error|exited without errors)", re.I
-)
+RECON_TERMINAL_RE = FS_COMMON.RECON_TERMINAL_RE
 RECON_START_RE = re.compile(r"recon-all\s+-sd\s+.*\s-subjid\s+", re.I)
-REQUIRED_OUTPUTS = (
-    "mri/orig/001.mgz",
-    "mri/T1.mgz",
-    "mri/brain.mgz",
-    "mri/aseg.mgz",
-    "surf/lh.white",
-    "surf/rh.white",
-    "surf/lh.pial",
-    "surf/rh.pial",
-    "label/lh.aparc.annot",
-    "label/rh.aparc.annot",
-    "stats/aseg.stats",
-)
+REQUIRED_OUTPUTS = FS_COMMON.REQUIRED_OUTPUTS
 
 SUMMARY_FIELDS = (
     "run_id",
@@ -87,6 +94,9 @@ SUMMARY_FIELDS = (
     "slurm_array_task_id",
     "freesurfer_version",
     "reconstruction_versions",
+    "head_surface",
+    "head_surface_status",
+    "head_surface_message",
 )
 
 _ACTIVE_PROCESSES: set[subprocess.Popen[Any]] = set()
@@ -183,12 +193,12 @@ def _dispatch_windows_to_wsl(argv: list[str]) -> int:
         config = _load_yaml(config_path)
         if not _truthy((config.get("freesurfer") or {}).get("enabled"), False):
             return reconstruction_rc
-        report_rc = _render_stage8_report(
+        report_rc = _render_stage_report(
             config_path,
             Path(args.bids_root).expanduser().resolve() if args.bids_root else None,
         )
     except Exception as exc:
-        print(f"WARNING: Could not refresh the stage 8 report: {exc}", file=sys.stderr)
+        print(f"WARNING: Could not refresh the stage 7 report: {exc}", file=sys.stderr)
         return reconstruction_rc
     return reconstruction_rc or report_rc
 
@@ -251,7 +261,7 @@ def _load_yaml(path: Path) -> dict[str, Any]:
     return result
 
 
-def _render_stage8_report(config_path: Path, effective_bids_root: Path | None) -> int:
+def _render_stage_report(config_path: Path, effective_bids_root: Path | None) -> int:
     """Refresh the report after a summary is durable, preserving recon status."""
     config = _load_yaml(config_path)
     reports = config.get("reports") or {}
@@ -261,7 +271,7 @@ def _render_stage8_report(config_path: Path, effective_bids_root: Path | None) -
     temporary_path = None
     try:
         if effective_bids_root is not None:
-            # The report reads its BIDS root from the YAML itself. Stage 8 may
+            # The report reads its BIDS root from the YAML itself. Stage 7 may
             # have resolved a CLI override or translated a Windows path in WSL.
             import yaml
 
@@ -282,6 +292,10 @@ def _render_stage8_report(config_path: Path, effective_bids_root: Path | None) -
             report_config_path = temporary_path
 
         runner_path = Path(__file__).resolve().parent / "report_generation" / "runner.py"
+        # Loaded by path (WSL has no pipeline package); its sibling freshness.py
+        # is then imported as a top-level module.
+        if str(runner_path.parent) not in sys.path:
+            sys.path.insert(0, str(runner_path.parent))
         spec = importlib.util.spec_from_file_location("kit_pipeline_report_runner", runner_path)
         if spec is None or spec.loader is None:
             raise RuntimeError(f"Could not load report runner from {runner_path}")
@@ -289,10 +303,10 @@ def _render_stage8_report(config_path: Path, effective_bids_root: Path | None) -
         spec.loader.exec_module(runner)
         report_rc = runner.render_pipeline_report(render_config, report_config_path, SCRIPT_NAME)
         if report_rc != 0:
-            print(f"WARNING: Stage 8 report render returned {report_rc}.", file=sys.stderr)
+            print(f"WARNING: Stage 7 report render returned {report_rc}.", file=sys.stderr)
         return 2 if report_rc != 0 and fail_on_error else 0
     except Exception as exc:
-        print(f"WARNING: Stage 8 report render failed: {exc}", file=sys.stderr)
+        print(f"WARNING: Stage 7 report render failed: {exc}", file=sys.stderr)
         return 2 if fail_on_error else 0
     finally:
         if temporary_path is not None:
@@ -541,6 +555,8 @@ class RunSettings:
     dry_run: bool
     auto_cw256: bool
     missing_anat: str
+    scalp_surface: bool
+    scalp_threshold: int
     subjects: tuple[str, ...]
     hostname: str
     slurm_job_id: str
@@ -638,7 +654,9 @@ def _load_settings(args: argparse.Namespace) -> tuple[RunSettings | None, bool]:
         bids_root,
     )
     if subjects_dir is None:
-        subjects_dir = bids_root / "derivatives" / SCRIPT_NAME / "subjects"
+        # derivatives/7-freesurfer_reconstruction/subjects, or the pre-renumbering
+        # derivatives/8-freesurfer_reconstruction_script/subjects if only that exists.
+        subjects_dir = FS_COMMON.default_subjects_dir(bids_root)
 
     fs_home = _resolve_freesurfer_home(args.freesurfer_home or freesurfer.get("freesurfer_home"), config_path)
     license_file = _resolve_path(
@@ -682,6 +700,12 @@ def _load_settings(args: argparse.Namespace) -> tuple[RunSettings | None, bool]:
             dry_run=args.dry_run or _truthy(freesurfer.get("dry_run"), False),
             auto_cw256=_truthy(freesurfer.get("auto_cw256"), False),
             missing_anat=missing_anat,
+            scalp_surface=_truthy(freesurfer.get("scalp_surface"), True),
+            scalp_threshold=_positive_int(
+                "freesurfer.scalp_threshold",
+                freesurfer.get("scalp_threshold"),
+                FS_COMMON.SCALP_THRESHOLD_DEFAULT,
+            ),
             subjects=subjects,
             hostname=socket.getfqdn() or socket.gethostname(),
             slurm_job_id=os.environ.get("SLURM_JOB_ID", ""),
@@ -758,35 +782,8 @@ def _reconstruction_versions(recon_log: Path) -> str:
 
 
 def _completion_status(subject_dir: Path) -> tuple[bool, str]:
-    scripts = subject_dir / "scripts"
-    done_file = scripts / "recon-all.done"
-    error_file = scripts / "recon-all.error"
-    log_file = scripts / "recon-all.log"
-    issues: list[str] = []
-    if not done_file.is_file():
-        issues.append("missing scripts/recon-all.done")
-    if error_file.exists():
-        issues.append("scripts/recon-all.error exists")
-    try:
-        lines = log_file.read_text(encoding="utf-8", errors="replace").splitlines()[-100:]
-    except OSError:
-        lines = []
-    last_terminal = next(
-        (line for line in reversed(lines) if RECON_TERMINAL_RE.search(line)), None
-    )
-    if last_terminal is None or not SUCCESS_RE.search(last_terminal):
-        issues.append("latest recon-all terminal log line is not successful")
-    for relative in REQUIRED_OUTPUTS:
-        output = subject_dir / relative
-        try:
-            valid = output.is_file() and output.stat().st_size > 0
-        except OSError:
-            valid = False
-        if not valid:
-            issues.append(f"missing or empty {relative}")
-    if issues:
-        return False, "; ".join(issues)
-    return True, "done marker, successful final log line, no error marker, and all required outputs verified"
+    """Shared with stages 7-a and 8 (freesurfer_common.completion_status)."""
+    return FS_COMMON.completion_status(subject_dir)
 
 
 def _wide_fov_error(log_path: Path, *, require_terminal: bool = False) -> str | None:
@@ -1039,6 +1036,46 @@ def _run_logged(
             _ACTIVE_PROCESSES.discard(process)
 
 
+def _ensure_scalp_surface(
+    subject: str,
+    fs_subject_dir: Path,
+    settings: RunSettings,
+    env: dict[str, str],
+    pipeline_log: Path,
+) -> tuple[str, str]:
+    """Create surf/lh.seghead with mkheadsurf when missing or older than T1.mgz.
+
+    Same command as mne.bem.make_scalp_surfaces: ``mkheadsurf -subjid <subject>
+    -srcvol T1.mgz -thresh1 <t> -thresh2 <t>``. MNE skips this call when
+    lh.seghead exists, so stage 7-a can build the MNE scalp files on Windows
+    without FreeSurfer.
+    """
+    if not settings.scalp_surface:
+        return "disabled", "freesurfer.scalp_surface is false"
+    ready, reason = FS_COMMON.scalp_surface_status(fs_subject_dir)
+    if ready:
+        return "existing", reason
+    threshold = str(settings.scalp_threshold)
+    command = [
+        "mkheadsurf", "-subjid", subject, "-srcvol", "T1.mgz",
+        "-thresh1", threshold, "-thresh2", threshold,
+    ]
+    if settings.dry_run:
+        return "would_create", f"{reason}; would run {shlex.join(command)}"
+    print(f"[{subject}] Creating the scalp surface: {shlex.join(command)}", flush=True)
+    try:
+        with pipeline_log.open("a", encoding="utf-8") as log_stream:
+            log_stream.write(f"\nscalp_command={shlex.join(command)}\n")
+            log_stream.flush()
+            exit_code = _run_logged(command, env, log_stream, settings, subject)
+    except OSError as exc:
+        return "failed", f"Could not start mkheadsurf: {exc}"
+    ready, reason = FS_COMMON.scalp_surface_status(fs_subject_dir)
+    if exit_code == 0 and ready:
+        return "created", f"mkheadsurf (threshold {threshold}) wrote surf/lh.seghead"
+    return "failed", f"mkheadsurf exited {exit_code}: {reason}; see {pipeline_log}"
+
+
 def _csv_row(path: Path, row: dict[str, Any]) -> None:
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=SUMMARY_FIELDS, extrasaction="ignore")
@@ -1225,8 +1262,6 @@ def _process_subject(
                         if lock_message:
                             message = f"{lock_message}; {message}"
 
-    elapsed = round(time.monotonic() - started_clock, 3)
-    end_text = _utc_now()
     if not pipeline_log.exists():
         pipeline_log.write_text(
             f"run_id={run_id}\nsubject={subject}\nt1={t1_path or ''}\naction={action}\n"
@@ -1235,6 +1270,24 @@ def _process_subject(
             f"started_utc={start_text}\ncommand={command_text}\n",
             encoding="utf-8",
         )
+    # Scalp surface for MEG-MRI coregistration, only on a verified reconstruction.
+    head_surface = ""
+    if status in {"success", "skipped_complete"}:
+        head_surface_status, head_surface_message = _ensure_scalp_surface(
+            subject, fs_subject_dir, settings, env, pipeline_log,
+        )
+        head_surface = str(FS_COMMON.seghead_path(fs_subject_dir))
+        if head_surface_status == "failed":
+            exit_code = exit_code or 1
+    elif status == "dry_run":
+        head_surface_status, head_surface_message = "would_create_after_recon", "scalp surface follows a verified reconstruction"
+    else:
+        head_surface_status, head_surface_message = "not_applicable", ""
+    with pipeline_log.open("a", encoding="utf-8") as log_stream:
+        log_stream.write(f"head_surface_status={head_surface_status}\nhead_surface_message={head_surface_message}\n")
+
+    elapsed = round(time.monotonic() - started_clock, 3)
+    end_text = _utc_now()
     reconstruction_versions = (
         "not applicable" if mri_source != "individual"
         else _reconstruction_versions(recon_log) or "unknown"
@@ -1274,9 +1327,17 @@ def _process_subject(
         "slurm_array_task_id": settings.slurm_array_task_id,
         "freesurfer_version": "not used (fsaverage template)" if mri_source == "fsaverage" else freesurfer_version,
         "reconstruction_versions": reconstruction_versions,
+        "head_surface": head_surface,
+        "head_surface_status": head_surface_status,
+        "head_surface_message": head_surface_message,
     }
     _csv_row(result_csv, row)
-    print(f"[{subject}] status={status} action={action} elapsed={elapsed:g}s", flush=True)
+    print(
+        f"[{subject}] status={status} action={action} scalp={head_surface_status} elapsed={elapsed:g}s",
+        flush=True,
+    )
+    if head_surface_status == "failed":
+        print(f"[{subject}] {head_surface_message}", flush=True)
     if status in {"failed", "template_fsaverage"} or "cw256" in action:
         print(f"[{subject}] {message}", flush=True)
     return row
@@ -1311,6 +1372,8 @@ def _write_metadata(path: Path, settings: RunSettings, run_id: str, config_snaps
         "dry_run": settings.dry_run,
         "auto_cw256": settings.auto_cw256,
         "missing_anat": settings.missing_anat,
+        "scalp_surface": settings.scalp_surface,
+        "scalp_threshold": settings.scalp_threshold,
         "hostname": settings.hostname,
         "slurm_job_id": settings.slurm_job_id,
         "slurm_array_task_id": settings.slurm_array_task_id,
@@ -1354,7 +1417,8 @@ def _run(args: argparse.Namespace, original_argv: list[str]) -> int:
     log_root.mkdir(parents=True, exist_ok=False)
     result_root.mkdir(parents=True, exist_ok=True)
     run_root.mkdir(parents=True, exist_ok=True)
-    config_snapshot = stage_root / f"config_{run_id}.yml"
+    config_snapshot = stage_root / "configs" / f"config_{run_id}.yml"
+    config_snapshot.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(settings.config_path, config_snapshot)
     run_config_snapshot = run_root / "config.yml"
     shutil.copy2(settings.config_path, run_config_snapshot)
@@ -1383,6 +1447,7 @@ def _run(args: argparse.Namespace, original_argv: list[str]) -> int:
     print(f"Force rerun:      {settings.force}")
     print(f"Dry run:          {settings.dry_run}")
     print(f"Auto FOV crop:    {settings.auto_cw256} (retry with -cw256 only for FOV > 256)")
+    print(f"Scalp surface:    {settings.scalp_surface} (mkheadsurf threshold {settings.scalp_threshold})")
 
     signal.signal(signal.SIGINT, _handle_signal)
     signal.signal(signal.SIGTERM, _handle_signal)
@@ -1416,6 +1481,7 @@ def _run(args: argparse.Namespace, original_argv: list[str]) -> int:
     _atomic_csv(run_summary, rows)
     _atomic_csv(latest_summary, rows)
     failed = [row for row in rows if int(row["exit_code"]) != 0]
+    scalp_failed = sum(row.get("head_surface_status") == "failed" for row in rows)
     status_counts = {status: sum(row["status"] == status for row in rows) for status in (
         "success", "skipped_complete", "template_fsaverage", "dry_run", "failed", "missing_t1", "missing_subject_dir", "ambiguous_t1"
     )}
@@ -1428,6 +1494,7 @@ def _run(args: argparse.Namespace, original_argv: list[str]) -> int:
         "failed_count": status_counts["failed"],
         "missing_input_count": status_counts["missing_t1"] + status_counts["missing_subject_dir"],
         "ambiguous_input_count": status_counts["ambiguous_t1"],
+        "scalp_failed_count": scalp_failed,
         "summary_csv": run_summary,
     }
     with (run_root / "run_metadata.txt").open("a", encoding="utf-8") as metadata:
@@ -1449,17 +1516,20 @@ def _run(args: argparse.Namespace, original_argv: list[str]) -> int:
     if failed:
         print("Failed subjects:", flush=True)
         for row in failed:
-            print(f"  {row['subject']}: {row['message']}", flush=True)
+            detail = row["message"]
+            if row.get("head_surface_status") == "failed":
+                detail = f"{detail}; scalp: {row.get('head_surface_message', '')}"
+            print(f"  {row['subject']}: {detail}", flush=True)
     report_rc = 0
     if os.environ.get("KIT_PIPELINE_REPORT_ON_HOST") != "1":
-        report_rc = _render_stage8_report(settings.config_path, settings.bids_root)
+        report_rc = _render_stage_report(settings.config_path, settings.bids_root)
     return 1 if failed else report_rc
 
 
 def _parser() -> argparse.ArgumentParser:
     default_config = Path(__file__).resolve().parent / "pipeline_config_files" / "config_template.yml"
     parser = argparse.ArgumentParser(
-        description="Run FreeSurfer recon-all for subjects selected in the pipeline YAML config.",
+        description="Stage 7: FreeSurfer recon-all and mkheadsurf scalp surface for subjects selected in the pipeline YAML config.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument("-c", "--config", default=str(default_config), help="Pipeline YAML; subjects come from subjects.include/exclude.")

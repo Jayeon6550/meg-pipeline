@@ -22,10 +22,33 @@ after its summary CSV has been written. This module then:
 5. Runs ``quarto render report.qmd`` from that temporary directory, then
    publishes ``_output/`` only after all requested formats succeed. A failed
    render leaves the previous report available.
-6. Writes a timestamped log at ``<workspace>/render_log_<YYYYMMDD_HHMMSS_microseconds>.txt``.
+6. Writes a timestamped log at ``<workspace>/logs/render_log_<YYYYMMDD_HHMMSS_microseconds>.txt``
+   (the newest ``MAX_RENDER_LOGS`` are kept).
 
 The scripts directory in the repo is therefore never written to by the render;
 all artifacts live under ``derivatives/`` alongside the data.
+
+Coordination between producers
+------------------------------
+Pipeline stages and the template watcher (``refresh.py --watch``) share one
+workspace, so they coordinate through a lock file and a freshness stamp
+(see ``freshness.py``):
+
+* Only one render runs per workspace at a time (``<workspace>/state/render.lock``).
+* Renders happen in ``<workspace>/staging/render-*`` and the previous report is parked in
+  ``<workspace>/staging/previous-output-*`` during publication; both are removed afterwards,
+  and whatever an interrupted run left behind is removed at the start of the next render.
+* A producer that cannot get the lock within ``reports.lock_wait_s`` seconds
+  (default 30) does **not** block: it returns ``RENDER_DEFERRED`` because the
+  current lock holder re-checks the report inputs after its render and renders
+  again if anything changed in the meantime. A stage's outputs therefore end
+  up in the report without the stage waiting for another process.
+* After taking the lock, a producer skips the render when the stamp shows the
+  published report already reflects the current inputs.
+* ``quarto render`` is bounded by ``reports.render_timeout_s`` seconds
+  (default 600). A hung render is killed together with its Jupyter kernel, the
+  lock is released, the last published report is kept, and the run is logged
+  with ``RENDER_TIMED_OUT``.
 
 Configuration (in any pipeline YAML)
 ------------------------------------
@@ -44,6 +67,8 @@ Configuration (in any pipeline YAML)
       quarto_path: null               # optional explicit executable path
       output_dir: null                # null = <bids_root>/derivatives/pipeline_report/;
                                       # set to override the workspace location
+      lock_wait_s: 30                 # seconds to wait for another render before deferring
+      render_timeout_s: 600           # kill a quarto render that runs longer than this
 
 Gating rules
 ------------
@@ -60,6 +85,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -69,11 +95,16 @@ from pathlib import Path
 from typing import Mapping, Sequence
 from uuid import uuid4
 
+try:
+    from . import freshness
+except ImportError:  # Allow ``python path/to/runner.py``-style imports as well.
+    import freshness  # type: ignore[no-redef]
+
 
 # --- Constants -----------------------------------------------------------
-REPORT_DIR = Path(__file__).resolve().parent
-QMD_PATH = REPORT_DIR / "report.qmd"
-QUARTO_YML_PATH = REPORT_DIR / "_quarto.yml"
+REPORT_DIR = freshness.REPORT_DIR
+QMD_PATH = freshness.QMD_PATH
+QUARTO_YML_PATH = freshness.QUARTO_YML_PATH
 
 DEFAULT_FORMATS: Sequence[str] = ("html", "pdf")
 ALL_FORMATS = frozenset({"html", "pdf"})
@@ -83,6 +114,16 @@ ALL_FORMATS = frozenset({"html", "pdf"})
 CONFIG_PATH_ENV = "KIT_PIPELINE_CONFIG_PATH"
 QUARTO_PATH_ENV = "KIT_PIPELINE_QUARTO"
 DEFAULT_QUARTO_ENV = "neurowaves"
+
+# Return codes of render_pipeline_report that are not quarto exit codes.
+RENDER_UNAVAILABLE = -1   # quarto/qmd/workspace problem; nothing rendered
+RENDER_DEFERRED = -2      # another render holds the lock and will cover our inputs
+RENDER_TIMED_OUT = -3     # quarto exceeded reports.render_timeout_s and was killed
+
+DEFAULT_LOCK_WAIT_S = 30.0
+DEFAULT_RENDER_TIMEOUT_S = 600.0
+# How many times one lock holder re-renders because inputs changed meanwhile.
+MAX_CONVERGENCE_RENDERS = 3
 
 
 # --- Public API ----------------------------------------------------------
@@ -108,9 +149,15 @@ def render_pipeline_report(
     Returns
     -------
     int
-        ``0`` on success or when rendering was disabled (no-op).
-        ``-1`` if the ``quarto`` binary is missing, the qmd is missing,
-        or the BIDS root could not be resolved.
+        ``0`` on success, when rendering was disabled (no-op), or when the
+        published report was already up to date.
+        ``RENDER_UNAVAILABLE`` (-1) if the ``quarto`` binary is missing, the
+        qmd is missing, or the BIDS root could not be resolved.
+        ``RENDER_DEFERRED`` (-2) if another process holds the render lock;
+        that process re-checks the inputs after its render, so this call's
+        outputs will be included without waiting.
+        ``RENDER_TIMED_OUT`` (-3) if ``quarto`` ran longer than
+        ``reports.render_timeout_s`` and was killed.
         Otherwise the subprocess return code from ``quarto render``.
 
     Raises
@@ -180,28 +227,114 @@ def render_pipeline_report(
             raise RuntimeError(msg) from exc
         return -1
 
+    fail_on_error = _truthy(reports_cfg.get("fail_on_error", False))
+    lock_wait_s = _positive_seconds(
+        reports_cfg.get("lock_wait_s"), DEFAULT_LOCK_WAIT_S, "reports.lock_wait_s"
+    )
+    render_timeout_s = _positive_seconds(
+        reports_cfg.get("render_timeout_s"), DEFAULT_RENDER_TIMEOUT_S,
+        "reports.render_timeout_s",
+    )
+
     try:
-        lock_handle = _acquire_workspace_lock(workspace)
-    except (OSError, TimeoutError) as exc:
-        msg = f"[reports] could not acquire render lock in {workspace}: {exc}"
+        lock_handle = _acquire_workspace_lock(workspace, wait_s=lock_wait_s)
+    except OSError as exc:
+        msg = f"[reports] could not open the render lock in {workspace}: {exc}"
         print(msg)
-        if _truthy(reports_cfg.get("fail_on_error", False)):
+        if fail_on_error:
             raise RuntimeError(msg) from exc
-        return -1
+        return RENDER_UNAVAILABLE
+    if lock_handle is None:
+        # Another stage or the template watcher is rendering this workspace.
+        # The lock holder re-checks the report inputs after its render and
+        # renders again when they changed, so our outputs will be included.
+        print(
+            f"[reports] another render is in progress in {workspace}; it will "
+            f"re-check the inputs when it finishes, so the outputs of "
+            f"{script_name} will be included. Not waiting."
+        )
+        return RENDER_DEFERRED
+
+    try:
+        _tidy_workspace(workspace)  # we hold the lock: every leftover is stale
+        bids_root = _resolve_bids_root(cfg, config_abs)
+        current = _safe_fingerprint(bids_root, config_abs)
+        if current is not None and freshness.is_fresh(
+            workspace, config_abs, formats, current
+        ):
+            print(f"[reports] report already up to date in {workspace}; "
+                  f"skipping render after {script_name}.")
+            return 0
+
+        rc = 0
+        for attempt in range(1, MAX_CONVERGENCE_RENDERS + 1):
+            rc = _render_once(
+                quarto_cmd=quarto_cmd,
+                workspace=workspace,
+                formats=formats,
+                config_abs=config_abs,
+                script_name=script_name,
+                fail_on_error=fail_on_error,
+                render_timeout_s=render_timeout_s,
+                attempt=attempt,
+            )
+            if rc != 0:
+                return rc
+            after = _safe_fingerprint(bids_root, config_abs)
+            if after is None:
+                # Cannot prove freshness; leave no stamp so the watcher
+                # re-renders on its next check.
+                return 0
+            if after == current:
+                try:
+                    freshness.write_stamp(
+                        workspace, config_abs, formats, current,
+                        rendered_by=script_name,
+                    )
+                except OSError as exc:
+                    print(f"[reports] warning: could not record report freshness: {exc}")
+                return 0
+            current = after
+            if attempt < MAX_CONVERGENCE_RENDERS:
+                print("[reports] report inputs changed while rendering; "
+                      "rendering again so the published report is complete.")
+        print(f"[reports] inputs kept changing during {MAX_CONVERGENCE_RENDERS} "
+              "renders; the next stage or the watcher will refresh the report.")
+        return rc
+    finally:
+        lock_handle.close()
+
+
+def _render_once(
+    *,
+    quarto_cmd: Sequence[str],
+    workspace: Path,
+    formats: set[str],
+    config_abs: Path,
+    script_name: str,
+    fail_on_error: bool,
+    render_timeout_s: float,
+    attempt: int,
+) -> int:
+    """Run quarto once in a fresh staging directory and publish on success."""
     # Render in a sibling project directory so a failed template refresh leaves the last
     # published HTML/PDF in place. This also avoids stale Quarto cell caches.
     try:
-        staging = Path(tempfile.mkdtemp(prefix="pipeline-report-staging-", dir=workspace.parent))
+        staging_root = workspace / freshness.STAGING_DIR
+        staging_root.mkdir(parents=True, exist_ok=True)
+        staging = Path(tempfile.mkdtemp(prefix="render-", dir=staging_root))
     except OSError as exc:
-        lock_handle.close()
         msg = f"[reports] could not create a temporary render directory: {exc}"
         print(msg)
-        if _truthy(reports_cfg.get("fail_on_error", False)):
+        if fail_on_error:
             raise RuntimeError(msg) from exc
-        return -1
-    log_path = workspace / (
+        return RENDER_UNAVAILABLE
+    log_dir = workspace / freshness.LOG_DIR
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_path = log_dir / (
         f"render_log_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.txt"
     )
+    _prune_render_logs(log_dir)
     try:
         try:
             shutil.copy2(QMD_PATH, staging / "report.qmd")
@@ -212,9 +345,9 @@ def render_pipeline_report(
         except OSError as exc:
             msg = f"[reports] failed to stage qmd/_quarto.yml: {exc}"
             print(msg)
-            if _truthy(reports_cfg.get("fail_on_error", False)):
+            if fail_on_error:
                 raise RuntimeError(msg) from exc
-            return -1
+            return RENDER_UNAVAILABLE
 
         base_cmd = [*quarto_cmd, "render", "report.qmd"]
         cmds = ([base_cmd] if formats == set(ALL_FORMATS) else
@@ -236,36 +369,49 @@ def render_pipeline_report(
                 f"# qmd source: {QMD_PATH}\n"
                 f"# {CONFIG_PATH_ENV}: {config_abs}\n"
                 f"# formats   : {sorted(formats)}\n"
+                f"# attempt   : {attempt}\n"
+                f"# timeout   : {render_timeout_s:g} s per quarto command\n"
             )
             for cmd in cmds:
                 print(f"[reports] running: {' '.join(cmd)}  (cwd={staging})")
                 log_f.write(f"$ cd {staging} && {' '.join(cmd)}\n")
                 log_f.flush()
                 try:
-                    proc = subprocess.run(
-                        cmd,
-                        cwd=str(staging),
-                        env=env,
-                        stdout=subprocess.PIPE,
-                        stderr=subprocess.STDOUT,
-                        text=True,
-                        check=False,
+                    returncode, output, timed_out = _run_with_timeout(
+                        cmd, cwd=staging, env=env, timeout_s=render_timeout_s,
                     )
                 except FileNotFoundError as exc:
                     msg = f"[reports] failed to launch quarto: {exc}"
                     print(msg)
                     log_f.write(msg + "\n")
-                    if _truthy(reports_cfg.get("fail_on_error", False)):
+                    if fail_on_error:
                         raise RuntimeError(msg) from exc
-                    return -1
-                log_f.write(proc.stdout or "")
-                log_f.write(f"# exit code: {proc.returncode}\n")
-                if proc.returncode != 0:
-                    overall_rc = proc.returncode
-                    if _truthy(reports_cfg.get("fail_on_error", False)):
+                    return RENDER_UNAVAILABLE
+                log_f.write(output or "")
+                if timed_out:
+                    log_f.write(
+                        f"# TIMED OUT after {render_timeout_s:g} s; quarto and its "
+                        "Jupyter kernel were killed. The last published report is kept.\n"
+                    )
+                    log_f.write(f"# exit code: {RENDER_TIMED_OUT}\n")
+                    overall_rc = RENDER_TIMED_OUT
+                    msg = (
+                        f"[reports] quarto render for {script_name} exceeded "
+                        f"{render_timeout_s:g} s and was killed; last published "
+                        f"report preserved; log: {log_path}. Re-run "
+                        "report_generation.refresh once the cause is fixed."
+                    )
+                    print(msg)
+                    if fail_on_error:
+                        raise RuntimeError(msg)
+                    break
+                log_f.write(f"# exit code: {returncode}\n")
+                if returncode != 0:
+                    overall_rc = returncode
+                    if fail_on_error:
                         raise RuntimeError(
                             f"[reports] quarto render failed for {script_name} "
-                            f"(rc={proc.returncode}). See {log_path}."
+                            f"(rc={returncode}). See {log_path}."
                         )
 
             staged_output = staging / "_output"
@@ -280,46 +426,152 @@ def render_pipeline_report(
                 except OSError as exc:
                     overall_rc = 1
                     log_f.write(f"# publish error: {exc}\n")
-                    if _truthy(reports_cfg.get("fail_on_error", False)):
+                    if fail_on_error:
                         raise RuntimeError(f"[reports] could not publish report: {exc}") from exc
                 else:
+                    # Keep the template that produced the published report next to it.
+                    source_dir = workspace / "_output" / "source"
                     for name in ("report.qmd", "_quarto.yml"):
                         source = staging / name
                         if source.is_file():
                             try:
-                                shutil.copy2(source, workspace / name)
+                                source_dir.mkdir(parents=True, exist_ok=True)
+                                shutil.copy2(source, source_dir / name)
                             except OSError as exc:
-                                log_f.write(f"# could not copy {name} into workspace: {exc}\n")
-                                print(f"[reports] warning: could not copy {name} into workspace: {exc}")
+                                log_f.write(f"# could not copy {name} into {source_dir}: {exc}\n")
+                                print(f"[reports] warning: could not copy {name} into {source_dir}: {exc}")
 
         output_dir = workspace / "_output"
         if overall_rc == 0:
             print(f"[reports] render complete; log: {log_path}")
             for fmt in sorted(formats):
                 print(f"[reports]   wrote: {output_dir / f'report.{fmt}'}")
-        else:
+        elif overall_rc != RENDER_TIMED_OUT:
             print(f"[reports] render finished with errors (rc={overall_rc}); "
                   f"last published report preserved; log: {log_path}")
         return overall_rc
     finally:
         try:
-            _remove_render_directory(staging, workspace.parent, "pipeline-report-staging-")
+            _remove_render_directory(staging, workspace / freshness.STAGING_DIR, "render-")
         except (OSError, ValueError) as exc:
             print(f"[reports] warning: could not remove temporary render directory {staging}: {exc}")
-        finally:
-            lock_handle.close()
 
 
 # --- Internals -----------------------------------------------------------
-def _acquire_workspace_lock(workspace: Path):
-    """Serialize renders from pipeline stages and the template watcher."""
-    handle = (workspace / ".render.lock").open("a+b")
+def _positive_seconds(value, default: float, key: str) -> float:
+    """Parse a positive duration from the YAML, falling back to ``default``."""
+    if value is None or value == "":
+        return float(default)
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        print(f"[reports] warning: {key}={value!r} is not a number; using {default:g}")
+        return float(default)
+    if seconds <= 0:
+        print(f"[reports] warning: {key} must be positive; using {default:g}")
+        return float(default)
+    return seconds
+
+
+def _resolve_bids_root(cfg: Mapping, config_path: Path) -> Path:
+    """``<parent>/<project.name>`` exactly as the pipeline stages compute it."""
+    proj = (cfg or {}).get("project", {}) or {}
+    root_override = proj.get("root_override")
+    if root_override:
+        root = Path(os.path.expandvars(str(root_override))).expanduser()
+        if not root.is_absolute():
+            root = config_path.parent / root
+    else:
+        root_env = proj.get("root_env", "MEG_DATA")
+        env_val = os.getenv(root_env)
+        if not env_val:
+            raise EnvironmentError(
+                f"{root_env} is not set and project.root_override is not provided"
+            )
+        root = Path(env_val).expanduser()
+        if not root.is_absolute():
+            root = config_path.parent / root
+
+    name = proj.get("name")
+    if not name:
+        raise ValueError("project.name is required in the configuration")
+    return (root / name).resolve()
+
+
+def _safe_fingerprint(bids_root: Path, config_path: Path) -> str | None:
+    """Fingerprint the report inputs; ``None`` when they cannot be read."""
+    try:
+        return freshness.fingerprint(bids_root, config_path)
+    except OSError as exc:
+        print(f"[reports] warning: could not fingerprint report inputs: {exc}")
+        return None
+
+
+def _run_with_timeout(
+    cmd: Sequence[str], *, cwd: Path, env: Mapping[str, str], timeout_s: float,
+) -> tuple[int, str, bool]:
+    """
+    Run ``cmd`` capturing combined stdout/stderr.
+
+    Returns ``(returncode, output, timed_out)``. On timeout the whole process
+    tree is killed: Quarto starts a Jupyter kernel child, and a hung kernel
+    would otherwise survive and keep files (and Box) busy.
+    """
+    popen_kwargs = dict(
+        cwd=str(cwd), env=dict(env), stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT, text=True,
+    )
+    if os.name != "nt":
+        popen_kwargs["start_new_session"] = True  # own process group for killpg
+    proc = subprocess.Popen(cmd, **popen_kwargs)
+    try:
+        output, _ = proc.communicate(timeout=timeout_s)
+        return proc.returncode, output or "", False
+    except subprocess.TimeoutExpired:
+        _kill_process_tree(proc)
+        try:
+            output, _ = proc.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            output = ""
+        return proc.returncode if proc.returncode is not None else -9, output or "", True
+
+
+def _kill_process_tree(proc: subprocess.Popen) -> None:
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+        )
+        if proc.poll() is None:
+            proc.kill()
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+        time.sleep(2)
+        if proc.poll() is None:
+            os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        if proc.poll() is None:
+            proc.kill()
+
+
+def _acquire_workspace_lock(workspace: Path, *, wait_s: float):
+    """
+    Serialize renders from pipeline stages and the template watcher.
+
+    Returns an open, locked file handle, or ``None`` when the lock is still
+    held by another process after ``wait_s`` seconds. Raises ``OSError`` only
+    when the lock file itself cannot be opened.
+    """
+    state_dir = workspace / freshness.STATE_DIR
+    state_dir.mkdir(parents=True, exist_ok=True)
+    handle = (state_dir / "render.lock").open("a+b")
     try:
         handle.seek(0, os.SEEK_END)
         if handle.tell() == 0:
             handle.write(b"\0")
             handle.flush()
-        deadline = time.monotonic() + 600
+        deadline = time.monotonic() + wait_s
         announced = False
         while True:
             handle.seek(0)
@@ -333,14 +585,94 @@ def _acquire_workspace_lock(workspace: Path):
                 return handle
             except OSError:
                 if time.monotonic() >= deadline:
-                    raise TimeoutError(f"Timed out waiting for report render lock in {workspace}")
+                    handle.close()
+                    return None
                 if not announced:
-                    print(f"[reports] waiting for another render in {workspace}")
+                    print(f"[reports] waiting up to {wait_s:g} s for another render in {workspace}")
                     announced = True
                 time.sleep(0.5)
     except BaseException:
         handle.close()
         raise
+
+
+MAX_RENDER_LOGS = 30
+
+
+def _prune_render_logs(log_dir: Path, keep: int = MAX_RENDER_LOGS) -> None:
+    """Keep only the newest render logs."""
+    try:
+        logs = sorted(log_dir.glob("render_log_*.txt"))
+    except OSError:
+        return
+    for old in logs[:-keep] if keep > 0 else logs:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+
+
+def _tidy_workspace(workspace: Path) -> None:
+    """
+    Remove what an interrupted render left behind and migrate the layout used
+    before 2026-10-07 (logs, lock and stamp in the workspace root, staging
+    folders next to it). Called only while holding the render lock, so every
+    staging or previous-output folder found is stale.
+    """
+    staging_root = workspace / freshness.STAGING_DIR
+    for pattern, parent, prefix in (
+        ("render-*", staging_root, "render-"),
+        ("previous-output-*", staging_root, "previous-output-"),
+        ("pipeline-report-staging-*", workspace.parent, "pipeline-report-staging-"),
+        (".previous-output-*", workspace, ".previous-output-"),
+    ):
+        try:
+            leftovers = [path for path in parent.glob(pattern) if path.is_dir()]
+        except OSError:
+            continue
+        for path in leftovers:
+            try:
+                _remove_render_directory(path, parent, prefix)
+                print(f"[reports] removed stale render folder {path}")
+            except (OSError, ValueError) as exc:
+                print(f"[reports] warning: could not remove stale render folder {path}: {exc}")
+    log_dir = workspace / freshness.LOG_DIR
+    try:
+        legacy_logs = sorted(workspace.glob("render_log_*.txt"))
+    except OSError:
+        legacy_logs = []
+    if legacy_logs:
+        log_dir.mkdir(parents=True, exist_ok=True)
+        for log in legacy_logs:
+            try:
+                log.replace(log_dir / log.name)
+            except OSError:
+                pass
+        _prune_render_logs(log_dir)
+    legacy_stamp = workspace / ".report_refresh.json"
+    if legacy_stamp.is_file():
+        target = freshness.stamp_path(workspace)
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.is_file():
+                legacy_stamp.unlink()
+            else:
+                legacy_stamp.replace(target)
+        except OSError:
+            pass
+    for legacy_name in ("_quarto.yml", "report.qmd"):  # kept in _output/source/ since 2026-10-07
+        legacy_file = workspace / legacy_name
+        if legacy_file.is_file():
+            try:
+                legacy_file.unlink()
+            except OSError:
+                pass
+    legacy_lock = workspace / ".render.lock"
+    if legacy_lock.is_file():
+        try:
+            legacy_lock.unlink()  # fails while an older watcher still holds it; retried next time
+        except OSError:
+            pass
 
 
 def _remove_render_directory(path: Path, parent: Path, prefix: str) -> None:
@@ -355,7 +687,9 @@ def _remove_render_directory(path: Path, parent: Path, prefix: str) -> None:
 def _publish_output(staged_output: Path, workspace: Path) -> None:
     """Keep the previous report until the new output is ready to publish."""
     output = workspace / "_output"
-    previous = workspace / f".previous-output-{uuid4().hex}"
+    staging_root = workspace / freshness.STAGING_DIR
+    staging_root.mkdir(parents=True, exist_ok=True)
+    previous = staging_root / f"previous-output-{uuid4().hex}"
     moved_previous = False
     if os.path.lexists(output):
         output.rename(previous)
@@ -368,7 +702,7 @@ def _publish_output(staged_output: Path, workspace: Path) -> None:
         raise
     if moved_previous:
         try:
-            _remove_render_directory(previous, workspace, ".previous-output-")
+            _remove_render_directory(previous, staging_root, "previous-output-")
         except (OSError, ValueError) as exc:
             print(f"[reports] warning: could not remove previous output backup {previous}: {exc}")
 
@@ -502,27 +836,7 @@ def _resolve_workspace(
           ``project.name``). Relative ``project.root_override`` values are
           resolved from the directory containing the YAML config.
     """
-    proj = (cfg or {}).get("project", {}) or {}
-    root_override = proj.get("root_override")
-    if root_override:
-        root = Path(os.path.expandvars(str(root_override))).expanduser()
-        if not root.is_absolute():
-            root = config_path.parent / root
-    else:
-        root_env = proj.get("root_env", "MEG_DATA")
-        env_val = os.getenv(root_env)
-        if not env_val:
-            raise EnvironmentError(
-                f"{root_env} is not set and project.root_override is not provided"
-            )
-        root = Path(env_val).expanduser()
-        if not root.is_absolute():
-            root = config_path.parent / root
-
-    name = proj.get("name")
-    if not name:
-        raise ValueError("project.name is required in the configuration")
-    bids_root = (root / name).resolve()
+    bids_root = _resolve_bids_root(cfg, config_path)
     explicit = reports_cfg.get("output_dir")
     if explicit:
         output = Path(str(explicit)).expanduser()

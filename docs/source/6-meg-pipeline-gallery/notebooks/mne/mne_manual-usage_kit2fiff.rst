@@ -1,126 +1,177 @@
 
-Kit2Fiff Tutorial
-=================
+Kit2Fiff and coregistration GUIs: manual walkthrough
+====================================================
 
-There are multiple files produced before and during magnetoencephalography. We will use the following here:
+This page shows what the two MNE graphical tools used by the KIT general
+pipeline look like and how to operate them by hand. In the pipeline they are
+opened for you:
 
-- Headscan basic surface .txt
-- Headscan points .txt
-- HPI coils `Marker` measurements (x2 files atleast) .mrk  (each .mrk contains the position of 5 fiducial points on the face)
-- MEG recording .con
+- the **KIT-to-FIFF GUI** by ``2-kit_con_to_fif_manual.py`` (stage 2 with
+  ``kit2fiff.coreg.mode: manual``), preloaded with the CON, MRK, head-shape
+  and digitizer-point files of each recording and a pre-filled output path;
+- the **coregistration GUI** (``mne.gui.coregistration``) by
+  ``8-kit_mri_coreg.py`` (stage 8), preloaded with the subject's FreeSurfer
+  reconstruction (stage 7, approved in the stage 7-a review) or the
+  ``fsaverage`` template.
 
+Use the pipeline scripts for real datasets so that the outputs, summaries and
+report stay consistent. The manual commands below are useful for a quick look at
+a single recording or for learning the controls.
 
+.. note::
+
+   Both GUIs come from the ``neurowaves`` Conda environment
+   (``mne-base``, ``mne-kit-gui`` 2.x, PySide6, PyVista). Activate it before
+   running any command on this page. The legacy Mayavi/Traits KIT GUI (1.x) is
+   not installed and is not needed.
+
+Files produced before and during a KIT acquisition that are used here:
+
+- laser head scan, basic surface ``.txt`` (``acq-head_headshape.txt`` in BIDS)
+- laser head scan, stylus points ``.txt`` (``acq-points_headshape.txt``)
+- HPI coil marker measurements ``.mrk`` (two or more; each holds the position of
+  the 5 coils)
+- the MEG recording ``.con``
 
 
 Kit2Fiff
 --------
 
-.. note::
+``kit2fiff`` converts ``.con``/``.sqd`` recordings to the ``.fif`` format used by
+MNE. The command-line entry point is ``mne kit2fiff``
+(``mne.commands.mne_kit2fiff``); the pipeline's manual stage calls the same
+GUI class from ``mne_kit_gui``.
 
-    This has been tested with MNE version 1.7.0.
-    `mne kit2fiff` seems to have a bug with newer version of MNE
+1. Open a terminal and activate the environment: ``conda activate neurowaves``.
 
+2. Run ``mne kit2fiff``. A window with the following interface opens:
 
-
-`kit2fiff` is a mne python GUI that converts .con/.sqd to .fif format
-The code launching this command is found in `mne.commands.mne_kit2fiff`
-
-
-The first step is to convert the recording into a standard format for analysis in MNE, the premier software suite for M/EEG analysis.
-
-1. Launch your terminal and activate your anaconda environment for MNE analysis. If you haven’t set up an environment yet, do so.
-
-2. In your terminal, run ``mne kit2fiff``. This will launch a GUI with the following interface:
-
-3. Using the diagram here as a guide, join the files listed above:
+3. Using the diagram here as a guide, load the files listed above:
 
 
 .. image:: graphic/kit2fif1.png
-  :alt: AI generated MEG-system image
+  :alt: KIT-to-FIFF GUI with the source file slots
 
 
-After the files are all loaded, you will see the headscan plotted in the gray panel in the middle of the GUI. You can rotate it around. A small sanity check should be performed here to see if the markers are in their expected position around the head.
+After the files are loaded, the head scan is plotted in the grey panel in the
+middle of the GUI. Rotate it and check that the markers sit in their expected
+positions around the head.
 
-.. note:: The parameters indicated by the red circle below should be set according to the experiment control software.
+.. note:: The parameters circled in red below must match the experiment-control software.
 
 
 .. image:: graphic/kit2fif2.png
-  :alt: AI generated MEG-system image
+  :alt: KIT-to-FIFF GUI event detection parameters
 
 
-For experiments run in PsycoPy, the events should be indicated as “Trough”, and for experiments run in Presentation, the triggers should be indicated as “Peak”. Click “Find Events”. If you find a list of events, you probably do have triggers indicating stimuli times. Hooray! If not, make sure the parameters in red are set as shown here. If that doesn’t fix it, triggers were not sent properly.
+For experiments run in PsychoPy the events should be indicated as "Trough", and
+for experiments run in Presentation as "Peak" (in the pipeline YAML this is
+``kit2fiff.slope: "-"`` or ``"+"``). Click "Find Events". If a list of events
+appears, triggers were recorded. If not, check the parameters in red; if that
+does not fix it, the triggers were not sent properly.
 
-4. After making sure the correct event type is selected for the experiment control software used, save the file by clicking on “Save Fiff”. MNE suggests a filename; it is good practice to use the following naming convention: ``subjID_experimentname-raw.fiff``.
+4. Save the file with "Save FIFF". When launched from the pipeline the path is
+   pre-filled and follows the BIDS derivative naming
+   (``..._desc-rawkit_raw.fif``); accept it. When running the GUI by hand, MNE
+   suggests a filename; a useful convention is
+   ``sub-<id>_task-<task>_desc-rawkit_raw.fif``.
 
-5. When the .fiff has been saved, close the GUI.
+5. When the ``.fif`` has been saved, close the GUI.
+
+Coreg with the subject's own MRI
+--------------------------------
+
+Stage 8 (``8-kit_mri_coreg.py``) opens this GUI with the right ``SUBJECTS_DIR``
+and digitisation source for each subject. A subject with a T1w uses its own
+reconstruction once stage 7-a recorded ``pass`` or ``pass_with_note``; the
+scalp surface the GUI shows is ``bem/sub-<id>-head-dense.fif`` (from
+``mkheadsurf`` in stage 7 and ``make_scalp_surfaces`` in stage 7-a).
+
+1. In the MRI fiducials panel, check LPA, nasion and RPA on the MRI (MNE
+   estimates them from the Talairach transform until they are saved), correct
+   them by clicking on the head, then press **Save MRI fiducials**
+   (``bem/sub-<id>-fiducials.fif``).
+2. Press **Fit Fid.**, then **Fit (ICP)**. Do not scale an individual MRI.
+3. Check the fit by rotating the head; omit points that are far from the
+   surface only when they are clearly digitisation errors.
+4. Save the transform to the path stage 8 prints, then close the GUI.
+
+Stage 8 then reports the distance of every head-shape point to the scalp, the
+distance between the digitised and MRI fiducials, and a 3-D QA figure.
 
 Coreg without native MRI
 ------------------------
 
-In your terminal, run ``mne coreg``. This will launch a GUI with the following interface.
+Subjects without a T1w (or with a ``use_fsaverage`` verdict in stage 7-a) are
+coregistered to ``fsaverage``. To open it by hand,
+run ``mne coreg`` in the activated environment; the interface looks like this:
 
 .. image:: graphic/kit2fif3.png
-  :alt: AI generated MEG-system image
+  :alt: MNE coregistration GUI
 
-1. Navigate to the MRI folder for your experiment in the spot indicated by the blue arrow. If this is the first coreg you are processing for this dataset, you will need to put the fsaverage in the MRI folder to serve as a basis for transformations of your subjects’ heads.
+1. Navigate to the MRI folder (``SUBJECTS_DIR``) at the spot indicated by the
+   blue arrow. If this is the first coregistration for the dataset, the
+   ``fsaverage`` folder must be present there to serve as the template for
+   subjects without an MRI (stage 8 fetches a copy under
+   ``derivatives/8-kit_mri_coreg/subjects/fsaverage`` when needed).
 
-2. In Digitization Source, put the .fiff created from earlier for the appropriate subject.
+2. In Digitization Source, load the ``.fif`` created earlier for the subject.
 
-.. note:: This part of the preprocessing takes the most subjective judgment and hard work thus far.
+.. note:: This part of the preprocessing takes the most subjective judgement.
 
-You will need to align the white net of dots (representing the MEG recording linked with the subject headshape) to the fsaverage headshape. You will do this by manipulating two parameters: translation of the net and transformation of the fsaverage headshape. The former is done with the controls in blue. Current versions of MNE allow the translation to be performed automatically by hitting the buttons marked “Fit (ICP)” and “Fit Fid.”. Fit (ICP) will fit the white dots to the headshape. Fit Fid will fit the markers/points to the headshape markers/points. This approach should be alternated with transforming the headshape using the controls in red. First, you should change Scaling mode to “3-axis”. This will allow the headshape to be transformed in three dimensions independently. To transform, hit Fit (ICP) within red.
+You need to align the white net of dots (the digitised head shape stored in the
+MEG recording) with the ``fsaverage`` head surface. Two groups of controls do
+this: translation/rotation of the digitised points (blue) and scaling of the
+template head (red). Current versions of MNE fit the translation automatically
+with "Fit (ICP)" and "Fit Fid.": Fit (ICP) fits the white dots to the surface,
+Fit Fid. fits the digitised fiducials to the template fiducials. Alternate
+with scaling of the template: first set Scaling mode to "3-axis" so the head
+can be scaled independently along the three axes, then press Fit (ICP) in the
+red group.
 
-.. note:: If a subject had a particularly thick hairstyle, you can add hair by putting a number (in mm) in green. You can also omit white dots that are too far
+.. note:: If a subject had a particularly thick hairstyle, add hair thickness (in mm) in the green field. You can also omit white dots that are too far from the surface, which occasionally result from a bad head scan.
 
-3. Navigate to the MRI folder for your experiment in the spot indicated by the blue arrow. If
-this is the first coreg you are processing for this dataset, you will need to put the
-fsaverage (average headshape and MRI) in the MRI folder to serve as a basis for
-transformations of your subjects’ heads. To do this, under the MRI folder, there is a
-button for fsaverage=SUBJECTS_DIR. You’ll need to set fsaverage as the headshape
-using the dropdown menu below the MRI folder selection; if there are any processed
-datasets already in the MRI folder, it will try to set those subjects as the base. Make sure
-your base is always fsaverage. In Digitization Source, put the fiff created from earlier for the appropriate subject
-4. This part of the preprocessing takes the most subjective judgment and hard work thus
-far. You will need to align the white net of dots (representing the MEG recording linked
-with the subject headshape) to the fsaverage headshape. You will do this by
-manipulating two parameters: translation of the net and transformation of the fsaverage
-headshape. The former is done with the controls in blue. Current versions of MNE allow
-the translation to be performed automatically by hitting the buttons marked “Fit (ICP)”
-and “Fit Fid.”. Fit (ICP) will fit the white dots to the headshape. Fit Fid will fit the
-markers/points to the headshape markers/points.
-This approach should be alternated with transforming the headshape using the controls
-in red. First, you should change Scaling mode to “3-axis”. This will allow the headshape
-to be transformed in three dimensions independently. To transform, hit Fit (ICP) within
-red.
-If a subject had a particularly thick hairstyle, you can add hair by putting a number (in
-mm) in green. You can also omit white dots that are too far from the headshape that
-occasionally result from a bad headscan.
+3. Make sure the base is always ``fsaverage`` for template-based
+   coregistration: if other processed subjects already live in the MRI folder,
+   the GUI may preselect one of them in the dropdown below the folder selector.
+
+4. Iterate: Fit (ICP), adjust scaling, Fit (ICP) again, until the net lies
+   flush with the surface.
 
 
 .. image:: graphic/kit2fif4.png
-  :alt: AI generated MEG-system image
+  :alt: Coregistration GUI fit controls
 
-5. You can check the fit of the headshape by rotating the head around in the grey panel
-with your mouse. The goal is to have the white net of dots lying flush with the surface of
-the head with minimal gaps between the dots and headshape, and with minimal
-embedding of the dots inside the headshape. Don’t be too concerned with aligning the
-point of the net marked with the black arrow below; that isn’t part of the subject’s head. It
-is part of the neckbrace.
+5. Check the fit by rotating the head in the grey panel. The goal is a white net
+   lying on the surface of the head with minimal gaps and minimal embedding of
+   the dots inside the surface. Do not worry about the point marked by the
+   black arrow below: it belongs to the neck brace, not to the head.
 
 .. image:: graphic/kit2fif5.png
-  :alt: AI generated MEG-system image
+  :alt: Coregistration result with neck brace point
 
-6. When you are satisfied with the fit, hit Save. This produces many files, and takes a fair
-amount of time. It generates the BEM (Boundary Element Model)1 files, the anatomical
-files, and a .trans file that maps the anatomicals of the fsaverage to the subject.
-7. When this is finished, close the GUI
+6. When satisfied with the fit, hit Save. With a scaled template this produces
+   the scaled MRI, BEM and anatomical files and takes some time; in all cases it
+   writes the ``-trans.fif`` that maps the MRI to the MEG head coordinates.
+   When launched from stage 8, save one ``sub-<id>-trans.fif`` per MEG
+   subject under ``derivatives/8-kit_mri_coreg/sub-<id>/``; never overwrite the
+   shared template fiducials.
 
+7. Close the GUI. Stage 8 then records the saved transform in
+   ``coreg_summary.csv``.
 
-To see if something needs to be kit2fiffed, see if there is a -raw.fif file.
-To see if something needs to be coreged, see if there is a -trans.fif file
+Quick checks:
 
-1. Fit(ICP)
+- a recording still needs Kit2Fiff if there is no ``..._desc-rawkit_raw.fif``
+  for it in the stage-2 derivatives folder (``kit2fiff_summary.csv`` lists the
+  current ones);
+- a subject still needs coregistration if there is no ``sub-<id>-trans.fif``
+  under ``derivatives/8-kit_mri_coreg/sub-<id>/``.
+
+Suggested fit sequence:
+
+1. Fit (ICP)
 2. Scaling mode = 3-axis
-3. Fit(ICP) scaling parameters
-4. Back and forth Fit
-5. Screenshot all five views to put in coreg reports
+3. Fit (ICP) with scaling
+4. Alternate the two fits until stable
+5. Screenshot all five views for the coregistration report

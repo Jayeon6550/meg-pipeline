@@ -17,6 +17,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
 # from mne_bids import find_matching_paths, get_entity_vals
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    config_copy_dir,
     NYUAD_KIT_CONSTANTS as C,
     BidsSelection,
     current_summary_output_paths,
@@ -96,7 +97,7 @@ def main():
 
     # Save config copy
     datetime_str = datetime.now().strftime("%Y%m%d_%H%M%S")
-    with open(output_root / f"config_{datetime_str}.yml", "w") as f:
+    with open(config_copy_dir(output_root) / f"config_{datetime_str}.yml", "w") as f:
         yaml.dump(CFG, f)
 
     # --- Subjects ---

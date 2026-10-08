@@ -15,7 +15,7 @@ subjects:
 
 # Optional selection filters (empty => all)
 bids_selection:
-  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stage 8
+  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stages 7 and 7-a
   sessions: [] # e.g., ["01", "02"]
   tasks: [] # e.g., ["language"]
   acquisitions: [] # e.g., ["highres"] (acq-...)
@@ -63,13 +63,13 @@ kit2fiff:
     # Minimum fractional RMS reduction required (0.5 = 50% better fit).
     min_improvement_rel: 0.5
 
-# FreeSurfer anatomical reconstruction (stage 8, Linux/WSL/HPC)
+# FreeSurfer anatomical reconstruction and scalp surface (stage 7, Linux/WSL/HPC)
 freesurfer:
   enabled: true
   # fsaverage = use template in manual coregistration; error = report missing T1w.
   # A failed reconstruction with an existing T1w never falls back automatically.
   missing_anat: fsaverage
-  # null -> <bids_root>/derivatives/8-freesurfer_reconstruction_script/subjects
+  # null -> <bids_root>/derivatives/7-freesurfer_reconstruction/subjects
   subjects_dir: null
   # Leave these null when FreeSurfer setup populated the environment.
   freesurfer_home: null
@@ -86,6 +86,127 @@ freesurfer:
   # Archives a cached oversized mri/orig.mgz so FreeSurfer rebuilds the crop.
   # Cropping requires checking mri/orig.mgz for full head coverage afterwards.
   auto_cw256: false
+  # Scalp surface surf/lh.seghead for coregistration (FreeSurfer mkheadsurf after
+  # recon-all; MNE's make_scalp_surfaces threshold).
+  scalp_surface: true
+  scalp_threshold: 20
+
+# Reconstruction QC (stage 7-a, Windows/MNE). Builds MNE's scalp surfaces from
+# stage 7's lh.seghead, computes metrics, flags candidates and shows every
+# reconstruction to a reviewer. Flags never decide; the reviewer's verdict does.
+freesurfer_qc:
+  enabled: true
+  save_plots: true
+  # Cohort robust z-score (median/MAD, this dataset only) that flags a metric.
+  outlier_z: 3.0
+  # No cohort z flags below this many reconstructions.
+  min_cohort: 5
+  # FreeSurfer's Talairach QA z vs buckner40; recon-all itself fails below -9.
+  talairach_z_min: -9.0
+  # Flag when more than this fraction of scalp vertices lie on a non-inferior
+  # face of the conformed volume (clipped nose/vertex/sides, e.g. after -cw256).
+  fov_clip_fraction: 0.002
+  # mkheadsurf closes the mesh about 2 mm inside a cut edge, hence 3 mm.
+  fov_clip_tolerance_mm: 3.0
+  # Flag when the scalp surface comes closer than this to the pial surface.
+  min_scalp_brain_mm: 3.0
+  mosaic_slices: 12
+  # Offer an "Open in freeview (WSL)" button in the review window.
+  freeview: true
+  wsl_distro: null # null -> FREESURFER_WSL_DISTRO or Ubuntu-22.04
+  # Verdicts given in the YAML instead of the GUI (count as human decisions).
+  # verdict: pass | pass_with_note | fail_needs_edit | use_fsaverage; note required unless pass.
+  override: {} # e.g. {Y0312: {verdict: pass_with_note, note: "small dura inclusion, frontal"}}
+
+# MEG-MRI coregistration (stage 8, MNE GUI).
+coregistration:
+  # Individual MRIs need a stage 7-a verdict of pass or pass_with_note.
+  require_mri_qc: true
+  # 3-D QA figure (scalp, head-shape points coloured by distance, sensors).
+  save_plots: true
+
+# Bad channel detection (stage 3-a). Audits the 207 KIT head gradiometers
+# (MNE type 'mag'); reference magnetometers and MEG 092 ('ref_meg') are never
+# analysed. The final list is written into info['bads'] by stage 4.
+bad_channels:
+  enabled: true
+  # Channels to mark bad regardless of the detectors, per subject label.
+  manual: {} # e.g. {Y0312: ["MEG 045"]}
+  # Detected channels to keep (false positives), per subject label.
+  ignore_detected: {} # e.g. {Y0312: ["MEG 150"]}
+  # Evenly spaced segments analysed per recording (memory and time bound).
+  segments:
+    count: 8
+    duration_s: 60
+    skip_edges_s: 5
+  bandpass: [1.0, 40.0] # band used for the variance, LOF and rank checks
+  resample_hz: 200 # applied after band-passing, for LOF and variance
+  flat: # annotate_amplitude: consecutive-sample peak-to-peak below threshold_t
+    threshold_t: 1.0e-16
+    bad_percent: 5.0 # % of a segment below threshold -> flagged in that segment
+    min_segment_fraction: 0.5 # fraction of segments flagged -> flat
+  peak: # annotate_amplitude: consecutive-sample step above threshold_t (SQUID jumps)
+    threshold_t: 5.0e-12
+    bad_percent: 5.0
+    min_segment_fraction: 0.5
+  variance: {z_threshold: 5.0} # |robust z| of log10 std across channels
+  psd: {fmin: 1.0, fmax: 40.0, z_threshold: 5.0} # |robust z| of band power
+  line_noise: {enabled: true, z_threshold: 5.0, min_db: 10.0} # mains power vs neighbours
+  lof: {enabled: true, n_neighbors: 20, threshold: 1.5} # find_bad_channels_lof
+  # Maxwell (SSS) check: experimental on KIT (no fine calibration) and ~40 s per
+  # segment, so it is opt-in; the other checks run in a few seconds per segment.
+  maxwell: {enabled: false, limit: 7.0, duration: 5.0, min_count: 5, min_segment_fraction: 0.5}
+  decision:
+    min_detectors: 2 # flat alone is decisive; others need this many agreeing checks
+  save_plots: true
+  review: # MNE's raw browser, used for the inspection (pass 1) and confirmation (pass 3)
+    scaling_t: 2.0e-12 # browser trace scaling for the KIT gradiometers (T)
+    cut_duration_s: 20 # seconds shown from the start of each automatic segment (8 x 20 s = 2:40)
+    resample_hz: 150 # rate of the browser data after the one-off band-pass (0 = recording rate)
+    window_s: 10 # seconds per browser page (fewer points per redraw = snappier scrolling)
+    n_channels: 40 # channels per browser page
+    antialiasing: false # smoother traces, but seconds per redraw with Qt 6 software rendering
+    use_opengl: false # draw on the GPU (fast even with antialiasing; needs a working OpenGL driver)
+    whole_recording: false # true = browser gets the entire recording and filters on the fly (slow)
+
+ica: # Stage 3-b: ICA artefact decomposition (COGNESTIC / MNE recipe), reviewed by a human
+  enabled: true
+  fit:
+    l_freq: 1.0 # high-pass of the copy the ICA is fitted on (slow drifts hurt the decomposition)
+    h_freq: 40 # low-pass of that copy. COGNESTIC's sample data was already 0-40 Hz; broadband KIT data
+    #            needs ~90 components and >15 min without it, 1-40 Hz gives ~23 components in under a minute
+    n_components: 0.9 # fraction of variance to keep (< 1) or a number of components
+    method: fastica
+    max_iter: auto
+    random_state: 97 # ICA is not deterministic; a fixed seed makes reruns identical
+    decim: 5 # use every 5th sample when fitting (speed)
+    max_duration_s: 0 # fit on the first N seconds only (0 = whole recording)
+    reject_t: null # peak-to-peak rejection while fitting, in T (e.g. 5.0e-12); null = none
+  ecg: # heartbeat components: find_bads_ecg on a synthetic ECG built from the MEG channels
+    enabled: true
+    method: correlation # as in COGNESTIC ('ctps' is MNE's other option)
+    threshold: auto
+    ch_name: null # a real ECG channel name if one was recorded
+  eog: # blink components: only when an EOG or proxy channel exists (KIT has none by default)
+    enabled: false
+    channels: [] # e.g. ["MISC 001"]
+    threshold: 3.0
+  muscle: # find_bads_muscle (MNE >= 1.1), opt-in
+    enabled: false
+    threshold: 0.5
+  manual_exclude: {} # components always removed, per subject: {Y0312: [3, 7]}
+  review: # the source browser and the inspection figures
+    n_cuts: 8 # cuts of the high-passed data shown (evenly spaced)
+    cut_duration_s: 30
+    skip_edges_s: 5
+    resample_hz: 150
+    window_s: 10 # seconds per browser page
+    antialiasing: false
+    use_opengl: false
+    whole_recording: false # true = browse the entire high-passed recording (slow to open)
+    max_properties: 8 # at most this many property figures of proposed components are opened
+  save_plots: true
+  save_cleaned: false # also write <entities>_desc-icaclean_raw.fif (large); stage 4 applies the ICA itself
 
 filters: # Used when executing kit_apply_filters.py
   notch:
@@ -173,17 +294,27 @@ reports:
     1-kit_count_sanity_check_multi_channel: true
     2-kit_con_to_fif: true
     2-kit_con_to_fif_manual: true
-    3-kit_fif_plot_headshape_sensor_alignment: true
+    2-a-kit_fif_plot_headshape_sensor_alignment: true
+    3-a-kit_detect_bad_channels: true
+    3-b-kit_ica: true
     4-kit_apply_filters: true
     5-a-kit_compute_events_STI014: true
     5-kit_compute_events_multi_channel: true
     5-kit_compute_events_single_channel: true
     6-kit_evoked_response_single_channel: true
-    7-kit_mri_coreg: true
-    8-freesurfer_reconstruction_script: true
+    7-freesurfer_reconstruction: true
+    7-a-freesurfer_qc: true
+    8-kit_mri_coreg: true
     report_template_refresh: true # refresh command/watch trigger
   formats: ["html", "pdf"] # any subset of ["html", "pdf"]
   fail_on_error: false # if true, a failing quarto raises in the pipeline script
+  # Coordination with other renders of the same report (template watcher or
+  # another stage). Wait at most lock_wait_s for a running render, then let
+  # that render include this stage's outputs (it re-checks inputs when done).
+  lock_wait_s: 30
+  # Kill a quarto render that runs longer than this (seconds) and keep the
+  # last published report; the next stage or the watcher renders again.
+  render_timeout_s: 600
   # Where the rendered report and render logs get written.
   # If null (default), the workspace is <bids_root>/derivatives/pipeline_report/
   # so the source scripts directory stays clean.

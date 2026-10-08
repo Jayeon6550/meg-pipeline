@@ -1,227 +1,270 @@
-----------------------
-KIT to FIFF conversion
-----------------------
+---------------------------------
+Stage 2: KIT ``.con`` to ``.fif``
+---------------------------------
 
 Author: Hadi Zaatiti <hadi.zaatiti@nyu.edu>
 
 What & why
 ----------
 
-``kit2fiff_from_config.py`` converts NYUAD-KIT ``.con`` recordings into MNE
-``.fif`` files while **preserving all BIDS entities** in the output filenames,
-pairing **head-position marker** (``.mrk``) files deterministically, `headshape` head surface laser digitization and `headshape` laser points digitization
-and storing results and logs under BIDS **derivatives**.
+Stage 2 of the KIT general pipeline converts NYUAD-KIT ``.con`` recordings into
+MNE ``.fif`` files while **preserving every BIDS entity** in the output
+filename, pairing the **head-position marker** (``.mrk``) files
+deterministically, attaching the laser **head shape** and **digitizer points**,
+and recording the provenance of each conversion under BIDS ``derivatives/``.
 
-Use this after BIDS-structuring your KIT dataset to obtain analysis-ready
-``.fif`` per run/split/processing, with clear provenance for which
-**CON**, **MRK**, **HSP** (headshape) and **ELP** (digitizer points) were used.
+Two implementations share the same config and output schema:
 
-Key features
-------------
+- ``2-kit_con_to_fif.py``: **automatic** mode. Reads KIT data with MNE,
+  optimises the marker-based coregistration in code and saves the FIF without
+  user interaction. Supports subject-level parallelism (``kit2fiff.n_jobs``).
+- ``2-kit_con_to_fif_manual.py``: **manual** mode. Opens the KIT-to-FIFF GUI
+  (``mne-kit-gui`` 2.x) once per recording, preloaded with the resolved
+  files, so you can inspect the alignment and press **Save FIFF...**.
 
-- **Entity preservation:** output names include *all* present entities
-  (``sub``, ``ses``, ``task``, ``acq``, ``run``, **``split``**, ``rec``,
-  ``space``, **``proc``**) plus ``desc-rawkit``.
-- **Deterministic MRK pairing:** MRKs are ordered by ``acq-<n>``; for run-group *i*,
-  use MRK[*i*] (before) and, if present, MRK[*i+1*] (after). If only MRK[*i*]
-  exists, use it alone. **Never** reuse “way-before” MRKs for later runs.
-- **Run/split ordering:** CONs are grouped by **run** and ordered by **split**;
-  missing entities default to 0, so split-less data works seamlessly.
-- **Session-aware HSP/ELP:** points and headshape are applied **per subject /
-  session**; if session-specific files are absent, fallback to subject-level.
-  These files **do not** include task/run in names, so they are never filtered by task/run.
-- **Edited points once per scope:** creates a ``*_edited.txt`` (drops last 3 cols)
-  and reuses it for all CONs in that subject/session.
-- **Reproducible logging:** a root summary CSV and per-subject text logs recording,
-  for each generated ``.fif``, the exact CON / MRK / HSP / ELP used.
+Which one runs is selected in the YAML:
+
+.. code-block:: yaml
+
+   kit2fiff:
+     coreg:
+       mode: manual      # or automatic
+
+``2-kit_con_to_fif.py`` dispatches to the manual script when the mode is
+``manual``, so the same command works in both cases. Manual mode is serial and
+ignores ``n_jobs``.
+
+Run this stage after BIDS-structuring the dataset (see :ref:`data_naming`) and
+before every other MEG stage; stages 2-a to 7 read the FIFs it produces.
 
 What you need to provide
 ------------------------
 
-A BIDS-like KIT dataset named following the BIDS standard and the additional NYUAD-naming constraints found at :ref:`data_naming`.
+A BIDS-organised KIT dataset under ``<MEG_DATA>/<project.name>/`` containing,
+per subject (and optionally per session):
 
+.. code-block:: text
 
+   sub-<id>/[ses-<id>/]meg/
+     sub-<id>[_ses-<id>]_task-<task>[_acq-...][_run-<n>][_split-<n>][_proc-<label>]_meg.con
+     sub-<id>[_ses-<id>]_task-<task>_acq-<n>_space-ALS_markers.mrk      (two or more)
+     sub-<id>[_ses-<id>]_acq-head_headshape.txt                          (laser head surface)
+     sub-<id>[_ses-<id>]_acq-points_headshape.txt                        (laser stylus points)
+
+Rules applied by the script:
+
+- **MRK pairing**: CONs are ordered by (``run``, ``split``), MRKs by ``acq``.
+  With *n* CONs and *n+1* MRKs, CON *i* uses MRK *i* (before) and MRK *i+1*
+  (after). Any other count is paired best-effort and flagged with a warning in
+  the summary (for example CON *i* uses only the last MRK). A CON with no MRK
+  is skipped.
+- **Head shape / points**: resolved per subject and session, never filtered by
+  task or run. A session-level file wins; otherwise a subject-level file is
+  used. Another session's digitisation is never borrowed. If several
+  candidates match, the run fails with an "Ambiguous digitizer files" error.
+- **Edited points**: the stylus points file is rewritten once per scope as
+  ``*_edited.txt`` (last three columns dropped) and reused for every CON of that
+  subject/session.
 
 Configuration file
 ------------------
 
-The script reads by default the template config:
-
-.. code-block:: text
-
-   pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/config_template.yml
-
-Provide your own configuration for your own dataset by providing the script with the argument `--config PATH_TO_YOUR_CONFIG`
-
-Example configuration
-^^^^^^^^^^^^^^^^^^^^^
+Every stage reads one YAML config given with ``-c`` / ``--config``. Without the
+option the template ``pipeline_config_files/config_template.yml`` is used. The
+keys used by stage 2:
 
 .. code-block:: yaml
 
    project:
-     name: script-testing-dataset
-     root_env: MEG_DATA        # or set project.root_override to an absolute path
+     name: "kidlang"
+     root_env: "MEG_DATA"        # or root_override: "D:/MEG_Data"
 
    subjects:
-     include: []               # [] → discover all subjects
+     include: []                 # [] = all subjects
      exclude: []
 
-   bids_selection:
-     sessions: []              # [] / "" / null => not specified
+   bids_selection:               # optional include filters (empty = all)
+     sessions: []
      tasks: []
      runs: []
      splits: []
-     processings: []
+     processings: []             # [null] = no proc entity; [CALMnoisereduction] = CALM only
+     exclude: {}                 # e.g. {processings: [CALMnoisereduction]}
 
-Environment
------------
+   kit2fiff:
+     stim: ">"                   # '>' little-endian, '<' big-endian, or explicit channel list
+     slope: "+"                  # '+' peak (0 to 5 V), '-' trough (5 to 0 V)
+     stimthresh: 1.0
+     stim_code: "binary"         # or 'channel'
+     n_jobs: 1                   # automatic mode only; -1 = all CPUs, -2 = all but one
+     coreg:
+       mode: manual              # automatic | manual
+       min_improvement_abs_mm: 2.0
+       min_improvement_rel: 0.5
 
-Set the base directory for your datasets:
+The ``stim`` / ``slope`` / ``stimthresh`` / ``stim_code`` values are passed to
+``mne.io.read_raw_kit``; set ``slope`` according to the polarity of the
+trigger pulses sent by the experiment-control software (``"+"`` for 0 to 5 V
+peaks, ``"-"`` for 5 to 0 V troughs; the KidLang config uses ``"+"``). Check
+the stim plots of stage 5 or the GUI's "Find Events" if unsure.
 
-.. code-block:: bash
+Automatic coregistration drop policy
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-   export MEG_DATA=/path/to/datasets_parent
-
-The BIDS root resolves to:
-
-.. code-block:: text
-
-   $MEG_DATA/<project.name>
+In automatic mode the five HPI coil positions from the MRK files are fitted to
+the digitised coil positions. The script also tries a fit with each single
+coil dropped. The drop-one fit replaces the all-coils fit **only when both**
+thresholds are exceeded: the RMS must improve by at least
+``min_improvement_abs_mm`` millimetres **and** by at least
+``min_improvement_rel`` as a fraction. This prevents discarding a good coil on
+an already clean fit, since removing a point always lowers the RMS.
 
 How to run
 ----------
 
-Basic command
-^^^^^^^^^^^^^
+From the repository root, with the ``neurowaves`` environment activated (see
+the environment setup page):
 
 .. code-block:: bash
 
-   python pipeline/mne_pipelines/kit_general_pipelines/kit_con_to_fif.py \
-     --config pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/config_template.yml
+   python -m pipeline.mne_pipelines.kit_general_pipelines.2-kit_con_to_fif \
+       -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml
+
+Options:
+
+- ``--overwrite``: reconvert recordings whose FIF already exists. Existing
+  outputs are otherwise skipped (automatic mode records them as skipped;
+  manual mode does not reopen the GUI for them).
+
+Manual mode in practice
+^^^^^^^^^^^^^^^^^^^^^^^
+
+1. One GUI window opens per recording, preloaded with the CON, the paired MRKs,
+   the head shape and the edited points. The output path is pre-filled.
+2. Rotate the head in the 3-D view, check that the markers sit where expected,
+   adjust the marker selection if needed, then press **Save FIFF...** and
+   accept the pre-filled path. You can change the selection and save to the
+   same path again before closing; the last completed save is the recorded
+   result.
+3. Wait for the GUI to report the completed save, then close the window.
+   Closing without saving creates no file.
+
+All file dialogs of the GUI start where the pipeline expects them: each
+**Browse** button opens in the folder of the file currently loaded in that
+field (the subject's BIDS ``meg`` folder when the field is empty), and the
+marker **Save as** buttons (source markers and New Marker) start in the
+recording's folder under ``derivatives/2-kit_con_to_fif_manual/sub-<id>/``,
+next to the FIF, with a ``.txt`` name derived from the marker or the
+recording. Only ``Save FIFF...`` is recorded in the pipeline summary; marker
+files saved this way are side outputs for your own inspection.
+
+The VS Code launch entries **(Kidlang) CON TO FIF Manual Alignment** and **KIT
+to FIF Manual Alignment (choose config)** run this script directly. The GUI
+walkthrough with screenshots is on the "Kit2Fiff Tutorial" page.
+
+After every GUI window the manual script rebuilds a cumulative coregistration
+overview from the saved FIFs: ``coreg_rms_overview.csv`` (one row per
+subject), ``coreg_rms_recordings.csv`` (one row per recording),
+``coreg_rms_group_stats.csv`` (cohort mean, SD, median and range of both
+quantities at subject and recording level) plus a PNG/SVG plot of final-fit
+RMS against pre/post HPI coil displacement with the subject-level mean and
+± 1 SD band drawn in. The console prints the mean ± SD after every refresh and
+the report shows the plot and the statistics table.
 
 What the script does
 --------------------
 
-1. **Load config & locate BIDS root.**
-2. **Discover subjects** (``include`` empty ⇒ all; ``exclude`` removed).
-3. **Select runs** using optional ``sessions/tasks/runs/splits/processings``;
-   empty arrays are treated as *not specified*.
-4. **Order recordings**: group CONs by **run** (missing ⇒ 0), sort within group by **split** (missing ⇒ 0).
-5. **Order MRKs**: sort by **``acq``**; pair per run-group:
-   - group *i* → [MRK[*i*], MRK[*i+1*]] if both exist,
-   - else [MRK[*i*]] if only one exists,
-   - else skip group (no MRK for that group).
-6. **Resolve HSP/ELP** per subject/session (never by task/run). If session-scoped files
-   are absent, fallback to subject-level.
-7. **Create edited points** once per (subject, session, source points) at:
+1. Load the YAML and resolve the BIDS root (``<parent>/<project.name>``).
+2. Discover subjects (``include`` empty = all; ``exclude`` removed) and apply
+   ``bids_selection``.
+3. Group CONs by run and split, order MRKs by ``acq``, pair them.
+4. Resolve head shape and points per subject/session; write the edited points
+   once per scope.
+5. Read the KIT data with the configured stim settings, fit the
+   coregistration (automatic) or open the GUI (manual), save the FIF.
+6. Append one row per CON to ``kit2fiff_summary.csv`` and one block to the
+   per-subject ``kit2fiff_log.txt``; save a timestamped copy of the config.
+7. Request a refresh of the Quarto report (``reports.enabled``).
 
-   .. code-block:: text
+File naming
+-----------
 
-      <BIDS_ROOT>/derivatives/kit2fiff/sub-<id>/[ses-<id>/]/*_edited.txt
-
-8. **Read KIT and save FIFF** using the resolved MRK/HSP/ELP.
-9. **Preserve entities in output names** (see below).
-10. **Log** each conversion row into a root CSV and append a subject log.
-
-File naming (entity preservation)
----------------------------------
-
-All present entities are serialized in a stable order into the output name,
-including **split** and **proc**, followed by ``desc-rawkit``:
+All present entities are serialised in a stable order, then ``desc-rawkit``
+and the ``_raw.fif`` suffix:
 
 .. code-block:: text
 
    sub-<id>[_ses-<id>][_task-<task>][_acq-<label>][_run-<n>][_split-<n>]
-   [_rec-<label>][_space-<label>][_proc-<label>] _desc-rawkit_meg_raw.fif
+   [_rec-<label>][_space-<label>][_proc-<label>]_desc-rawkit_raw.fif
 
 Examples:
 
-- No processing: ``sub-test1_task-400events_desc-rawkit_meg_raw.fif``
-- With CALM: ``sub-test1_task-400events_proc-CALMnoisereduction_desc-rawkit_meg_raw.fif``
-- With split: ``sub-01_task-rest_run-02_split-01_desc-rawkit_meg_raw.fif``
+- ``sub-test1_task-400events_desc-rawkit_raw.fif``
+- ``sub-test1_task-400events_proc-CALMnoisereduction_desc-rawkit_raw.fif``
+- ``sub-01_task-rest_run-02_split-01_desc-rawkit_raw.fif``
 
-This guarantees **no overwrites** between processed/unprocessed or split variants.
+Processed (CALM) and unprocessed recordings, and split parts, therefore never
+overwrite each other.
 
 Outputs
 -------
 
-Derivative directory layout
-^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
 .. code-block:: text
 
-   <BIDS_ROOT>/derivatives/kit2fiff/
+   <bids_root>/derivatives/2-kit_con_to_fif/          # or 2-kit_con_to_fif_manual/
      kit2fiff_summary.csv
+     configs/config_<timestamp>.yml
+     coreg_rms_overview.csv, coreg_rms_recordings.csv,            # manual mode
+     coreg_rms_group_stats.csv, coreg_rms_overview.png/.svg
      sub-<id>/
        kit2fiff_log.txt
        [ses-<id>/]
-         sub-<id>[_ses-<id>]_..._desc-rawkit_meg_raw.fif
+         sub-<id>..._desc-rawkit_raw.fif
+         sub-<id>..._desc-coreg.png          # automatic: chosen fit
+         sub-<id>..._desc-coregAll.png       # automatic: all-coils fit, only when a coil was dropped
          sub-<id>[_ses-<id>]_acq-points_headshape_edited.txt
 
-Root-level summary CSV
-^^^^^^^^^^^^^^^^^^^^^^
+``kit2fiff_summary.csv`` has one row per CON with: ``timestamp``, ``subject``,
+``session``, ``run``, ``split``, ``con_path``, ``mrk_paths`` (semicolon
+separated), ``hsp_path``, ``elp_points_edited``, ``fif_out``, ``status``
+(``success`` | ``skipped`` | ``error``), ``error``, ``warning``, the
+coregistration columns (``coreg_decision``, ``coreg_dropped``,
+``coreg_all_rms_mm``, ``coreg_chosen_rms_mm``, ``coreg_improvement_mm``,
+``coreg_improvement_rel``, ``coreg_plot``, ``coreg_plot_all``,
+``coreg_info``) and ``mne_version``.
 
-``kit2fiff_summary.csv`` columns:
-
-- ``timestamp``
-- ``subject`` / ``session`` / ``run`` / ``split``
-- ``con_path`` - input KIT file
-- ``mrk_paths`` - semicolon-joined MRKs used for the run-group
-- ``hsp_path`` - headshape file
-- ``elp_points_edited`` - edited points used
-- ``fif_out`` - output FIFF path (if success)
-- ``status`` - ``success`` | ``error``
-- ``error`` - error message if any
-
-Per-subject log file
-^^^^^^^^^^^^^^^^^^^^
-
-``sub-<id>/kit2fiff_log.txt`` contains one block per converted run:
-
-.. code-block:: text
-
-   [2025-10-24T10:22:31] subject=test1 session= run=0 split=0
-     CON : <...>/sub-test1_task-400events_meg.con
-     MRK : <...>/sub-test1_task-rest_acq-1_space-ALS_markers.mrk
-     HSP : <...>/sub-test1_acq-head_headshape.txt
-     ELP*: <...>/sub-test1_acq-points_headshape_edited.txt  (*edited points)
-     OUT : <...>/sub-test1_task-400events_desc-rawkit_meg_raw.fif
-     STATUS: success
+Later stages read this CSV to know which FIFs are the current, verified
+outputs of stage 2; files that are not listed in it are ignored.
 
 Edge cases & safeguards
 -----------------------
 
-- **Missing MRKs:** a run-group without MRKs is skipped (logged as a warning).
-- **Single MRK for a group:** only that MRK is used (no “way-before” reuse).
-- **Missing HSP/ELP:** that run is skipped with a warning.
-- **Missing run/split:** treated as 0 (ordering still deterministic).
-- **Edited points reuse:** cached per (subject, session, source points) to avoid rewriting.
+- **Missing MRKs**: the CON is skipped with ``status=skipped``.
+- **Short MRK list**: best-effort pairing with a ``warning`` in the summary.
+- **Missing head shape or points**: the CON is skipped with a warning.
+- **Ambiguous digitizer files** for one scope: error, nothing is written for
+  that subject until the dataset is fixed.
+- **Existing FIF**: skipped unless ``--overwrite``.
 
 Troubleshooting
 ---------------
 
-- **No FIFFs created / empty summary:** check that your MEG ``.con`` files
-  are discoverable under the selected entities and that MRKs exist.
-- **Overwrites observed:** verify the output stems include the expected entities
-  (especially ``proc`` and ``split``); the script’s builder preserves all.
-- **Wrong HSP/ELP used:** ensure session-specific HSP/ELP exist if you expect per-session files;
-  otherwise the subject-level fallback is used.
+- **No FIFs / empty summary**: check that ``.con`` files are discoverable under
+  the selected entities, that MRKs exist, and that ``MEG_DATA`` points to the
+  parent of the dataset folder.
+- **Wrong head shape used**: confirm the session-level files exist if you expect
+  per-session digitisation; otherwise the subject-level file is used.
+- **GUI does not open** (manual mode): run on a machine with a display and
+  select the ``neurowaves`` interpreter, which contains ``mne-kit-gui`` 2.x
+  and PySide6.
+- **Automatic mode dropped a coil you trust**: raise
+  ``coreg.min_improvement_abs_mm`` / ``min_improvement_rel`` or switch to
+  manual mode for that dataset.
 
 Testing
 -------
 
-A companion pytest can run the script on the **script-testing-dataset** and assert:
-
-- Three FIFFs for ``sub-test1`` (proc and no-proc kept distinct),
-- No rows for ``sub-test2`` (no MEG) and ``sub-test3`` (missing MRKs),
-- Presence and structure of ``kit2fiff_summary.csv``,
-- Presence of per-subject ``kit2fiff_log.txt`` with CON/MRK/HSP/ELP/OUT/STATUS lines.
-
-Summary
--------
-
-``kit2fiff_from_config.py`` produces **entity-faithful FIFFs**, applies
-**before/after MRK pairing** by acquisition order, uses **session-aware**
-headshape and points, generates minimal **edited points** once per scope,
-and writes comprehensive **logs** to make the conversion fully auditable.
-Run it early in your pipeline to lock in clean, reproducible inputs for MNE.```
+``tests/test_pipelines_kit_mne.py`` runs the stage-1 sanity check on the
+``script-testing-dataset`` fetched from Box. Use the same dataset with
+``config_template.yml`` to try stage 2 on a small example before converting a
+full study.

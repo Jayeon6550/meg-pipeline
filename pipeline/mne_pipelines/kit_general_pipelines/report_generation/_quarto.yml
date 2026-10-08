@@ -6,16 +6,31 @@ format:
   html:
     theme: cosmo
     toc: true
+    toc-location: right
+    toc-depth: 3
+    # Use the whole browser width for the body (the default "article" layout
+    # keeps a ~800 px column, under which wide figures and tables ran into
+    # the table of contents).
+    page-layout: full
+    grid:
+      body-width: 1300px
+      margin-width: 260px
     code-fold: true
     embed-resources: true
-  pdf:
-    toc: true
-    number-sections: true
-    colorlinks: true
-    geometry:
-      - top=20mm
-      - bottom=20mm
-      - left=20mm
-      - right=20mm
-    fig-align: center
-    code-overflow: wrap
+    include-in-header:
+      - text: |
+          <style>
+            /* Keep every figure and table inside the body column: images scale
+               down to the column, tables never push into the table of contents. */
+            .cell-output-display img, .quarto-figure img, figure img,
+            .callout img, p img { max-width: 100%; height: auto; }
+            section table { max-width: 100%; }
+            /* Wide tables (`.wide-table`, added by `_md_table` in report.qmd for
+               tables with many columns): one line per row, horizontal scrolling
+               instead of wrapped cells, and Pandoc's percentage column widths
+               are ignored so columns take their natural width. */
+            .wide-table { overflow-x: auto; max-width: 100%; margin-bottom: 1rem; }
+            .wide-table table { width: auto; max-width: none; margin-bottom: 0; }
+            .wide-table col { width: auto !important; }
+            .wide-table th, .wide-table td { white-space: nowrap; }
+          </style>

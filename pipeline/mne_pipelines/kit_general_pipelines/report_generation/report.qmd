@@ -18,6 +18,24 @@ import mne
 import mne_bids
 from html import escape as html_escape
 from IPython.display import display, Markdown
+import warnings
+
+# Keep library chatter out of the raw-markdown ("asis") cells. The cell option
+# `message: false` is an R-only knob: on the Jupyter engine it makes Quarto keep
+# a `div.cell` wrapper around the cell output, and headings inside that wrapper
+# are dropped from the table of contents. Silence warnings here instead.
+warnings.filterwarnings("ignore")
+mne.set_log_level("ERROR")
+
+# Tables longer than this many rows are folded into a collapsed callout in the
+# HTML report (the PDF shows them in full inside a framed box).
+COLLAPSIBLE_TABLE_ROWS = 10
+
+# Tables with more than this many columns are marked as "wide": in HTML their
+# cells do not wrap and the table scrolls horizontally inside the body column
+# (see the `.wide-table` CSS in `_quarto.yml`). Narrow key/value tables keep
+# wrapping so long values stay readable.
+WIDE_TABLE_COLUMNS = 6
 
 # Path to the config file.
 #
@@ -56,7 +74,38 @@ def _md_table(df) -> str:
     table be absorbed into the previous paragraph, which makes the pipe
     characters render as literal text (no table rendered).
     """
-    return "\n\n" + _portable_report_text(df.to_markdown(index=False)) + "\n\n"
+    table = _escape_md_inline(_portable_report_text(df.to_markdown(index=False)))
+    if df.shape[1] > WIDE_TABLE_COLUMNS:
+        # Fenced div: Pandoc keeps the class in HTML and ignores it in PDF.
+        table = "::: {.wide-table}\n\n" + table + "\n\n:::"
+    if len(df) > COLLAPSIBLE_TABLE_ROWS:
+        return _collapsible_block(
+            table, f"Table with {len(df)} rows (click to expand)"
+        )
+    return "\n\n" + table + "\n\n"
+
+
+def _escape_md_inline(text: str) -> str:
+    """
+    Escape characters that Pandoc would interpret inside table cells.
+
+    Paths shown with the `${MEG_DATA}` alias contain a dollar sign; two of
+    them in one cell (for example the semicolon-joined `mrk_paths`) are parsed
+    as inline math and rendered as garbled italics. A backslash makes Pandoc
+    print the dollar sign literally in both HTML and PDF.
+    """
+    if not isinstance(text, str):
+        return text
+    return text.replace("$", "\\$")
+
+
+def _collapsible_block(body: str, title: str) -> str:
+    """Wrap a markdown block in a Quarto callout that is folded in HTML."""
+    safe_title = str(title).replace('"', "'")
+    return (
+        f'\n\n::: {{.callout-note collapse="true" appearance="minimal" '
+        f'title="{safe_title}"}}\n\n{body}\n\n:::\n\n'
+    )
 
 def _local_artifact_path(path):
     """Translate a shared Windows/WSL data path for the rendering machine."""
@@ -73,7 +122,7 @@ def _local_artifact_path(path):
 
 
 def _saved_file_identity_matches(record, *, check_hash=False):
-    """Check a stage-7 provenance file identity on the rendering machine."""
+    """Check a saved file identity (stage 7-a/8 provenance) on the rendering machine."""
     if not isinstance(record, dict) or not record.get("path"):
         return False
     path = _local_artifact_path(record["path"])
@@ -94,8 +143,8 @@ def _saved_file_identity_matches(record, *, check_hash=False):
         return False
 
 
-def _stage7_provenance_matches(row):
-    """Recheck saved input and transform identities from the stage-7 sidecar."""
+def _coreg_provenance_matches(row):
+    """Recheck the saved input and transform identities from the stage-8 sidecar."""
     try:
         sidecar = _local_artifact_path(row.get("trans_provenance", ""))
         with open(sidecar, "r", encoding="utf-8") as handle:
@@ -112,14 +161,11 @@ def _stage7_provenance_matches(row):
             _local_artifact_path(row.get("inst_fif", ""))
         ):
             return False
-        return (
-            _saved_file_identity_matches(transform, check_hash=True)
-            and _saved_file_identity_matches(inputs.get("inst_fif"))
-            and _saved_file_identity_matches(inputs.get("mri_image"))
-            and all(
-                _saved_file_identity_matches(item)
-                for item in inputs.get("source_t1w", [])
-            )
+        identities = [
+            inputs.get(key) for key in ("inst_fif", "mri_image", "head_surface", "recon_done")
+        ] + list(inputs.get("source_t1w") or [])
+        return _saved_file_identity_matches(transform, check_hash=True) and all(
+            _saved_file_identity_matches(item) for item in identities if item is not None
         )
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return False
@@ -259,7 +305,6 @@ display(Markdown(
 #| echo: false
 #| output: asis
 #| warning: false
-#| message: false
 
 import json
 import glob
@@ -596,7 +641,6 @@ except (OSError, UnicodeError) as exc:
 #| echo: false
 #| output: asis
 #| warning: false
-#| message: false
 
 # Determine paths
 project_name = config.get('project', {}).get('name')
@@ -622,24 +666,25 @@ elif root_env:
         bids_root = os.path.join(root_parent, project_name)
 
 def get_latest_config(dir_path):
-    """Finds the latest config_*.yml file in the directory."""
+    """Latest config_*.yml of a stage: in <stage>/configs/ (since 2026-10-07), else in the stage root."""
     if not os.path.exists(dir_path):
         return None, None
-    
-    config_files = [f for f in os.listdir(dir_path) if f.startswith("config_") and f.endswith(".yml")]
-    if not config_files:
-        return None, None
-        
-    # Sort by timestamp in filename (config_YYYYMMDD_HHMMSS.yml)
-    config_files.sort(reverse=True)
-    latest_file = config_files[0]
-    
-    try:
-        with open(os.path.join(dir_path, latest_file), 'r') as f:
-            cfg = yaml.safe_load(f)
-        return latest_file, cfg
-    except Exception as e:
-        return None, None
+    for folder in (os.path.join(dir_path, "configs"), dir_path):
+        if not os.path.isdir(folder):
+            continue
+        config_files = [f for f in os.listdir(folder) if f.startswith("config_") and f.endswith(".yml")]
+        if not config_files:
+            continue
+        # Sort by timestamp in filename (config_YYYYMMDD_HHMMSS.yml)
+        config_files.sort(reverse=True)
+        latest_file = config_files[0]
+        try:
+            with open(os.path.join(folder, latest_file), 'r') as f:
+                cfg = yaml.safe_load(f)
+            return latest_file, cfg
+        except Exception:
+            return None, None
+    return None, None
 
 def display_config_info(filename, cfg, relevant_keys=None, config_dir=None):
     """Display a saved stage config, its summary, and the field guide link."""
@@ -695,7 +740,10 @@ def display_config_info(filename, cfg, relevant_keys=None, config_dir=None):
 
     if config_dir:
         try:
-            with open(os.path.join(config_dir, filename), "r", encoding="utf-8") as saved_config:
+            saved_path = os.path.join(config_dir, "configs", filename)  # layout since 2026-10-07
+            if not os.path.isfile(saved_path):
+                saved_path = os.path.join(config_dir, filename)
+            with open(saved_path, "r", encoding="utf-8") as saved_config:
                 _display_collapsible_yaml(
                     saved_config.read(), "Show saved stage configuration YAML"
                 )
@@ -1041,6 +1089,68 @@ if bids_root and os.path.exists(bids_root):
                         "their durations are in `coreg_rms_recordings.csv`.\n\n"
                         f"![Manual device-to-head coregistration RMS](<{plot_url}>)\n\n"
                     ))
+                    stats_csv = _local_artifact_path(os.path.join(
+                        kit2fiff_dir, "coreg_rms_group_stats.csv"
+                    ))
+                    if os.path.isfile(stats_csv):
+                        try:
+                            df_stats = pd.read_csv(stats_csv, dtype=str).fillna("")
+                            def _mean_sd(row):
+                                if not row["mean"]:
+                                    return "n/a"
+                                return (
+                                    f"{float(row['mean']):.2f} ± {float(row['sd']):.2f}"
+                                    if row["sd"] else f"{float(row['mean']):.2f}"
+                                )
+                            labels = {
+                                "final_fit_rms": "Final-fit RMS",
+                                "prepost_marker_displacement": "Pre/post HPI coil displacement",
+                                "prepost_marker_displacement_measured_only": (
+                                    "Pre/post HPI coil displacement (two-marker recordings only)"
+                                ),
+                            }
+                            table = pd.DataFrame({
+                                "Quantity": [labels.get(m, m) for m in df_stats["metric"]],
+                                "Level": df_stats["level"],
+                                "n": df_stats["n"],
+                                "mean ± SD (mm)": [_mean_sd(r) for _, r in df_stats.iterrows()],
+                                "median (mm)": df_stats["median"],
+                                "min (mm)": df_stats["min"],
+                                "max (mm)": df_stats["max"],
+                            })
+                            subj_rms = df_stats[(df_stats["metric"] == "final_fit_rms") & (df_stats["level"] == "subject")]
+                            subj_disp = df_stats[(df_stats["metric"] == "prepost_marker_displacement") & (df_stats["level"] == "subject")]
+                            headline = []
+                            if len(subj_rms) and subj_rms.iloc[0]["mean"]:
+                                headline.append(
+                                    f"final-fit RMS **{_mean_sd(subj_rms.iloc[0])} mm** "
+                                    f"(n = {subj_rms.iloc[0]['n']} subjects)"
+                                )
+                            if len(subj_disp) and subj_disp.iloc[0]["mean"]:
+                                headline.append(
+                                    f"pre/post HPI coil displacement **{_mean_sd(subj_disp.iloc[0])} mm** "
+                                    f"(n = {subj_disp.iloc[0]['n']} subjects with a known displacement)"
+                                )
+                            display(Markdown(
+                                "\n\n#### Cohort statistics\n\n"
+                                + ("Across participants (mean ± SD of the plotted subject values): "
+                                   + "; ".join(headline) + ".\n\n" if headline else "")
+                                + "The `subject` rows summarise the duration-weighted per-subject "
+                                  "values plotted above (one value per participant), so their SD "
+                                  "describes the spread between participants. The `recording` rows "
+                                  "use the raw per-recording values. The SD uses the sample "
+                                  "(n - 1) denominator. Displacement rows only include subjects or "
+                                  "recordings with a known displacement; single-marker recordings "
+                                  "count as 0 mm except in the two-marker-only row. The dashed lines "
+                                  "and shaded bands in the plot mark the subject-level mean ± 1 SD. "
+                                  "Source: `coreg_rms_group_stats.csv`.\n\n"
+                                + _md_table(table)
+                            ))
+                        except Exception as exc:
+                            display(Markdown(
+                                f"\n\nCould not read `coreg_rms_group_stats.csv`: "
+                                f"`{type(exc).__name__}: {exc}`\n\n"
+                            ))
                     display(Markdown(r"""
 
 #### How the plot values are calculated
@@ -1217,7 +1327,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                     ] if c in df_log.columns]
                     try:
                         audit_parts.append(
-                            df_log.loc[drop_mask, cols].to_markdown(index=False)
+                            _md_table(df_log.loc[drop_mask, cols]).strip("\n")
                         )
                     except Exception:
                         pass
@@ -1230,9 +1340,11 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             display(Markdown(f"Error reading logs or plots: {e}"))
 
     # ---------------------------------------------------------
-    # Stage 3: sensor and headshape alignment plots
+    # Stage 2-a: sensor and headshape alignment plots (QC of the conversion)
     # ---------------------------------------------------------
-    plot_dir = os.path.join(deriv_root, "3-kit_fif_plot_headshape_sensor_alignment")
+    plot_dir = os.path.join(deriv_root, "2-a-kit_fif_plot_headshape_sensor_alignment")
+    if not os.path.isdir(plot_dir):  # stage name before 2026-10-07
+        plot_dir = os.path.join(deriv_root, "3-kit_fif_plot_headshape_sensor_alignment")
     if not os.path.isdir(plot_dir):
         plot_dir = os.path.join(deriv_root, "sensor_digitization_coregistration")
     alignment_summary = os.path.join(plot_dir, "alignment_summary.csv")
@@ -1275,9 +1387,9 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 for name in names if name.lower().endswith(".png")
             )
     if os.path.isfile(alignment_summary) or plot_files:
-        display(Markdown("\n\n# 3. Sensor and headshape alignment\n\n"))
+        display(Markdown("\n\n# 2-a. Sensor and headshape alignment\n\n"))
         display(Markdown(
-            "*Generated by script: `3-kit_fif_plot_headshape_sensor_alignment.py`*"
+            "*Generated by script: `2-a-kit_fif_plot_headshape_sensor_alignment.py`*"
         ))
         if os.path.isfile(alignment_summary):
             display_processing_mne_version(alignment_summary, "Stage 3")
@@ -1324,6 +1436,607 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 f"\n\n**`{plot_name}`**\n\n"
                 f"![Sensor and headshape alignment](<{plot_url}>)\n\n"
             ))
+
+    # ---------------------------------------------------------
+    # Stage 3-a: bad channel detection
+    # ---------------------------------------------------------
+    badch_dir = os.path.join(deriv_root, "3-a-kit_detect_bad_channels")
+    badch_summary = os.path.join(badch_dir, "bad_channels_summary.csv")
+    if os.path.isfile(badch_summary):
+        display(Markdown("\n\n# 3-a. Bad channel detection\n\n"))
+        display(Markdown("*Generated by script: `3-a-kit_detect_bad_channels.py`*"))
+        display_processing_mne_version(badch_summary, "Stage 3-a")
+        # Parameters actually used (from the stage's latest saved config copy)
+        _fname_bc, _cfg_bc = get_latest_config(badch_dir)
+        _bc = ((_cfg_bc or {}).get("bad_channels") or {}) if isinstance(_cfg_bc, dict) else {}
+        def _bcv(*keys, default=""):
+            node = _bc
+            for key in keys:
+                if not isinstance(node, dict) or key not in node:
+                    return default
+                node = node[key]
+            return node
+        _seg_n = _bcv("segments", "count", default=8)
+        _seg_d = _bcv("segments", "duration_s", default=60)
+        _seg_s = _bcv("segments", "skip_edges_s", default=5)
+        _bp = _bcv("bandpass", default=[1.0, 40.0])
+        _rs = _bcv("resample_hz", default=200)
+        _flat_t = _bcv("flat", "threshold_t", default=1e-16)
+        _flat_p = _bcv("flat", "bad_percent", default=5)
+        _flat_f = _bcv("flat", "min_segment_fraction", default=0.5)
+        _peak_t = _bcv("peak", "threshold_t", default=5e-12)
+        _peak_p = _bcv("peak", "bad_percent", default=5)
+        _peak_f = _bcv("peak", "min_segment_fraction", default=0.5)
+        _mind = _bcv("min_duration_s", default=0.005)
+        _var_z = _bcv("variance", "z_threshold", default=5)
+        _psd_lo = _bcv("psd", "fmin", default=1); _psd_hi = _bcv("psd", "fmax", default=40); _psd_z = _bcv("psd", "z_threshold", default=5)
+        _ln_on = _bcv("line_noise", "enabled", default=True); _ln_z = _bcv("line_noise", "z_threshold", default=5); _ln_db = _bcv("line_noise", "min_db", default=10)
+        _lof_on = _bcv("lof", "enabled", default=True); _lof_k = _bcv("lof", "n_neighbors", default=20); _lof_t = _bcv("lof", "threshold", default=1.5)
+        _mx_on = _bcv("maxwell", "enabled", default=False); _mx_l = _bcv("maxwell", "limit", default=7); _mx_d = _bcv("maxwell", "duration", default=5); _mx_c = _bcv("maxwell", "min_count", default=5); _mx_f = _bcv("maxwell", "min_segment_fraction", default=0.5)
+        _mindet = _bcv("decision", "min_detectors", default=2)
+        _rv_cut = _bcv("review", "cut_duration_s", default=20); _rv_rs = _bcv("review", "resample_hz", default=150)
+        _rv_win = _bcv("review", "window_s", default=10); _rv_nch = _bcv("review", "n_channels", default=40)
+        _rv_whole = _bcv("review", "whole_recording", default=False); _rv_sc = _bcv("review", "scaling_t", default=2e-12)
+        try:
+            from pipeline.mne_pipelines.kit_general_pipelines.utilities import NYUAD_KIT_CONSTANTS as _KIT
+            _line_hz = _KIT.LINE_FREQUENCY
+        except Exception:
+            _line_hz = 50
+        _manual = _bcv("manual", default={}) or {}
+        _ignore = _bcv("ignore_detected", default={}) or {}
+        def _fmt_map(mapping):
+            if not isinstance(mapping, dict) or not mapping:
+                return "none"
+            return "; ".join(f"`{k}`: {', '.join(f'`{c}`' for c in (v if isinstance(v, list) else [v]))}" for k, v in mapping.items())
+
+        display(Markdown(
+            "\n\n## What this step does\n\n"
+            "`3-a-kit_detect_bad_channels.py` establishes, for every recording, which MEG "
+            "sensors must not be used by the later stages (filtering, ICA, epoching, "
+            "source analysis). **No channel is labelled bad by an algorithm.** For each "
+            "recording the stage runs three passes in a fixed order: (1) a reviewer inspects "
+            "the data in MNE's raw-data browser before any automatic check has run and marks "
+            "what they see; (2) the automatic checks described below compute *candidates* "
+            "with the evidence behind each one; (3) the reviewer sees that evidence and "
+            "confirms or rejects every candidate in the browser. The decision is recorded "
+            "next to the data so that stage 4 writes it into `info['bads']` of the filtered "
+            "FIF and every later stage inherits the same list. A recording whose candidates "
+            "have not been reviewed stays `pending`: stage 4 then applies only "
+            "human-provided channels and warns.\n\n"
+            "### Which channels are examined\n\n"
+            "On the NYUAD KIT system MNE types the 207 head sensors (KIT axial gradiometers, "
+            "coil `KIT_GRAD`) as `mag`, and the 16 reference magnetometers plus MEG 092 (a "
+            "broken sensor retyped as a reference) as `ref_meg`. Only the 207 `mag` channels "
+            "are analysed; `ref_meg`, `misc` and `stim` channels are excluded from every pick "
+            "here and downstream. Channels already marked bad in the stage-2 FIF are still "
+            "measured (so their metrics appear in the table) and are kept bad.\n\n"
+            "### Pass 1: manual inspection (before any automatic result)\n\n"
+            "MNE's raw-data browser (`raw.plot`, Qt backend when `mne-qt-browser` is "
+            f"installed) opens on the 207 gradiometers, {_rv_nch} channels and {_rv_win} s per "
+            f"screen, with a trace scaling of {_rv_sc} T. "
+            + (
+                "The reviewer sees the whole recording, filtered on the fly "
+                f"{_bp[0]}-{_bp[1]} Hz (`bad_channels.review.whole_recording: true`). "
+                if _rv_whole else
+                f"The reviewer sees a review copy made of the first {min(float(_rv_cut), float(_seg_d)):g} s of each of the "
+                f"{_seg_n} automatic segments (the segment plan of pass 2, step 1 below: evenly spaced "
+                f"{_seg_d} s windows from {_seg_s} s after the start to {_seg_s} s before the end of the "
+                "recording, so the reviewer looks at the same places the checks analyse), band-passed "
+                f"once {_bp[0]}-{_bp[1]} Hz"
+                + (f" and resampled to {_rv_rs} Hz" if _rv_rs else "")
+                + ", joined end to end; an annotation at the start of each cut gives its "
+                "position in the recording and the joins are marked as `BAD boundary`. "
+                "This opens in seconds, whereas the whole recording would be preloaded and "
+                "filtered by the browser first (`bad_channels.review.cut_duration_s`, "
+                "`resample_hz`, `whole_recording`). "
+            )
+            + "Only human-provided marks are pre-set: channels already bad in the stage-2 FIF and "
+            "the YAML `bad_channels.manual` list. The reviewer clicks a channel name to mark it "
+            "bad (or to unmark it); closing the window stores the inspection result. The "
+            "automatic checks run in a separate process during this pass and their result is "
+            "not shown before pass 3, so the inspection is not influenced by them.\n\n"
+            "### Pass 2, step 1: segment plan (which parts of the recording are analysed)\n\n"
+            "The checks do **not** read the whole recording and they do **not** cut it into "
+            f"consecutive pieces. They take `bad_channels.segments.count` = {_seg_n} *snapshots* of "
+            f"`segments.duration_s` = {_seg_d} s each, spread at equal intervals over the recording, and "
+            "everything between two snapshots is skipped. In detail:\n\n"
+            f"1. the first and the last `segments.skip_edges_s` = {_seg_s} s of the recording are never "
+            "used (the system settling, the participant moving at the start and the end);\n"
+            f"2. the {_seg_n} snapshots are placed so that the first one starts right after the skipped "
+            "start, the last one ends right before the skipped end, and the gaps between them are all "
+            "equal: for a recording of T seconds the starts are "
+            f"{_seg_s} s, {_seg_s} s + g, {_seg_s} s + 2g, ... where g = (T - 2 x {_seg_s} - {_seg_d}) / {int(_seg_n) - 1 if int(_seg_n) > 1 else 1} s;\n"
+            f"3. a recording too short for {_seg_n} non-overlapping snapshots gets as many as fit "
+            f"(a 5 min recording gets {int(min(int(_seg_n), max(1, (300 - 2 * float(_seg_s)) // float(_seg_d))))}); a recording shorter "
+            "than one snapshot is analysed whole.\n\n"
+            f"Example, a 42.5 min KidLang recording (T = 2550 s): snapshots of {_seg_d} s starting at "
+            + ", ".join(f"{int(round(_s))}" for _s in (
+                [float(_seg_s) + k * ((2550 - 2 * float(_seg_s) - float(_seg_d)) / max(1, int(_seg_n) - 1))
+                 for k in range(int(_seg_n))] if int(_seg_n) > 1 else [float(_seg_s)]))
+            + f" s, that is one every {int(round((2550 - 2 * float(_seg_s) - float(_seg_d)) / max(1, int(_seg_n) - 1) / 60))} min, "
+            f"{int(_seg_n) * int(float(_seg_d)) / 60:g} min of data analysed out of 42.5. "
+            "The exact windows of every recording are stored in its record (`segments`) and drawn "
+            "below; the review copy of pass 1 is cut from the same windows, so the reviewer looks "
+            "where the checks looked.\n\n"
+            "Why snapshots rather than the whole recording: (1) they cover the recording from "
+            "start to end, which is what detects channels that are intermittently bad, die part-way "
+            "or start noisy (the per-segment rules below require flat or peak behaviour in at least "
+            f"`min_segment_fraction` = {_flat_f} of the snapshots, and take the median of the other "
+            "metrics over snapshots, so one transient artefact never flags a channel); (2) memory and "
+            f"time stay bounded: one {_seg_d} s snapshot of 207 channels at 1000 Hz is about 100 MB and "
+            f"all checks on {_seg_n} snapshots take about half a minute, where the whole recording would "
+            "be several gigabytes per filtered copy; (3) the spectra are stable: Welch with 2 s windows "
+            f"on {_seg_d} s averages about {int(float(_seg_d) / 2)} periodograms per snapshot. "
+            f"{_seg_n} x {_seg_d} s is a conservative default; raising `segments.count` makes the "
+            "snapshots closer together (at `count` = T / `duration_s` they become consecutive and "
+            "cover everything), at a proportional cost in time.\n\n"
+        ))
+        # Timeline of the snapshots actually analysed (from the first available record)
+        try:
+            _plan_record = None
+            for _row in pd.read_csv(badch_summary, dtype=str).fillna("").itertuples():
+                _rp = _local_artifact_path(getattr(_row, "record_json", ""))
+                if _rp and os.path.isfile(_rp):
+                    _plan_record = json.load(open(_rp, "r", encoding="utf-8")); _plan_label = os.path.basename(_rp).replace("_desc-badchannels.json", "")
+                    break
+            _segs = (_plan_record or {}).get("segments") or []
+            if _segs:
+                import matplotlib.pyplot as _plt
+                _total = float(_plan_record.get("duration_s") or (max(float(x["tmax"]) for x in _segs) + float(_seg_s)))
+                _fig, _ax = _plt.subplots(figsize=(10, 1.6))
+                _ax.broken_barh([(0, _total)], (0.3, 0.4), color="#e5e7eb")
+                _ax.broken_barh([(float(x["tmin"]), float(x["tmax"]) - float(x["tmin"])) for x in _segs], (0.3, 0.4), color="#2563a6")
+                _cut = min(float(_rv_cut), float(_seg_d))
+                _ax.broken_barh([(float(x["tmin"]), _cut) for x in _segs], (0.72, 0.12), color="#f59e0b")
+                for _k, x in enumerate(_segs, start=1):
+                    _ax.text(float(x["tmin"]) + (float(x["tmax"]) - float(x["tmin"])) / 2, 0.18, str(_k), ha="center", va="top", fontsize=8)
+                _ax.set_xlim(0, _total); _ax.set_ylim(0, 1); _ax.set_yticks([])
+                _ax.set_xlabel("time in the recording (s)")
+                _ax.set_title(f"{_plan_label}: the {len(_segs)} snapshots the checks analyse (blue) and the cuts the reviewer sees (orange)", fontsize=9)
+                for _sp in ("top", "right", "left"):
+                    _ax.spines[_sp].set_visible(False)
+                _plt.tight_layout(); _plt.show(); _plt.close(_fig)
+        except Exception as _exc:
+            display(Markdown(f"*(segment timeline unavailable: {_exc})*"))
+        display(Markdown(
+            # the blank lines separate this block from the figure output above
+            "\n\n### Pass 2, step 2: the checks\n\n"
+            "**flat and peak (amplitude).** `mne.preprocessing.annotate_amplitude` is run on the "
+            "unfiltered segment. For each channel it looks at the peak-to-peak step between "
+            "consecutive samples and finds stretches longer than "
+            f"`min_duration_s` = {_mind} s where that step is below the flat threshold "
+            f"(`flat.threshold_t` = {_flat_t} T) or above the peak threshold "
+            f"(`peak.threshold_t` = {_peak_t} T, the size of a SQUID jump). A channel is "
+            f"flagged *flat* in a segment when more than `bad_percent` = {_flat_p} % of the "
+            "segment is below the flat threshold, and *peak* when more than "
+            f"{_peak_p} % is above the peak threshold. Over the recording the flag holds when "
+            f"it appears in at least a fraction {_flat_f} (flat) or {_peak_f} (peak) of the "
+            "segments (`min_segment_fraction`). The columns `flat_fraction` and "
+            "`peak_fraction` in the metrics table give the median fraction of samples "
+            "concerned.\n\n"
+            "**variance.** The segment is band-passed to "
+            f"{_bp[0]}-{_bp[1]} Hz and resampled to {_rs} Hz (`bad_channels.bandpass`, "
+            "`resample_hz`), then the standard deviation of every channel is taken. Because "
+            "sensor noise is multiplicative, the comparison is made on $\\log_{10}$ of the "
+            "standard deviation with a **robust z-score** across channels, "
+            "$z = (x - \\mathrm{median}(x)) / (1.4826\\,\\mathrm{MAD}(x))$, so that a few bad "
+            "sensors cannot pull the reference. A channel is flagged when "
+            f"$|z| \\geq$ `variance.z_threshold` = {_var_z}: far above the others means noisy, "
+            "far below means dead or attenuated.\n\n"
+            "**psd (band power).** A Welch power spectral density is computed on the unfiltered "
+            "segment (2 s windows). The mean log power in "
+            f"{_psd_lo}-{_psd_hi} Hz (`psd.fmin`, `psd.fmax`) is z-scored across channels in the "
+            f"same robust way and flagged when $|z| \\geq$ `psd.z_threshold` = {_psd_z}. This "
+            "duplicates the variance check in the frequency domain, which makes the two-detector "
+            "agreement rule below meaningful for broadband problems.\n\n"
+            "**line_noise.** From the same spectrum, the power within ±1 Hz of the mains "
+            f"frequency ({_line_hz} Hz) is divided by the median power 3 to 10 Hz away on "
+            "either side and expressed in dB (`line_noise_db`). Every sensor picks up some mains "
+            "interference, so the value is again z-scored across channels and a channel is "
+            f"flagged only when $z \\geq$ `line_noise.z_threshold` = {_ln_z} **and** the ratio "
+            f"itself is at least `line_noise.min_db` = {_ln_db} dB "
+            f"({'enabled' if _ln_on else 'disabled'} in this run). Such a channel has a "
+            "grounding or shielding problem of its own.\n\n"
+            "**lof (Local Outlier Factor).** `mne.preprocessing.find_bad_channels_lof` treats "
+            "each channel's band-passed, resampled time series as one point in a "
+            "high-dimensional space and compares its local density with that of its "
+            f"`lof.n_neighbors` = {_lof_k} nearest channels. An inlier has a factor near 1; a "
+            "channel whose waveform resembles none of the others has a larger factor. The "
+            f"median factor across segments is flagged when it is $\\geq$ `lof.threshold` = "
+            f"{_lof_t} ({'enabled' if _lof_on else 'disabled'}). LOF is system-agnostic and "
+            "catches channels that are wrong in a way the amplitude statistics miss (for "
+            "example a channel that is a copy of another, or one with the right variance but "
+            "the wrong waveform).\n\n"
+            "**maxwell (SSS).** `mne.preprocessing.find_bad_channels_maxwell` fits the "
+            "spherical-harmonic (SSS) model to the sensor array in chunks of "
+            f"`maxwell.duration` = {_mx_d} s, reconstructs every channel from the others, and "
+            "marks a channel noisy when the peak-to-peak difference between original and "
+            f"reconstruction has a z-score above `maxwell.limit` = {_mx_l} in at least "
+            f"`maxwell.min_count` = {_mx_c} chunks; channels with a standard deviation below "
+            "0.01 fT in a 30 ms window are reported as flat. The noisy flag holds for the "
+            f"recording when it appears in at least a fraction {_mx_f} of the segments; the "
+            "flat list feeds the flat check. It runs with `ignore_ref=True` and without "
+            "fine-calibration or cross-talk files, which MNE describes as experimental for "
+            f"non-Neuromag systems; its opinion therefore counts as one detector among the "
+            f"others, never alone ({'enabled' if _mx_on else 'disabled'}).\n\n"
+            "**rank.** `mne.compute_rank` of the band-passed segment is reported for "
+            "information only (`estimated_rank`). CALM noise reduction and bad channels both "
+            "lower it below 207.\n\n"
+            "### Pass 2, step 3: candidates\n\n"
+            "A channel becomes a **candidate** when it is *flat* (a dead sensor needs no "
+            f"second opinion), or when at least `decision.min_detectors` = {_mindet} of the "
+            "other checks (peak, variance, psd, line_noise, lof, maxwell) flag it. Requiring "
+            "agreement keeps a single borderline statistic from proposing a usable sensor. "
+            "Channels listed in `bad_channels.ignore_detected[subject]` are never proposed. "
+            f"Candidates are proposals only. Detections ignored in this configuration: "
+            f"{_fmt_map(_ignore)}. Channels marked bad by the YAML `manual` list for every "
+            f"recording of a subject: {_fmt_map(_manual)}.\n\n"
+            "### Pass 3: human confirmation\n\n"
+            "When the automatic checks propose a channel the reviewer did not already mark, "
+            "the stage opens the saved PSD, metric and trace figures and an interactive PSD "
+            "(clicking a trace prints the channel name), prints the metrics of each "
+            "candidate in the console, and reopens the raw-data browser with the reviewer's "
+            "own marks plus the candidates pre-set. Keeping a candidate marked confirms it; "
+            "clicking its name rejects it. Whatever is marked when the browser closes is the "
+            "decision for that recording, plus the YAML `manual` channels. The record keeps "
+            "the inspection marks, the candidates, which were confirmed and which rejected, "
+            "with timestamps. Reviews persist across reruns; `--review-all` redoes both "
+            "passes starting from the previous decision, `--reset-review` discards them, and "
+            "`--no-gui` computes candidates only (status `pending`). Candidates that appear "
+            "after a review (a changed decision rule or ignore list applied to the saved "
+            "metrics) are put to the reviewer in this pass on the next interactive run; a "
+            "headless run only records them as unseen. The summary and this report are "
+            "updated after every reviewed recording, not only at the end of the cohort.\n\n"
+            "### Outputs and how they are used\n\n"
+            "Per recording, `<entities>_desc-badchannels.json` holds the final list, the "
+            "candidates, the per-detector lists, the review record (inspection, confirmed, "
+            "rejected), the review status, the settings and the "
+            "identity (size, modification time) of the input FIF; "
+            "`<entities>_desc-badchannels_metrics.tsv` holds every metric for every channel; "
+            "`figures/` holds the PSD, the metric scatter, the sensor map and example traces. "
+            "`bad_channels_summary.csv` has one row per recording. Stage 4 reads the JSON "
+            "(`utilities.final_bad_channels_for_recording`), writes the list into "
+            "`info['bads']` of the filtered FIF, stores it in its provenance sidecar and "
+            "summary, and refuses to reuse a filtered FIF whose bad-channel list has changed. "
+            "Rerunning this stage with unchanged detection settings reuses the saved metrics "
+            "and keeps the review.\n\n"
+            "### How to read the figures\n\n"
+            "- **PSD**: one grey line per channel, the median in black, candidates and marked "
+            "channels in colour. A noisy channel sits above the bundle across all frequencies, a mains "
+            "problem shows as an isolated peak at "
+            f"{_line_hz} Hz, a dead channel is far below (and may be drawn outside the "
+            "axis range).\n"
+            "- **Metric scatter**: left, variance z-score against LOF factor; right, band-power "
+            "z-score against line-noise dB. Dashed lines are the thresholds; red points are "
+            "automatic candidates. Z-scores are clipped at ±15 in the picture only.\n"
+            "- **Sensor map**: the final bad channels in red on the helmet layout; neighbouring "
+            "bad sensors often share a cause.\n"
+            "- **Traces**: 10 s of each bad channel (red) over its three nearest neighbours "
+            "(grey), unfiltered, so the nature of the problem is visible.\n\n"
+            "Lower is not always better here: a channel far *below* the others is as bad as "
+            "one far above. All z-scores are relative to the other sensors of the same "
+            "recording, so a uniformly noisy recording does not produce false positives, and "
+            "a sensor that is bad in every recording will be flagged in every recording.\n\n"
+        ))
+        fname_badch, cfg_badch = get_latest_config(badch_dir)
+        if cfg_badch:
+            display(Markdown("\n\n## Configuration Used\n\n"))
+            display_config_info(fname_badch, cfg_badch, relevant_keys=["bad_channels"], config_dir=badch_dir)
+        try:
+            df_badch = pd.read_csv(badch_summary, dtype=str).fillna("")
+        except Exception as exc:
+            df_badch = None
+            display(Markdown(f"\n\nCould not read `bad_channels_summary.csv`: `{type(exc).__name__}: {exc}`\n\n"))
+        if df_badch is not None:
+            display(Markdown("\n\n## Bad channels per recording\n\n"))
+            if df_badch.empty:
+                display(Markdown("\n\nThe latest run selected no recordings.\n\n"))
+            else:
+                shown_cols = [c for c in [
+                    "subject", "session", "task", "run", "split", "proc", "n_channels",
+                    "estimated_rank", "n_segments", "n_flat", "n_peak", "n_variance", "n_psd",
+                    "n_line_noise", "n_lof", "n_maxwell", "inspection_bads", "candidates",
+                    "confirmed", "rejected", "manual", "ignored", "review_status",
+                    "final_bads", "status", "error",
+                ] if c in df_badch.columns]
+                display(Markdown(_md_table(df_badch[shown_cols])))
+                n_rec = len(df_badch)
+                n_with = int((df_badch.get("n_final_bads", pd.Series("0", index=df_badch.index)).astype(str).str.strip().replace("", "0").astype(float) > 0).sum())
+                all_bads = sorted({
+                    ch for value in df_badch.get("final_bads", pd.Series("", index=df_badch.index))
+                    for ch in str(value).split(";") if ch
+                })
+                n_reviewed = int((df_badch.get("review_status", pd.Series("", index=df_badch.index)).astype(str).str.lower() == "reviewed").sum())
+                n_pending = n_rec - n_reviewed
+                display(Markdown(
+                    f"\n\n{n_with} of {n_rec} recordings have at least one bad channel; "
+                    f"{n_reviewed} of {n_rec} have been reviewed by a human"
+                    + (f" (**{n_pending} pending**: their automatic candidates are not applied until reviewed)" if n_pending else "")
+                    + ". "
+                    f"Channels marked bad in any recording: "
+                    f"{', '.join(f'`{c}`' for c in all_bads) if all_bads else 'none'}.\n\n"
+                ))
+                display(Markdown("\n\n## Per-recording audit figures\n\n"))
+                for _, row in df_badch.iterrows():
+                    if row.get("status") != "success":
+                        continue
+                    record_path = _local_artifact_path(row.get("record_json", ""))
+                    if not os.path.isfile(record_path):
+                        continue
+                    try:
+                        record = json.load(open(record_path, "r", encoding="utf-8"))
+                    except Exception:
+                        continue
+                    label = os.path.basename(record_path).replace("_desc-badchannels.json", "")
+                    body = []
+                    flagged = []
+                    metrics_tsv = _local_artifact_path(record.get("metrics_tsv", ""))
+                    if os.path.isfile(metrics_tsv):
+                        try:
+                            tm = pd.read_csv(metrics_tsv, sep="\t", dtype=str).fillna("")
+                            cand_col = "candidate" if "candidate" in tm.columns else "detected"
+                            mask = (tm[cand_col].str.lower() == "true") | (tm["final_bad"].str.lower() == "true")
+                            keep = [c for c in [
+                                "ch_name", "flat_fraction", "peak_fraction", "std_z", "psd_z",
+                                "line_noise_db", "lof_score", "maxwell_noisy_fraction",
+                                "detectors", "candidate", "inspection_bad", "confirmed_bad",
+                                "rejected_candidate", "manual", "final_bad",
+                            ] if c in tm.columns]
+                            flagged = tm.loc[mask, keep]
+                        except Exception:
+                            flagged = []
+                    review = record.get("review") or {}
+                    if record.get("review_status") == "reviewed" and review:
+                        insp = review.get("inspection") or {}
+                        conf = review.get("confirmation") or {}
+                        review_text = (
+                            f" Reviewed on {review.get('reviewed_at', '')}: inspection marked "
+                            f"{', '.join(insp.get('bads', [])) or 'none'}; candidates confirmed "
+                            f"{', '.join(conf.get('confirmed', [])) or 'none'}, rejected "
+                            f"{', '.join(conf.get('rejected', [])) or 'none'}."
+                        )
+                    else:
+                        review_text = (
+                            " **Pending review**: the candidates below have not been confirmed by a "
+                            "reviewer and are not applied; only human-provided channels are bad."
+                        )
+                    body.append(
+                        f"Final bad channels: **{', '.join(record.get('final_bads', [])) or 'none'}** "
+                        f"(automatic candidates: {', '.join(record.get('candidates', record.get('detected', []))) or 'none'}; "
+                        f"manual: {', '.join(record.get('manual', [])) or 'none'}; "
+                        f"ignored: {', '.join(record.get('ignored', [])) or 'none'})."
+                        f"{review_text} "
+                        f"Estimated rank {record.get('estimated_rank', '')} of {record.get('n_channels', '')} channels."
+                    )
+                    if len(flagged):
+                        body.append(_md_table(flagged).strip("\n"))
+                    for key, caption in (
+                        ("psd", "Power spectral density of every channel (flagged channels coloured)"),
+                        ("metrics", "Per-channel metrics (red = detected)"),
+                        ("sensors", "Sensor layout with the final bad channels in red"),
+                        ("traces", "Bad channels against their nearest neighbours"),
+                    ):
+                        fig_path = _local_artifact_path((record.get("figures") or {}).get(key, ""))
+                        if fig_path and os.path.isfile(fig_path):
+                            body.append(f"![{caption}](<{_report_image_path(fig_path)}>)")
+                    display(Markdown(_collapsible_block(
+                        "\n\n".join(body),
+                        f"{label}: {len(record.get('final_bads', []))} bad channel(s)"
+                        + ("" if record.get("review_status") == "reviewed" else " (pending review)"),
+                    )))
+
+    # ---------------------------------------------------------
+    # Stage 3-b: ICA (COGNESTIC recipe, human review)
+    # ---------------------------------------------------------
+    ica_dir = os.path.join(deriv_root, "3-b-kit_ica")
+    ica_summary = os.path.join(ica_dir, "ica_summary.csv")
+    if os.path.isfile(ica_summary):
+        display(Markdown("\n\n# 3-b. ICA artefact decomposition\n\n"))
+        display(Markdown("*Generated by script: `3-b-kit_ica.py`*"))
+        display_processing_mne_version(ica_summary, "Stage 3-b")
+        _fname_ica, _cfg_ica = get_latest_config(ica_dir)
+        _ic = ((_cfg_ica or {}).get("ica") or {}) if isinstance(_cfg_ica, dict) else {}
+        def _icv(*keys, default=""):
+            node = _ic
+            for key in keys:
+                if not isinstance(node, dict) or key not in node:
+                    return default
+                node = node[key]
+            return node
+        _i_l = _icv("fit", "l_freq", default=1.0); _i_h = _icv("fit", "h_freq", default=40.0)
+        _i_n = _icv("fit", "n_components", default=0.9); _i_m = _icv("fit", "method", default="fastica")
+        _i_it = _icv("fit", "max_iter", default="auto"); _i_rs = _icv("fit", "random_state", default=97)
+        _i_dec = _icv("fit", "decim", default=5); _i_dur = _icv("fit", "max_duration_s", default=0)
+        _i_rej = _icv("fit", "reject_t", default=None)
+        _e_on = _icv("ecg", "enabled", default=True); _e_m = _icv("ecg", "method", default="correlation")
+        _e_me = _icv("ecg", "measure", default="zscore"); _e_t = _icv("ecg", "threshold", default="auto")
+        _e_ch = _icv("ecg", "ch_name", default=None)
+        _o_on = _icv("eog", "enabled", default=False); _o_ch = _icv("eog", "channels", default=[]) or []
+        _o_t = _icv("eog", "threshold", default=3.0)
+        _u_on = _icv("muscle", "enabled", default=False); _u_t = _icv("muscle", "threshold", default=0.5)
+        _r_n = _icv("review", "n_cuts", default=8); _r_d = _icv("review", "cut_duration_s", default=30)
+        _r_rs = _icv("review", "resample_hz", default=150); _r_w = _icv("review", "window_s", default=10)
+        _r_whole = _icv("review", "whole_recording", default=False)
+        _manual_ica = _icv("manual_exclude", default={}) or {}
+        _n_desc = (f"the components explaining {100 * float(_i_n):.0f} % of the variance"
+                   if isinstance(_i_n, (int, float)) and float(_i_n) < 1 else f"{_i_n} components")
+        display(Markdown(
+            "This stage removes stereotyped artefacts (heartbeat, eye movements, muscle) "
+            "by independent component analysis, following the recipe of the COGNESTIC "
+            "course (`08_EEG_MEG/A_1_Artifact_Correction.ipynb`, itself based on the "
+            "MNE-Python ICA tutorial). **No component is removed without a human**: the "
+            "automatic matches are proposals that a reviewer confirms, rejects or extends "
+            "in MNE's source browser; stage 4 then applies the reviewed solution to the "
+            "unfiltered recording before filtering, so no second copy of the data is kept.\n\n"
+            "### Step 1: fit the ICA on a high-passed copy\n\n"
+            "The 207 KIT head gradiometers minus the stage 3-a bad channels "
+            f"(the reference magnetometers never take part) are copied and high-pass filtered at "
+            f"`ica.fit.l_freq` = {_i_l} Hz"
+            + (f" and low-passed at {_i_h} Hz" if _i_h not in (None, "", 0) else "")
+            + ", because slow drifts are detrimental to the decomposition"
+            + (" (the low-pass keeps broadband sensor noise from costing dozens of extra components: "
+               "COGNESTIC's sample data was already 0-40 Hz)" if _i_h not in (None, "", 0) else "")
+            + "; the solution is later "
+            "applied to the unfiltered data (COGNESTIC: *fit on filtered, apply to original*). "
+            f"`mne.preprocessing.ICA(n_components={_i_n}, method='{_i_m}', max_iter='{_i_it}', "
+            f"random_state={_i_rs})` keeps {_n_desc}; the seed makes reruns identical. "
+            f"`fit(decim={_i_dec})` uses every {_i_dec}{'st' if int(_i_dec) == 1 else 'nd' if int(_i_dec) == 2 else 'rd' if int(_i_dec) == 3 else 'th'} sample"
+            + (f" of the first {_i_dur} s" if _i_dur else "")
+            + (f", rejecting segments with a peak-to-peak amplitude above {_i_rej} T" if _i_rej else "")
+            + ". The explained-variance ratio of the whole solution and of each component "
+            "is computed on a 60 s crop.\n\n"
+            "### Step 2: look at the solution\n\n"
+            "For every recording the stage saves and, during the review, opens live: the "
+            "component topographies (`plot_components`; clicking one opens its properties), "
+            "the match scores of each proposer (`plot_scores`, proposed components in red), the "
+            "properties of the proposed components (`plot_properties`: topography, segments, "
+            "spectrum, variance), the sources of the heartbeat-locked average "
+            "(`plot_sources` of the ECG-evoked response) and an overlay of the data before and "
+            "after removing the proposals (`plot_overlay`).\n\n"
+            "### Step 3: the data proposes components\n\n"
+            + (f"**ECG.** `find_bads_ecg(method='{_e_m}', measure='{_e_me}', threshold='{_e_t}')` "
+               f"correlates every component with {'the ECG channel `' + str(_e_ch) + '`' if _e_ch else 'a synthetic ECG built by MNE from the average of the MEG channels (KIT has no ECG channel)'}; "
+               + ("with the z-score measure a component is proposed when its correlation is an outlier "
+                  f"({'3 standard deviations' if str(_e_t) == 'auto' else _e_t}) among the components"
+                  if _e_me == "zscore" else f"a component is proposed when its absolute correlation exceeds {_e_t}")
+               + ". Heartbeat sources are often two components (the cardiac field is a travelling dipole). "
+               "On KIT data the synthetic ECG is weak, so the three highest correlations are also "
+               "printed and stored as hints for the reviewer. "
+               if _e_on else "**ECG** proposals are disabled. ")
+            + (f"**EOG.** `find_bads_eog` against the configured channel(s) {_o_ch} with threshold {_o_t}. "
+               if (_o_on and _o_ch) else
+               "**EOG.** No EOG or proxy channel is configured (KIT records none by default), so blink "
+               "components are not proposed automatically; their frontal dipolar topography and "
+               "blink-shaped time course make them easy to pick in the review. ")
+            + (f"**Muscle.** `find_bads_muscle(threshold={_u_t})`. " if _u_on else
+               "**Muscle.** `find_bads_muscle` is off (rarely needed for MEG). ")
+            + "Components listed in `ica.manual_exclude` for a subject are always removed"
+            + (f" ({_manual_ica})" if _manual_ica else "") + ".\n\n"
+            "### Step 4: human review and decision\n\n"
+            + ("The reviewer sees the whole high-passed recording in the browser. " if _r_whole else
+               f"The reviewer sees {_r_n} cuts of {_r_d} s of the high-passed data, resampled to "
+               f"{_r_rs} Hz, {_r_w} s per page. ")
+            + "MNE's source browser (`plot_sources`, mne-qt-browser) opens with the proposals "
+            "pre-marked; clicking a component name toggles it, right-clicking shows its properties. "
+            "The components marked when the browser closes, plus the manual list, are the decision "
+            "(`review_status: reviewed`). The solution is saved with `ica.save` including `exclude`, "
+            "and a final before/after overlay is drawn. With `--no-gui` the stage only fits and "
+            "proposes (`review_status: pending`): stage 4 then removes only the manual components "
+            "and warns. Reviews are kept across reruns; `--review-all` redoes them from the previous "
+            "decision, `--reset-review` discards them, `--overwrite` refits. Proposals that appear "
+            "after a review (changed proposer settings) are put to the reviewer on the next "
+            "interactive run.\n\n"
+            "### Outputs and how they are used\n\n"
+            "`derivatives/3-b-kit_ica/sub-*/` holds `<entities>_desc-ica_ica.fif` (the solution, "
+            "`mne.preprocessing.read_ica`), `<entities>_desc-ica.json` (proposals, scores, review, "
+            "settings, input identity), `<entities>_desc-ica_scores.tsv` (one row per component) and "
+            "`figures/`. `ica_summary.csv` has one row per recording, rewritten after every recording. "
+            "Stage 4 reads the record through `utilities.final_ica_for_recording`, applies "
+            "`ica.apply` with the reviewed exclusions after marking the bad channels and before "
+            "filtering, and records the exclusions in its provenance and `filter_summary.csv`.\n\n"
+        ))
+        try:
+            df_ica = pd.read_csv(ica_summary, dtype=str).fillna("")
+            keep = [c for c in [
+                "subject", "session", "task", "run", "split", "proc", "n_channels_fit",
+                "bad_channels", "n_components", "explained_variance", "fit_duration_s",
+                "ecg_candidates", "eog_candidates", "muscle_candidates", "manual_exclude",
+                "review_status", "excluded", "n_excluded", "status", "error",
+            ] if c in df_ica.columns]
+            display(Markdown("\n\n## ICA per recording\n\n"))
+            display(Markdown(_md_table(df_ica[keep])))
+            n_ok = int((df_ica.get("status", pd.Series([], dtype=str)) == "success").sum())
+            n_rev = int((df_ica.get("review_status", pd.Series([], dtype=str)) == "reviewed").sum())
+            n_pending = int((df_ica.get("review_status", pd.Series([], dtype=str)) == "pending").sum())
+            n_excl = pd.to_numeric(df_ica.get("n_excluded", pd.Series([], dtype=str)), errors="coerce").fillna(0)
+            display(Markdown(
+                f"{len(df_ica)} recording(s), {n_ok} processed, {n_rev} reviewed"
+                + (f" (**{n_pending} pending**: their proposals are not applied until reviewed)" if n_pending else "")
+                + f"; {int(n_excl.sum())} component(s) removed in total, "
+                f"{n_excl[df_ica.get('review_status', pd.Series([], dtype=str)) == 'reviewed'].mean() if n_rev else 0:.1f} per reviewed recording.\n\n"
+            ))
+            display(Markdown("\n\n## Per-recording ICA figures\n\n"))
+            for _, row in df_ica.iterrows():
+                if row.get("status") != "success":
+                    continue
+                record_path = _local_artifact_path(row.get("record_json", ""))
+                if not os.path.isfile(record_path):
+                    continue
+                try:
+                    record = json.load(open(record_path, "r", encoding="utf-8"))
+                except Exception:
+                    continue
+                label = os.path.basename(record_path).replace("_desc-ica.json", "")
+                body = []
+                review = record.get("review") or {}
+                exclude = [int(i) for i in record.get("exclude", [])]
+                candidates = [int(i) for i in record.get("candidates", [])]
+                proposals = record.get("proposals") or {}
+                prop_text = "; ".join(
+                    f"{key.upper()}: " + (", ".join(f"ICA{int(i):03d}" for i in (val or {}).get("indices", [])) or "none")
+                    for key, val in proposals.items()
+                )
+                if record.get("review_status") == "reviewed" and review:
+                    review_text = (
+                        f" Reviewed on {review.get('reviewed_at', '')} ({review.get('backend', '')} browser): "
+                        f"pre-marked {', '.join(f'ICA{int(i):03d}' for i in review.get('pre_marked', [])) or 'none'}, "
+                        f"decision {', '.join(f'ICA{int(i):03d}' for i in review.get('excluded', [])) or 'none'}."
+                    )
+                else:
+                    review_text = (" **Pending review**: the proposals have not been confirmed by a reviewer "
+                                   "and are not applied; only manual components are removed.")
+                ev = record.get("explained_variance")
+                body.append(
+                    f"Removed components: **{', '.join(f'ICA{i:03d}' for i in exclude) or 'none'}** "
+                    f"(proposals: {prop_text or 'none'}; manual: "
+                    f"{', '.join(f'ICA{int(i):03d}' for i in record.get('manual_exclude', [])) or 'none'})."
+                    f"{review_text} {record.get('n_components', '')} components explain "
+                    f"{(100 * float(ev)):.0f} % of the variance of {record.get('n_channels_fit', '')} channels "
+                    f"(bad channels excluded: {', '.join((record.get('bad_channels') or {}).get('names', [])) or 'none'}); "
+                    f"fit in {float(record.get('fit_duration_s', 0) or 0):.0f} s." if ev not in (None, "") else
+                    f"Removed components: **{', '.join(f'ICA{i:03d}' for i in exclude) or 'none'}** "
+                    f"(proposals: {prop_text or 'none'}).{review_text}"
+                )
+                scores_tsv = _local_artifact_path(record.get("scores_tsv", ""))
+                if os.path.isfile(scores_tsv):
+                    try:
+                        ts = pd.read_csv(scores_tsv, sep="\t", dtype=str).fillna("")
+                        mask = (ts.get("candidate", "").astype(str).str.lower() == "true") | \
+                               (ts.get("excluded", "").astype(str).str.lower() == "true") | \
+                               (ts.get("manual", "").astype(str).str.lower() == "true")
+                        keep_cols = [c for c in ["component", "variance_ratio", "ecg_score", "eog_score",
+                                                 "muscle_score", "candidate", "manual", "excluded"] if c in ts.columns]
+                        shown = ts.loc[mask, keep_cols]
+                        if len(shown):
+                            body.append(_md_table(shown).strip("\n"))
+                    except Exception:
+                        pass
+                figs = record.get("figures") or {}
+                def _fig_entries():
+                    for item in (figs.get("components") or []):
+                        yield item, "Component topographies"
+                    for key in ("scores_ecg", "scores_eog", "scores_muscle"):
+                        if figs.get(key):
+                            yield figs[key], f"{key.split('_')[1].upper()} match scores (red = proposed)"
+                    for name, path in sorted((figs.get("properties") or {}).items()):
+                        yield path, f"Properties of {name}"
+                    if figs.get("ecg_sources"):
+                        yield figs["ecg_sources"], "Sources of the heartbeat-locked average"
+                    if figs.get("overlay"):
+                        yield figs["overlay"], "Before (red) and after (black) removing the proposals"
+                    if figs.get("overlay_final"):
+                        yield figs["overlay_final"], "Before (red) and after (black) with the reviewed exclusions"
+                for path, caption in _fig_entries():
+                    fig_path = _local_artifact_path(path)
+                    if fig_path and os.path.isfile(fig_path):
+                        body.append(f"![{caption}](<{_report_image_path(fig_path)}>)")
+                display(Markdown(_collapsible_block(
+                    "\n\n".join(body),
+                    f"{label}: {len(exclude)} component(s) removed"
+                    + ("" if record.get("review_status") == "reviewed" else " (pending review)"),
+                )))
+        except Exception as e:
+            display(Markdown(f"Error reading the ICA summary: {e}"))
 
     # ---------------------------------------------------------
     # Folder: 4-kit_apply_filters (fallback to filtered_data)
@@ -1546,120 +2259,78 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             display(Markdown(f"Error reading epochs logs: {e}"))
 
     # ---------------------------------------------------------
-    # Stage 7: manual MRI-to-head coregistration
+    # Stage 7: FreeSurfer reconstruction and scalp surface
     # ---------------------------------------------------------
-    mri_coreg_dir = os.path.join(deriv_root, "7-kit_mri_coreg")
-    mri_coreg_summary = os.path.join(mri_coreg_dir, "coreg_summary.csv")
-    if os.path.isfile(mri_coreg_summary):
-        display(Markdown("\n\n# 7. MRI and MEG coregistration\n\n"))
-        display(Markdown(
-            "\n\n*Generated by script: `7-kit_mri_coreg.py`*\n\n"
-        ))
-        display_processing_mne_version(mri_coreg_summary, "Stage 7")
-        display(Markdown(
-            "\n\n## What this step does\n\n"
-            "An operator aligns one selected coregistration instance per "
-            "subject, using its digitized head shape, to its reconstructed MRI "
-            "or to the `fsaverage` template in the "
-            "MNE coregistration GUI. The saved participant transform maps "
-            "head coordinates to MRI coordinates. A `complete` row means the "
-            "transform file was readable by MNE and its saved input provenance "
-            "matched when the GUI closed. The report rechecks those files now. "
-            "Completion does not certify the visual quality of the alignment.\n\n"
-        ))
-        coreg_config_name, coreg_config = get_latest_config(mri_coreg_dir)
-        if coreg_config:
-            display(Markdown("\n\n## Configuration Used\n\n"))
-            display_config_info(
-                coreg_config_name, coreg_config,
-                relevant_keys=["freesurfer", "bids_selection"],
-                config_dir=mri_coreg_dir,
-            )
-        try:
-            df_coreg = pd.read_csv(mri_coreg_summary, dtype=str).fillna("")
-            if df_coreg.empty:
-                display(Markdown("\n\nThe latest run selected no subjects.\n\n"))
-            else:
-                df_coreg["mri_source"] = df_coreg["mri_subject"].map(
-                    lambda name: "fsaverage template" if name == "fsaverage"
-                    else ("individual MRI" if name else "unavailable")
-                )
-                df_coreg["report_status"] = df_coreg["status"]
-                for index, row in df_coreg.iterrows():
-                    if row.get("status") != "complete":
-                        continue
-                    trans_path = _local_artifact_path(row.get("trans_fif", ""))
-                    try:
-                        if not trans_path or os.path.getsize(trans_path) == 0:
-                            raise FileNotFoundError(trans_path)
-                        mne.read_trans(trans_path)
-                    except Exception:
-                        df_coreg.at[index, "report_status"] = "transform no longer readable"
-                        continue
-                    if not _stage7_provenance_matches(row):
-                        df_coreg.at[index, "report_status"] = "input provenance changed or missing"
-                counts = df_coreg["report_status"].value_counts().to_dict()
-                count_text = ", ".join(
-                    f"**{status}**: {count}"
-                    for status, count in sorted(counts.items())
-                )
-                display(Markdown(f"\n\n## Latest-run status\n\n{count_text}\n\n"))
-                columns = [
-                    name for name in (
-                        "subject", "mri_source", "mri_subject", "status",
-                        "report_status", "inst_fif", "trans_fif",
-                        "trans_provenance", "message",
-                    ) if name in df_coreg.columns
-                ]
-                audit_table = df_coreg[columns].rename(columns={
-                    "status": "stage7_status",
-                    "report_status": "current_status",
-                })
-                display(Markdown(_md_table(audit_table)))
-        except Exception as exc:
-            display(Markdown(
-                f"\n\nCould not read the MRI coregistration audit: "
-                f"`{_portable_report_text(f'{type(exc).__name__}: {exc}')}`.\n\n"
-            ))
+    def _first_stage_dir(*names):
+        """Current derivative folder, or the pre-renumbering one if only it exists."""
+        for name in names:
+            path = os.path.join(deriv_root, name)
+            if os.path.isdir(path):
+                return path
+        return os.path.join(deriv_root, names[0])
 
-    # ---------------------------------------------------------
-    # FreeSurfer reconstruction
-    # ---------------------------------------------------------
-    fs_stage_dir = os.path.join(
-        deriv_root, "8-freesurfer_reconstruction_script"
-    )
+    def _float_or_nan(value):
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return float("nan")
+
+    def _cohort_line(values, label, unit, digits=2):
+        values = pd.to_numeric(pd.Series(values), errors="coerce").dropna()
+        if values.empty:
+            return ""
+        sd = values.std(ddof=1) if len(values) > 1 else 0.0
+        f = f".{digits}f"
+        return (
+            f"| {label} | {len(values)} | {values.mean():{f}} ± {sd:{f}} {unit} | "
+            f"{values.median():{f}} {unit} | {values.min():{f}} to {values.max():{f}} {unit} |"
+        )
+
+    fs_stage_dir = _first_stage_dir("7-freesurfer_reconstruction", "8-freesurfer_reconstruction_script")
     fs_summary_csv = os.path.join(fs_stage_dir, "freesurfer_summary.csv")
 
     if os.path.exists(fs_summary_csv):
-        display(Markdown("\n\n# 8. FreeSurfer anatomical reconstruction\n\n"))
+        fs_script = (
+            "7-freesurfer_reconstruction.py"
+            if os.path.basename(fs_stage_dir).startswith("7-")
+            else "8-freesurfer_reconstruction_script.py (before the stage renumbering)"
+        )
+        display(Markdown("\n\n# 7. FreeSurfer anatomical reconstruction\n\n"))
+        display(Markdown(f"*Generated by script: `{fs_script}`*"))
         display(Markdown(
-            "*Generated by script: `8-freesurfer_reconstruction_script.py`*"
-        ))
-        display(Markdown(
-            "\n\n**Stage 8 MNE-Python version:** Not used by this FreeSurfer "
+            "\n\n**Stage 7 MNE-Python version:** Not used by this FreeSurfer "
             "reconstruction stage.\n\n"
         ))
-        display(Markdown(""))
         display(Markdown(
             "\n\n## What this step does\n\n"
             "For each BIDS subject with exactly one anatomical T1-weighted image "
             "under `sub-*/anat/`, this stage runs FreeSurfer "
-            "`recon-all -all`. FreeSurfer creates the cortical surfaces, "
+            "`recon-all -all` in Linux (WSL on Windows). FreeSurfer creates the cortical surfaces, "
             "segmentation volumes, parcellations, and anatomical coordinate "
             "systems needed for later MRI/MEG source modelling. Subjects are "
             "processed concurrently according to `parallel_jobs`, while "
             "`threads_per_subject` controls OpenMP parallelism inside each "
-            "individual reconstruction.\n\n"
+            "individual reconstruction. When FreeSurfer stops because the image "
+            "field of view exceeds 256 mm and `freesurfer.auto_cw256` is true, "
+            "the subject is resumed once with `-cw256`, which crops the conformed "
+            "volume to 256 mm; stage 7-a checks that the crop kept the whole head.\n\n"
             "Completed subjects are skipped only after checking the done marker, "
             "the final recon-all success line, absence of an error marker, and "
             "the required MRI, surface, annotation, and statistics outputs. "
             "Incomplete FreeSurfer directories are resumed without deleting "
             "the subject. Use the explicit force option to rerun a verified "
-            "completion. With `freesurfer.missing_anat: fsaverage`, "
+            "completion.\n\n"
+            "**Scalp surface.** After a verified reconstruction the stage creates "
+            "`surf/lh.seghead` with FreeSurfer `mkheadsurf -subjid <subject> -srcvol T1.mgz "
+            "-thresh1 <t> -thresh2 <t>` (`freesurfer.scalp_threshold`, default 20), the "
+            "same call MNE's `make_scalp_surfaces` makes. It is rebuilt when it is "
+            "missing or older than `mri/T1.mgz`. The MNE coregistration GUI in stage 8 "
+            "fits the digitised head shape to this surface.\n\n"
+            "With `freesurfer.missing_anat: fsaverage`, "
             "subjects with neither a T1w image nor a completed individual "
             "reconstruction are marked as template users without "
             "running `recon-all`; each still needs its own manual MEG-to-template "
-            "coregistration transform in stage 7. A present T1w with a failed "
+            "coregistration transform in stage 8. A present T1w with a failed "
             "reconstruction is never replaced by the template automatically."
         ))
         display(Markdown(""))
@@ -1692,25 +2363,24 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 if "status" in df_fs.columns else {}
             )
             if status_counts.get("template_fsaverage"):
-                if run_versions:
-                    display(Markdown(
-                        "\n\nFor `template_fsaverage` rows, the FreeSurfer "
-                        "version listed above was available on the host but "
-                        "was not used for those subjects. Their MRI source is "
-                        "the `fsaverage` template.\n\n"
-                    ))
-                else:
-                    display(Markdown(
-                        "\n\n`template_fsaverage` rows used the `fsaverage` "
-                        "template; no individual `recon-all` reconstruction "
-                        "ran for those subjects.\n\n"
-                    ))
+                display(Markdown(
+                    "\n\n`template_fsaverage` rows use the `fsaverage` "
+                    "template; no individual `recon-all` reconstruction "
+                    "ran for those subjects.\n\n"
+                ))
             count_text = ", ".join(
                 f"**{status}**: {count}"
                 for status, count in sorted(status_counts.items())
             ) or "No status values found."
             display(Markdown("\n\n## Latest-run status\n\n"))
             display(Markdown(f"\n\n{count_text}\n\n"))
+            if "head_surface_status" in df_fs.columns:
+                scalp_counts = df_fs["head_surface_status"].fillna("unknown").value_counts().to_dict()
+                display(Markdown(
+                    "\n\nScalp surface (`surf/lh.seghead`): "
+                    + ", ".join(f"**{status}**: {count}" for status, count in sorted(scalp_counts.items()))
+                    + "\n\n"
+                ))
 
             if "elapsed_seconds" in df_fs.columns:
                 elapsed = pd.to_numeric(
@@ -1730,9 +2400,9 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             report_columns = [
                 col for col in [
                     "subject", "mri_source", "mri_subject", "status", "action", "elapsed_hours",
-                    "exit_code", "freesurfer_version", "reconstruction_versions",
+                    "exit_code", "head_surface_status", "freesurfer_version", "reconstruction_versions",
                     "t1_path", "freesurfer_subject_dir",
-                    "recon_all_log", "pipeline_log", "message",
+                    "recon_all_log", "pipeline_log", "message", "head_surface_message",
                 ] if col in df_fs.columns
             ]
             display(Markdown("\n\n## Per-subject reconstruction audit\n\n"))
@@ -1740,7 +2410,10 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 display(Markdown(
                     "\n\n`reconstruction_versions` lists the FreeSurfer builds recorded "
                     "in each subject's `recon-all.log`. A resumed subject may list "
-                    "more than one build; `unknown` means no build stamp was found.\n\n"
+                    "more than one build; `unknown` means no build stamp was found. "
+                    "`action` is what the latest run did (`skip` for a verified "
+                    "reconstruction); whether a subject was ever cropped with `-cw256` "
+                    "is shown in stage 7-a.\n\n"
                 ))
             audit_table = df_fs[report_columns].rename(columns={
                 "freesurfer_version": "run_freesurfer_version",
@@ -1758,6 +2431,334 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 f"Error reading FreeSurfer summary: {_portable_report_text(str(e))}"
             ))
 
+    # ---------------------------------------------------------
+    # Stage 7-a: reconstruction quality control
+    # ---------------------------------------------------------
+    qc_dir = os.path.join(deriv_root, "7-a-freesurfer_qc")
+    qc_summary_csv = os.path.join(qc_dir, "freesurfer_qc_summary.csv")
+    if os.path.isfile(qc_summary_csv):
+        display(Markdown("\n\n# 7-a. Reconstruction quality control\n\n"))
+        display(Markdown("*Generated by script: `7-a-freesurfer_qc.py`*"))
+        display_processing_mne_version(qc_summary_csv, "Stage 7-a")
+        display(Markdown(
+            "\n\n## What this step does\n\n"
+            "Every FreeSurfer reconstruction is put in front of a reviewer before "
+            "stage 8 may use it. No algorithm accepts or rejects a reconstruction: "
+            "the automatic checks only flag *candidates* for a closer look, and the "
+            "verdict is the reviewer's.\n\n"
+            "**Steps per subject.**\n\n"
+            "1. Completion: the same recon-all evidence as stage 7 (done marker, "
+            "successful last log line, no error marker, required outputs).\n"
+            "2. Scalp: `surf/lh.seghead` from stage 7 must exist and be newer than "
+            "`mri/T1.mgz`. `mne.bem.make_scalp_surfaces(force=True)` then writes "
+            "`bem/<subject>-head-dense.fif` and the decimated `-head-medium.fif` "
+            "(30 000 triangles) and `-head-sparse.fif` (2 500 triangles); MNE reuses "
+            "`lh.seghead`, so FreeSurfer is not needed on Windows. The coregistration "
+            "GUI and `mne.dig_mri_distances` read these files. Topology warnings "
+            "from MNE become flags.\n"
+            "3. Metrics (from the FreeSurfer outputs):\n"
+            "    - surface holes before topology fixing, per hemisphere and total "
+            "(`stats/aseg.stats`), and the Euler number 2 − 2 × holes; the Euler "
+            "number is a well-validated automatic proxy of reconstruction and image "
+            "quality;\n"
+            "    - Talairach QA (`mri/transforms/talairach_avi_QA.log`) and FreeSurfer's "
+            "own z-score against buckner40 (mean 0.9781, SD 0.0044); `recon-all` "
+            "itself stops below z = −9;\n"
+            "    - eTIV, brain-segmentation, cortical grey matter, cerebral white "
+            "matter and subcortical grey matter volumes (`aseg.stats`);\n"
+            "    - mean cortical thickness and white surface area per hemisphere "
+            "(`?h.aparc.stats`);\n"
+            "    - grey/white contrast: vertex-weighted mean of `?h.w-g.pct.stats`;\n"
+            "    - white-matter SNR: mean / SD of `norm.mgz` inside the aseg cerebral "
+            "white matter (labels 2 and 41) eroded by one voxel;\n"
+            "    - head coverage: the fraction of `lh.seghead` vertices lying within "
+            "`fov_clip_tolerance_mm` of each face of the conformed volume. A clipped "
+            "nose, vertex or side flattens the scalp and biases the head-shape fit "
+            "in stage 8; the inferior face (neck) is reported but not flagged. "
+            "Subjects cropped with `recon-all -cw256` are marked;\n"
+            "    - minimum and 1st-percentile distance from the pial surface to the "
+            "scalp; scalp mesh open edges (flagged) and Euler characteristic (reported: "
+            "handles around the ears or nose lower it and do not affect the head-shape fit).\n"
+            "4. Flags: robust z-scores (median and 1.4826 × MAD) computed within this "
+            "cohort only, because adult norms do not apply to children "
+            "(`outlier_z`, two-sided except holes high and Talairach QA and WM SNR "
+            "low; none below `min_cohort` reconstructions), plus the absolute rules: "
+            "Talairach z below `talairach_z_min`, scalp on a non-inferior face above "
+            "`fov_clip_fraction`, scalp closer than `min_scalp_brain_mm` to the pial "
+            "surface, an open scalp mesh, MNE topology warnings on the dense scalp "
+            "(warnings about the decimated medium/sparse meshes are kept as notes).\n"
+            "5. Figures: head coverage over the full field of view, white/pial/scalp "
+            "contours on T1 in coronal, axial and sagittal mosaics, brain mask "
+            "outline with the pial surface, aseg overlay, and a 3-D rendering.\n"
+            "6. Review (GUI): one window per subject with the figures, metrics and "
+            "flags, buttons to open an interactive 3-D view or freeview (in WSL), "
+            "and the verdict: `pass`, `pass_with_note`, `fail_needs_edit` or "
+            "`use_fsaverage`, with a note required for all but `pass`. Verdicts can "
+            "also be given in `freesurfer_qc.override` (a human decision in the YAML).\n\n"
+            "A verdict is tied to `recon-all.done`, `T1.mgz`, `lh.seghead` and the "
+            "dense head surface; if any changes, the subject is reviewed again. "
+            "Stage 8 coregisters a subject to its own MRI only after `pass` or "
+            "`pass_with_note`; `use_fsaverage` sends it to the template.\n\n"
+        ))
+        qc_config_name, qc_config = get_latest_config(qc_dir)
+        if qc_config:
+            display(Markdown("\n\n## Configuration Used\n\n"))
+            display_config_info(qc_config_name, qc_config, relevant_keys=["freesurfer_qc", "freesurfer"],
+                                config_dir=qc_dir)
+        try:
+            df_qc = pd.read_csv(qc_summary_csv, dtype=str).fillna("")
+            if df_qc.empty:
+                display(Markdown("\n\nNo subjects recorded yet.\n\n"))
+            else:
+                # Recheck each verdict against the current files (it may be stale).
+                current_review = []
+                for _, row in df_qc.iterrows():
+                    try:
+                        with open(_local_artifact_path(row.get("record_json", "")), "r", encoding="utf-8") as handle:
+                            record = json.load(handle)
+                        inputs = record.get("inputs") or {}
+                        stale = row.get("review_status") == "reviewed" and not all(
+                            _saved_file_identity_matches(item) for item in inputs.values() if item
+                        )
+                        current_review.append("stale (files changed)" if stale else row.get("review_status", ""))
+                    except (OSError, ValueError):
+                        current_review.append(row.get("review_status", ""))
+                df_qc["current_review"] = current_review
+                verdicts = df_qc.loc[df_qc["verdict"] != "", "verdict"].value_counts().to_dict()
+                reviews = df_qc["current_review"].value_counts().to_dict()
+                display(Markdown(
+                    "\n\n## Review status\n\n"
+                    + ", ".join(f"**{key}**: {value}" for key, value in sorted(reviews.items()))
+                    + "\n\nVerdicts: "
+                    + (", ".join(f"**{key}**: {value}" for key, value in sorted(verdicts.items())) or "none yet")
+                    + "\n\n"
+                ))
+                columns = [c for c in (
+                    "subject", "status", "current_review", "verdict", "verdict_note", "reviewed_at",
+                    "review_source", "n_flags", "flags", "used_cw256", "surface_holes", "lh_euler",
+                    "rh_euler", "talairach_qa", "talairach_qa_z_fs", "etiv_cm3", "lh_thickness_mm",
+                    "rh_thickness_mm", "lh_wg_contrast", "rh_wg_contrast", "wm_snr",
+                    "scalp_brain_min_mm", "fov_clip_anterior", "fov_clip_superior", "status_message",
+                ) if c in df_qc.columns]
+                shown = df_qc[columns].copy()
+                for col in ("talairach_qa", "talairach_qa_z_fs", "etiv_cm3", "lh_thickness_mm", "rh_thickness_mm",
+                            "lh_wg_contrast", "rh_wg_contrast", "wm_snr", "scalp_brain_min_mm"):
+                    if col in shown.columns:
+                        shown[col] = shown[col].map(lambda v: f"{_float_or_nan(v):.3g}" if v != "" else "")
+                for col in ("fov_clip_anterior", "fov_clip_superior"):
+                    if col in shown.columns:
+                        shown[col] = shown[col].map(lambda v: f"{_float_or_nan(v):.2%}" if v != "" else "")
+                display(Markdown("\n\n## Per-subject QC\n\n"))
+                display(Markdown(_md_table(shown)))
+                ok = df_qc[df_qc["status"] == "ok"]
+                lines = [
+                    _cohort_line(ok.get("surface_holes", []), "Surface holes (total)", ""),
+                    _cohort_line(ok.get("talairach_qa", []), "Talairach QA", "", digits=4),
+                    _cohort_line(ok.get("etiv_cm3", []), "eTIV", "cm³"),
+                    _cohort_line(ok.get("lh_thickness_mm", []), "Mean thickness, left", "mm"),
+                    _cohort_line(ok.get("rh_thickness_mm", []), "Mean thickness, right", "mm"),
+                    _cohort_line(ok.get("wm_snr", []), "White-matter SNR", ""),
+                    _cohort_line(ok.get("scalp_brain_min_mm", []), "Minimum scalp-to-pial distance", "mm"),
+                ]
+                lines = [line for line in lines if line]
+                if lines:
+                    display(Markdown(
+                        "\n\n## Cohort statistics\n\n"
+                        "| Metric | n | Mean ± SD | Median | Range |\n|---|---|---|---|---|\n"
+                        + "\n".join(lines) + "\n\n"
+                    ))
+                metrics_tsv = os.path.join(qc_dir, "freesurfer_qc_metrics.tsv")
+                if os.path.isfile(metrics_tsv):
+                    display(Markdown(
+                        f"\n\nAll metrics with their cohort z-scores: `{_portable_report_text(metrics_tsv)}`\n\n"
+                    ))
+                display(Markdown("\n\n## Evidence per subject\n\n"))
+                # Three key figures are embedded (the HTML embeds images, so all
+                # seven per subject would make the report very large); the others
+                # are listed and are shown in the stage 7-a review window.
+                captions = {
+                    "coverage": "Head coverage over the full field of view (red edge = scalp clipped)",
+                    "surfaces_coronal": "White (blue), pial (red) and scalp (yellow) on T1, coronal",
+                    "scalp_3d": "Scalp and pial surfaces, 3-D",
+                }
+                for _, row in df_qc.iterrows():
+                    try:
+                        with open(_local_artifact_path(row.get("record_json", "")), "r", encoding="utf-8") as handle:
+                            record = json.load(handle)
+                    except (OSError, ValueError):
+                        continue
+                    body = [f"Status: **{record.get('status', '')}**. {record.get('status_message', '')}"]
+                    review = record.get("review") or {}
+                    if record.get("review_status") == "reviewed":
+                        body.append(
+                            f"Verdict **{record.get('verdict', '')}** by {review.get('reviewer', '')} "
+                            f"({review.get('source', '')}, {review.get('reviewed_at', '')})"
+                            + (f": {record.get('verdict_note', '')}" if record.get("verdict_note") else ".")
+                        )
+                    elif record.get("status") == "ok":
+                        body.append("**Pending review**: stage 8 will not use this reconstruction yet.")
+                    for note in record.get("scalp_notes") or []:
+                        body.append(f"Decimated scalp note: {note}")
+                    flags = record.get("flags") or []
+                    if flags:
+                        body.append("Automatic flags (candidates for a closer look):\n\n" + "\n".join(
+                            f"- `{item.get('metric')}` = {item.get('value')}"
+                            + (f" (z {item['z']:.1f})" if isinstance(item.get("z"), (int, float)) else "")
+                            + f": {item.get('rule')}" for item in flags
+                        ))
+                    for key, caption in captions.items():
+                        fig_path = _local_artifact_path((record.get("figures") or {}).get(key, ""))
+                        if fig_path and os.path.isfile(fig_path):
+                            body.append(f"![{caption}](<{_report_image_path(fig_path)}>)")
+                    others = [
+                        _portable_report_text(path) for key, path in (record.get("figures") or {}).items()
+                        if key not in captions
+                    ]
+                    if others:
+                        body.append("Other figures: " + "; ".join(f"`{path}`" for path in others))
+                    title = (
+                        f"{row.get('subject')}: {record.get('verdict') or record.get('review_status') or record.get('status')}"
+                        f", {len(flags)} flag(s)"
+                    )
+                    display(Markdown(_collapsible_block("\n\n".join(body), title)))
+        except Exception as exc:
+            display(Markdown(
+                f"\n\nCould not read the reconstruction QC: "
+                f"`{_portable_report_text(f'{type(exc).__name__}: {exc}')}`.\n\n"
+            ))
+
+    # ---------------------------------------------------------
+    # Stage 8: manual MRI-to-head coregistration
+    # ---------------------------------------------------------
+    mri_coreg_dir = _first_stage_dir("8-kit_mri_coreg", "7-kit_mri_coreg")
+    mri_coreg_summary = os.path.join(mri_coreg_dir, "coreg_summary.csv")
+    if os.path.isfile(mri_coreg_summary):
+        display(Markdown("\n\n# 8. MRI and MEG coregistration\n\n"))
+        display(Markdown(
+            f"\n\n*Generated by script: `{'8-kit_mri_coreg.py' if os.path.basename(mri_coreg_dir).startswith('8-') else '7-kit_mri_coreg.py (before the stage renumbering)'}`*\n\n"
+        ))
+        display_processing_mne_version(mri_coreg_summary, "Stage 8")
+        display(Markdown(
+            "\n\n## What this step does\n\n"
+            "An operator aligns one selected coregistration instance per subject "
+            "(its digitised head shape and fiducials) to the subject's MRI in the "
+            "MNE coregistration GUI and saves the head-to-MRI transform. The MRI is "
+            "the individual stage 7 reconstruction when stage 7-a recorded `pass` "
+            "or `pass_with_note` for the current files "
+            "(`coregistration.require_mri_qc`), or `fsaverage` when the subject has "
+            "no T1w (`freesurfer.missing_anat: fsaverage`) or the 7-a verdict is "
+            "`use_fsaverage`. Other subjects are skipped with the reason.\n\n"
+            "In the GUI the operator checks or places LPA, nasion and RPA on the MRI "
+            "and saves them (`bem/<subject>-fiducials.fif`; without them MNE "
+            "estimates fiducials from the Talairach transform), fits the "
+            "fiducials and then the head shape (ICP), inspects the fit and saves "
+            "the transform. A saved transform is reused without the GUI while its "
+            "provenance matches: the instance FIF, `T1.mgz`, `recon-all.done`, the "
+            "dense scalp surface and the 7-a verdict; `--redo` reopens the GUI.\n\n"
+            "**Quality assurance** (information only, no decision): "
+            "`mne.dig_mri_distances` gives the distance from every digitised "
+            "head-shape point to the scalp surface (MNE notes about 2-3 mm on "
+            "average for a good fit, unless outliers are present); the digitised "
+            "fiducials are compared with the saved MRI fiducials after the "
+            "transform; a 3-D figure shows the scalp with the points coloured by "
+            "distance (0-10 mm) and the MEG sensors. The report rechecks each "
+            "transform and its provenance now.\n\n"
+        ))
+        coreg_config_name, coreg_config = get_latest_config(mri_coreg_dir)
+        if coreg_config:
+            display(Markdown("\n\n## Configuration Used\n\n"))
+            display_config_info(
+                coreg_config_name, coreg_config,
+                relevant_keys=["coregistration", "freesurfer", "bids_selection"],
+                config_dir=mri_coreg_dir,
+            )
+        try:
+            df_coreg = pd.read_csv(mri_coreg_summary, dtype=str).fillna("")
+            if df_coreg.empty:
+                display(Markdown("\n\nThe latest run selected no subjects.\n\n"))
+            else:
+                if "mri_source" not in df_coreg.columns:
+                    df_coreg["mri_source"] = df_coreg["mri_subject"].map(
+                        lambda name: "fsaverage" if name == "fsaverage"
+                        else ("individual" if name else "unavailable")
+                    )
+                df_coreg["report_status"] = df_coreg["status"]
+                for index, row in df_coreg.iterrows():
+                    if row.get("status") != "complete":
+                        continue
+                    trans_path = _local_artifact_path(row.get("trans_fif", ""))
+                    try:
+                        if not trans_path or os.path.getsize(trans_path) == 0:
+                            raise FileNotFoundError(trans_path)
+                        mne.read_trans(trans_path)
+                    except Exception:
+                        df_coreg.at[index, "report_status"] = "transform no longer readable"
+                        continue
+                    if not _coreg_provenance_matches(row):
+                        df_coreg.at[index, "report_status"] = "input provenance changed or missing"
+                counts = df_coreg["report_status"].value_counts().to_dict()
+                count_text = ", ".join(
+                    f"**{status}**: {count}"
+                    for status, count in sorted(counts.items())
+                )
+                display(Markdown(f"\n\n## Status\n\n{count_text}\n\n"))
+                complete = df_coreg[df_coreg["report_status"] == "complete"]
+                lines = [
+                    _cohort_line(complete.get("dist_median_mm", []), "Head-shape-to-scalp median distance", "mm"),
+                    _cohort_line(complete.get("dist_mean_mm", []), "Head-shape-to-scalp mean distance", "mm"),
+                    _cohort_line(complete.get("dist_p95_mm", []), "Head-shape-to-scalp 95th percentile", "mm"),
+                    _cohort_line(complete.get("dist_max_mm", []), "Head-shape-to-scalp maximum", "mm"),
+                    _cohort_line(complete.get("nasion_err_mm", []), "Nasion: digitised vs MRI fiducial", "mm"),
+                    _cohort_line(complete.get("lpa_err_mm", []), "LPA: digitised vs MRI fiducial", "mm"),
+                    _cohort_line(complete.get("rpa_err_mm", []), "RPA: digitised vs MRI fiducial", "mm"),
+                ]
+                lines = [line for line in lines if line]
+                if lines:
+                    display(Markdown(
+                        "\n\n## Cohort coregistration quality\n\n"
+                        "Over subjects with a complete, verified transform. Mean ± SD is "
+                        "across subjects of each subject's value.\n\n"
+                        "| Measure | n | Mean ± SD | Median | Range |\n|---|---|---|---|---|\n"
+                        + "\n".join(lines) + "\n\n"
+                    ))
+                for col in ("dist_mean_mm", "dist_median_mm", "dist_p95_mm", "dist_max_mm",
+                            "nasion_err_mm", "lpa_err_mm", "rpa_err_mm"):
+                    if col in df_coreg.columns:
+                        df_coreg[col] = df_coreg[col].map(lambda v: f"{_float_or_nan(v):.1f}" if v != "" else "")
+                columns = [
+                    name for name in (
+                        "subject", "mri_source", "mri_subject", "mri_qc_verdict", "status",
+                        "report_status", "action", "mri_fiducials", "n_headshape_points",
+                        "dist_median_mm", "dist_p95_mm", "dist_max_mm", "n_points_over_5mm",
+                        "nasion_err_mm", "lpa_err_mm", "rpa_err_mm", "message",
+                        "inst_fif", "trans_fif",
+                    ) if name in df_coreg.columns
+                ]
+                audit_table = df_coreg[columns].rename(columns={
+                    "status": "stage8_status",
+                    "report_status": "current_status",
+                })
+                display(Markdown("\n\n## Per-subject audit\n\n"))
+                display(Markdown(_md_table(audit_table)))
+                figures = [
+                    (row.get("subject"), _local_artifact_path(row.get("qa_figure", "")))
+                    for _, row in df_coreg.iterrows() if row.get("qa_figure")
+                ]
+                figures = [(subject, path) for subject, path in figures if path and os.path.isfile(path)]
+                if figures:
+                    display(Markdown("\n\n## QA figures\n\n"))
+                    for subject, path in figures:
+                        display(Markdown(_collapsible_block(
+                            f"![Scalp, head-shape points coloured by distance (0-10 mm), MEG sensors (blue)]"
+                            f"(<{_report_image_path(path)}>)",
+                            f"sub-{subject}: coregistration QA",
+                        )))
+        except Exception as exc:
+            display(Markdown(
+                f"\n\nCould not read the MRI coregistration audit: "
+                f"`{_portable_report_text(f'{type(exc).__name__}: {exc}')}`.\n\n"
+            ))
+
 else:
     display(Markdown("**BIDS Root not found, cannot display logs or plots.**"))
 ```
@@ -1772,11 +2773,12 @@ This pipeline takes the raw recordings from the **KIT** (Kanazawa Institute of T
 
 1. **Sanity check**: verify that the number of triggers detected in the raw data matches what the experiment was supposed to deliver.
 2. **KIT→FIF conversion**: translate the KIT-native file format into the MNE-Python-compatible **FIF** format, and compute the **coregistration** (alignment of MEG sensors to the subject's head).
-3. **Headshape/sensor alignment**: visual sanity check that the digitized headshape and the sensors overlap correctly.
+2-a. **Headshape/sensor alignment** (QC of the conversion): visual sanity check that the digitized headshape and the sensors overlap correctly.
 4. **Filtering**: remove powerline noise and limit the data to the frequency band of interest.
 5. **Events**: extract the event timing markers from the trigger channels.
 6. **Epochs and evoked**: cut the continuous data into time windows around each event, average across trials.
-7. **MRI coregistration**: align the subject's structural MRI to the MEG head frame (manual GUI step, not summarized in this report).
+7. **Anatomy**: reconstruct each subject's structural MRI with FreeSurfer and build the scalp surface (7), then have a reviewer check every reconstruction (7-a).
+8. **MRI coregistration**: align the subject's structural MRI to the MEG head frame in the MNE GUI (manual), with distance-based quality checks.
 
 # Glossary of terms and abbreviations {#glossary}
 
@@ -1853,7 +2855,7 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 
 ## BIDS file selection
 
-`bids_selection` filters MEG recordings and derivatives within the selected subjects. It applies to the MEG stages, including MRI coregistration, while FreeSurfer stage 8 uses the top-level `subjects.include` and `subjects.exclude` fields. Each entity list accepts exact BIDS labels without the entity prefix. An empty or omitted list means any value. `[null]` selects files without that entity. For example, `processings: [null]` selects files without `proc-`, and `processings: [null, CALMnoisereduction]` selects those files plus the named processing variant. Entries under `bids_selection.exclude` remove matching files after the inclusion rules; `[null]` there excludes files without that entity. The `descriptions` filter applies to each stage's input filenames. Stage 2, filtering, and event extraction write new `desc-` labels, so one description value does not necessarily select the same recording throughout the pipeline.
+`bids_selection` filters MEG recordings and derivatives within the selected subjects. It applies to the MEG stages, including MRI coregistration, while the FreeSurfer stages 7 and 7-a use the top-level `subjects.include` and `subjects.exclude` fields. Each entity list accepts exact BIDS labels without the entity prefix. An empty or omitted list means any value. `[null]` selects files without that entity. For example, `processings: [null]` selects files without `proc-`, and `processings: [null, CALMnoisereduction]` selects those files plus the named processing variant. Entries under `bids_selection.exclude` remove matching files after the inclusion rules; `[null]` there excludes files without that entity. The `descriptions` filter applies to each stage's input filenames. Stage 2, filtering, and event extraction write new `desc-` labels, so one description value does not necessarily select the same recording throughout the pipeline.
 
 | Field | BIDS entity selected |
 |:--|:--|
@@ -1886,16 +2888,42 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 
 | Field | Meaning |
 |:--|:--|
-| `freesurfer.enabled` | Whether stage 8 reconstructs subjects with a T1w MRI. |
-| `freesurfer.missing_anat` | `fsaverage` allows manual MRI coregistration to use the template when a subject has no T1w MRI and no completed reconstruction. `error` records the missing T1w instead. A subject with a T1w whose reconstruction failed does not switch to `fsaverage` automatically. |
-| `freesurfer.subjects_dir` | Optional FreeSurfer subjects folder. `null` uses `FREESURFER_SUBJECTS_DIR` if set, otherwise `<bids_root>/derivatives/8-freesurfer_reconstruction_script/subjects`. A relative configured path is resolved from the BIDS root. |
+| `freesurfer.enabled` | Whether stage 7 reconstructs subjects with a T1w MRI. |
+| `freesurfer.missing_anat` | `fsaverage` allows manual MRI coregistration (stage 8) to use the template when a subject has no T1w MRI and no completed reconstruction. `error` records the missing T1w instead. A subject with a T1w whose reconstruction failed does not switch to `fsaverage` automatically. |
+| `freesurfer.subjects_dir` | Optional FreeSurfer subjects folder. `null` uses `FREESURFER_SUBJECTS_DIR` if set, otherwise `<bids_root>/derivatives/7-freesurfer_reconstruction/subjects` (or the pre-renumbering `8-freesurfer_reconstruction_script/subjects` if only that exists). A relative configured path is resolved from the BIDS root. |
 | `freesurfer.freesurfer_home` | Optional FreeSurfer installation folder. `null` uses the FreeSurfer environment or an installation found on the system. |
 | `freesurfer.license_file` | Optional path to the FreeSurfer license file. `null` checks `FS_LICENSE` and standard locations. |
 | `freesurfer.jobs` | Number of subjects to reconstruct concurrently. `null` lets the script plan from the machine's available CPU and RAM. |
 | `freesurfer.threads_per_subject` | OpenMP threads per reconstruction. `null` lets the script plan automatically; `1` disables multithreaded OpenMP work for each subject. |
 | `freesurfer.force` | If true, explicitly rerun subjects already marked complete. Otherwise complete subjects are skipped and incomplete ones can resume. |
-| `freesurfer.dry_run` | Check inputs and write an audit without starting `recon-all`. |
-| `freesurfer.auto_cw256` | When true, retry a field-of-view failure over 256 with FreeSurfer's `-cw256` option. Inspect the reconstructed MRI to make sure the crop retains the full head. |
+| `freesurfer.dry_run` | Check inputs and write an audit without starting `recon-all` or `mkheadsurf`. |
+| `freesurfer.auto_cw256` | When true, retry a field-of-view failure over 256 with FreeSurfer's `-cw256` option. Stage 7-a checks that the crop retains the full head. |
+| `freesurfer.scalp_surface` | Create the scalp surface `surf/lh.seghead` with `mkheadsurf` after a verified reconstruction (needed by stage 8). |
+| `freesurfer.scalp_threshold` | `mkheadsurf -thresh1/-thresh2` intensity threshold (MNE's default 20). Lower it if the scalp surface misses skin; raise it if it includes noise outside the head. |
+
+## Reconstruction quality control (stage 7-a)
+
+| Field | Meaning |
+|---|---|
+| `freesurfer_qc.enabled` | Run the stage. |
+| `freesurfer_qc.save_plots` | Draw the evidence figures. |
+| `freesurfer_qc.outlier_z` | Robust z-score (median/MAD within this cohort) at which a metric is flagged. |
+| `freesurfer_qc.min_cohort` | Minimum number of reconstructions before cohort z-score flags are computed. |
+| `freesurfer_qc.talairach_z_min` | Flag when FreeSurfer's Talairach QA z-score (vs buckner40) is below this; recon-all itself fails below -9. |
+| `freesurfer_qc.fov_clip_fraction` | Flag when more than this fraction of scalp vertices lie on a non-inferior face of the conformed volume. |
+| `freesurfer_qc.fov_clip_tolerance_mm` | Distance from a volume face within which a scalp vertex counts as on the face. |
+| `freesurfer_qc.min_scalp_brain_mm` | Flag when the scalp comes closer than this to the pial surface. |
+| `freesurfer_qc.mosaic_slices` | Coronal slices in the surface mosaic (axial and sagittal use two thirds). |
+| `freesurfer_qc.freeview` | Show an "Open in freeview (WSL)" button in the review window. |
+| `freesurfer_qc.wsl_distro` | WSL distribution for freeview; `null` uses `FREESURFER_WSL_DISTRO` or `Ubuntu-22.04`. |
+| `freesurfer_qc.override` | Per-subject verdicts given in the YAML (`verdict` and `note`); they count as human decisions. |
+
+## MRI coregistration (stage 8)
+
+| Field | Meaning |
+|---|---|
+| `coregistration.require_mri_qc` | An individual MRI is used only after a stage 7-a verdict of `pass` or `pass_with_note` for its current files. |
+| `coregistration.save_plots` | Save the 3-D QA figure per subject. |
 
 ## Filtering, events, epochs, and plots
 

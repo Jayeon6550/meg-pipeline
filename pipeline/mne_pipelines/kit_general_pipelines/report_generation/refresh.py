@@ -14,33 +14,31 @@ considered. No pipeline processing stage is run.
 from __future__ import annotations
 
 import argparse
-import csv
-import hashlib
 import json
 import os
-import re
 import sys
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Mapping, Sequence
 
 import yaml
 
 try:
+    from . import freshness
     from .runner import (
-        QMD_PATH,
-        QUARTO_YML_PATH,
+        RENDER_DEFERRED,
+        RENDER_TIMED_OUT,
         _resolve_formats,
         _resolve_workspace,
         _truthy,
         render_pipeline_report,
     )
 except ImportError:  # Allow ``python path/to/refresh.py`` as well as ``-m``.
+    import freshness  # type: ignore[no-redef]
     from runner import (  # type: ignore[no-redef]
-        QMD_PATH,
-        QUARTO_YML_PATH,
+        RENDER_DEFERRED,
+        RENDER_TIMED_OUT,
         _resolve_formats,
         _resolve_workspace,
         _truthy,
@@ -49,40 +47,13 @@ except ImportError:  # Allow ``python path/to/refresh.py`` as well as ``-m``.
 
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "pipeline_config_files"
-STAMP_NAME = ".report_refresh.json"
+STAMP_NAME = freshness.STAMP_NAME
 TRIGGER_NAME = "report_template_refresh"
 RETRY_DELAY_SECONDS = 60.0
+# A deferred render (another process holds the lock) is re-checked sooner than
+# a failed one: the lock holder is expected to publish within a render or two.
+DEFERRED_RETRY_SECONDS = 10.0
 
-# Inputs actually displayed by report.qmd. Keep legacy derivative names here so
-# refreshing an older dataset also notices its saved summaries and figures.
-REPORT_STAGE_DIRS = (
-    "1-kit_count_sanity_check_single_channel",
-    "1-kit_count_sanity_check_multi_channel",
-    "sanity_check",
-    "2-kit_con_to_fif",
-    "2-kit_con_to_fif_manual",
-    "kit2fiff",
-    "3-kit_fif_plot_headshape_sensor_alignment",
-    "sensor_digitization_coregistration",
-    "4-kit_apply_filters",
-    "filtered_data",
-    "5-a-kit_compute_events_STI014",
-    "5-kit_compute_events_multi_channel",
-    "5-kit_compute_events_single_channel",
-    "triggers_to_events",
-    "6-kit_evoked_response_single_channel",
-    "epochs_evoked",
-    "7-kit_mri_coreg",
-    "8-freesurfer_reconstruction_script",
-)
-REPORT_SUMMARIES = frozenset({
-    "sanity_check_overview.csv", "kit2fiff_summary.csv",
-    "alignment_summary.csv", "filter_summary.csv", "events_summary.csv",
-    "auto_events_index.csv", "epochs_evoked_summary.csv",
-    "coreg_summary.csv", "freesurfer_summary.csv",
-})
-REPORT_FIGURE_SUFFIXES = frozenset({".png", ".svg", ".pdf"})
-REPORT_LARGE_SUFFIXES = REPORT_FIGURE_SUFFIXES | {".fif", ".mgz", ".nii", ".gz"}
 
 
 @dataclass(frozen=True)
@@ -95,7 +66,7 @@ class Target:
 
     @property
     def stamp_path(self) -> Path:
-        return self.workspace / STAMP_NAME
+        return freshness.stamp_path(self.workspace)
 
     def has_any_output(self) -> bool:
         return any(
@@ -104,10 +75,7 @@ class Target:
         )
 
     def has_expected_outputs(self) -> bool:
-        return all(
-            (self.workspace / "_output" / f"report.{fmt}").is_file()
-            for fmt in self.formats
-        )
+        return freshness.has_expected_outputs(self.workspace, self.formats)
 
 
 def _bids_root(cfg: Mapping, config_path: Path) -> Path:
@@ -230,7 +198,9 @@ def _current_report_config(candidates: Sequence[Target]) -> Target | None:
     workspace = candidates[0].workspace
     known = {target.config_path: target for target in candidates}
     stamped: tuple[float, Target] | None = None
-    stamp_path = workspace / STAMP_NAME
+    stamp_path = freshness.stamp_path(workspace)
+    if not stamp_path.is_file() and (workspace / ".report_refresh.json").is_file():
+        stamp_path = workspace / ".report_refresh.json"  # layout before 2026-10-07
     try:
         stamp = json.loads(stamp_path.read_text(encoding="utf-8"))
         if not isinstance(stamp, Mapping):
@@ -242,7 +212,7 @@ def _current_report_config(candidates: Sequence[Target]) -> Target | None:
     except (OSError, ValueError, TypeError):
         pass
     logs: list[tuple[float, Path]] = []
-    for log_path in workspace.glob("render_log_*.txt"):
+    for log_path in list((workspace / freshness.LOG_DIR).glob("render_log_*.txt")) + list(workspace.glob("render_log_*.txt")):
         try:
             logs.append((log_path.stat().st_mtime, log_path))
         except OSError:
@@ -273,154 +243,35 @@ def _current_report_config(candidates: Sequence[Target]) -> Target | None:
     return stamped[1] if stamped is not None else None
 
 
-def _report_inputs(target: Target) -> list[Path]:
-    """Files whose content or presence changes the visible report."""
-    paths = [QMD_PATH, QUARTO_YML_PATH, target.config_path]
-    derivatives = target.bids_root / "derivatives"
-    for stage_name in REPORT_STAGE_DIRS:
-        stage_dir = derivatives / stage_name
-        if not stage_dir.is_dir():
-            continue
-        paths.extend(stage_dir.glob("config_*.yml"))
-        paths.extend(
-            stage_dir / summary_name for summary_name in REPORT_SUMMARIES
-            if (stage_dir / summary_name).is_file()
-        )
-        # Figures can be nested under each subject. Their sidecars record the
-        # MNE version and, for stage 3, the source FIF provenance.
-        if stage_name in {
-            "2-kit_con_to_fif", "2-kit_con_to_fif_manual", "kit2fiff",
-            "3-kit_fif_plot_headshape_sensor_alignment",
-            "sensor_digitization_coregistration",
-            "5-kit_compute_events_single_channel", "triggers_to_events",
-        }:
-            paths.extend(
-                path for path in stage_dir.rglob("*")
-                if path.is_file() and (
-                    path.suffix.lower() in REPORT_FIGURE_SUFFIXES
-                    or path.name.lower().endswith(".png.json")
-                )
-            )
-        if stage_name == "3-kit_fif_plot_headshape_sensor_alignment":
-            audit = stage_dir / "alignment_summary.csv"
-            if audit.is_file():
-                with audit.open("r", encoding="utf-8-sig", newline="") as handle:
-                    for row in csv.DictReader(handle):
-                        source = row.get("input_fif")
-                        if source:
-                            paths.append(_local_data_path(source))
-        if stage_name == "7-kit_mri_coreg":
-            audit = stage_dir / "coreg_summary.csv"
-            if audit.is_file():
-                with audit.open("r", encoding="utf-8-sig", newline="") as handle:
-                    for row in csv.DictReader(handle):
-                        transform = row.get("trans_fif")
-                        if transform:
-                            paths.append(_local_data_path(transform))
-                        snapshot = row.get("config_snapshot")
-                        if snapshot:
-                            paths.append(_local_data_path(snapshot))
-                        provenance = row.get("trans_provenance")
-                        if not provenance:
-                            continue
-                        sidecar = _local_data_path(provenance)
-                        paths.append(sidecar)
-                        try:
-                            saved = json.loads(sidecar.read_text(encoding="utf-8"))
-                            inputs = saved.get("inputs", {})
-                            identities = [
-                                saved.get("transform"), inputs.get("inst_fif"),
-                                inputs.get("mri_image"),
-                                *(inputs.get("source_t1w") or []),
-                            ]
-                            paths.extend(
-                                _local_data_path(item["path"])
-                                for item in identities
-                                if isinstance(item, Mapping) and item.get("path")
-                            )
-                        except (OSError, ValueError, TypeError, AttributeError):
-                            pass
-    return sorted(set(paths))
-
-
-def _local_data_path(value: str) -> Path:
-    """Translate shared Windows/WSL paths before checking artifact freshness."""
-    normalized = value.replace("\\", "/")
-    wsl = re.fullmatch(r"/mnt/([A-Za-z])/(.+)", normalized)
-    windows = re.fullmatch(r"([A-Za-z]):/(.+)", normalized)
-    if os.name == "nt" and wsl:
-        return Path(f"{wsl.group(1).upper()}:/{wsl.group(2)}")
-    if os.name != "nt" and windows:
-        root = Path(f"/mnt/{windows.group(1).lower()}")
-        if root.is_dir():
-            return root / windows.group(2)
-    return Path(value)
-
-
 def _fingerprint(target: Target) -> str:
-    """Hash templates and report data, including figure inventory changes."""
-    digest = hashlib.sha256()
-    for path in _report_inputs(target):
-        digest.update(str(path).encode("utf-8"))
-        digest.update(b"\0")
-        try:
-            stat = path.stat()
-            if path.suffix.lower() in REPORT_LARGE_SUFFIXES:
-                # Large plots are immutable render inputs in normal use. Size
-                # and nanosecond mtime detect replacement without rereading
-                # every image on each two-second watch poll.
-                digest.update(f"{stat.st_size}:{stat.st_mtime_ns}".encode("ascii"))
-            else:
-                with path.open("rb") as handle:
-                    while chunk := handle.read(1024 * 1024):
-                        digest.update(chunk)
-        except FileNotFoundError:
-            digest.update(b"<missing>")
-        digest.update(b"\0")
-    return digest.hexdigest()
+    """Hash templates and report data (shared with the pipeline stages)."""
+    return freshness.fingerprint(target.bids_root, target.config_path)
 
 
 def _is_fresh(target: Target, fingerprint: str) -> bool:
-    if not target.has_expected_outputs():
-        return False
-    try:
-        stamp = json.loads(target.stamp_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    if not isinstance(stamp, Mapping):
-        return False
-    stamped_formats = stamp.get("formats")
-    if not isinstance(stamped_formats, list):
-        return False
-    return (
-        stamp.get("fingerprint") == fingerprint
-        and stamp.get("config_path") == str(target.config_path)
-        and sorted(stamped_formats) == sorted(target.formats)
+    return freshness.is_fresh(
+        target.workspace, target.config_path, target.formats, fingerprint
     )
 
 
 def _write_stamp(target: Target, fingerprint: str) -> None:
-    stamp = {
-        "fingerprint": fingerprint,
-        "config_path": str(target.config_path),
-        "formats": sorted(target.formats),
-        "rendered_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-    }
-    target.workspace.mkdir(parents=True, exist_ok=True)
-    temporary = target.stamp_path.with_name(f"{STAMP_NAME}.{os.getpid()}.tmp")
-    try:
-        temporary.write_text(json.dumps(stamp, indent=2) + "\n", encoding="utf-8")
-        temporary.replace(target.stamp_path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    freshness.write_stamp(
+        target.workspace, target.config_path, target.formats, fingerprint,
+        rendered_by=TRIGGER_NAME,
+    )
 
 
-def _refresh(target: Target, fingerprint: str) -> bool:
-    """Return true when current or successfully rendered; false on failure."""
+REFRESH_OK = 0        # up to date, or rendered and stamped
+REFRESH_FAILED = 1    # render failed; retry after RETRY_DELAY_SECONDS
+REFRESH_DEFERRED = 2  # another process is rendering; re-check soon
+
+
+def _refresh(target: Target, fingerprint: str) -> int:
+    """Return REFRESH_OK, REFRESH_FAILED or REFRESH_DEFERRED."""
     label = target.cfg["project"]["name"]
     if _is_fresh(target, fingerprint):
         print(f"[reports] {label}: up to date ({target.workspace})")
-        return True
+        return REFRESH_OK
     print(f"[reports] {label}: refreshing from {target.config_path}")
     try:
         return_code = render_pipeline_report(
@@ -428,30 +279,45 @@ def _refresh(target: Target, fingerprint: str) -> bool:
         )
     except Exception as exc:
         print(f"[reports] {label}: render failed: {exc}")
-        return False
+        return REFRESH_FAILED
+    if return_code == RENDER_DEFERRED:
+        print(
+            f"[reports] {label}: another process is rendering this report; "
+            "it will pick up the current inputs"
+        )
+        return REFRESH_DEFERRED
+    if return_code == RENDER_TIMED_OUT:
+        print(f"[reports] {label}: render timed out and was killed; will retry")
+        return REFRESH_FAILED
     if return_code != 0:
         print(f"[reports] {label}: render failed with exit code {return_code}")
-        return False
+        return REFRESH_FAILED
     if not target.has_expected_outputs():
         print(
             f"[reports] {label}: render returned success, but expected "
             f"{sorted(target.formats)} output is missing; no freshness stamp written"
         )
-        return False
+        return REFRESH_FAILED
     try:
         after = _fingerprint(target)
         if after != fingerprint:
+            # The runner re-renders when inputs change under it and stamps the
+            # fingerprint it finally rendered; trust that stamp when present.
+            if _is_fresh(target, after):
+                print(f"[reports] {label}: refreshed {target.workspace / '_output'}")
+                return REFRESH_OK
             print(
                 f"[reports] {label}: an input changed during rendering; "
                 "will refresh again on the next check"
             )
-            return False
-        _write_stamp(target, fingerprint)
+            return REFRESH_FAILED
+        if not _is_fresh(target, fingerprint):
+            _write_stamp(target, fingerprint)
     except OSError as exc:
         print(f"[reports] {label}: could not record freshness: {exc}")
-        return False
+        return REFRESH_FAILED
     print(f"[reports] {label}: refreshed {target.workspace / '_output'}")
-    return True
+    return REFRESH_OK
 
 
 def _once(explicit: Sequence[Path]) -> int:
@@ -467,7 +333,7 @@ def _once(explicit: Sequence[Path]) -> int:
             print(f"[reports] {target.config_path}: cannot read inputs: {exc}")
             failed = True
             continue
-        failed = not _refresh(target, fingerprint) or failed
+        failed = _refresh(target, fingerprint) != REFRESH_OK or failed
     return 1 if failed else 0
 
 
@@ -478,7 +344,7 @@ def _watch(explicit: Sequence[Path], *, interval: float, debounce: float) -> int
     )
     observed: dict[Path, str] = {}
     changed_at: dict[Path, float] = {}
-    failed_attempt: dict[Path, tuple[str, float]] = {}
+    failed_attempt: dict[Path, tuple[str, float, float]] = {}
     watched: set[Path] = set()
     try:
         while True:
@@ -514,11 +380,14 @@ def _watch(explicit: Sequence[Path], *, interval: float, debounce: float) -> int
                 if (
                     last_failure is not None
                     and last_failure[0] == fingerprint
-                    and now - last_failure[1] < RETRY_DELAY_SECONDS
+                    and now - last_failure[1] < last_failure[2]
                 ):
                     continue
-                if not _refresh(target, fingerprint):
-                    failed_attempt[path] = (fingerprint, time.monotonic())
+                outcome = _refresh(target, fingerprint)
+                if outcome == REFRESH_FAILED:
+                    failed_attempt[path] = (fingerprint, time.monotonic(), RETRY_DELAY_SECONDS)
+                elif outcome == REFRESH_DEFERRED:
+                    failed_attempt[path] = (fingerprint, time.monotonic(), DEFERRED_RETRY_SECONDS)
             time.sleep(interval)
     except KeyboardInterrupt:
         print("\n[reports] watcher stopped")

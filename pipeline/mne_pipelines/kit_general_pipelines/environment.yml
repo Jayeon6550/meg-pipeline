@@ -1,31 +1,32 @@
-# NeuroWaves KIT general pipeline -- conda environment recipe.
+# NeuroWaves KIT general pipeline: stages 1-8, helpers, and Quarto reports.
 #
-# Cross-platform: tested on Windows, macOS, and Linux. Create with:
+# From the repository root, create the environment with:
 #
-#     conda env create -f environment.yml
+#     conda env create -f pipeline/mne_pipelines/kit_general_pipelines/environment.yml
 #     conda activate neurowaves
 #
-# Then run any of the numbered scripts:
-#
-#     python pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py \
-#         -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml
-#
-# See SETUP.md in this folder for the full setup walkthrough.
+# This recipe covers this folder, not the older project-specific pipelines
+# elsewhere in mne_pipelines. See SETUP.md for FreeSurfer/WSL, its license,
+# and the optional PDF toolchain (quarto install tinytex).
 
 name: neurowaves
 channels:
   - conda-forge
-  - defaults
+  - nodefaults
 
 dependencies:
-  # Python interpreter
-  - python>=3.10,<3.13
+  # KIT GUI 2.x requires Python 3.11 or newer.
+  - python>=3.11,<3.13
 
   # Core MEG / BIDS stack
-  - mne>=1.6
-  - mne-bids>=0.15
-  - mne-kit-gui>=1.3       # manual kit2fiff.coreg.mode
-  - pyside6>=6.5           # Qt binding for the current KIT GUI
+  # mne-base provides the `mne` Python package without the full MNE bundle.
+  # List the optional features actually used by this pipeline below.
+  - mne-base>=1.10.2,<2
+  - mne-bids>=0.17,<1
+  - mne-kit-gui>=2.0,<3    # Qt implementation supported by the manual script
+  - nibabel>=5.2          # MRI volumes and FreeSurfer surfaces in stages 7-a and 8
+  - scikit-learn>=1.3     # optional: MNE uses sklearn BallTree for faster head-shape
+                          # nearest-neighbour searches in the coregistration GUI (stage 8)
 
   # Numerics & data wrangling
   # OpenBLAS avoids a native Windows crash seen with the MKL variant while
@@ -33,24 +34,32 @@ dependencies:
   - libblas=*=*openblas
   - libcblas=*=*openblas
   - liblapack=*=*openblas
-  - numpy>=1.24
+  - numpy>=1.25,<3
+  - scipy>=1.11
   - pandas>=2.0
+  - joblib>=1.3           # parallel automatic KIT conversion
 
-  # Plotting
+  # Desktop GUIs, raw-data browser, and 3-D figures.
+  # Use one Qt binding, excluding the releases marked incompatible by MNE.
+  - pyside6>=6.5,!=6.7.0,!=6.8.0,!=6.8.0.1,!=6.9.1,<7
+  - qtpy>=2.4
+  - mne-qt-browser>=0.6,<1 # raw-data browser used by stage 3-a (the matplotlib fallback is very slow)
   - matplotlib>=3.7
-  - pyvista>=0.43          # 3-D coreg plots (pulls in VTK)
-  - vtk>=9.2               # explicit so conda picks a wheel that matches the OS
+  - pyvista>=0.43
+  - pyvistaqt>=0.11       # MNE's desktop 3-D/coregistration backend
+  - vtk>=9.2             # native rendering library for this platform
 
   # Config + tabular output
   - pyyaml>=6.0
   - tabulate>=0.9
 
-  # Parallelism
-  - joblib>=1.3
-  - psutil>=5.9
-
-  # Report toolchain
-  - quarto>=1.4            # CLI for rendering the .qmd report
-  - jupyter>=1.0
+  # Quarto's Python execution components; no Notebook/JupyterLab server needed.
+  - quarto>=1.4,<2        # CLI, including Pandoc; LaTeX is installed separately
+  - ipython>=8
   - ipykernel>=6.25
-  - nbconvert>=7.10
+  - jupyter_client>=8
+  - nbclient>=0.8
+  - nbformat>=5.9
+
+variables:
+  QT_API: pyside6

@@ -25,7 +25,41 @@ The runner:
    `PATH`, it automatically falls back to `conda run` in the registered
    `neurowaves` environment.
 
-The published `_output/report.html`, `_output/report.pdf`, and `render_log_<timestamp>.txt` live **inside the workspace**, never in this source directory. Temporary Quarto caches are removed after rendering. A failed render keeps the last published report. Re-rendering after each pipeline step incrementally fills in the report's sections. Set `QUARTO_PYTHON` before launching a stage to select a different report interpreter.
+The published `_output/report.html`, `_output/report.pdf` (with the template that produced them in `_output/source/`) and the render logs in `logs/` (newest 30 kept) live **inside the workspace**, never in this source directory. Renders run in `<workspace>/staging/render-*`, which is removed afterwards; whatever an interrupted run left behind (including the `pipeline-report-staging-*` folders older versions created next to the workspace) is removed at the start of the next render. A failed render keeps the last published report. Re-rendering after each pipeline step incrementally fills in the report's sections. Set `QUARTO_PYTHON` before launching a stage to select a different report interpreter.
+
+## One render at a time, never a stuck stage
+
+Pipeline stages and the template watcher (`refresh.py --watch`, started
+automatically by the VS Code task **Watch Quarto reports**) share the same
+workspace. They coordinate through `<workspace>/state/render.lock` and the freshness
+stamp `<workspace>/state/report_refresh.json` (logic in `freshness.py`, shared by
+both):
+
+- **Lock.** Only one `quarto render` runs per workspace. A producer that cannot
+  take the lock within `reports.lock_wait_s` seconds (default 30) does not wait
+  any longer: it prints `another render is in progress ... Not waiting.` and
+  returns `RENDER_DEFERRED`. This is safe because the lock holder re-fingerprints
+  the report inputs after its render and renders again (up to three times) when
+  something changed meanwhile, so the deferring stage's summaries and figures
+  still end up in the published report.
+- **Freshness.** After taking the lock, a producer compares the fingerprint of
+  the report inputs (templates, dataset YAML, stage summaries and config
+  snapshots, saved figures, stage 3/7 provenance) with the stamp written by the
+  last successful render and skips the render when nothing changed. This is why
+  a stage that finishes right after the watcher rendered the same data reports
+  `report already up to date`.
+- **Timeout.** Each `quarto render` command is killed, together with its Jupyter
+  kernel, after `reports.render_timeout_s` seconds (default 600). The run is
+  logged with `# TIMED OUT`, the lock is released, the last published report is
+  kept and `render_pipeline_report` returns `RENDER_TIMED_OUT`. The watcher
+  retries after a minute; a stage simply continues. If a render keeps timing
+  out, open the latest `logs/render_log_*.txt`, fix the cause and run the refresh
+  command below.
+
+Return codes of `render_pipeline_report`: `0` rendered or already up to date,
+`-1` Quarto/qmd/workspace unavailable, `-2` deferred to the running render,
+`-3` timed out, otherwise the Quarto exit code.
+
 
 ## Prerequisites
 
@@ -33,9 +67,14 @@ See **[`../SETUP.md`](../SETUP.md)** for the full cross-platform installation wa
 
 - **Quarto**, either on PATH or installed in the registered `neurowaves` Conda
   environment. For PDF output, also run `quarto install tinytex` once.
-- The `neurowaves` Python env (conda recipe in [`../environment.yml`](../environment.yml), pip recipe in [`../requirements.txt`](../requirements.txt)). Papermill is not required because the qmd reads its config path from `KIT_PIPELINE_CONFIG_PATH`.
+- The `neurowaves` Python env from [`../environment.yml`](../environment.yml).
+  Papermill is not required because the qmd reads its config path from
+  `KIT_PIPELINE_CONFIG_PATH`.
 
-The `requirements.txt` *in this folder* is a minimal report-only subset; the parent `../requirements.txt` is the authoritative dependency list for the whole pipeline.
+The `requirements.txt` in this folder is an alternative for report-only Python
+installations and still needs a separate Quarto CLI. The parent
+[`environment.yml`](../environment.yml) is the authoritative recipe for the
+whole KIT pipeline.
 
 ## Refreshing existing reports after a template change
 
@@ -82,18 +121,21 @@ reports:
     1-kit_count_sanity_check_multi_channel: true
     2-kit_con_to_fif: true
     2-kit_con_to_fif_manual: true
-    3-kit_fif_plot_headshape_sensor_alignment: true
+    2-a-kit_fif_plot_headshape_sensor_alignment: true
     4-kit_apply_filters: true
     5-a-kit_compute_events_STI014: true
     5-kit_compute_events_multi_channel: true
     5-kit_compute_events_single_channel: true
     6-kit_evoked_response_single_channel: true
-    7-kit_mri_coreg: true
-    8-freesurfer_reconstruction_script: true
+    7-freesurfer_reconstruction: true
+    7-a-freesurfer_qc: true
+    8-kit_mri_coreg: true
     report_template_refresh: true
   formats: ["html", "pdf"]      # any subset
   fail_on_error: false          # if true, a render failure raises in the pipeline
   output_dir: null              # null = <bids_root>/derivatives/pipeline_report
+  lock_wait_s: 30               # wait this long for another render, then defer to it
+  render_timeout_s: 600         # kill a quarto render that runs longer than this
 ```
 
 ## Features
@@ -101,10 +143,14 @@ reports:
 - **Configuration view**: the active YAML and saved stage snapshots are available in collapsible panels in HTML. A field guide at the end explains the template settings.
 - **Reference guide**: MEG background and the glossary appear after the results, with links near the beginning.
 - **Per-step explanations**: each processing section explains how to interpret its results.
+- **Collapsible tables**: summary tables longer than `COLLAPSIBLE_TABLE_ROWS` (10) rows are folded into a collapsed callout in the HTML report; the PDF prints them in full. Dollar signs in displayed paths (`${MEG_DATA}/...`) are escaped so Pandoc does not turn two paths in one cell into an inline-math span.
+- **Table of contents**: section headings are emitted from `output: asis` cells. Do not add the R-only `message: false` option to those cells: on the Jupyter engine it keeps a `div.cell` wrapper around the output and Quarto then drops the headings inside it from the TOC. Python and MNE warnings are silenced in the first cell instead.
 - **Portable HTML**: saved PNG and SVG plots are embedded in the HTML report. PDF stimulus plots are identified by their derivative path and should be opened from the dataset.
 - **Coregistration review**: automatic mode shows kept and dropped coils per recording. Manual mode shows a cumulative subject overview from verified saved FIF records, with a 300 dpi PNG, vector SVG, subject-level `coreg_rms_overview.csv`, and per-recording `coreg_rms_recordings.csv` in the stage-2 derivative folder. Each subject has one unlabeled point: the horizontal and vertical coordinates are duration-weighted arithmetic means of final-fit RMS and pre/post HPI coil displacement. Duration comes from saved Raw sample count divided by sampling frequency, including matching KIT-header or FIF-header recovery for existing saves. A true single-marker recording contributes 0 mm displacement. Invalid marker pairs and older records without a trustworthy displacement remain unknown and do not contribute to that coordinate's average; a subject with no known displacement is displayed at the plot baseline with a distinct unknown-value marker. This marker-based displacement is not exact head motion during the recording.
-- **FreeSurfer reconstruction audit**: reports per-subject T1 input, run/resume/skip action, status, duration, output directory, and log paths from the latest stage-8 run.
-- **Incremental**: processing sections appear in numeric script order when their relevant outputs are available, regardless of execution time. Re-rendering after a pipeline step adds or refreshes those sections. Stage 3 uses its latest alignment audit to show only plots whose source FIF still matches; older reports without an audit label their images as unverified. Stage 7 shows the saved participant transforms and rechecks readability and saved input provenance before displaying a current status.
+- **FreeSurfer reconstruction audit**: reports per-subject T1 input, run/resume/skip action, status, duration, scalp-surface status, output directory, and log paths from the latest stage-7 run.
+- **Reconstruction QC (stage 7-a)**: explains every check and parameter, shows the review status and verdicts (rechecked against the current files), per-subject metrics and flags, cohort statistics, and the evidence figures per subject in collapsed blocks.
+- **MRI coregistration (stage 8)**: rechecks each transform and its provenance, shows head-shape-to-scalp and fiducial distances per subject with cohort mean ± SD, median and range, and the 3-D QA figures.
+- **Incremental**: processing sections appear in numeric script order when their relevant outputs are available, regardless of execution time. Re-rendering after a pipeline step adds or refreshes those sections. Stage 3 uses its latest alignment audit to show only plots whose source FIF still matches; older reports without an audit label their images as unverified. Stage 8 shows the saved participant transforms and rechecks readability and saved input provenance before displaying a current status.
 
 For stage 6, set `events.desc` to the label emitted by the chosen stage-5
 script. Each stage-5 variant uses this YAML value unless its `--desc` option

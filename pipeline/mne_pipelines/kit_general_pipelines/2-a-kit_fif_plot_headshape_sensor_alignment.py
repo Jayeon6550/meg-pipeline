@@ -11,6 +11,7 @@ import pandas as pd
 import pyvista
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    config_copy_dir,
     BidsSelection,
     parse_bids_entities_from_name,
     resolve_kit2fiff_derivative_root,
@@ -81,7 +82,7 @@ def main():
     # Save a copy of the config file with timestamp
     from datetime import datetime
     timestamp_str = datetime.now().strftime("%Y%m%d_%H%M%S")
-    config_save_path = out_dir / f"config_{timestamp_str}.yml"
+    config_save_path = config_copy_dir(out_dir) / f"config_{timestamp_str}.yml"
     with open(config_save_path, 'w') as f:
         yaml.dump(CFG, f, default_flow_style=False)
     print(f"Saved copy of config to: {config_save_path}")

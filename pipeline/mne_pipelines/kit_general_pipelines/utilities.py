@@ -1,11 +1,15 @@
 import sys
 import re
 import csv
+import json
+import shutil
 
+from datetime import datetime
 from pathlib import Path
 from dataclasses import dataclass, field, asdict
 from typing import List, Dict, Mapping
 
+import yaml
 import mne
 from mne_bids import find_matching_paths
 import numpy as np
@@ -813,3 +817,202 @@ def detect_pulses_on_channel(
             i += 1
 
     return np.asarray(pulses, dtype=int), float(thr_hi), float(thr_lo), metrics
+
+
+# -------------------------------
+# Bad-channel records (stage 3-a) shared by later stages
+# -------------------------------
+BAD_CHANNELS_STAGE = "3-a-kit_detect_bad_channels"
+BAD_CHANNELS_DESC = "badchannels"  # BIDS desc label of the per-recording record
+
+
+def file_identity(path: str | Path) -> dict:
+    """Size and modification time used by stages to verify an input file."""
+    path = Path(path)
+    stat = path.stat()
+    return {
+        "path": str(path.resolve()), "size": stat.st_size,
+        "mtime_ns": stat.st_mtime_ns,
+    }
+
+
+def bad_channel_record_path(bids_root: str | Path, entities: Mapping) -> Path:
+    """Where stage 3-a stores the bad-channel decision for one recording."""
+    stage_root = Path(bids_root) / "derivatives" / BAD_CHANNELS_STAGE
+    subject = entities.get("subject") or entities.get("sub")
+    out_dir = stage_root / f"sub-{subject}"
+    session = entities.get("session") or entities.get("ses")
+    if session:
+        out_dir = out_dir / f"ses-{session}"
+    name = build_fif_output_name_from_entities(dict(entities), BAD_CHANNELS_DESC)
+    return out_dir / (name[: -len("_raw.fif")] + ".json")
+
+
+def read_bad_channel_record(record_path: str | Path) -> dict | None:
+    """Load a stage 3-a record, or None when it is absent or unreadable."""
+    try:
+        with open(record_path, "r", encoding="utf-8") as handle:
+            record = json.load(handle)
+        if not isinstance(record, dict) or "final_bads" not in record:
+            return None
+        return record
+    except (OSError, ValueError):
+        return None
+
+
+def final_bad_channels_for_recording(
+    bids_root: str | Path, entities: Mapping, source_fif: str | Path | None = None,
+) -> tuple[list[str], str, Path]:
+    """
+    Bad channels decided by stage 3-a for one recording.
+
+    Returns ``(bad_channels, status, record_path)`` where status is one of
+    ``"ok"`` (reviewed record found and, when ``source_fif`` is given, written
+    from the same file), ``"pending_review"`` (stage 3-a computed candidates
+    but no human has confirmed them yet; the list holds only human-provided
+    channels), ``"stale_input"`` (record exists but was computed from a
+    different version of the source FIF; the list is still returned so the
+    caller can decide), or ``"no_record"`` (stage 3-a has not run for this
+    recording; an empty list is returned).
+    """
+    record_path = bad_channel_record_path(bids_root, entities)
+    record = read_bad_channel_record(record_path)
+    if record is None:
+        return [], "no_record", record_path
+    bads = sorted({str(name) for name in record.get("final_bads", [])})
+    status = "ok"
+    if record.get("review_status", "reviewed") != "reviewed":
+        status = "pending_review"
+    if source_fif is not None:
+        try:
+            current = file_identity(source_fif)
+            saved = record.get("input") or {}
+            if (
+                saved.get("size") != current["size"]
+                or saved.get("mtime_ns") != current["mtime_ns"]
+            ):
+                status = "stale_input"
+        except OSError:
+            status = "stale_input"
+    return bads, status, record_path
+
+
+# ---------------------------------------------------------------------------
+# Stage 3-b (ICA) record, read by stage 4
+# ---------------------------------------------------------------------------
+ICA_STAGE = "3-b-kit_ica"
+ICA_DESC = "ica"  # BIDS desc label of the per-recording record and solution
+
+
+def ica_record_path(bids_root: str | Path, entities: Mapping) -> Path:
+    """Where stage 3-b stores the ICA decision for one recording."""
+    stage_root = Path(bids_root) / "derivatives" / ICA_STAGE
+    subject = entities.get("subject") or entities.get("sub")
+    out_dir = stage_root / f"sub-{subject}"
+    session = entities.get("session") or entities.get("ses")
+    if session:
+        out_dir = out_dir / f"ses-{session}"
+    name = build_fif_output_name_from_entities(dict(entities), ICA_DESC)
+    return out_dir / (name[: -len("_raw.fif")] + ".json")
+
+
+def read_ica_record(record_path: str | Path) -> dict | None:
+    """Load a stage 3-b record, or None when it is absent or unreadable."""
+    try:
+        with open(record_path, "r", encoding="utf-8") as handle:
+            record = json.load(handle)
+        if not isinstance(record, dict) or "exclude" not in record or "ica_fif" not in record:
+            return None
+        return record
+    except (OSError, ValueError):
+        return None
+
+
+def final_ica_for_recording(
+    bids_root: str | Path, entities: Mapping, source_fif: str | Path | None = None,
+) -> tuple[Path | None, list[int], str, Path]:
+    """
+    ICA decision of stage 3-b for one recording.
+
+    Returns ``(ica_fif, exclude, status, record_path)`` where ``ica_fif`` is
+    the saved solution (``mne.preprocessing.read_ica``), ``exclude`` the
+    component indices to remove and ``status`` one of ``"ok"`` (reviewed
+    record, computed from the same FIF), ``"pending_review"`` (fitted and
+    proposed, but no human confirmed the proposals; ``exclude`` then holds
+    only the YAML ``manual_exclude`` components), ``"stale_input"`` (record
+    made from a different version of the source FIF; returned anyway so the
+    caller can decide), ``"missing_solution"`` (record without its
+    ``_ica.fif``) or ``"no_record"``.
+    """
+    record_path = ica_record_path(bids_root, entities)
+    record = read_ica_record(record_path)
+    if record is None:
+        return None, [], "no_record", record_path
+    ica_fif = Path(str(record.get("ica_fif", "")))
+    if not ica_fif.is_absolute():
+        ica_fif = record_path.parent / ica_fif
+    exclude = sorted({int(index) for index in record.get("exclude", [])})
+    if not ica_fif.is_file():
+        return None, exclude, "missing_solution", record_path
+    status = "ok"
+    if record.get("review_status", "reviewed") != "reviewed":
+        status = "pending_review"
+    if source_fif is not None:
+        try:
+            current = file_identity(source_fif)
+            saved = record.get("input") or {}
+            if saved.get("size") != current["size"] or saved.get("mtime_ns") != current["mtime_ns"]:
+                status = "stale_input"
+        except OSError:
+            status = "stale_input"
+    return ica_fif, exclude, status, record_path
+
+
+# ---------------------------------------------------------------------------
+# Per-run copies of the YAML configuration (every stage)
+# ---------------------------------------------------------------------------
+CONFIG_COPY_DIR = "configs"  # <stage derivatives root>/configs/config_<timestamp>.yml
+
+
+def config_copy_dir(stage_root: str | Path) -> Path:
+    """
+    The folder that holds a stage's timestamped config copies (created).
+    Copies that runs before 2026-10-07 left in the stage root are moved in.
+    """
+    root = Path(stage_root)
+    path = root / CONFIG_COPY_DIR
+    path.mkdir(parents=True, exist_ok=True)
+    try:
+        for legacy in root.glob("config_*.yml"):
+            if legacy.is_file() and not (path / legacy.name).exists():
+                legacy.replace(path / legacy.name)
+    except OSError:
+        pass
+    return path
+
+
+def save_config_copy(cfg, stage_root: str | Path, *, source_path: str | Path | None = None,
+                     timestamp: str | None = None) -> Path:
+    """
+    Record the configuration a run used as ``<stage_root>/configs/config_<timestamp>.yml``.
+    ``cfg`` is dumped as YAML; with ``source_path`` the file is copied verbatim instead.
+    """
+    stamp = timestamp or datetime.now().strftime("%Y%m%d_%H%M%S")
+    target = config_copy_dir(stage_root) / f"config_{stamp}.yml"
+    if source_path is not None:
+        shutil.copy2(source_path, target)
+    else:
+        with open(target, "w", encoding="utf-8") as handle:
+            yaml.dump(cfg, handle, default_flow_style=False)
+    return target
+
+
+def latest_config_copy(stage_root: str | Path) -> Path | None:
+    """Newest config copy of a stage: ``configs/`` first, then the stage root (runs before 2026-10-07)."""
+    root = Path(stage_root)
+    for folder in (root / CONFIG_COPY_DIR, root):
+        if folder.is_dir():
+            copies = sorted(folder.glob("config_*.yml"))
+            if copies:
+                return copies[-1]
+    return None
