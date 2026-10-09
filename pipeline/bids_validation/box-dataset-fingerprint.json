@@ -39806,23 +39806,37 @@
   {
    "id": "2511445110646",
    "modified": "2026-10-07T03:08:38-07:00",
-   "path": "kidlang/derivatives/3-b-kit_ica/config_20261007_140838.yml",
+   "path": "kidlang/derivatives/3-b-kit_ica/configs/config_20261007_140838.yml",
    "sha1": "f477402aab461bccff18f8a35a09f546dca93ce7",
    "size": 3636
   },
   {
    "id": "2511466302365",
    "modified": "2026-10-07T03:23:23-07:00",
-   "path": "kidlang/derivatives/3-b-kit_ica/config_20261007_142322.yml",
+   "path": "kidlang/derivatives/3-b-kit_ica/configs/config_20261007_142322.yml",
    "sha1": "02dd2aa6971685252bda2a57942718d319a0847e",
    "size": 3634
   },
   {
+   "id": "2513782475734",
+   "modified": "2026-10-08T05:22:05-07:00",
+   "path": "kidlang/derivatives/3-b-kit_ica/configs/config_20261008_162205.yml",
+   "sha1": "56b83156f8c71d4ef9401f6405e76723aa84decf",
+   "size": 3626
+  },
+  {
+   "id": "2513862510335",
+   "modified": "2026-10-08T06:13:19-07:00",
+   "path": "kidlang/derivatives/3-b-kit_ica/configs/config_20261008_171319.yml",
+   "sha1": "56b83156f8c71d4ef9401f6405e76723aa84decf",
+   "size": 3626
+  },
+  {
    "id": "2511456914080",
-   "modified": "2026-10-07T03:27:53-07:00",
+   "modified": "2026-10-08T05:30:36-07:00",
    "path": "kidlang/derivatives/3-b-kit_ica/ica_summary.csv",
-   "sha1": "0dc1d660322de80a9418acd877a1169604a4b6cc",
-   "size": 1721
+   "sha1": "4b25112dd9219682f1e1d8a34fbd6edc9c5cb041",
+   "size": 1728
   },
   {
    "id": "2511477920718",
@@ -39844,6 +39858,13 @@
    "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0312/figures/sub-Y0312_task-kidlang_split-1_proc-CALMnoisereduction_desc-ica_ecg_sources.png",
    "sha1": "c218f214675270e64c8e2058e88c21f98b1b9042",
    "size": 142772
+  },
+  {
+   "id": "2513798445045",
+   "modified": "2026-10-08T05:30:36-07:00",
+   "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0312/figures/sub-Y0312_task-kidlang_split-1_proc-CALMnoisereduction_desc-ica_overlay-final.png",
+   "sha1": "f3496dbb53025f78e80f7051da985f286cc93887",
+   "size": 130941
   },
   {
    "id": "2511464243877",
@@ -39889,38 +39910,31 @@
   },
   {
    "id": "2511470759310",
-   "modified": "2026-10-07T03:27:53-07:00",
+   "modified": "2026-10-08T05:30:36-07:00",
    "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0312/ica_log.txt",
-   "sha1": "c70f719de6c80b625cddfd478c01054ccfdf87fb",
-   "size": 946
+   "sha1": "a451f2077ea7e6e0f0214949b2cbb81dc1afcefa",
+   "size": 1427
   },
   {
    "id": "2511473946695",
-   "modified": "2026-10-07T03:26:55-07:00",
+   "modified": "2026-10-08T05:30:36-07:00",
    "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0312/sub-Y0312_task-kidlang_split-1_proc-CALMnoisereduction_desc-ica.json",
-   "sha1": "9ca290490785f471e96575e297f51c56229f63e4",
-   "size": 8427
+   "sha1": "98682a436533dad171a4cab5dab04b9c128e3bbf",
+   "size": 9775
   },
   {
    "id": "2511472162887",
-   "modified": "2026-10-07T03:26:55-07:00",
+   "modified": "2026-10-08T05:30:35-07:00",
    "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0312/sub-Y0312_task-kidlang_split-1_proc-CALMnoisereduction_desc-ica_ica.fif",
-   "sha1": "64ca1e02f724e7f36d4722522f55c2212f561c55",
-   "size": 525752
+   "sha1": "99ab4818fde0359a69036b1351ff6716471a8a36",
+   "size": 525764
   },
   {
    "id": "2511460907579",
-   "modified": "2026-10-07T03:26:55-07:00",
+   "modified": "2026-10-08T05:30:35-07:00",
    "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0312/sub-Y0312_task-kidlang_split-1_proc-CALMnoisereduction_desc-ica_scores.tsv",
-   "sha1": "611a5130fed3fe3259a39b409b221de05b21e215",
-   "size": 1421
-  },
-  {
-   "id": "2511461997279",
-   "modified": "2026-10-07T03:26:45-07:00",
-   "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0312/sub-Y0312_task-kidlang_split-1_proc-CALMnoisereduction_desc-icareview_raw.fif",
-   "sha1": "5d7f5ec2200123f1236b5fcc82eca0c3c45573c4",
-   "size": 29984533
+   "sha1": "f199de5e031bf45c51ec52108c5f375b0d645817",
+   "size": 1418
   },
   {
    "id": "2511479257962",
@@ -39949,6 +39963,62 @@
    "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0312/sub-Y0312_task-kidlang_split-2_proc-CALMnoisereduction_desc-icareview_raw.fif",
    "sha1": "705929d1e816909bde5cf74f6dda81802e04f6e4",
    "size": 29984521
+  },
+  {
+   "id": "2513810332699",
+   "modified": "2026-10-08T05:42:50-07:00",
+   "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0366/figures/sub-Y0366_task-kidlang_split-1_proc-CALMnoisereduction_desc-ica_components-1.png",
+   "sha1": "0aba9b19d5e018a3c0097b0a55ce7729e5053db2",
+   "size": 863249
+  },
+  {
+   "id": "2513812652718",
+   "modified": "2026-10-08T05:42:51-07:00",
+   "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0366/figures/sub-Y0366_task-kidlang_split-1_proc-CALMnoisereduction_desc-ica_components-2.png",
+   "sha1": "8282b8242b1ddc145b9a7b1edeb09b3a8fd2da96",
+   "size": 882643
+  },
+  {
+   "id": "2513819586394",
+   "modified": "2026-10-08T05:42:52-07:00",
+   "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0366/figures/sub-Y0366_task-kidlang_split-1_proc-CALMnoisereduction_desc-ica_ecg_sources.png",
+   "sha1": "a68d5f4af980c6a083116fc7e70c583981c7cc66",
+   "size": 62706
+  },
+  {
+   "id": "2513816426065",
+   "modified": "2026-10-08T05:42:52-07:00",
+   "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0366/figures/sub-Y0366_task-kidlang_split-1_proc-CALMnoisereduction_desc-ica_overlay.png",
+   "sha1": "0a86b8a26d149702e77388222cd519c741637d85",
+   "size": 128267
+  },
+  {
+   "id": "2513815784534",
+   "modified": "2026-10-08T05:42:52-07:00",
+   "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0366/figures/sub-Y0366_task-kidlang_split-1_proc-CALMnoisereduction_desc-ica_properties-ICA005.png",
+   "sha1": "8aadd0498716b70e2d546117bf9573b595e7dc64",
+   "size": 251579
+  },
+  {
+   "id": "2513817625771",
+   "modified": "2026-10-08T05:42:51-07:00",
+   "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0366/figures/sub-Y0366_task-kidlang_split-1_proc-CALMnoisereduction_desc-ica_scores-ecg.png",
+   "sha1": "1998c0838152384d6dee7142b9ded5ce75425b14",
+   "size": 18925
+  },
+  {
+   "id": "2513814450854",
+   "modified": "2026-10-08T05:42:52-07:00",
+   "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0366/sub-Y0366_task-kidlang_split-1_proc-CALMnoisereduction_desc-ica_ica.fif",
+   "sha1": "6d2dfa844dfb6389f0c306c7b0749bbe3e460680",
+   "size": 531106
+  },
+  {
+   "id": "2513813059151",
+   "modified": "2026-10-08T05:42:52-07:00",
+   "path": "kidlang/derivatives/3-b-kit_ica/sub-Y0366/sub-Y0366_task-kidlang_split-1_proc-CALMnoisereduction_desc-ica_scores.tsv",
+   "sha1": "78921a26ef55fa6404c752305792ffa0078e9e3b",
+   "size": 2205
   },
   {
    "id": "2511310523571",
@@ -199138,39 +199208,25 @@
    "size": 646
   },
   {
-   "id": "2511697698658",
-   "modified": "2026-10-07T05:58:46-07:00",
+   "id": "2513851021961",
+   "modified": "2026-10-08T06:04:23-07:00",
    "path": "kidlang/derivatives/pipeline_report/_output/report.html",
-   "sha1": "06f9c1373900c5deb177fdc9726469d88e7ed97f",
-   "size": 77306496
+   "sha1": "d1878454f5ab6cdd0687b0003558e6ce0e01b2b2",
+   "size": 77507211
   },
   {
-   "id": "2511719519885",
-   "modified": "2026-10-07T05:57:59-07:00",
+   "id": "2513847819698",
+   "modified": "2026-10-08T06:03:19-07:00",
    "path": "kidlang/derivatives/pipeline_report/_output/source/_quarto.yml",
    "sha1": "0e099931ebb44abb31cd123fc1986e9a3f702646",
    "size": 1322
   },
   {
-   "id": "2511707807308",
-   "modified": "2026-10-07T05:49:47-07:00",
+   "id": "2513852145345",
+   "modified": "2026-10-08T04:43:18-07:00",
    "path": "kidlang/derivatives/pipeline_report/_output/source/report.qmd",
-   "sha1": "82a1df6499ba0ef83d6699fcf3a250770f915cb1",
-   "size": 188704
-  },
-  {
-   "id": "2511529830093",
-   "modified": "2026-10-07T04:10:09-07:00",
-   "path": "kidlang/derivatives/pipeline_report/logs/render_log_20261007_150929_395037.txt",
-   "sha1": "3401ae535a8285a1fce47de58906196c2eb8ada5",
-   "size": 2047
-  },
-  {
-   "id": "2511537621300",
-   "modified": "2026-10-07T04:12:38-07:00",
-   "path": "kidlang/derivatives/pipeline_report/logs/render_log_20261007_151208_542596.txt",
-   "sha1": "5ca5da8f8b13ba1158e4c87d2b4a0e7b9df418ed",
-   "size": 2047
+   "sha1": "303c04d98214c809fe5ed4f4e5c4f6a32dc50db3",
+   "size": 192797
   },
   {
    "id": "2511535396582",
@@ -199376,11 +199432,25 @@
    "size": 2175
   },
   {
+   "id": "2513798555081",
+   "modified": "2026-10-08T05:30:37-07:00",
+   "path": "kidlang/derivatives/pipeline_report/logs/render_log_20261008_163037_539087.txt",
+   "sha1": "fbabddcaca33cb63ea582d43bfd8df093d65e508",
+   "size": 740
+  },
+  {
+   "id": "2513841637748",
+   "modified": "2026-10-08T06:04:23-07:00",
+   "path": "kidlang/derivatives/pipeline_report/logs/render_log_20261008_170319_105416.txt",
+   "sha1": "c8201d1acbc4d3d67a7edb5a8a1eb9e7afaffb73",
+   "size": 2163
+  },
+  {
    "id": "2511603738322",
-   "modified": "2026-10-07T05:58:47-07:00",
+   "modified": "2026-10-08T06:04:24-07:00",
    "path": "kidlang/derivatives/pipeline_report/state/report_refresh.json",
-   "sha1": "9d5ccd92ecfda62a8307990aa247fb896bdfa37a",
-   "size": 360
+   "sha1": "fe58c59b34ed904bcbcc0e5548320a703b46e540",
+   "size": 348
   },
   {
    "id": "2034993526989",
@@ -350275,7 +350345,7 @@
    "size": 1434
   }
  ],
- "fingerprint": "d42cb4a49c655ca04a4e7d8f25c648e99865ede5524b79db05a2c7ded926c035",
- "generated": "2026-10-07T20:41:11+00:00",
- "n_files": 50039
+ "fingerprint": "41df62a1c62cde6a8d23a7d3229e426844982fae706dff66ffcf85db5b161cb6",
+ "generated": "2026-10-08T20:38:14+00:00",
+ "n_files": 50049
 }
