@@ -15,7 +15,8 @@ COGNESTIC course (``08_EEG_MEG/A_1_Artifact_Correction.ipynb``, itself based
 on the MNE-Python ICA tutorial):
 
 1. fit the ICA on a copy of the data **high-pass filtered at 1 Hz** (slow
-   drifts are detrimental to the decomposition), with
+   drifts are detrimental to the decomposition; this stage also low-passes
+   that copy at 40 Hz, see step 1 below), with
    ``ICA(n_components=0.90, method="fastica", max_iter="auto",
    random_state=97)``;
 2. look at the solution: ``plot_sources``, ``plot_components``,
@@ -36,6 +37,59 @@ copy of the raw data is written.
 The decomposition uses the **207 KIT head gradiometers** (MNE type ``mag``)
 minus the bad channels decided by stage 3-a. The reference magnetometers
 (``ref_meg``, including MEG 092) never take part.
+
+What an ICA computes
+--------------------
+
+The model is linear and instantaneous: at every sample, the ``n`` sensor
+signals are one fixed mixture of ``k`` sources,
+
+.. math::
+
+   X = A\,S, \qquad X \in \mathbb{R}^{n \times T},\; A \in \mathbb{R}^{n \times k},\; S \in \mathbb{R}^{k \times T}.
+
+``X`` holds the ``n`` channels over ``T`` samples. Every column of the
+**mixing matrix** ``A`` is the *topography* of one component, how strongly
+that source reaches each sensor (the maps drawn by ``plot_components``);
+every row of ``S`` is that component's *time course* (what the source
+browser shows). The mixing is the same at every instant because it is fixed
+by the geometry of sensors and sources, which is why a solution fitted on a
+filtered copy of the recording is valid for the unfiltered data. There is no
+error term: with ``k`` components the reconstruction ``A S`` is exact inside
+the subspace the components span. ``n_components: 0.9`` first runs a PCA
+and keeps as many dimensions as explain 90 % of the variance; the remaining
+variance is not discarded, it is carried along unchanged and put back when
+the solution is applied (MNE prints *Projecting back using 207 PCA
+components*).
+
+- **Inputs**: the filtered copy of the recording (its whole duration unless
+  ``fit.max_duration_s`` is set, every ``decim``-th sample), the number of
+  components or the variance fraction that decides it, the algorithm
+  (``fastica``), its iteration limit and a random seed for the starting
+  point.
+- **What is estimated**: the **unmixing matrix** ``W = A^-1`` (within the
+  PCA subspace), the single matrix that turns sensor data into component
+  time courses, ``S = W X``. MNE stores both (``unmixing_matrix_``,
+  ``mixing_matrix_``) together with the PCA in the ``_ica.fif`` file.
+- **How**: ICA does *not* minimise a reconstruction error, since every
+  invertible ``W`` reconstructs the data exactly. FastICA iterates ``W``
+  until the rows of ``S`` are as *statistically independent* of one another
+  as possible, which it measures by their non-Gaussianity: a mixture of
+  sources is always closer to a Gaussian than the sources themselves, so the
+  most non-Gaussian directions are the unmixed ones. All samples count
+  equally and their order does not matter (ICA sees the data as a cloud of
+  points, not as a time series), which is why decimation is harmless and
+  why the fit uses the whole recording. The sign and the order of the
+  components are arbitrary; the fixed ``random_state`` makes reruns
+  identical.
+- **Cleaning**: once ``W`` is known, ``S = W X`` is computed for the
+  unfiltered recording, the rows of the components the reviewer excluded are
+  zeroed, and the data are projected back:
+  ``X_clean = X - A[:, excluded] S[excluded, :]``. Only the subtracted part
+  changes; every other component and the variance outside the ICA subspace
+  are untouched. Heartbeat and eye movements are good candidates because
+  each is one source with one fixed topography and a time course locked to
+  the heart or the eye.
 
 What you need to provide
 ------------------------
@@ -85,14 +139,14 @@ are the same):
        threshold: 0.5
      manual_exclude: {}       # components always removed, per subject: {Y0312: [3, 7]}
      review:
-       n_cuts: 8              # cuts of the high-passed data shown in the browser
+       n_cuts: 8              # cuts of the filtered fit copy shown in the browser
        cut_duration_s: 30
        skip_edges_s: 5
        resample_hz: 150
        window_s: 10           # seconds per browser page
        antialiasing: false
        use_opengl: false
-       whole_recording: false # true = browse the entire high-passed recording (slow to open)
+       whole_recording: false # true = browse the entire filtered recording (slow to open)
        max_properties: 8      # property figures opened for the proposed components
      save_plots: true
      save_cleaned: false      # also write <entities>_desc-icaclean_raw.fif (large)
@@ -165,12 +219,15 @@ Recommended workflow
 Step by step
 ------------
 
-Step 1: fit on a high-passed copy
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Step 1: fit on a filtered copy
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The 207 gradiometers minus the bad channels (plus the configured EOG or
 proxy channels, if any) are loaded, band-pass filtered between
-``fit.l_freq`` and ``fit.h_freq`` (1 to 40 Hz), and the ICA is fitted on
+``fit.l_freq`` and ``fit.h_freq`` (1 to 40 Hz; one zero-phase FIR pass,
+``raw.filter(l_freq, h_freq)``, which is the same as a 1 Hz high-pass
+followed by a 40 Hz low-pass: both are zero-phase, and the two kernels
+combine to the same frequency response), and the ICA is fitted on
 them with ``decim`` (every *n*-th sample), optionally on the first
 ``max_duration_s`` seconds and with peak-to-peak rejection ``reject_t``.
 COGNESTIC only high-passes at 1 Hz, but its sample data was already
@@ -238,7 +295,7 @@ Step 4: human review and decision
 
 The stage prints the proposals with their scores, opens the figures of
 step 2 and MNE's source browser (``plot_sources``, Qt backend from
-``mne-qt-browser``) on a review copy of the high-passed data:
+``mne-qt-browser``) on a review copy of the filtered fit copy (1 to 40 Hz):
 ``review.n_cuts`` cuts of ``review.cut_duration_s`` seconds at evenly
 spaced positions (4 minutes in total by default), resampled to
 ``review.resample_hz``, with an annotation giving the position of each cut

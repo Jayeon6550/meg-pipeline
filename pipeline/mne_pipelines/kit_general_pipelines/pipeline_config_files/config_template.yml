@@ -236,7 +236,13 @@ events: # Event extraction and the event files used by stage 6
     # only same-sample onsets. Review ambiguous codes when channels overlap.
     max_onset_skew_ms: 2.0
 
-epoching: # Used when executing kit_evoked_response_single_channel.py
+epoching: # Used when executing 6-kit_evoked_response_single_channel.py
+  # Which FIF is epoched. filtered (default): the stage-4 output, which already
+  # carries the stage 3-a bad channels, the stage 3-b ICA and the filters; a
+  # recording without a valid stage-4 FIF is reported, not epoched. raw: the
+  # unfiltered stage-2 FIF (bad channels applied, no ICA, no filter), for an
+  # explicit unfiltered analysis only.
+  input: filtered
   # Global defaults (used when an event code is not listed below)
   tmin: -0.2
   tmax: 0.8

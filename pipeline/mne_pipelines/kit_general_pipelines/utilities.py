@@ -1016,3 +1016,115 @@ def latest_config_copy(stage_root: str | Path) -> Path | None:
             if copies:
                 return copies[-1]
     return None
+
+
+# ---------------------------------------------------------------------------
+# Summary tables kept per recording (every stage)
+# ---------------------------------------------------------------------------
+# Later stages and the report only trust what a stage's summary CSV lists, so a
+# stage run on one subject (subjects.include, bids_selection) must not forget
+# the recordings it processed earlier. Stages 3-a and 3-b always worked this
+# way; since 2026-10-11 the other stages merge their rows the same way.
+PLACEHOLDER_STATUSES = ("skipped", "skipped_existing_output")
+
+
+def load_summary_rows(summary_csv: str | Path) -> list[dict]:
+    """Rows of an existing summary CSV as strings (empty cells as ``""``), or ``[]``."""
+    summary_csv = Path(summary_csv)
+    if not summary_csv.is_file():
+        return []
+    try:
+        import pandas as pd
+        frame = pd.read_csv(summary_csv, dtype=str, keep_default_na=False)
+    except Exception as exc:
+        print(f"Existing summary {summary_csv} unreadable ({exc}); starting a new one.")
+        return []
+    return frame.to_dict("records")
+
+
+def _summary_sort_key(row: Mapping, key_columns) -> tuple:
+    out = []
+    for column in key_columns:
+        value = str(row.get(column, "") or "")
+        out.append((0, int(value)) if value.isdigit() else (1, value))
+    return tuple(out)
+
+
+def merge_summary_rows(
+    summary_csv: str | Path,
+    rows: list[dict],
+    key_columns,
+    columns=None,
+    *,
+    placeholder_statuses=PLACEHOLDER_STATUSES,
+) -> list[dict]:
+    """
+    Write ``summary_csv`` with the rows of the recordings processed now replacing
+    the existing rows of the same recordings, and every other row kept.
+
+    ``key_columns`` identify a recording (for example subject, session, task,
+    run, split, proc). All existing rows sharing a key with a new row are
+    replaced, so a stage that writes several rows per recording (stage 6: one
+    per event code) replaces them as a group. A new row whose ``status`` is a
+    placeholder (``skipped``: an existing output was left alone) only fills in
+    when the summary has nothing for that recording yet, so the row that
+    describes how the output was actually made survives reruns. Returns the
+    merged rows; the file is written atomically.
+    """
+    import pandas as pd
+    summary_csv = Path(summary_csv)
+    key_columns = list(key_columns)
+    existing = load_summary_rows(summary_csv)
+
+    def key(row):
+        return tuple(str(row.get(column, "") or "") for column in key_columns)
+
+    existing_keys = {key(row) for row in existing}
+    real_rows = [row for row in rows if str(row.get("status", "")) not in placeholder_statuses]
+    placeholders = [
+        row for row in rows
+        if str(row.get("status", "")) in placeholder_statuses and key(row) not in existing_keys
+    ]
+    replaced = {key(row) for row in real_rows}
+    merged = [row for row in existing if key(row) not in replaced] + [dict(row) for row in real_rows]
+    placeholder_keys = {key(row) for row in merged}
+    merged += [dict(row) for row in placeholders if key(row) not in placeholder_keys]
+    merged.sort(key=lambda row: _summary_sort_key(row, key_columns))
+
+    if columns is None:
+        columns = []
+        for row in existing + rows:
+            for column in row:
+                if column not in columns:
+                    columns.append(column)
+    frame = pd.DataFrame(merged, columns=list(columns)).fillna("")
+    summary_csv.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = summary_csv.with_name(summary_csv.name + ".tmp")
+    frame.to_csv(tmp_path, index=False)
+    import os
+    os.replace(tmp_path, summary_csv)
+    return merged
+
+
+RECORDING_KEY_COLUMNS = ("subject", "session", "task", "run", "split", "proc")
+KIT2FIFF_SUMMARY_KEY = ("subject", "session", "run", "split", "con_path")  # stage-2 rows have no task/proc
+
+
+# ---------------------------------------------------------------------------
+# What stage 4 did to a filtered FIF (read by stage 6 and the report)
+# ---------------------------------------------------------------------------
+def filter_provenance_for_output(filtered_fif: str | Path) -> dict | None:
+    """
+    The provenance sidecar stage 4 writes next to each filtered FIF
+    (``<fif>.json``): input identity, filter settings, the bad channels and
+    the ICA components it applied. ``None`` when there is no readable sidecar
+    (filtered files made before 2026-10-06).
+    """
+    sidecar = Path(str(filtered_fif) + ".json")
+    if not sidecar.is_file():
+        return None
+    try:
+        record = json.loads(sidecar.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return record if isinstance(record, dict) else None

@@ -12,6 +12,7 @@ import pyvista
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     config_copy_dir,
+    merge_summary_rows,
     BidsSelection,
     parse_bids_entities_from_name,
     resolve_kit2fiff_derivative_root,
@@ -97,10 +98,10 @@ def main():
     summary_path = out_dir / "alignment_summary.csv"
 
     def write_summary():
-        pd.DataFrame(summary_rows, columns=summary_columns).to_csv(
-            summary_path, index=False
-        )
-        print(f"Wrote alignment summary: {summary_path} ({len(summary_rows)} rows)")
+        # Recordings plotted now replace their previous rows, the others stay.
+        merged = merge_summary_rows(summary_path, summary_rows, ("input_fif",), summary_columns)
+        print(f"Wrote alignment summary: {summary_path} ({len(merged)} rows, "
+              f"{len(summary_rows)} from this run)")
 
     if not kit2fiff_dir.exists():
         print(f"No kit2fiff derivatives found at {kit2fiff_dir}")

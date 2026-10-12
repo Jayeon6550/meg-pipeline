@@ -3,10 +3,11 @@
 # the COGNESTIC course (08_EEG_MEG/A_1_Artifact_Correction.ipynb, after the
 # MNE-Python ICA tutorial) does it:
 #
-#   1. fit the ICA on a copy of the data high-pass filtered at 1 Hz, because
-#      slow drifts are detrimental to the decomposition (and, for broadband
-#      KIT data, low-passed at 40 Hz so that sensor noise does not eat the
-#      components; COGNESTIC's sample data was already 0-40 Hz)
+#   1. fit the ICA on a copy of the data band-pass filtered 1-40 Hz in one
+#      zero-phase FIR pass (raw.filter(l_freq, h_freq)): the 1 Hz high-pass
+#      because slow drifts are detrimental to the decomposition (COGNESTIC),
+#      the 40 Hz low-pass because broadband KIT sensor noise would otherwise
+#      eat the components (COGNESTIC's sample data was already 0-40 Hz)
 #      (ICA(n_components=0.90, method="fastica", max_iter="auto",
 #      random_state=97); fit with decim for speed);
 #   2. look at the solution: plot_sources, plot_components, plot_properties,
@@ -350,9 +351,10 @@ def _aux_channels(raw, settings: dict) -> list[str]:
 
 def _load_fit_raw(raw, names: list[str], aux: list[str], settings: dict):
     """
-    COGNESTIC step 1: a copy of the data high-pass filtered at ``fit.l_freq``
-    (and low-passed at ``fit.h_freq`` when set), restricted to the channels
-    the ICA is fitted on plus the EOG/proxy channels used for proposals.
+    COGNESTIC step 1: a copy of the data band-pass filtered between
+    ``fit.l_freq`` and ``fit.h_freq`` in one call (``raw.filter``; a plain
+    high-pass when ``h_freq`` is null), restricted to the channels the ICA is
+    fitted on plus the EOG/proxy channels used for proposals.
     """
     fit_raw = raw.copy()
     fit_raw.info["bads"] = []
@@ -390,7 +392,7 @@ def _plan_cuts(raw, settings: dict) -> list[tuple[float, float]]:
 def _build_review_raw(fit_raw, settings: dict):
     """
     The data shown in the browser and used by the property/overlay figures:
-    evenly spaced cuts of the (already high-passed) fit copy, resampled, with
+    evenly spaced cuts of the (already filtered) fit copy, resampled, with
     an annotation at the start of each cut. The whole recording with
     ``ica.review.whole_recording: true``.
     """
@@ -418,13 +420,22 @@ def _build_review_raw(fit_raw, settings: dict):
     }
 
 
+def _fit_band_text(settings: dict) -> str:
+    """'1-40 Hz band-passed' or '1 Hz high-passed' (when fit.h_freq is null)."""
+    l_freq, h_freq = settings["fit"]["l_freq"], settings["fit"]["h_freq"]
+    if h_freq:
+        return f"{l_freq:g}-{h_freq:g} Hz band-passed"
+    return f"{l_freq:g} Hz high-passed"
+
+
 def _describe_review_data(info: dict, settings: dict) -> str:
-    if info.get("mode") == "cuts":
-        cuts = info["cuts"]
+    info = info or {}
+    cuts = info.get("cuts") or []
+    if info.get("mode") == "cuts" and cuts:
         return (f"{len(cuts)} cuts of {cuts[0]['tmax'] - cuts[0]['tmin']:g} s "
-                f"({_mmss(info['total_s'])} in total) of the {settings['fit']['l_freq']:g} Hz "
-                f"high-passed data at {info['sfreq']:g} Hz")
-    return "the whole high-passed recording"
+                f"({_mmss(info.get('total_s', 0.0))} in total) of the {_fit_band_text(settings)} "
+                f"fit copy at {info.get('sfreq', 0.0):g} Hz")
+    return f"the whole {_fit_band_text(settings)} recording"
 
 
 # -------------------------------
@@ -648,7 +659,7 @@ def _automatic_part(fif_path: str, names: list[str], aux: list[str], settings: d
         raise ValueError(f"only {len(names)} channel(s) left to decompose (all others bad?)")
     if float(raw.times[-1]) < MIN_FIT_S:
         raise ValueError(f"recording too short for an ICA ({raw.times[-1]:.1f} s < {MIN_FIT_S:g} s)")
-    print(f"    {tag}loading and high-pass filtering {len(names)} channels "
+    print(f"    {tag}loading and filtering ({_fit_band_text(settings)}) {len(names)} channels "
           f"({raw.times[-1] / 60:.1f} min)...", flush=True)
     fit_raw = _load_fit_raw(raw, names, aux, settings)
     raw.close()
@@ -672,8 +683,10 @@ def _automatic_part(fif_path: str, names: list[str], aux: list[str], settings: d
     review_raw, review_info = _build_review_raw(fit_raw, settings)
     del fit_raw
     # The review data is kept on disk so the GUI run (or a later --review-all)
-    # does not load and filter the whole recording again.
+    # does not load and filter the whole recording again. The output folder may
+    # not exist yet when this runs in the background for the *next* recording.
     try:
+        Path(review_path).parent.mkdir(parents=True, exist_ok=True)
         review_raw.save(review_path, overwrite=True, verbose=False)
     except Exception as exc:
         print(f"    {tag}could not save the review data ({exc}).")

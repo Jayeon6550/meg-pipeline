@@ -48,6 +48,8 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
 )
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     config_copy_dir,
+    merge_summary_rows,
+    KIT2FIFF_SUMMARY_KEY,
     BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
@@ -1343,13 +1345,12 @@ def main():
         for subject in subjects
     ]
     rows = [row for subject_rows in results for row in subject_rows]
-    if rows:
-        summary_df = pd.DataFrame(rows)
-    else:
-        summary_df = pd.DataFrame(columns=MANUAL_SUMMARY_COLUMNS)
-    summary_df["mne_version"] = mne.__version__
-    summary_df.to_csv(summary_csv, index=False)
-    print(f"Wrote summary table: {summary_csv} ({len(summary_df)} rows)")
+    for row in rows:
+        row["mne_version"] = mne.__version__
+    # The recordings handled now replace their previous rows, the others keep
+    # theirs (every later stage only accepts FIFs listed here).
+    merged = merge_summary_rows(summary_csv, rows, KIT2FIFF_SUMMARY_KEY, MANUAL_SUMMARY_COLUMNS)
+    print(f"Wrote summary table: {summary_csv} ({len(merged)} rows, {len(rows)} from this run)")
 
     try:
         _refresh_coreg_rms_overview(derivative_root)

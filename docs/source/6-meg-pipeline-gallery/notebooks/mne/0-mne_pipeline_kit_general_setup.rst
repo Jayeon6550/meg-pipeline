@@ -81,9 +81,12 @@ performs the manual MEG-MRI coregistration.
        ``auto_events_index.csv`` or ``events_summary.csv``
    * - 6
      - ``6-kit_evoked_response_single_channel.py``
-     - stage-4 ``.fif`` + stage-5 ``.eve``
-     - ``6-kit_evoked_response_single_channel/sub-*/*_epo.fif``, ``*_ave.fif``,
-       ``epochs_evoked_summary.csv``
+     - stage-4 ``.fif`` (bad channels, ICA and filters already applied; a
+       recording without a valid one is reported, not epoched) + stage-5
+       ``.eve``
+     - ``6-kit_evoked_response_single_channel/sub-*/*_epo.fif`` (one per
+       event code), ``*_ave.fif`` + ``*_ave.json`` (what went in, kept and
+       dropped epochs per condition), ``epochs_evoked_summary.csv``
    * - 7
      - ``7-freesurfer_reconstruction.py``
      - ``sub-*/anat/*_T1w.nii[.gz]`` (Linux/WSL/HPC)
@@ -109,6 +112,25 @@ verdict in 7-a. Stage 8 falls back to the ``fsaverage`` template for subjects
 without a T1w image (or with a ``use_fsaverage`` verdict). After every successful stage the pipeline
 re-renders an incremental Quarto report under
 ``<bids_root>/derivatives/pipeline_report/_output/report.html``.
+
+Two conventions hold across the stages:
+
+- **Human decisions flow downstream, they are never recomputed.** Stage 3-a
+  decides the bad channels and stage 3-b the ICA components, both with a
+  reviewer; stage 4 applies them (``info['bads']`` set, excluded components
+  removed before filtering) and records them in a ``.json`` sidecar next to
+  each filtered FIF; stage 6 epochs only filtered FIFs that stage 4 lists as
+  valid and copies the applied bad channels and ICA into its own records.
+  Changing a review invalidates the downstream outputs: stage 4 reports
+  ``existing_output_unverified`` and stage 6 ``blocked_unverified_filter``
+  until stage 4 is rerun with ``--overwrite``.
+- **Summary tables add up.** Every stage keeps one ``<stage>_summary.csv``
+  with one row per recording (per event code for stage 6). A run on some
+  subjects (``subjects.include``, ``bids_selection``) replaces only the rows
+  of the recordings it processed and keeps the others, so the cohort can be
+  processed subject by subject; a recording whose existing output was left
+  alone keeps the row that describes how that output was made. Later stages
+  and the report only accept the outputs listed in these tables.
 
 Prerequisites
 -------------
@@ -456,8 +478,13 @@ Troubleshooting
      - PyYAML installed on Windows only
      - ``sudo apt install python3-yaml`` inside the WSL distribution
    * - Stage 4 reports ``existing_output_unverified``
-     - Input, settings or output changed since the FIF was filtered
+     - Input, settings, bad channels or ICA exclusions changed since the FIF
+       was filtered
      - Rerun stage 4 with ``--overwrite``
+   * - Stage 6 reports ``blocked_unverified_filter`` or
+       ``missing_filtered_input``
+     - The stage-4 FIF is outdated (see above) or was never made
+     - Rerun stage 4 (``--overwrite`` for an outdated FIF), then stage 6
    * - Report shows old data
      - Not refreshed after the inputs changed
      - Run the ``report_generation.refresh`` command above

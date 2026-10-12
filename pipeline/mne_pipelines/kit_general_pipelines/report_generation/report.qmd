@@ -1616,13 +1616,34 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "concerned.\n\n"
             "**variance.** The segment is band-passed to "
             f"{_bp[0]}-{_bp[1]} Hz and resampled to {_rs} Hz (`bad_channels.bandpass`, "
-            "`resample_hz`), then the standard deviation of every channel is taken. Because "
-            "sensor noise is multiplicative, the comparison is made on $\\log_{10}$ of the "
-            "standard deviation with a **robust z-score** across channels, "
-            "$z = (x - \\mathrm{median}(x)) / (1.4826\\,\\mathrm{MAD}(x))$, so that a few bad "
-            "sensors cannot pull the reference. A channel is flagged when "
-            f"$|z| \\geq$ `variance.z_threshold` = {_var_z}: far above the others means noisy, "
-            "far below means dead or attenuated.\n\n"
+            "`resample_hz`), then the standard deviation of every channel over the segment "
+            "is taken: $\\sigma_c$, in tesla (typically 100 to 200 fT for a KIT gradiometer). "
+            "The check then goes in four steps, and the order matters:\n\n"
+            "1. $x_c = \\log_{10}(\\sigma_c)$ for every channel $c$. The logarithm is applied "
+            "to each channel's standard deviation **first**, before any comparison. Sensor "
+            "noise is multiplicative (a channel twice as noisy as the others is as abnormal "
+            "as one half as noisy) and the standard deviations across sensors are skewed to "
+            "the right; on the log scale a factor of 10 is one unit, the spread becomes "
+            "symmetric and a dead channel ($\\sigma_c$ near 0) is simply far below.\n"
+            f"2. The median of $x_c$ over the {_seg_n} segments gives one number per channel, "
+            "`std_log10` in the metrics table, so one noisy snapshot cannot flag a channel.\n"
+            "3. Across the channels of the recording: $m = \\mathrm{median}(x)$ and "
+            "$\\mathrm{MAD} = \\mathrm{median}(|x - m|)$, the median absolute deviation. Both "
+            "are medians, so up to half of the sensors could be bad before the reference "
+            "moves; the mean and standard deviation would be pulled by a single dead "
+            "channel and could hide the others.\n"
+            "4. $z_c = (x_c - m) / (1.4826 \\times \\mathrm{MAD})$, `std_z`. The factor "
+            "$1.4826 = 1 / 0.6745$ makes the denominator equal to the standard deviation "
+            "when the values are normally distributed (for a normal distribution the MAD is "
+            "0.6745 standard deviations), so the threshold reads like an ordinary z-score. "
+            f"A channel is flagged when $|z_c| \\geq$ `variance.z_threshold` = {_var_z}: far "
+            "above the others means noisy, far below means dead or attenuated.\n\n"
+            "So the quantity is *not* the standard deviation minus its median: it is the "
+            "log of each channel's standard deviation, compared with the median of those "
+            f"logs. In raw units a z-score of {_var_z} is a factor "
+            f"$10^{{{_var_z} \\times 1.4826 \\times \\mathrm{{MAD}}}}$ above or below the "
+            "median channel; the per-recording blocks below state the resulting limits in fT, "
+            "since they depend on how uniform the sensors are in that recording.\n\n"
             "**psd (band power).** A Welch power spectral density is computed on the unfiltered "
             "segment (2 s windows). The mean log power in "
             f"{_psd_lo}-{_psd_hi} Hz (`psd.fmin`, `psd.fmax`) is z-scored across channels in the "
@@ -1718,6 +1739,42 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "recording, so a uniformly noisy recording does not produce false positives, and "
             "a sensor that is bad in every recording will be flagged in every recording.\n\n"
         ))
+        def _robust_limits_text(tm, var_z, psd_z):
+            """One sentence with the variance and band-power limits implied by this
+            recording's own median/MAD (the z-scores are relative to its sensors)."""
+            import numpy as _np
+            if tm is None:
+                return ""
+            try:
+                x = pd.to_numeric(tm.get("std_log10"), errors="coerce").dropna().to_numpy()
+                d = pd.to_numeric(tm.get("psd_db"), errors="coerce").dropna().to_numpy()
+            except Exception:
+                return ""
+            parts = []
+            if len(x) >= 3:
+                m = float(_np.median(x)); scale = 1.4826 * float(_np.median(_np.abs(x - m)))
+                if scale <= 0:
+                    scale = float(x.std())
+                if scale > 0:
+                    lo, hi = 10 ** (m - var_z * scale), 10 ** (m + var_z * scale)
+                    parts.append(
+                        f"Variance check in this recording: median channel $\\sigma$ = {10 ** m * 1e15:.0f} fT, "
+                        f"MAD = {scale / 1.4826:.3f} log10 units, scale 1.4826 × MAD = {scale:.3f} "
+                        f"(a factor {10 ** scale:.2f} per z unit), so $|z| \\geq {var_z:g}$ flags channels "
+                        f"below {lo * 1e15:.0f} fT or above {hi * 1e15:.0f} fT (a factor {10 ** (var_z * scale):.1f} "
+                        f"from the median); observed z from {((x.min() - m) / scale):.1f} to {((x.max() - m) / scale):.1f}."
+                    )
+            if len(d) >= 3:
+                md = float(_np.median(d)); sd = 1.4826 * float(_np.median(_np.abs(d - md)))
+                if sd <= 0:
+                    sd = float(d.std())
+                if sd > 0:
+                    parts.append(
+                        f"Band power: median {md:.1f} dB, scale {sd:.2f} dB, so $|z| \\geq {psd_z:g}$ is "
+                        f"more than {psd_z * sd:.1f} dB from the median."
+                    )
+            return (" " + " ".join(parts)) if parts else ""
+
         fname_badch, cfg_badch = get_latest_config(badch_dir)
         if cfg_badch:
             display(Markdown("\n\n## Configuration Used\n\n"))
@@ -1771,6 +1828,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                     body = []
                     flagged = []
                     metrics_tsv = _local_artifact_path(record.get("metrics_tsv", ""))
+                    tm = None
                     if os.path.isfile(metrics_tsv):
                         try:
                             tm = pd.read_csv(metrics_tsv, sep="\t", dtype=str).fillna("")
@@ -1800,6 +1858,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                             " **Pending review**: the candidates below have not been confirmed by a "
                             "reviewer and are not applied; only human-provided channels are bad."
                         )
+                    limits_text = _robust_limits_text(tm, float(_var_z), float(_psd_z))
                     body.append(
                         f"Final bad channels: **{', '.join(record.get('final_bads', [])) or 'none'}** "
                         f"(automatic candidates: {', '.join(record.get('candidates', record.get('detected', []))) or 'none'}; "
@@ -1807,6 +1866,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                         f"ignored: {', '.join(record.get('ignored', [])) or 'none'})."
                         f"{review_text} "
                         f"Estimated rank {record.get('estimated_rank', '')} of {record.get('n_channels', '')} channels."
+                        f"{limits_text}"
                     )
                     if len(flagged):
                         body.append(_md_table(flagged).strip("\n"))
@@ -1868,15 +1928,54 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "automatic matches are proposals that a reviewer confirms, rejects or extends "
             "in MNE's source browser; stage 4 then applies the reviewed solution to the "
             "unfiltered recording before filtering, so no second copy of the data is kept.\n\n"
-            "### Step 1: fit the ICA on a high-passed copy\n\n"
+            "### What an ICA is, in this pipeline's terms\n\n"
+            "The model is linear and instantaneous: at every sample the $n$ sensor "
+            "signals are a fixed mixture of $k$ sources,\n\n"
+            "$$X = A\\,S, \\qquad X \\in \\mathbb{R}^{n \\times T},\\; A \\in \\mathbb{R}^{n \\times k},"
+            "\\; S \\in \\mathbb{R}^{k \\times T},$$\n\n"
+            "where $X$ holds the $n$ channels (207 gradiometers minus the bad ones) over "
+            "$T$ samples, every column of the **mixing matrix** $A$ is the *topography* of one "
+            "component (how strongly it reaches each sensor, the maps in `plot_components`) "
+            "and every row of $S$ is that component's *time course* (what the source browser "
+            "shows). The mixing is the same at every instant because it is set by the "
+            "geometry of sensors and sources, which is why a solution fitted on a filtered "
+            "copy is valid for the unfiltered data. There is no error term in the model: with "
+            "$k$ components the reconstruction $A\\,S$ is exact inside the subspace they span. "
+            f"`n_components={_i_n}` first runs a PCA and keeps {_n_desc}; the rest of the "
+            "variance is not thrown away, it is carried along unchanged and put back when the "
+            "solution is applied (MNE reports *Projecting back using 207 PCA components*).\n\n"
+            "**Inputs**: the filtered copy of the recording (step 1 below, whole duration unless "
+            "`ica.fit.max_duration_s` is set, every `decim`-th sample), the number of components "
+            "(or the variance fraction that decides it), the algorithm (`fastica`), its iteration "
+            "limit and a random seed for the starting point. **What is estimated**: the "
+            "**unmixing matrix** $W = A^{-1}$ (within the PCA subspace), the single matrix that "
+            "turns sensor data into component time courses, $S = W\\,X$. **How**: ICA does "
+            "*not* minimise a reconstruction error, because every $W$ reconstructs the data "
+            "exactly; FastICA iterates $W$ until the rows of $S$ are as *statistically "
+            "independent* from one another as possible (it maximises their non-Gaussianity). "
+            "Mixtures of sources are closer to Gaussian than the sources themselves, so the "
+            "most non-Gaussian directions are the unmixed ones. All samples count equally and "
+            "their order does not matter, which is why decimation is harmless. The sign and the "
+            "order of the components are arbitrary, hence `random_state` for reproducibility.\n\n"
+            "**Cleaning**: once $W$ is known, $S = W\\,X$ is computed for the unfiltered "
+            "recording, the rows of the components the reviewer excluded are set to zero, and "
+            "the data are projected back: $X_{\\mathrm{clean}} = X - A_{\\mathrm{excl}}\\,"
+            "S_{\\mathrm{excl}}$. Only the subtracted part changes; every other component and "
+            "the variance outside the ICA subspace are untouched. Heartbeat and eye movements "
+            "are good candidates because each is one source with a fixed topography and a "
+            "time course locked to the heart or the eye.\n\n"
+            "### Step 1: fit the ICA on a filtered copy\n\n"
             "The 207 KIT head gradiometers minus the stage 3-a bad channels "
-            f"(the reference magnetometers never take part) are copied and high-pass filtered at "
-            f"`ica.fit.l_freq` = {_i_l} Hz"
-            + (f" and low-passed at {_i_h} Hz" if _i_h not in (None, "", 0) else "")
-            + ", because slow drifts are detrimental to the decomposition"
-            + (" (the low-pass keeps broadband sensor noise from costing dozens of extra components: "
-               "COGNESTIC's sample data was already 0-40 Hz)" if _i_h not in (None, "", 0) else "")
-            + "; the solution is later "
+            f"(the reference magnetometers never take part) are copied and "
+            + (f"band-pass filtered between `ica.fit.l_freq` = {_i_l} Hz and `ica.fit.h_freq` = {_i_h} Hz "
+               "in one zero-phase FIR pass (`raw.filter(l_freq, h_freq)`, equivalent to a "
+               f"{_i_l} Hz high-pass followed by a {_i_h} Hz low-pass)"
+               if _i_h not in (None, "", 0) else
+               f"high-pass filtered at `ica.fit.l_freq` = {_i_l} Hz (`ica.fit.h_freq` is null)")
+            + ". The high-pass is COGNESTIC's: slow drifts are detrimental to the decomposition"
+            + ("; the low-pass keeps broadband sensor noise from costing dozens of extra components "
+               "(COGNESTIC's sample data was already 0-40 Hz)" if _i_h not in (None, "", 0) else "")
+            + ". The solution is later "
             "applied to the unfiltered data (COGNESTIC: *fit on filtered, apply to original*). "
             f"`mne.preprocessing.ICA(n_components={_i_n}, method='{_i_m}', max_iter='{_i_it}', "
             f"random_state={_i_rs})` keeps {_n_desc}; the seed makes reruns identical. "
@@ -1913,8 +2012,8 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             + "Components listed in `ica.manual_exclude` for a subject are always removed"
             + (f" ({_manual_ica})" if _manual_ica else "") + ".\n\n"
             "### Step 4: human review and decision\n\n"
-            + ("The reviewer sees the whole high-passed recording in the browser. " if _r_whole else
-               f"The reviewer sees {_r_n} cuts of {_r_d} s of the high-passed data, resampled to "
+            + ("The reviewer sees the whole filtered fit copy in the browser. " if _r_whole else
+               f"The reviewer sees {_r_n} cuts of {_r_d} s of the filtered fit copy, resampled to "
                f"{_r_rs} Hz, {_r_w} s per page. ")
             + "MNE's source browser (`plot_sources`, mne-qt-browser) opens with the proposals "
             "pre-marked; clicking a component name toggles it, right-clicking shows its properties. "
@@ -2058,7 +2157,10 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "MEG recordings always contain unwanted signals on top of the brain activity we care about. The two big nuisance sources are:\n\n"
             "1. **Powerline interference**: the building's electrical system radiates a strong magnetic field at the mains frequency (50 Hz in the UAE/Europe, 60 Hz in the US). It also leaks at harmonics (100 Hz, 150 Hz, …) because the waveform isn't a perfect sinusoid. We remove this with a **notch filter** that surgically zeroes out narrow bands around each line-frequency harmonic.\n"
             "2. **Out-of-band noise**: slow drifts below ~0.5 Hz (sweat, head movement, sensor instability) and high-frequency noise above the band where brain activity lives. We remove these with a **band-pass filter** that keeps only the frequencies of interest.\n\n"
-            "Together: each selected `.fif` produced in step 2 is read, the optional notch and configured band-pass filters are applied, and the cleaned `.fif` is written to `derivatives/4-kit_apply_filters/`. Stage 6 prefers a matching filtered file when one is available."
+            "Together: each selected `.fif` produced in step 2 is read, the reviewed decisions of the two human-first stages are applied first, then the optional notch and the configured band-pass, and the cleaned `.fif` is written to `derivatives/4-kit_apply_filters/`:\n\n"
+            "- **Bad channels (stage 3-a)**: the final list of the reviewed record is written into `info['bads']` of the output. The channels stay in the file, marked bad, so later steps (epoch rejection, averaging, source analysis) know to ignore or interpolate them. While a recording is still *pending review*, only the human-provided channels are applied.\n"
+            "- **ICA (stage 3-b)**: the components the reviewer excluded are removed from the **unfiltered** data before the filters, as the COGNESTIC recipe prescribes (fit on a filtered copy, apply to the original). A pending review applies nothing automatic.\n\n"
+            "Each output has a `.json` sidecar with the input identity, the filter settings, the bad channels and the ICA components applied. Stage 4 reuses an existing filtered FIF only while that sidecar still matches; when the bad-channel list or the exclusions change after a new review, the row is reported as `existing_output_unverified` and stage 6 refuses that FIF until stage 4 is rerun with `--overwrite`. Stage 6 only epochs filtered files listed here."
         ))
         display(Markdown(""))
         display(Markdown(
@@ -2067,7 +2169,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "- **Band-pass filter**: a filter that keeps frequencies between `l_freq` (lower cutoff) and `h_freq` (upper cutoff). The script defaults to 1.0 to 40.0 Hz; the template sets 1.0 to 100.0 Hz.\n"
             "- **`sfreq`**: *sampling frequency* in Hz: how many samples per second were recorded. The KIT system at NYUAD records at 1000 Hz.\n"
             "- **Harmonics**: integer multiples of a base frequency. 50 Hz has harmonics at 100, 150, 200 Hz, … all the way up to the Nyquist limit (half of `sfreq`).\n\n"
-            "**How to read the table below:** each row is one `.fif` file. `notch_enabled` states whether a notch was applied and `line_freq` records the nominal mains frequency. `bandpass_l_freq` / `bandpass_h_freq` give the band-pass cutoffs. `status` should be `success` for every processed row."
+            "**How to read the table below:** each row is one `.fif` file (the table keeps every recording filtered so far, a subject-by-subject run replaces only its own rows). `notch_enabled` states whether a notch was applied and `line_freq` records the nominal mains frequency. `bandpass_l_freq` / `bandpass_h_freq` give the band-pass cutoffs. `bad_channels` and `bad_channel_source` (`ok`, `pending_review`, `stale_input`, `no_record`) show what stage 3-a contributed, `ica_excluded` and `ica_source` what stage 3-b contributed. `status` should be `success` (or `skipped`: an earlier output still valid) for every row; `error` with `existing_output_unverified` means the reviewed decisions changed after the FIF was made."
         ))
         display(Markdown(""))
 
@@ -2210,12 +2312,12 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
         display(Markdown(
             "\n\n## What this step does\n\n"
             "Up to this point the data has been continuous: one long time series per channel, covering minutes of recording. To analyze responses to a *particular* event type, we need to slice the continuous recording into short fixed-length windows time-locked to each event. Those windows are called **epochs**. Averaging epochs of the same condition cancels out random brain background activity and reveals the **evoked response**: the consistent neural reaction to that stimulus.\n\n"
-            "For each selected `.fif` file and its `.eve` file from step 5, this script prefers filtered step-4 data when available and otherwise uses the step-2 conversion. It then:\n\n"
+            "The input is the **stage-4 filtered FIF** of each recording and its `.eve` file from step 5. That FIF already carries the reviewed decisions of the pipeline: the stage 3-a bad channels in `info['bads']`, the stage 3-b ICA components removed, the notch and band-pass applied. This stage never recomputes any of it; it records what the input carried (`bad_channels`, `ica_excluded` in the table) and refuses a filtered FIF that stage 4 flags as outdated (`blocked_unverified_filter`: rerun stage 4 with `--overwrite`) or that does not exist yet (`missing_filtered_input`: run stage 4). `epoching.input: raw` is the explicit way to epoch the unfiltered step-2 file instead (bad channels still applied, no ICA, no filter). It then:\n\n"
             "1. **Epochs the data**: cuts a window from `tmin` seconds before each event to `tmax` seconds after.\n"
             "2. **Applies baseline correction**: subtracts the mean of the data in the baseline period (typically `[-0.2, 0]` s) from every sample in each epoch. This removes any slow drift that survived filtering and gives all epochs a common zero.\n"
-            "3. **Rejects bad epochs**: any epoch where the signal exceeds the `reject` thresholds (e.g. > 4 pT for magnetometers, typically indicating an eyeblink or muscle artifact) is dropped.\n"
+            "3. **Rejects bad epochs**: any epoch where the signal exceeds the `reject` thresholds (e.g. > 4 pT for magnetometers, typically indicating an eyeblink or muscle artifact) is dropped. Channels marked bad are kept in the epochs but ignored by this test, so one dead sensor cannot reject every epoch.\n"
             "4. **Averages**: the remaining epochs of each condition are averaged together to produce the **evoked response** (one waveform per channel per condition).\n\n"
-            "Outputs: an `.fif` file containing the epochs (saved per recording, per event type) and an `.fif` containing the evoked. Both are written under `derivatives/6-kit_evoked_response_single_channel/`."
+            "Outputs: an `.fif` file containing the epochs (saved per recording, per event type), an `.fif` containing the evoked and a `.json` record next to it (input identity, bad channels, ICA, filter settings, windows, and per condition the number of events, kept epochs and dropped epochs with their reasons). All are written under `derivatives/6-kit_evoked_response_single_channel/`."
         ))
         display(Markdown(""))
         display(Markdown(
@@ -2227,7 +2329,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "- **Reject threshold**: a per-channel-type amplitude ceiling. Epochs containing any sample above this are dropped. Typical values: `mag=4e-12` (4 pT) for magnetometers.\n"
             "- **`decim`**: *decimation* factor. If set to N, every Nth sample is kept and the others discarded. Reduces file size and downstream compute when you don't need the full sampling rate.\n"
             "- **Per-event-type windows**: different event codes can have different `tmin`/`tmax`. The `epoching.windows` block in the config lets you set per-code overrides (e.g. event code `224` uses a tighter window than event code `231`).\n\n"
-            "**How to read the table below:** each row is one (file, event-code) pair. `n_epochs` is how many epochs survived rejection (initially this equals the number of events of that type for that recording, minus any artifact rejections). `tmin` / `tmax` / `baseline` show the windows actually used. `epochs_out` / `evoked_out` point at the saved files."
+            "**How to read the table below:** each row is one (file, event-code) pair; the table keeps every recording epoched so far, a subject-by-subject run replaces only its own rows. `n_events` is the number of events of that code, `n_epochs` how many became epochs and `n_dropped` how many did not, with `drop_reasons` naming the first channel over the `reject`/`flat` limit for amplitude rejections and `TOO_SHORT`/`NO_DATA` for windows that fall outside the recording. `bad_channels` and `ica_excluded` are what the input FIF carried. `tmin` / `tmax` / `baseline` show the windows actually used. `epochs_out` / `evoked_out` point at the saved files. `status` is `created` for a computed condition; `blocked_unverified_filter`, `missing_filtered_input`, `missing_events` and `no_usable_epochs` name what to fix."
         ))
         display(Markdown(""))
 

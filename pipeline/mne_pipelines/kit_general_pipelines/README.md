@@ -28,7 +28,7 @@ described in §4 of `SETUP.md`.
 | 3-b | `3-b-kit_ica.py` (GUI: COGNESTIC ICA, proposals reviewed in MNE's source browser) | step-2 `.fif` + stage 3-a record | `3-b-kit_ica/sub-*/*_desc-ica_ica.fif` (solution incl. exclusions), `*_desc-ica.json`, `*_desc-ica_scores.tsv`, `figures/*.png`, `ica_summary.csv` |
 | 4 | `4-kit_apply_filters.py` | step-2 `.fif` + stage 3-a and 3-b records | `4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif` with `info['bads']` set and the reviewed ICA applied (+ `.json` provenance) |
 | 5 | `5-kit_compute_events_single_channel.py`, `5-kit_compute_events_multi_channel.py`, or `5-a-kit_compute_events_STI014.py` | raw `.con` + events JSON (single/multi channel) or step-2 `.fif` (STI 014) | Branch-specific `.eve` files, detail tables, and optional plots |
-| 6 | `6-kit_evoked_response_single_channel.py` | filtered `.fif` + `.eve` | `6-kit_evoked_response_single_channel/epochs_evoked_summary.csv` + per-event-type `_epo.fif` / `_ave.fif` |
+| 6 | `6-kit_evoked_response_single_channel.py` | stage-4 `.fif` (bad channels, ICA and filters already applied) + `.eve` | `6-kit_evoked_response_single_channel/sub-*/*_ev<code>_epo.fif`, `*_ave.fif` + `*_ave.json` (input, bad channels, ICA, kept/dropped epochs per condition), `epochs_evoked_summary.csv` |
 | 7 | `7-freesurfer_reconstruction.py` (Linux/WSL) | `sub-*/anat/*_T1w.nii[.gz]`, when present | `7-freesurfer_reconstruction/subjects/sub-*` (recon-all + `surf/lh.seghead` scalp from `mkheadsurf`), `freesurfer_summary.csv`; records template fallback when T1w is absent |
 | 7-a | `7-a-freesurfer_qc.py` (GUI: figures, metrics, flags, verdict) | stage-7 reconstructions | `bem/sub-*-head-{dense,medium,sparse}.fif` in the subject folder; `7-a-freesurfer_qc/sub-*/sub-*_desc-reconqc.json` (human verdict), `figures/*.png`, `freesurfer_qc_summary.csv`, `freesurfer_qc_metrics.tsv` |
 | 8 | `8-kit_mri_coreg.py` (GUI) | step-2 `.fif` + 7-a-approved reconstruction or `fsaverage` | `8-kit_mri_coreg/sub-*/sub-*-trans.fif` + provenance/QA `.json`, `figures/*_desc-coregqa.png`, `coreg_summary.csv` |
@@ -45,11 +45,24 @@ stage 7 to finish.
 Folders written before the 2026-10 renumbering (`8-freesurfer_reconstruction_script`,
 `7-kit_mri_coreg`) are still read when the new folder does not exist.
 
-Stage 4 records the input FIF and filter settings beside each filtered output.
-An existing FIF is reused only when that provenance still matches; use
-`--overwrite` to rebuild an unverified or outdated filtered output. Stage 6
-will not substitute an unfiltered FIF for a recording whose latest stage-4
-summary reports a filter error.
+Stage 4 records the input FIF, the filter settings, the stage 3-a bad channels
+and the stage 3-b ICA exclusions it applied beside each filtered output
+(`<fif>.json`). An existing FIF is reused only when that provenance still
+matches; a new bad-channel or ICA review makes it `existing_output_unverified`
+until stage 4 is rerun with `--overwrite`. Stage 6 epochs only the filtered
+FIFs that `filter_summary.csv` lists as valid: an outdated one is reported as
+`blocked_unverified_filter`, a missing one as `missing_filtered_input`, and it
+never falls back to the unfiltered stage-2 file by itself (`epoching.input: raw`
+asks for that explicitly: bad channels applied, no ICA, no filter). The applied
+bad channels and ICA components are copied into the stage-6 summary and the
+`*_ave.json` record of every recording, together with the number of events,
+kept and dropped epochs per condition.
+
+Every stage keeps one summary CSV with a row per recording (per event code for
+stage 6). A run restricted to some subjects (`subjects.include`,
+`bids_selection`) replaces only the rows of the recordings it processed and
+keeps the others, so the cohort can be processed subject by subject; later
+stages and the report only accept the outputs listed in these tables.
 
 ```bash
 python <stage_script>.py -c pipeline_config_files/<your_dataset>_config_file.yml
