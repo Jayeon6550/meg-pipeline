@@ -1307,4 +1307,21 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # Exit diagnostics (2026-10-12): interactive runs have ended silently with
+    # exit code 1 while opening the next review. Every way the process can end
+    # is logged to %TEMP%/3-b-kit_ica_exit_diagnostic_<timestamp>.log (the path
+    # is printed first); send that file when a run stops without a message.
+    if "--no-gui" not in sys.argv[1:] and "-h" not in sys.argv[1:] and "--help" not in sys.argv[1:]:
+        try:
+            from pipeline.mne_pipelines.kit_general_pipelines.diagnose_exit import install_exit_diagnostics
+            install_exit_diagnostics(Path(__file__).stem, note=f"argv={sys.argv[1:]}", dump_interval=5.0)
+        except Exception as exc:  # pragma: no cover
+            print(f"[exit diagnostics] not installed: {exc}")
+    try:
+        main()
+    except SystemExit as exc:
+        if exc.code not in (None, 0):
+            import traceback
+            print(f"[exit diagnostics] SystemExit({exc.code!r}) reached the top level:", flush=True)
+            traceback.print_exc()
+        raise

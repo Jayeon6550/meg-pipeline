@@ -36,13 +36,18 @@ from datetime import datetime
 from pathlib import Path
 
 
-def main() -> None:
-    if len(sys.argv) < 2 or not Path(sys.argv[1]).is_file():
-        print(__doc__)
-        raise SystemExit(2)
-    stage = Path(sys.argv[1]).resolve()
+def install_exit_diagnostics(stage_name: str, *, note: str = "", dump_interval: float = 3.0) -> Path:
+    """
+    Install every exit hook described in the module docstring and return the
+    log path. Safe to call from a stage's ``__main__`` block; costs nothing
+    unless the process ends abnormally (plus one thread dump every
+    ``dump_interval`` seconds, 0 disables it).
+    """
+    if getattr(sys, "_exit_diagnostics_log", None):
+        return Path(sys._exit_diagnostics_log)  # already installed in this process
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    log_path = Path(tempfile.gettempdir()) / f"{stage.stem}_exit_diagnostic_{stamp}.log"
+    log_path = Path(tempfile.gettempdir()) / f"{stage_name}_exit_diagnostic_{stamp}.log"
+    sys._exit_diagnostics_log = str(log_path)
     log_file = open(log_path, "a", encoding="utf-8", buffering=1)  # kept open for faulthandler
     lock = threading.Lock()
 
@@ -51,8 +56,8 @@ def main() -> None:
             log_file.write(f"[{time.strftime('%H:%M:%S')}] {message}\n")
             log_file.flush()
 
-    print(f"[diagnose_exit] log: {log_path}", flush=True)
-    log(f"start pid={os.getpid()} python={sys.version.split()[0]} stage={stage} argv={sys.argv[2:]}")
+    print(f"[exit diagnostics] log: {log_path}", flush=True)
+    log(f"start pid={os.getpid()} python={sys.version.split()[0]} stage={stage_name} {note}")
 
     # 1. Fatal errors in C code (access violations, aborts): traceback of all threads
     faulthandler.enable(file=log_file, all_threads=True)
@@ -118,7 +123,7 @@ def main() -> None:
 
             console_handler_ref = handler_type(console_handler)  # keep alive
             ctypes.windll.kernel32.SetConsoleCtrlHandler(console_handler_ref, True)
-            main._console_handler_ref = console_handler_ref  # type: ignore[attr-defined]
+            install_exit_diagnostics._console_handler_ref = console_handler_ref  # type: ignore[attr-defined]
         except Exception as exc:  # pragma: no cover
             log(f"could not install the console control handler: {exc}")
 
@@ -127,7 +132,19 @@ def main() -> None:
 
     # 6. Where every thread is, every few seconds: if the process is killed from
     #    outside (no Python code runs), the last dump shows what it was doing.
-    faulthandler.dump_traceback_later(3.0, repeat=True, file=log_file)
+    if dump_interval and dump_interval > 0:
+        faulthandler.dump_traceback_later(float(dump_interval), repeat=True, file=log_file)
+    install_exit_diagnostics.log = log  # type: ignore[attr-defined]
+    return log_path
+
+
+def main() -> None:
+    if len(sys.argv) < 2 or not Path(sys.argv[1]).is_file():
+        print(__doc__)
+        raise SystemExit(2)
+    stage = Path(sys.argv[1]).resolve()
+    install_exit_diagnostics(stage.stem, note=f"stage={stage} argv={sys.argv[2:]}")
+    log = install_exit_diagnostics.log  # type: ignore[attr-defined]
 
     # Run the stage as __main__: sys.argv[0] is the stage path, exactly as when it is
     # started directly, so multiprocessing's spawned children re-import the stage
