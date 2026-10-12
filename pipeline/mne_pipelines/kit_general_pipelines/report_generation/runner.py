@@ -84,11 +84,13 @@ Gating rules
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -379,6 +381,7 @@ def _render_once(
                 try:
                     returncode, output, timed_out = _run_with_timeout(
                         cmd, cwd=staging, env=env, timeout_s=render_timeout_s,
+                        tee=lambda text: (log_f.write(text), log_f.flush()),
                     )
                 except FileNotFoundError as exc:
                     msg = f"[reports] failed to launch quarto: {exc}"
@@ -387,7 +390,7 @@ def _render_once(
                     if fail_on_error:
                         raise RuntimeError(msg) from exc
                     return RENDER_UNAVAILABLE
-                log_f.write(output or "")
+                # (quarto's output was streamed into the log as it arrived)
                 if timed_out:
                     log_f.write(
                         f"# TIMED OUT after {render_timeout_s:g} s; quarto and its "
@@ -509,31 +512,94 @@ def _safe_fingerprint(bids_root: Path, config_path: Path) -> str | None:
 
 def _run_with_timeout(
     cmd: Sequence[str], *, cwd: Path, env: Mapping[str, str], timeout_s: float,
+    tee=None, echo: bool = True,
 ) -> tuple[int, str, bool]:
     """
     Run ``cmd`` capturing combined stdout/stderr.
 
-    Returns ``(returncode, output, timed_out)``. On timeout the whole process
-    tree is killed: Quarto starts a Jupyter kernel child, and a hung kernel
-    would otherwise survive and keep files (and Box) busy.
+    Returns ``(returncode, output, timed_out)``. The output is streamed as it
+    arrives: ``tee(text)`` receives every chunk (the render log, so a render
+    that is killed by the timeout still shows how far it got) and, with
+    ``echo``, Quarto's progress lines (kernel start, ``Cell i/n``, output
+    created, errors) are printed so a long render is visibly alive. On
+    timeout the whole process tree is killed: Quarto starts a Jupyter kernel
+    child, and a hung kernel would otherwise survive and keep files (and
+    Box) busy.
     """
+    import codecs
     popen_kwargs = dict(
         cwd=str(cwd), env=dict(env), stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT, text=True,
+        stderr=subprocess.STDOUT,
     )
     if os.name != "nt":
         popen_kwargs["start_new_session"] = True  # own process group for killpg
     proc = subprocess.Popen(cmd, **popen_kwargs)
+    chunks: list[str] = []
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    pending = {"line": "", "announced": False}
+
+    def _echo(text: str) -> None:
+        # Quarto prints "  Cell 3/5: ''..." and appends "Done" when the cell
+        # finishes; announce a cell when its "..." arrives, and every finished
+        # progress line once.
+        pending["line"] += text
+        while "\n" in pending["line"]:
+            line, pending["line"] = pending["line"].split("\n", 1)
+            pending["announced"] = False
+            stripped = line.strip()
+            if stripped and re.search(
+                r"^(Cell \d+/\d+|Executing|Starting .*kernel|Output created|ERROR|Error|Traceback|"
+                r"pandoc|NameError|KeyError|TypeError|ValueError)", stripped,
+            ):
+                print(f"[quarto] {stripped}", flush=True)
+        tail = pending["line"].strip()
+        if tail.endswith("...") and tail.startswith("Cell ") and not pending["announced"]:
+            print(f"[quarto] {tail} running", flush=True)
+            pending["announced"] = True
+
+    def _pump() -> None:
+        stream = proc.stdout
+        while True:
+            data = stream.read1(4096) if hasattr(stream, "read1") else stream.read(1)
+            if not data:
+                break
+            text = decoder.decode(data)
+            if not text:
+                continue
+            chunks.append(text)
+            if tee is not None:
+                try:
+                    tee(text)
+                except Exception:
+                    pass
+            if echo:
+                try:
+                    _echo(text)
+                except Exception:
+                    pass
+        rest = decoder.decode(b"", final=True)
+        if rest:
+            chunks.append(rest)
+            if tee is not None:
+                try:
+                    tee(rest)
+                except Exception:
+                    pass
+
+    reader = threading.Thread(target=_pump, name="quarto-output", daemon=True)
+    reader.start()
     try:
-        output, _ = proc.communicate(timeout=timeout_s)
-        return proc.returncode, output or "", False
+        proc.wait(timeout=timeout_s)
+        reader.join(timeout=10)
+        return proc.returncode, "".join(chunks), False
     except subprocess.TimeoutExpired:
         _kill_process_tree(proc)
         try:
-            output, _ = proc.communicate(timeout=30)
+            proc.wait(timeout=30)
         except subprocess.TimeoutExpired:
-            output = ""
-        return proc.returncode if proc.returncode is not None else -9, output or "", True
+            pass
+        reader.join(timeout=5)
+        return proc.returncode if proc.returncode is not None else -9, "".join(chunks), True
 
 
 def _kill_process_tree(proc: subprocess.Popen) -> None:

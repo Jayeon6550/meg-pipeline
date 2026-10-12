@@ -38,58 +38,85 @@ The decomposition uses the **207 KIT head gradiometers** (MNE type ``mag``)
 minus the bad channels decided by stage 3-a. The reference magnetometers
 (``ref_meg``, including MEG 092) never take part.
 
-What an ICA computes
---------------------
+What the ICA computes
+---------------------
 
-The model is linear and instantaneous: at every sample, the ``n`` sensor
-signals are one fixed mixture of ``k`` sources,
+Notation: the fit copy is :math:`X \in \mathbb{R}^{n \times T}`, :math:`n`
+channels (207 gradiometers minus the bad ones) by :math:`T` samples (the
+band-passed recording, every ``decim``-th sample: about 510 000 samples for
+a 42-minute KidLang split). MNE's steps, in order:
 
-.. math::
+1. **Scaling and centering.** :math:`\sigma` = standard deviation of all
+   entries of :math:`X` (one scalar, since there is one channel type);
+   :math:`X_1 = X/\sigma`. :math:`m \in \mathbb{R}^n` = mean of each row of
+   :math:`X_1`; :math:`X_2 = X_1 - m\,\mathbf{1}^{\top}`.
+2. **PCA.** Thin SVD :math:`X_2^{\top} = U\,\Sigma\,V^{\top}`;
+   :math:`P := V^{\top} \in \mathbb{R}^{n \times n}` has orthonormal rows
+   (:math:`P P^{\top} = P^{\top} P = I_n`), :math:`\lambda_j =
+   \Sigma_{jj}^2/(T-1)` decreasing. :math:`k` = smallest integer with
+   :math:`\sum_{j \le k} \lambda_j / \sum_j \lambda_j > 0.9`
+   (``n_components: 0.9``; 23 for Y0312 split 1). :math:`P_k` = first
+   :math:`k` rows, :math:`P_{\perp}` = the other :math:`n-k`. Whitened
+   scores :math:`Z = \Lambda_k^{-1/2} P_k X_2 \in \mathbb{R}^{k \times T}`,
+   with :math:`Z Z^{\top}/(T-1) = I_k`.
+3. **FastICA.** Find an orthogonal :math:`R \in \mathbb{R}^{k \times k}`
+   such that the rows of :math:`S = R\,Z` are as non-Gaussian, hence as
+   statistically independent, as possible: maximise
+   :math:`\sum_i \big|\,\mathbb{E}[G(r_i^{\top} z)] - \mathbb{E}[G(\nu)]\,\big|`
+   with :math:`G(u) = \log\cosh u`, :math:`\nu \sim \mathcal{N}(0,1)`,
+   subject to :math:`R R^{\top} = I`. Justification: a mixture of
+   independent non-Gaussian sources is more Gaussian than the sources, so
+   the most non-Gaussian orthogonal directions of the whitened data are the
+   unmixed ones. Algorithm (scikit-learn, ``algorithm="parallel"``):
+   :math:`R` starts random (``random_state: 97``); fixed-point update
+   :math:`R \leftarrow \mathbb{E}[g(RZ)\,Z^{\top}] -
+   \mathrm{diag}(\mathbb{E}[g'(RZ)])\,R` with :math:`g = \tanh`, then
+   symmetric orthogonalisation :math:`R \leftarrow (R R^{\top})^{-1/2} R`;
+   stop when every row moved by less than :math:`10^{-4}` or after 1000
+   iterations (``max_iter: auto``). Only expectations over the :math:`T`
+   samples enter, so the order of samples is irrelevant and decimation is
+   harmless. There is no reconstruction error to minimise: every invertible
+   :math:`R` reconstructs :math:`Z` exactly.
+4. **Stored solution.** :math:`W = R\,\Lambda_k^{-1/2}`
+   (``unmixing_matrix_``, :math:`k \times k`) and :math:`M = W^{-1} =
+   \Lambda_k^{1/2} R^{\top}` (``mixing_matrix_``). Component time courses:
+   :math:`S = W P_k X_2` (row :math:`i` = component :math:`i`, the trace in
+   the source browser). Topography of component :math:`i`:
+   :math:`a_i = \sigma\,P_k^{\top} M e_i \in \mathbb{R}^n` (the map in
+   ``plot_components``). The fit data decompose exactly, with no error
+   term:
 
-   X = A\,S, \qquad X \in \mathbb{R}^{n \times T},\; A \in \mathbb{R}^{n \times k},\; S \in \mathbb{R}^{k \times T}.
+   .. math::
 
-``X`` holds the ``n`` channels over ``T`` samples. Every column of the
-**mixing matrix** ``A`` is the *topography* of one component, how strongly
-that source reaches each sensor (the maps drawn by ``plot_components``);
-every row of ``S`` is that component's *time course* (what the source
-browser shows). The mixing is the same at every instant because it is fixed
-by the geometry of sensors and sources, which is why a solution fitted on a
-filtered copy of the recording is valid for the unfiltered data. There is no
-error term: with ``k`` components the reconstruction ``A S`` is exact inside
-the subspace the components span. ``n_components: 0.9`` first runs a PCA
-and keeps as many dimensions as explain 90 % of the variance; the remaining
-variance is not discarded, it is carried along unchanged and put back when
-the solution is applied (MNE prints *Projecting back using 207 PCA
-components*).
+      X = \sum_{i=1}^{k} a_i\, s_i^{\top}
+          + \sigma\left(P_{\perp}^{\top} P_{\perp} X_2 + m\,\mathbf{1}^{\top}\right),
 
-- **Inputs**: the filtered copy of the recording (its whole duration unless
-  ``fit.max_duration_s`` is set, every ``decim``-th sample), the number of
-  components or the variance fraction that decides it, the algorithm
-  (``fastica``), its iteration limit and a random seed for the starting
-  point.
-- **What is estimated**: the **unmixing matrix** ``W = A^-1`` (within the
-  PCA subspace), the single matrix that turns sensor data into component
-  time courses, ``S = W X``. MNE stores both (``unmixing_matrix_``,
-  ``mixing_matrix_``) together with the PCA in the ``_ica.fif`` file.
-- **How**: ICA does *not* minimise a reconstruction error, since every
-  invertible ``W`` reconstructs the data exactly. FastICA iterates ``W``
-  until the rows of ``S`` are as *statistically independent* of one another
-  as possible, which it measures by their non-Gaussianity: a mixture of
-  sources is always closer to a Gaussian than the sources themselves, so the
-  most non-Gaussian directions are the unmixed ones. All samples count
-  equally and their order does not matter (ICA sees the data as a cloud of
-  points, not as a time series), which is why decimation is harmless and
-  why the fit uses the whole recording. The sign and the order of the
-  components are arbitrary; the fixed ``random_state`` makes reruns
-  identical.
-- **Cleaning**: once ``W`` is known, ``S = W X`` is computed for the
-  unfiltered recording, the rows of the components the reviewer excluded are
-  zeroed, and the data are projected back:
-  ``X_clean = X - A[:, excluded] S[excluded, :]``. Only the subtracted part
-  changes; every other component and the variance outside the ICA subspace
-  are untouched. Heartbeat and eye movements are good candidates because
-  each is one source with one fixed topography and a time course locked to
-  the heart or the eye.
+   the second term being the 10 % of the variance left out of the ICA,
+   orthogonal to every component. Identifiability: the components are
+   defined up to permutation and sign (their scale is fixed by the
+   whitening), which is what the seed pins down. Assumptions: mutually
+   independent sources, at most one Gaussian, a mixing that does not change
+   during the recording (sensor and source geometry), :math:`n \ge k`.
+5. **Cleaning** (stage 4, ``ica.apply``, all :math:`n` PCA components
+   kept). For the unfiltered recording :math:`X' \in \mathbb{R}^{n \times
+   T'}` (same channels), :math:`S' = W P_k (X'/\sigma - m\,\mathbf{1}^{\top})`
+   with the *same* :math:`\sigma, m, P_k, W`; nothing is refitted. With
+   :math:`E` the excluded set,
+
+   .. math::
+
+      \tilde X' = X' - \sum_{i \in E} a_i\, s_i'^{\top}
+                = X' - \sigma\,P_k^{\top} M_{:,E}\, W_{E,:}\, P_k
+                  \left(X'/\sigma - m\,\mathbf{1}^{\top}\right),
+
+   which is MNE's :math:`\sigma[(I - P_k^{\top} M_{:,E} W_{E,:} P_k)(X'/\sigma
+   - m\mathbf{1}^{\top}) + m\mathbf{1}^{\top}]` simplified with
+   :math:`P_k^{\top} M W P_k + P_{\perp}^{\top} P_{\perp} = I_n`. Everything
+   outside :math:`\mathrm{span}\{a_i : i \in E\}` is untouched, including
+   the variance the ICA never saw. The operation is linear and sample-wise,
+   which is why a :math:`W` estimated on the filtered copy (where drifts and
+   high-frequency noise do not dominate the statistics) applies unchanged
+   to the unfiltered data.
 
 What you need to provide
 ------------------------
@@ -293,24 +320,72 @@ more.
 Step 4: human review and decision
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The stage prints the proposals with their scores, opens the figures of
-step 2 and MNE's source browser (``plot_sources``, Qt backend from
-``mne-qt-browser``) on a review copy of the filtered fit copy (1 to 40 Hz):
-``review.n_cuts`` cuts of ``review.cut_duration_s`` seconds at evenly
-spaced positions (4 minutes in total by default), resampled to
-``review.resample_hz``, with an annotation giving the position of each cut
-in the recording (``whole_recording: true`` shows everything, slowly). The
-proposals and the manual components are pre-marked.
+**What you decide.** Which components are *artefacts* (heartbeat, eye
+blinks and movements, muscle, a jumping sensor) rather than brain activity.
+Every excluded component is subtracted from the recording for all later
+stages, so exclude a component only when at least two kinds of evidence
+agree (its map and its time course, or its map and its spectrum or
+heartbeat average); when in doubt, keep it. A clean KIT recording typically
+yields 1 to 4 artefact components.
 
-In the browser:
+**The windows, in the order they open** (all titled with the recording):
 
-- click a component **name** to toggle its exclusion (excluded = grey);
-- right-click a name to open its properties; arrow keys scroll, ``Page
-  Up``/``Page Down`` change the component page;
-- close the window to decide. The components excluded at that moment, plus
-  ``manual_exclude``, are the **final exclusions** (``review_status:
-  reviewed``); the solution is saved with them (``ica.save``), the scores
-  table is updated and the final overlay is drawn.
+1. **Terminal**: the proposals of step 3 and, on KIT, the three components
+   with the highest correlation to the synthetic ECG, as *hints* to check
+   first.
+2. ``components (click one for its properties)``: a grid of all component
+   maps (ICA000, ICA001, ...), each the view of the sensor array from
+   above. Heartbeat: a smooth gradient across the whole array, usually
+   strongest at the lower edge nearest the heart, often two components.
+   Blinks: a strong frontal pattern, symmetric left/right. Horizontal eye
+   movements: frontal, antisymmetric left/right. Muscle: patchy, confined
+   to edge sensors (temples, neck). A single-sensor problem: one isolated
+   hot spot. Brain components: dipolar patterns over the scalp, often with
+   left/right counterparts. *Click a map* to open its properties window.
+3. **Properties window** (one per clicked or proposed component): the
+   map, an image of its time course cut into consecutive 2 s segments and
+   stacked (one row per segment, time left to right), the mean segment,
+   the power spectrum and the variance per segment. Heartbeat: regular
+   vertical stripes in the image, a spectrum with a peak near 1 Hz and its
+   harmonics. Blinks: a few large slow deflections, power concentrated
+   below 4 Hz. Muscle: power rising towards 40 Hz. Brain: a 1/f spectrum,
+   usually with an alpha bump near 10 Hz, no stripes.
+4. ``ECG match scores`` (when the proposer ran): one bar per component,
+   its correlation with the synthetic ECG; red bars were proposed. On KIT
+   the synthetic ECG is weak, so read the bars as a ranking, not a verdict.
+5. ``sources of the ECG-locked average``: every component averaged around
+   the detected heartbeats; a heartbeat component shows a sharp deflection
+   at time 0, the others stay flat.
+6. **Overlay** (when there are proposals): the sensor data before (red)
+   and after (black) removing the proposals; the difference should look
+   like the artefact alone.
+7. ``Review ICA: ...``, MNE's source browser (``plot_sources``, Qt backend
+   from ``mne-qt-browser``), opened last; the stage waits for it. It shows
+   the component *time courses* on ``review.n_cuts`` cuts of
+   ``review.cut_duration_s`` seconds taken evenly across the recording (an
+   annotation names each cut and where it comes from; 4 minutes in total by
+   default, resampled to ``review.resample_hz``; ``whole_recording: true``
+   shows everything, slowly), ``review.window_s`` seconds per page, with
+   the proposed and manual components already greyed out. Keys: left/right
+   arrows scroll in time, up/down arrows (or ``Page Up``/``Page Down``)
+   change the component page, ``+``/``-`` change the scale. Heartbeat:
+   sharp spikes every 0.7 to 1.2 s, perfectly regular. Blinks: large slow
+   bumps of about 300 ms every few seconds. Eye movements: step-like
+   changes. Muscle: bursts of fast activity. Sensor jump: a square step.
+   Brain: irregular waves with alpha bursts, no fixed rhythm.
+
+**How to mark a component.** In the browser, *click the component name* in
+the left margin: grey = excluded, black = kept; clicking again reverses it.
+*Right-click the name* to open that component's properties window. Compare
+what you see with the hints and the proposals, and check the components the
+browser pre-marked: they are proposals, unmark any you disagree with.
+
+**How to finish.** Close the browser window. The components greyed at that
+moment, plus ``manual_exclude``, are the **final exclusions**
+(``review_status: reviewed``); the stage prints ``Decision: excluded
+[...]``, saves the solution with them (``ica.save``), updates the scores
+table, draws the final overlay, closes the figures and opens the next
+recording.
 
 With ``--no-gui`` the review does not run: ``review_status`` stays
 ``pending``, ``exclude`` holds only the manual components, and stage 4
