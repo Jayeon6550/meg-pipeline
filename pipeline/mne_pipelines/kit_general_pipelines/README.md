@@ -32,6 +32,12 @@ described in §4 of `SETUP.md`.
 | 7 | `7-freesurfer_reconstruction.py` (Linux/WSL) | `sub-*/anat/*_T1w.nii[.gz]`, when present | `7-freesurfer_reconstruction/subjects/sub-*` (recon-all + `surf/lh.seghead` scalp from `mkheadsurf`), `freesurfer_summary.csv`; records template fallback when T1w is absent |
 | 7-a | `7-a-freesurfer_qc.py` (GUI: figures, metrics, flags, verdict) | stage-7 reconstructions | `bem/sub-*-head-{dense,medium,sparse}.fif` in the subject folder; `7-a-freesurfer_qc/sub-*/sub-*_desc-reconqc.json` (human verdict), `figures/*.png`, `freesurfer_qc_summary.csv`, `freesurfer_qc_metrics.tsv` |
 | 8 | `8-kit_mri_coreg.py` (GUI) | step-2 `.fif` + 7-a-approved reconstruction or `fsaverage` | `8-kit_mri_coreg/sub-*/sub-*-trans.fif` + provenance/QA `.json`, `figures/*_desc-coregqa.png`, `coreg_summary.csv` |
+| 8-a | `8-a-kit_auto_coreg.py` (no GUI) | step-2 `.fif` digitisation + `fsaverage` | automatic template coregistration for subjects without a complete stage-8 transform: `8-a-kit_auto_coreg/sub-*/sub-*_trans.fif` + `.json`, scaled template `subjects/sub-*`, `figures/*_desc-autocoregqa.png`, `auto_coreg_summary.csv` |
+| 9 | `9-kit_forward_model.py` | stage-8 (or 8-a) transform + its anatomy, stage-6 `*_ave.fif` (sensor info per recording) | `9-kit_forward_model/sub-*/sub-*_<spacing>_src.fif`, `sub-*_bem-sol.fif`, `*_desc-forward_fwd.fif` + `.json`, `figures/*_desc-forwardqa.png`, `forward_summary.csv` |
+| 10 | `10-kit_inverse_solution.py` | stage-6 `*_epo.fif` (noise covariance from the baselines) + `*_ave.fif`, stage-9 forward | `10-kit_inverse_solution/sub-*/*_desc-noise_cov.fif`, `*_inv.fif`, per condition `*_cond-<name>_desc-dSPM_space-fsaverage-{lh,rh}.stc` + ROI `*_labels.tsv`, `*_inverse.json`, `figures/*.png`, `inverse_summary.csv` |
+| 11 | `11-kit_group_source.py` | stage-10 estimates | `11-kit_group_source/subjects_manifest.json`, `group/cond-*` and `group/contrast-*` STCs + ROI TSVs, `group/subjects_desc-peaks.tsv`, `group/figures/*.png`, `group_source_summary.csv` |
+| 12 | `12-kit_cluster_stats.py` | stage-6 evoked (sensor level), stage-10/11 estimates (source level) | `12-kit_cluster_stats/group/<level>/contrast-*/clusters.json`, `tobs.npz`, `clusters_desc-summary_*.stc`, `cluster_subjects.tsv`, `figures/*.png`, `cluster_stats_summary.csv` |
+| 13 | `13-kit_rsa_decoding.py` | stage-10/11 estimates or stage-6 evoked (RSA), stage-6 `*_epo.fif` (decoding) | `13-kit_rsa_decoding/sub-*/*_desc-rdm.npz`, `*_desc-rsa.tsv`, `*_contrast-*_desc-decoding.tsv`, `group/*`, `figures/*.png`, `rsa_decoding_summary.csv` |
 
 Run stages 1–6 against the **same YAML config**. The anatomy comes before the
 coregistration: stage 7 reconstructs every T1w and builds the scalp surface,
@@ -417,6 +423,53 @@ template may fit a child's head poorly and may need scaling. A subject with a
 present T1w and a failed FreeSurfer run is still treated as an incomplete
 individual reconstruction.
 
+### Source analysis, statistics and multivariate analyses (stages 8-a to 13)
+
+The source stages read the same YAML and follow the same conventions (merged
+summary tables, JSON provenance per output, report refresh). Their primary
+parameters live in the `source`, `stats`, `rsa` and `decoding` blocks, and the
+conditions are named once in `events.conditions` (event code → name and factor
+levels such as `task` and `condition`; factor selectors like
+`{condition: phrase}` expand to every condition with that level in contrasts
+and condition lists).
+
+- **8-a** gives every subject a head-to-MRI transform without a GUI
+  (`mne.coreg.Coregistration`: fiducial fit, ICP on the laser head shape,
+  3-axis scaling of `fsaverage`, outliers beyond `omit_distance_mm` dropped and
+  refitted; `mne.scale_mri` writes the scaled template as `sub-<label>`). It is
+  the fallback for subjects without an MRI or a 7-a verdict; a complete stage-8
+  transform always wins (`source.coregistration: stage8_then_auto`).
+- **9** builds the source space (`ico4`), the single-layer BEM and one forward
+  per recording (`make_forward_solution(..., ignore_ref=True)`: the KIT
+  reference magnetometers stay out of the model).
+- **10** computes the noise covariance from the baselines of the stage-6 epochs
+  (best of `shrunk`, `diagonal_fixed`, `empirical`), the inverse operator
+  (`loose 0.2`, `depth 0.8`), one dSPM estimate per condition (`snr 3`),
+  morphs it to `fsaverage` and extracts `aparc` ROI time courses.
+- **11** averages per subject (nave-weighted over recordings) and over
+  subjects: grand averages, contrasts (`source.group.contrasts`) and ROI time
+  courses with SEM; next to them the individual values (every subject's peak
+  per condition and contrast in `group/subjects_desc-peaks.tsv`, and per
+  contrast the subjects' own ROI time courses under the group mean).
+- **12** runs `spatio_temporal_cluster_1samp_test` on every contrast at the
+  sensor level (KIT channel adjacency, bad channels interpolated) and the
+  source level (fsaverage vertex adjacency, medial wall excluded), and shows
+  what each subject contributed to the largest cluster (`cluster_subjects.tsv`,
+  `figures/cluster_subjects.png`, `n_subjects_same_sign` in the summary).
+- **13** computes condition RDMs and RSA against the factor model RDMs
+  (`mne-rsa`; `rsa_metric: partial-spearman` for crossed factors), and
+  time-resolved decoding of each contrast on the single trials
+  (`mne.decoding.SlidingEstimator`, logistic regression, ROC AUC) with group
+  cluster tests; group figures draw every subject's curve under the group
+  mean; `cross_recording` flags sensor-level decoding between recordings.
+
+Every analysis stage reports both levels: the individual results (per
+recording or per subject, folded in collapsible blocks) and the group results
+(shown in full), with the individual values that enter each group figure
+beside it. The documentation page
+`docs/source/6-meg-pipeline-gallery/notebooks/mne/4-mne_pipeline_kit_source_analysis.rst`
+describes each stage, its settings and the KidLang choices.
+
 ---
 
 ## The YAML config
@@ -513,8 +566,6 @@ Things we'd like to add next (originally tracked in the previous version of this
 - Incremental filtering.
 - Allow event code from `trial_type` rather than channel number.
 - "Smart plots" that can be downloaded as variables.
-- Source space definition.
-- MRI alignment coregistration as an automated stage.
-- Source space reconstruction.
+- Source space reconstruction: done (stages 8-a to 13); next are volume source spaces, beamformers (LCMV) and time-frequency analyses in source space.
 
 The [GitHub repository](https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation) is private. Email `nyuad.meg@nyu.edu` to request access before opening a PR or issue.

@@ -104,6 +104,38 @@ performs the manual MEG-MRI coregistration.
      - stage-2 ``.fif`` + 7-a-approved reconstruction or ``fsaverage``
      - manual GUI; ``8-kit_mri_coreg/sub-*/sub-*-trans.fif`` with
        provenance and QA, ``coreg_summary.csv``
+   * - 8-a
+     - ``8-a-kit_auto_coreg.py`` (no GUI)
+     - stage-2 ``.fif`` digitisation + ``fsaverage``
+     - automatic template coregistration for subjects without a complete
+       stage-8 transform: ``8-a-kit_auto_coreg/sub-*/sub-*_trans.fif`` +
+       ``.json``, scaled template ``subjects/sub-*``, ``auto_coreg_summary.csv``
+   * - 9
+     - ``9-kit_forward_model.py``
+     - stage-8 (or 8-a) transform + its anatomy, stage-6 ``*_ave.fif``
+     - ``9-kit_forward_model/sub-*/*_src.fif``, ``*_bem-sol.fif``,
+       ``*_desc-forward_fwd.fif`` + ``.json`` per recording, ``forward_summary.csv``
+   * - 10
+     - ``10-kit_inverse_solution.py``
+     - stage-6 ``*_epo.fif`` + ``*_ave.fif``, stage-9 forward
+     - ``10-kit_inverse_solution/sub-*/*_cov.fif``, ``*_inv.fif``, per condition
+       ``*_space-fsaverage-{lh,rh}.stc`` + ROI ``*_labels.tsv``, ``*_inverse.json``,
+       figures, ``inverse_summary.csv``
+   * - 11
+     - ``11-kit_group_source.py``
+     - stage-10 estimates
+     - ``11-kit_group_source/group/`` grand averages, contrasts, ROI TSVs and
+       figures, ``subjects_manifest.json``, ``group_source_summary.csv``
+   * - 12
+     - ``12-kit_cluster_stats.py``
+     - stage-6 evoked (sensor), stage-10/11 estimates (source)
+     - ``12-kit_cluster_stats/group/<level>/contrast-*/clusters.json``,
+       ``tobs.npz``, cluster STC, figures, ``cluster_stats_summary.csv``
+   * - 13
+     - ``13-kit_rsa_decoding.py``
+     - stage-10/11 estimates or stage-6 evoked (RSA), stage-6 epochs (decoding)
+     - ``13-kit_rsa_decoding/sub-*/`` RDM, RSA and decoding results and
+       figures, ``group/``, ``rsa_decoding_summary.csv``
 
 Run stages 1 to 6 in order against the same YAML. For the anatomy run 7, then
 7-a, then 8: coregistration needs the reconstruction and its scalp surface, and
@@ -112,6 +144,12 @@ verdict in 7-a. Stage 8 falls back to the ``fsaverage`` template for subjects
 without a T1w image (or with a ``use_fsaverage`` verdict). After every successful stage the pipeline
 re-renders an incremental Quarto report under
 ``<bids_root>/derivatives/pipeline_report/_output/report.html``.
+
+Stages 8-a to 13 take the analysis into source space and to the group level:
+automatic template coregistration (8-a), forward model (9), inverse solution
+and source estimates (10), group averages and contrasts (11), spatio-temporal
+cluster permutation tests (12), representational similarity and decoding
+(13). They are described in :doc:`4-mne_pipeline_kit_source_analysis`.
 
 Two conventions hold across the stages:
 

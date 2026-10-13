@@ -64,6 +64,12 @@ REPORT_STAGE_DIRS = (
     "7-a-freesurfer_qc",
     "8-kit_mri_coreg",
     "7-kit_mri_coreg",  # before the 2026-10 renumbering
+    "8-a-kit_auto_coreg",
+    "9-kit_forward_model",
+    "10-kit_inverse_solution",
+    "11-kit_group_source",
+    "12-kit_cluster_stats",
+    "13-kit_rsa_decoding",
 )
 REPORT_SUMMARIES = frozenset({
     "sanity_check_overview.csv", "kit2fiff_summary.csv",
@@ -74,6 +80,8 @@ REPORT_SUMMARIES = frozenset({
     "bad_channels_summary.csv", "freesurfer_qc_summary.csv",
     "ica_summary.csv",
     "freesurfer_qc_metrics.tsv",
+    "auto_coreg_summary.csv", "forward_summary.csv", "inverse_summary.csv",
+    "group_source_summary.csv", "cluster_stats_summary.csv", "rsa_decoding_summary.csv",
 })
 REPORT_FIGURE_SUFFIXES = frozenset({".png", ".svg", ".pdf"})
 REPORT_LARGE_SUFFIXES = REPORT_FIGURE_SUFFIXES | {".fif", ".mgz", ".nii", ".gz"}
@@ -86,6 +94,8 @@ _FIGURE_STAGE_DIRS = frozenset({
     "sensor_digitization_coregistration",
     "5-kit_compute_events_single_channel", "triggers_to_events",
     "7-a-freesurfer_qc", "8-kit_mri_coreg",
+    "8-a-kit_auto_coreg", "9-kit_forward_model", "10-kit_inverse_solution",
+    "11-kit_group_source", "12-kit_cluster_stats", "13-kit_rsa_decoding",
 })
 
 
@@ -127,6 +137,10 @@ def report_inputs(bids_root: Path, config_path: Path) -> list[Path]:
                     or path.name.lower().endswith(".png.json")
                 )
             )
+        if stage_name == "10-kit_inverse_solution":
+            paths.extend(stage_dir.rglob("*_inverse.json"))  # the report lists their figures
+        if stage_name == "12-kit_cluster_stats":
+            paths.extend(stage_dir.rglob("clusters.json"))  # cluster tables shown in the report
         if stage_name == "3-a-kit_detect_bad_channels":
             # The report shows the review outcome and the flagged-channel
             # metrics of every recording; a review can change without any

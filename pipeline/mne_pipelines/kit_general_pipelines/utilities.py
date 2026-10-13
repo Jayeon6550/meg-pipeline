@@ -1097,13 +1097,40 @@ def merge_summary_rows(
             for column in row:
                 if column not in columns:
                     columns.append(column)
-    frame = pd.DataFrame(merged, columns=list(columns)).fillna("")
+    # Every cell is written as text: integers stay integers (pandas would turn a
+    # column with a missing value into floats, "2" -> "2.0") and floats are
+    # printed with 10 significant digits (-0.19999999999999996 -> -0.2).
+    merged = [{column: summary_cell_text(row.get(column, "")) for column in columns} for row in merged]
+    frame = pd.DataFrame(merged, columns=list(columns), dtype=str).fillna("")
     summary_csv.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = summary_csv.with_name(summary_csv.name + ".tmp")
     frame.to_csv(tmp_path, index=False)
     import os
     os.replace(tmp_path, summary_csv)
     return merged
+
+
+def summary_cell_text(value) -> str:
+    """One summary-CSV cell as text (see ``merge_summary_rows``)."""
+    import math
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "True" if value else "False"
+    if isinstance(value, (int, np.integer)):
+        return str(int(value))
+    if isinstance(value, (float, np.floating)):
+        digits = 7 if isinstance(value, np.float32) else 10  # a float32 carries 7 significant digits
+        value = float(value)
+        if math.isnan(value):
+            return ""
+        if value.is_integer() and abs(value) < 1e15:
+            return str(int(value))
+        return f"{value:.{digits}g}"
+    if isinstance(value, (list, tuple, set)):
+        return ";".join(summary_cell_text(v) for v in value)
+    text = str(value)
+    return "" if text.lower() == "nan" else text
 
 
 RECORDING_KEY_COLUMNS = ("subject", "session", "task", "run", "split", "proc")
