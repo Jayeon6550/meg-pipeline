@@ -22,6 +22,12 @@ import logging
 import os
 from pathlib import Path
 from typing import Iterable, Optional, Tuple
+import sys
+
+# Single source of truth for what is (not) validated; shared with the
+# fingerprint gate so a change it ignores can never trigger a full run.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from box_dataset_fingerprint import DATASET_ROOT_SKIP_DIRS, EXCLUDE_DATASETS  # noqa: E402
 
 # --- Box SDK imports (robust) ---
 HAS_BOXSDK = True
@@ -133,7 +139,9 @@ def mirror_validate_upload_one_dataset(
         skip_exts=skip_exts,
         create_placeholders=create_placeholders,
         max_bytes=max_bytes,
-        exclude_top_level=None,  # not used for nested walk
+        # derivatives/ and sourcedata/ are ignored by the validator (no
+        # --recursive), so never download them.
+        exclude_top_level=DATASET_ROOT_SKIP_DIRS,
         placeholder_size=placeholder_size,  # ← new
             )
 
@@ -545,6 +553,29 @@ def _box_client_from_config(config_json_str: Optional[str], config_path: Optiona
     return client
 
 
+def _download_with_retry(client: Client, file_id: str, tgt: Path, attempts: int = 3) -> None:
+    """Download one Box file, retrying transient connection drops.
+
+    A single dropped connection used to abort a multi-hour validation run, so
+    the fingerprint was never recorded and the whole run repeated next night.
+    """
+    import time
+    import requests
+
+    for attempt in range(1, attempts + 1):
+        try:
+            with open(tgt, "wb") as fh:
+                client.file(file_id).download_to(fh)
+            return
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
+            if attempt == attempts:
+                raise
+            wait = 15 * attempt
+            LOG.warning("Download of %s failed (%s); retry %d/%d in %ds",
+                        tgt, exc, attempt, attempts - 1, wait)
+            time.sleep(wait)
+
+
 def mirror_box_folder(client: Client, folder_id: str, out_dir: Path,
                       skip_exts=(".con",), create_placeholders=True,
                       max_bytes: int | None = None,
@@ -601,14 +632,13 @@ def mirror_box_folder(client: Client, folder_id: str, out_dir: Path,
 
                     LOG.info("Downloading: %s", tgt)
                     tgt.parent.mkdir(parents=True, exist_ok=True)
-                    with open(tgt, "wb") as fh:
-                        client.file(item.id).download_to(fh)
+                    _download_with_retry(client, item.id, tgt)
                     downloaded += 1
 
                 elif item.type == "folder":
                     # skip excluded top-level dataset folders
                     if depth == 0 and exclude_top_level and item.name.casefold() in exclude_top_level:
-                        LOG.info("Skipping excluded dataset during mirror: %s", local / item.name)
+                        LOG.info("Skipping excluded folder during mirror (not validated): %s", local / item.name)
                         continue
                     _walk(item.id, local / item.name, depth + 1)
 
@@ -754,7 +784,7 @@ def main():
                     help="Do NOT create .con placeholders (skip .con files entirely)")
     ap.add_argument("--max-bytes", type=int, default=6_000_000,
                     help="If a file is larger than this, do not download it (create placeholder instead).")
-    ap.add_argument("--exclude-dataset", action="append", default=["kidlang", "non-nyu-data", "opm-install", "arabic-localizer"],
+    ap.add_argument("--exclude-dataset", action="append", default=sorted(EXCLUDE_DATASETS),
                     help="Dataset folder name(s) to exclude. Repeatable.")
     ap.add_argument("--skip-ext", action="append",
                     default=[".con", ".fif", ".mgz", ".nii", ".nii.gz", ".mat", ".mrk", ".ds", ".stc"],

@@ -8,6 +8,10 @@ name: Automated BIDS validation
 # (pipeline/bids_validation/box-dataset-fingerprint.json). Any upload,
 # deletion, rename, move or content change alters the fingerprint and
 # triggers a full validation; otherwise the run ends after the check.
+# Only what the validator actually checks is fingerprinted: excluded datasets
+# (kidlang, non-nyu-data, opm-install, arabic-localizer) and each dataset's
+# derivatives/ and sourcedata/ are ignored (see box_dataset_fingerprint.py), so
+# pipeline outputs and logs written to Box no longer trigger a full run.
 #
 # Manual runs (workflow_dispatch) validate unconditionally unless the
 # "force" input is set to false. Pull requests touching these files run the
