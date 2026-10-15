@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\fetch_fsaverage.py", line 2, in <module>
+    mne.datasets.fetch_fsaverage(
+  File "<decorator-gen-323>", line 10, in fetch_fsaverage
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\datasets\_fsaverage\base.py", line 70, in fetch_fsaverage
+    subjects_dir = subjects_dir.expanduser().absolute()
+                   ^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'str' object has no attribute 'expanduser'

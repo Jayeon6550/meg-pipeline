@@ -1,0 +1,26 @@
+# Reference environment for the VCP pipeline.
+# The pipeline was executed with the MNE standalone distribution
+#   C:\ProgramData\mne-python\1.9.0_0\python.exe   (MNE 1.9.0, full stack)
+# which already contains: mne, numpy, scipy, pandas, matplotlib,
+# scikit-learn, statsmodels, nibabel, h5py, pooch, pyyaml, openpyxl, picard.
+#
+# To recreate as a conda env instead:
+name: vcp
+channels: [conda-forge]
+dependencies:
+  - python=3.11
+  - mne=1.9
+  - numpy
+  - scipy
+  - pandas
+  - matplotlib
+  - scikit-learn
+  - statsmodels
+  - nibabel
+  - h5py
+  - pooch
+  - pyyaml
+  - openpyxl
+  - python-picard
+# MATLAB R2025b is used once for matlab/convert_mat_tables.m
+# (MATLAB `table` objects inside the .mat files are opaque to scipy).

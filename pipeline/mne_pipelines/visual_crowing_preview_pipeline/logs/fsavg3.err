@@ -1,0 +1,18 @@
+Downloading data from 'https://osf.io/3bxqt/download?version=2' to file 'C:\Users\hz3752\AppData\Local\Temp\tmpa272eywa\temp.zip'.
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\fetch_fsaverage.py", line 3, in <module>
+    mne.datasets.fetch_fsaverage(
+  File "<decorator-gen-323>", line 10, in fetch_fsaverage
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\datasets\_fsaverage\base.py", line 73, in fetch_fsaverage
+    _manifest_check_download(
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\datasets\utils.py", line 785, in _manifest_check_download
+    pooch.retrieve(
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\pooch\core.py", line 239, in retrieve
+    stream_download(url, full_path, known_hash, downloader, pooch=None)
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\pooch\core.py", line 807, in stream_download
+    downloader(url, tmp, pooch)
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\pooch\downloaders.py", line 221, in __call__
+    response.raise_for_status()
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\requests\models.py", line 1024, in raise_for_status
+    raise HTTPError(http_error_msg, response=self)
+requests.exceptions.HTTPError: 500 Server Error: Internal Server Error for url: https://osf.io/download/3bxqt?version=2

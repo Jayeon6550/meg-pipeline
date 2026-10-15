@@ -1,0 +1,16 @@
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 207, in main
+    results.append(run_subject(cfg, sub, man))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 140, in run_subject
+    ep_prev = mne.Epochs(
+              ^^^^^^^^^^^
+  File "<decorator-gen-228>", line 10, in __init__
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\epochs.py", line 3580, in __init__
+    super().__init__(
+  File "<decorator-gen-212>", line 10, in __init__
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\epochs.py", line 491, in __init__
+    _on_missing(on_missing, msg)
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\utils\check.py", line 1218, in _on_missing
+    raise error_klass(msg)
+ValueError: No matching events found for preview/crwd1 (event id 1)

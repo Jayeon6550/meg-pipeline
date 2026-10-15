@@ -1,0 +1,32 @@
+function schedule = two_tones_init_results(schedule, cfg)
+%TWO_TONES_INIT_RESULTS Add empty result/timing columns to a schedule.
+n = numel(schedule.presentation_index);
+nanCol = NaN(n, 1);
+schedule.status = repmat({'pending'}, n, 1);
+schedule.presented = false(n, 1);
+schedule.trigger_expected = repmat(logical(cfg.useDataPixx), n, 1);
+schedule.trigger_emitted = false(n, 1);
+schedule.planned_onset_vbl = nanCol;        % frame-snapped target (GetSecs)
+schedule.actual_onset_vbl = nanCol;         % onset trigger frame VBL
+schedule.actual_onset_from_run_start = nanCol;
+schedule.onset_error_ms = nanCol;
+schedule.trigger_off_vbl = nanCol;
+schedule.actual_trigger_pulse_duration = nanCol;
+schedule.trigger_pulse_timing_ok = false(n, 1);
+schedule.audio_scheduled_start = nanCol;    % 'when' given to PsychPortAudio
+schedule.audio_start_time = nanCol;         % PsychPortAudio StartTime
+schedule.audio_start_minus_trigger_ms = nanCol;
+schedule.audio_sync_ok = false(n, 1);
+schedule.audio_est_stop_time = nanCol;
+schedule.audio_xruns = nanCol;
+schedule.offset_trigger_vbl = nanCol;
+schedule.offset_trigger_off_vbl = nanCol;
+schedule.actual_offset_trigger_pulse_duration = nanCol;
+schedule.offset_trigger_pulse_timing_ok = false(n, 1);
+schedule.offset_trigger_emitted = false(n, 1);
+schedule.onset_trigger_delay = nanCol;      % onset frame - sound start
+schedule.offset_trigger_delay = nanCol;     % offset frame - sound end
+schedule.actual_soa = nanCol;               % this onset -> next onset/run end
+schedule.soa_timing_ok = false(n, 1);
+schedule.n_missed_flips = zeros(n, 1);
+end
