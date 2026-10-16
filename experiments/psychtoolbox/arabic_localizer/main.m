@@ -230,6 +230,25 @@ try
     destinationRect = centeredTextureRect(windowRect, cfg.textureSizePx);
     displayInfo.stimulus_rect = destinationRect;
 
+    % Raised-cosine onset/offset ramps (see cfg.rampSeconds).
+    nRamp = round(cfg.rampSeconds / displayInfo.ifi);
+    rampAlphas = 0.5 * (1 - cos(pi * (1:nRamp) / (nRamp + 1)));
+    if nRamp > 0
+        onAlphas = [rampAlphas, 1];
+    else
+        onAlphas = [1, 1];  % 2nd frame = same image with trigger cleared
+    end
+    offAlphas = fliplr(rampAlphas);
+    if round(cfg.stimulusSeconds / displayInfo.ifi) < 2 * nRamp + 2
+        error('ArabicLocalizer:RampTooLong', ...
+            ['cfg.rampSeconds = %.3f s (%d frames) does not fit twice in ' ...
+            'the %.3f s stimulus.'], cfg.rampSeconds, nRamp, ...
+            cfg.stimulusSeconds);
+    end
+    displayInfo.ramp_frames = nRamp;
+    displayInfo.actual_ramp_seconds = nRamp * displayInfo.ifi;
+    displayInfo.ramp_alphas = rampAlphas;
+
     startMessage = startScreenMessage(cfg, height(schedule));
     fadeTextScreen(window, startMessage, 90, 0, 1, triggerRect, cfg, ...
         displayInfo.ifi);
@@ -309,9 +328,11 @@ try
             schedule.trigger_rgb_g(trial), schedule.trigger_rgb_b(trial)];
         trialTexture = textureHandles(schedule.manifest_index(trial));
         plannedStimulusOnset = schedule.planned_stimulus_onset(trial);
+        % Onset ramp: the trigger is on the first (faint) ramp frame only.
         drawStimulusFrame(window, ...
             trialTexture, ...
-            destinationRect, triggerRect, triggerRgb, cfg);
+            destinationRect, triggerRect, triggerRgb, cfg, ...
+            onAlphas(1), fixationRects);
         Screen('DrawingFinished', window);
         [stimulusVbl, stimulusOnsetTime, stimulusFlipTime, missed, ...
                 stimulusFlipCall, stimulusFlipReturn] = ...
@@ -323,7 +344,8 @@ try
         % than the 8.33 ms available for a one-frame pulse.
         triggerOffDrawStart = GetSecs();
         drawStimulusFrame(window, trialTexture, ...
-            destinationRect, triggerRect, triggerMap.offRgb, cfg);
+            destinationRect, triggerRect, triggerMap.offRgb, cfg, ...
+            onAlphas(2), fixationRects);
         Screen('DrawingFinished', window);
         triggerOffDrawingFinished = GetSecs();
         triggerOffTarget = stimulusVbl + ...
@@ -331,6 +353,18 @@ try
         [triggerOffVbl, ~, ~, triggerOffMissed, ...
                 triggerOffFlipCall, triggerOffFlipReturn] = ...
             flipAtTarget(window, triggerOffTarget, displayInfo.ifi);
+        % Rest of the onset ramp on consecutive frames, before the slower
+        % table bookkeeping below.
+        rampVbl = triggerOffVbl;
+        for rampFrame = 3:numel(onAlphas)
+            drawStimulusFrame(window, trialTexture, destinationRect, ...
+                triggerRect, triggerMap.offRgb, cfg, ...
+                onAlphas(rampFrame), fixationRects);
+            Screen('DrawingFinished', window);
+            rampVbl = flipAtTarget(window, rampVbl + displayInfo.ifi, ...
+                displayInfo.ifi);
+        end
+        schedule.full_contrast_onset(trial) = rampVbl;
 
         schedule.actual_stimulus_onset(trial) = stimulusVbl;
         schedule.stimulus_onset_time(trial) = stimulusOnsetTime;
@@ -389,6 +423,22 @@ try
                 'blank', trial - 1, ...
                 schedule.actual_blank_duration(trial - 1), ...
                 cfg.blankSeconds, displayInfo.ifi);
+        end
+
+        % Offset ramp: the last nRamp frames of the stimulus fade out, so
+        % the first fully blank frame is still at planned_blank_onset.
+        rampVbl = schedule.planned_blank_onset(trial) - ...
+            (nRamp + 1) * displayInfo.ifi;
+        for rampFrame = 1:nRamp
+            drawStimulusFrame(window, trialTexture, destinationRect, ...
+                triggerRect, triggerMap.offRgb, cfg, ...
+                offAlphas(rampFrame), fixationRects);
+            Screen('DrawingFinished', window);
+            rampVbl = flipAtTarget(window, rampVbl + displayInfo.ifi, ...
+                displayInfo.ifi);
+            if rampFrame == 1
+                schedule.offset_ramp_onset(trial) = rampVbl;
+            end
         end
 
         drawBlankFrame(window, triggerRect, triggerMap.offRgb, ...
@@ -973,6 +1023,8 @@ schedule.trigger_off_drawing_finished_time = NaN(nTrials, 1);
 schedule.trigger_off_flip_call_time = NaN(nTrials, 1);
 schedule.trigger_off_flip_return_time = NaN(nTrials, 1);
 schedule.trigger_off_onset = NaN(nTrials, 1);
+schedule.full_contrast_onset = NaN(nTrials, 1);   % last onset-ramp frame
+schedule.offset_ramp_onset = NaN(nTrials, 1);     % first offset-ramp frame
 schedule.trigger_off_flip_missed = NaN(nTrials, 1);
 schedule.actual_trigger_pulse_duration = NaN(nTrials, 1);
 schedule.trigger_pulse_timing_ok = false(nTrials, 1);
@@ -1099,6 +1151,9 @@ try
     PsychImaging('PrepareConfiguration');
     [window, windowRect] = PsychImaging('OpenWindow', screenNumber, ...
         cfg.backgroundColor, requestedRect);
+    % Alpha blending lets DrawTexture's global alpha fade images in and out
+    % (on the black background, alpha scales the image luminance).
+    Screen('BlendFunction', window, 'GL_SRC_ALPHA', 'GL_ONE_MINUS_SRC_ALPHA');
     Priority(MaxPriority(window));
 
     ifi = Screen('GetFlipInterval', window);
@@ -1576,9 +1631,18 @@ end
 end
 
 function drawStimulusFrame(window, texture, destinationRect, ...
-        triggerRect, triggerRgb, cfg)
+        triggerRect, triggerRgb, cfg, alpha, fixationRects)
+% ALPHA (0-1) is the ramp level: the image is drawn at that global alpha on
+% the black background and the fixation cross at the complementary level,
+% so the cross fades out as the image fades in (and back at offset).
 Screen('FillRect', window, cfg.backgroundColor);
-Screen('DrawTexture', window, texture, [], destinationRect);
+if alpha < 1
+    background = double(cfg.backgroundColor);
+    crossColor = round(background + (1 - alpha) * ...
+        (double(cfg.fixationColor) - background));
+    Screen('FillRect', window, crossColor, fixationRects);
+end
+Screen('DrawTexture', window, texture, [], destinationRect, [], [], alpha);
 Screen('FillRect', window, triggerRgb, triggerRect);
 end
 

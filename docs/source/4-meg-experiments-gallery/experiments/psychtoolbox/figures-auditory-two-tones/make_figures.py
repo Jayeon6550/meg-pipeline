@@ -2,7 +2,7 @@
 
 Run from this folder:  python make_figures.py
 Writes trial-timeline.png and tone-detail.png (default parameters:
-500 / 1000 Hz, 0.1 s tones, 10 ms raised-cosine ramps, -20 dBFS,
+500 / 1000 Hz, 0.1 s tones, 10 ms raised-cosine ramps, -2 dBFS,
 SOA 1.2-1.6 s).  launcher.png is a screenshot.
 """
 import numpy as np
@@ -11,7 +11,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-FS, TONE, RAMP, AMP, BASE = 48000, 0.1, 0.01, 10 ** (-20 / 20), 2.0
+FS, TONE, RAMP, AMP, BASE = 48000, 0.1, 0.01, 10 ** (-2 / 20), 2.0
+K = AMP / 0.1   # layout constants below were drawn for a 0.1 peak
 CH = {224: ("#2a78d6", "tone_low"), 225: ("#eb6834", "tone_high"),
       226: ("#1baf7a", "tone_offset"), 228: ("#eda100", "run_start"),
       229: ("#6250d6", "run_end")}
@@ -41,21 +42,21 @@ def fig_timeline():
     for on, k in zip(onsets, kinds):
         t, y, env = tone(500 if k == 224 else 1000)
         ax1.fill_between(on + t, -env, env, color=CH[k][0], alpha=0.35, lw=0)
-        ax1.text(on + 0.05, 0.13, "low" if k == 224 else "high", ha="center",
+        ax1.text(on + 0.05, 0.13 * K, "low" if k == 224 else "high", ha="center",
                  color=INK, fontsize=9)
     ax1.axhline(0, color=GRID, lw=1)
-    ax1.set_ylim(-0.16, 0.18)
+    ax1.set_ylim(-0.16 * K, 0.18 * K)
     ax1.set_yticks([])
     ax1.set_ylabel("Sound")
     ax1.axvspan(-0.5, 0, color="#ecebe6", lw=0)
     ax1.text(-0.25, 0, "start\nscreen", ha="center", va="center", fontsize=8,
              color=MUTED)
     arrow = dict(arrowstyle="<->", color=MUTED, lw=1)
-    for x0, x1, txt, y in [(0, BASE, "2 s silent baseline", -0.1),
-                           (onsets[0], onsets[1], "SOA 1.2-1.6 s (jittered)", -0.1),
-                           (onsets[2], run_end, "last SOA", -0.1)]:
+    for x0, x1, txt, y in [(0, BASE, "2 s silent baseline", -0.1 * K),
+                           (onsets[0], onsets[1], "SOA 1.2-1.6 s (jittered)", -0.1 * K),
+                           (onsets[2], run_end, "last SOA", -0.1 * K)]:
         ax1.annotate("", (x0, y), (x1, y), arrowprops=arrow)
-        ax1.text((x0 + x1) / 2, y - 0.045, txt, ha="center", fontsize=8.5, color=INK)
+        ax1.text((x0 + x1) / 2, y - 0.045 * K, txt, ha="center", fontsize=8.5, color=INK)
     ax1.set_title("Tones and trigger pulses (example run with 3 tones)", color=INK,
                   fontsize=11, loc="left")
     rows = {228: 4, 224: 3, 225: 2, 226: 1, 229: 0}
@@ -91,20 +92,20 @@ def fig_detail():
     ax.plot(1000 * t, -env, color=INK, lw=1)
     for k in range(-2, 16):
         ax.axvline(1000 * k * ifi, color=GRID, lw=0.6, zorder=0)
-    ax.bar(0, 0.05, width=1000 * ifi, align="edge", bottom=-0.19,
+    ax.bar(0, 0.05 * K, width=1000 * ifi, align="edge", bottom=-0.19 * K,
            color="none", edgecolor=CH[224][0], hatch="///", lw=1.5)
-    ax.bar(1000 * 12 * ifi, 0.05, width=1000 * ifi, align="edge", bottom=-0.19,
+    ax.bar(1000 * 12 * ifi, 0.05 * K, width=1000 * ifi, align="edge", bottom=-0.19 * K,
            color="none", edgecolor=CH[226][0], hatch="///", lw=1.5)
-    ax.text(1000 * ifi + 1.5, -0.165, "onset trigger frame (KIT 224):\nsound scheduled "
+    ax.text(1000 * ifi + 1.5, -0.165 * K, "onset trigger frame (KIT 224):\nsound scheduled "
             "to start here", fontsize=8, color=INK, va="center")
-    ax.text(1000 * 13 * ifi + 1.5, -0.165, "offset trigger (KIT 226):\nframe nearest "
+    ax.text(1000 * 13 * ifi + 1.5, -0.165 * K, "offset trigger (KIT 226):\nframe nearest "
             "sound end", fontsize=8, color=INK, va="center")
-    ax.text(-15, 0.115, "grey lines = 120 Hz frames", fontsize=8, color=MUTED)
+    ax.text(-15, 0.115 * K, "grey lines = 120 Hz frames", fontsize=8, color=MUTED)
     ax.set_xlim(-18, 160)
-    ax.set_ylim(-0.2, 0.14)
+    ax.set_ylim(-0.2 * K, 0.14 * K)
     ax.set_xlabel("Time from the onset trigger frame (ms)")
     ax.set_ylabel("Amplitude (full scale = 1)")
-    ax.set_title("0.1 s tone, 10 ms raised-cosine ramps, -20 dBFS peak", color=INK,
+    ax.set_title("0.1 s tone, 10 ms raised-cosine ramps, -2 dBFS peak", color=INK,
                  fontsize=11, loc="left")
     for sp in ("top", "right"):
         ax.spines[sp].set_visible(False)

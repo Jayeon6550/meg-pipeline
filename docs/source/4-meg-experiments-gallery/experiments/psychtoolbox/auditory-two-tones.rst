@@ -164,7 +164,7 @@ are enforced in the launcher and again at the start of every run:
      - Default / limit
      - Why
    * - Level
-     - -20 dBFS / -60 to -6 dBFS
+     - -2 dBFS (0.79 of full scale, as the lab's other KIT tone tasks) / -60 to -1 dBFS
      - Prevents a typo from producing a much louder sound than calibrated.
    * - On/off ramp
      - 10 ms / at least 5 ms, at most 25 % of the tone
@@ -287,7 +287,7 @@ Saved data (BIDS)
      dataset_description.json, README
      sub-P01/ses-01/meg/sub-P01_ses-01_task-twotones_run-01_events.tsv / .json
      sub-P01/ses-01/beh/sub-P01_ses-01_task-twotones_run-01_beh.tsv / .json
-     stimuli/task-twotones/tone-low_freq-500Hz_dur-100ms_level-m20dBFS_h-<hash>.wav
+     stimuli/task-twotones/tone-low_freq-500Hz_dur-100ms_level-m02dBFS_h-<hash>.wav
      sourcedata/sub-P01/ses-01/beh/..._desc-snapshot_beh.mat, ..._desc-matlabconsole_log.txt
 
 ``events.tsv`` has one row per trigger pulse in time order. Its columns are

@@ -1,7 +1,7 @@
 # Two-tone passive auditory localizer
 
 Passive listening to a low and a high pure tone (default 500 / 1000 Hz, 0.1 s,
-10 ms ramps, -20 dBFS) through the foam insert earphones while fixating a
+10 ms ramps, -2 dBFS) through the foam insert earphones while fixating a
 static red dot. Suitable for participants with epilepsy (static screen, ramped
 tones, capped level). Full documentation:
 `docs/source/4-meg-experiments-gallery/experiments/psychtoolbox/auditory-two-tones.rst`.
@@ -38,7 +38,7 @@ start is logged and production stops if it differs from the trigger by > 2 ms.
 | Frequencies | 500, 1000 Hz | 250-4000 Hz |
 | Tone duration | 0.1 s | 0.05-1.0 s |
 | Ramp | 0.01 s | >= 5 ms, <= 25 % of tone |
-| Level | -20 dBFS | -60 to -6 dBFS |
+| Level | -2 dBFS (0.79, as the lab's other tone tasks) | -60 to -1 dBFS |
 | SOA (uniform jitter, exact length) | 1.2-1.6 s | 0.8-5 s, silence >= 0.5 s |
 
 Default run: 2 s + 120 x 1.4 s = **2 min 50 s**. dBFS is digital: calibrate the

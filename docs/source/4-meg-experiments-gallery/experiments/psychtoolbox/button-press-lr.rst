@@ -11,7 +11,7 @@ Experiment example (Psychtoolbox): Cued left/right button press
 Description
 ===========
 
-A motor experiment for the KIT MEG system. A small, low-contrast arrow appears
+A motor experiment for the KIT MEG system. A low-contrast arrow appears
 at the fixation dot and the participant presses a button with the hand it
 points to: **left box = left hand, right box = right hand** (any button on the
 box). It gives lateralized movement-related fields, cue-evoked responses,
@@ -27,7 +27,7 @@ Code:
    :width: 60%
    :alt: Left and right arrow cues with the red fixation dot
 
-   The two cues (magnified). Default: 1 deg arrow, grey 77 on background 128.
+   The two cues (magnified). Default: 3 deg arrow, grey 77 on background 128.
 
 Left and right cues are equally frequent, in a constrained random order (never
 more than three of the same hand in a row). Cue onsets are jittered uniformly
@@ -165,8 +165,8 @@ enforced in the launcher and at the start of every run:
      - 0.4 / 0.1-0.6
      - Low contrast; mean grey background never changes.
    * - Arrow size
-     - 1 deg / 0.4-3 deg
-     - Small central cue (well under 1 % of the screen).
+     - 3 deg / 0.4-6 deg
+     - Central cue (under 1 % of the screen at the 6 deg limit).
    * - Cue duration
      - 0.5 s / 0.2-2.0 s
      -
@@ -273,7 +273,7 @@ Saved data (BIDS)
      dataset_description.json, README
      sub-P01/ses-01/meg/sub-P01_ses-01_task-buttonlr_run-01_events.tsv / .json
      sub-P01/ses-01/beh/sub-P01_ses-01_task-buttonlr_run-01_beh.tsv / .json
-     stimuli/task-buttonlr/cue-left_size-100deg_contrast-040_h-<hash>.png (and right)
+     stimuli/task-buttonlr/cue-left_size-300deg_contrast-040_h-<hash>.png (and right)
      sourcedata/sub-P01/ses-01/beh/..._desc-presses_beh.tsv        (every press)
      sourcedata/sub-P01/ses-01/beh/..._desc-snapshot_beh.mat, ..._desc-matlabconsole_log.txt
 

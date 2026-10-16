@@ -34,7 +34,7 @@ pass('presets, safety limits, default run length (2 min 50 s)');
 % ---- 3. Refusals -----------------------------------------------------------
 bad = {
     'levelDbfs', 0, 'level above cap'
-    'levelDbfs', -3, 'level above cap'
+    'levelDbfs', -0.5, 'level above cap'
     'rampSeconds', 0, 'no ramp (click)'
     'rampSeconds', 0.04, 'ramp > 25 % of tone'
     'lowFreqHz', 100, 'frequency too low'
@@ -60,16 +60,17 @@ pass(sprintf('%d unsafe/invalid parameter sets refused', size(bad, 1) + 2));
 
 % ---- 4. Sounds ---------------------------------------------------------------
 [snd, info] = two_tones_make_sounds(cfg.defaults, cfg);
+peak = 10 ^ (cfg.defaults.levelDbfs / 20);
 fs = cfg.audioSampleRate;
 for k = 1:2
     y = snd{k};
     assert(size(y, 1) == 2 && size(y, 2) == round(0.1 * fs), 'Shape 2 x n.');
     assert(isequal(y(1, :), y(2, :)), 'Same tone in both ears.');
     assert(abs(y(1, 1)) < 1e-12, 'Starts at zero (no click).');
-    assert(max(abs(y(1, :))) <= 10 ^ (-20 / 20) + 1e-12, 'Peak <= level.');
-    assert(max(abs(y(1, :))) > 0.95 * 10 ^ (-20 / 20), 'Peak reaches level.');
+    assert(max(abs(y(1, :))) <= peak + 1e-12, 'Peak <= level.');
+    assert(max(abs(y(1, :))) > 0.95 * peak, 'Peak reaches level.');
     nR = info.rampSamples;
-    assert(all(abs(y(1, 1:nR)) <= 10 ^ (-1) * 1.0001), 'Ramp bounded.');
+    assert(all(abs(y(1, 1:nR)) <= peak * 1.0001), 'Ramp bounded.');
     Y = abs(fft(y(1, :), 2 ^ 16));
     [~, iMax] = max(Y(1:2 ^ 15));
     fPeak = (iMax - 1) * fs / 2 ^ 16;

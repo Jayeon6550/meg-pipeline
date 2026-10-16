@@ -39,6 +39,13 @@ cfg.endScreenSeconds = 2.0;
 % before the run-start trigger, so a bad first-flip timestamp on the
 % stimulus PC never lands on a trigger frame.
 cfg.textFadeSeconds = 1.0;
+% Each image fades in and out with a raised-cosine luminance ramp of
+% rampSeconds (12 frames at 120 Hz) instead of switching on and off in one
+% frame: no abrupt luminance step for the photosensitive participant.  The
+% trigger is on the FIRST ramp frame; the configured stimulusSeconds runs
+% from that frame to the first fully blank frame (ramps included).  The
+% fixation cross cross-fades the other way.  0 restores hard onsets.
+cfg.rampSeconds = 0.1;
 cfg.warmupFrames = 30;            % 0.25 s at 120 Hz
 cfg.textureSizePx = 500;
 cfg.nominalViewingDistanceCm = 60;

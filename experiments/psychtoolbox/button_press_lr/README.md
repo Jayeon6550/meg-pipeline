@@ -1,6 +1,6 @@
 # Cued left/right button press
 
-A small low-contrast arrow at fixation cues which hand to press with:
+A low-contrast arrow at fixation cues which hand to press with:
 **left box = left hand, right box = right hand** (any button). Lateralized
 motor fields, cue responses, accuracy and RT. Suitable for participants with
 epilepsy (small low-contrast cue, mean-grey screen). Full documentation:
@@ -41,7 +41,7 @@ logged as `trigger_delay`, so filled press onsets are the button presses.
 | Cue duration | 0.5 s | 0.2-2.0 s |
 | Response window | 1.5 s | >= 0.5 s, >= cue, ends >= 0.5 s before next cue |
 | SOA (uniform jitter, exact length) | 3-4 s | 1.5-10 s |
-| Arrow size / contrast | 1 deg / 0.4 | 0.4-3 deg / 0.1-0.6 |
+| Arrow size / contrast | 3 deg / 0.4 | 0.4-6 deg / 0.1-0.6 |
 
 Default run: 2 s + 80 x 3.5 s = **4 min 42 s**.
 

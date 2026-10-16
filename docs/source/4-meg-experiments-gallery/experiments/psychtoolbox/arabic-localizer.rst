@@ -196,6 +196,16 @@ Start and end are smooth, as in the other MEG experiments:
   trigger frame;
 - the window closes on a black frame; set the projector's desktop background
   to black so closing MATLAB's window causes no luminance step.
+- every image **fades in and out** with a 0.1 s raised-cosine luminance
+  ramp (12 frames at 120 Hz, ``cfg.rampSeconds``) instead of switching on and
+  off in one frame, and the fixation cross cross-fades the other way. The
+  trigger is on the first (faint) ramp frame; the 1 s stimulus runs from that
+  frame to the first fully blank frame, ramps included, so the run length is
+  unchanged. Per-trial ``full_contrast_onset`` and ``offset_ramp_onset``
+  (trials CSV) and the realized ramp (``displayInfo.ramp_frames``,
+  ``ramp_alphas``) are logged. When epoching, remember the image reaches full
+  contrast about 0.1 s after the trigger. ``visual`` preview mode does not
+  ramp.
 
 Production uses the highest-numbered display in full-screen mode, leaves
 Psychtoolbox synchronization tests enabled, measures the flip interval, and
