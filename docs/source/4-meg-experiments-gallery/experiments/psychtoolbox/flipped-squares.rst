@@ -257,9 +257,18 @@ DataPixx and display safety
    pixel and pixel mode is disabled **before** any file is written.
 #. The mouse cursor is hidden on the stimulus screen and parked in its
    centre, so it can never cover the trigger pixel.
-#. Production requires a measured refresh of 120 +/- 0.5 Hz and stops the run
-   if a stimulus, ISI or trigger pulse falls outside one frame of its target
-   (single dropped frames inside a ramp are logged, not fatal).
+#. 30 trigger-free warm-up frames (0.25 s, ``cfg.warmupFrames``) follow
+   SPACE before the run-start pulse. The first flips after the start screen
+   can return a bad timestamp on the stimulus PC (PTB "beamposition
+   timestamping computed an impossible stimulus onset"); the warm-up keeps
+   that away from every trigger frame.
+#. Production requires a measured refresh of 120 +/- 0.5 Hz. Every stimulus,
+   ISI or trigger pulse outside one frame of its target is logged in the
+   ``*_ok`` columns and printed as a warning. Timing never stops a run.
+#. A pulse whose flip timestamps give less than half a frame (impossible for
+   a 1-frame pulse) is a timestamp error, not a trigger error: it is counted
+   in ``RunInfo.n_timestamp_anomalies`` in ``beh.json`` and never stops the
+   run. The hardware pulse is still there for ``fill_events_onsets.py``.
 
 Geometry
 ^^^^^^^^
@@ -315,7 +324,7 @@ Launcher
      - Output folder
    * - Production
      - ON
-     - Full screen, 120 Hz required, sync tests on, stops on timing faults
+     - Full screen, 120 Hz required, sync tests on, timing logged only
      - ``data/``
    * - Full rehearsal
      - OFF
@@ -323,8 +332,7 @@ Launcher
      - ``data_rehearsal/``
    * - Debug
      - OFF
-     - Windowed, sync tests skipped, visible 50 x 50 px trigger patch,
-       timing faults logged only
+     - Windowed, sync tests skipped, visible 50 x 50 px trigger patch
      - ``data_rehearsal/``
 
 Operator keys: **SPACE** starts the run, **ESC** or **Q** stops it at any time
@@ -617,7 +625,7 @@ simulated 120 Hz Psychtoolbox/DataPixx clock, with and without a ramp:
 - a synthetic KIT recording built from those frames was filled by
   ``fill_events_onsets.py`` with every sample exact;
 - no frame with pixel mode on lacked an explicit trigger pixel, the
-  background never changed level, and abort and timing faults cleared the
+  background never changed level, and aborts cleared the
   screen and disabled pixel mode before saving.
 
 Confirm on the real rig with a recorded rehearsal before the first

@@ -121,6 +121,19 @@ Single-channel DataPixx pixel mode, same RGB codes as
      - ``[0 16 0]``
      - End of the last SOA (completed runs only)
 
+.. rubric:: Timing robustness on the stimulus PC
+
+- 30 trigger-free warm-up frames (0.25 s, ``cfg.warmupFrames``) follow SPACE
+  before the run-start pulse. The first flips after the start screen can
+  return a bad timestamp on the stimulus PC (PTB "beamposition timestamping
+  computed an impossible stimulus onset"); the warm-up keeps that away from
+  every trigger frame.
+- Every timing check outside tolerance is logged in the ``*_ok`` columns and
+  printed as a warning. Timing never stops a run.
+- A pulse whose flip timestamps give less than half a frame (impossible for a
+  1-frame pulse) is a timestamp error, not a trigger error: it is counted in
+  ``RunInfo.n_timestamp_anomalies`` in ``beh.json`` and never stops the run.
+
 The run is a continuous frame loop at 120 Hz. Each trigger lasts one frame, and
 **two trigger frames are never adjacent**, so pulses on the same channel can
 never merge. A press trigger therefore goes on the first frame that:
@@ -198,7 +211,7 @@ Running the experiment
      - Output folder
    * - Production
      - Response boxes (DIN log)
-     - DataPixx triggers, full screen, 120 Hz, stops on timing faults
+     - DataPixx triggers, full screen, 120 Hz, timing logged, never fatal
      - ``data/``
    * - Full rehearsal
      - Keyboard F / J

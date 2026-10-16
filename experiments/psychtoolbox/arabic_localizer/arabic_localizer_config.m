@@ -55,7 +55,6 @@ cfg.skipSyncTests = false;
 cfg.expectedRefreshHz = 120;
 cfg.refreshToleranceHz = 0.5;
 cfg.requireExpectedRefresh = true;
-cfg.abortOnTimingViolation = true;
 
 % DataPixx is enabled only after the operator leaves the introduction page.
 cfg.useDataPixx = true;
@@ -75,7 +74,6 @@ switch mode
         cfg.fullScreen = false;
         cfg.skipSyncTests = true;
         cfg.requireExpectedRefresh = false;
-        cfg.abortOnTimingViolation = false;
         cfg.itemsPerCondition = 2;
         cfg.triggerRectSizePx = 50;
         cfg.endScreenSeconds = 1.0;
@@ -93,7 +91,6 @@ switch mode
         cfg.fullScreen = false;
         cfg.skipSyncTests = true;
         cfg.requireExpectedRefresh = false;
-        cfg.abortOnTimingViolation = false;
         cfg.itemsPerCondition = 2;
         cfg.triggerRectSizePx = 50;
         cfg.endScreenSeconds = 1.0;

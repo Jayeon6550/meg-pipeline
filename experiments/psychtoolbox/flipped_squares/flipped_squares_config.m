@@ -103,6 +103,10 @@ cfg.textSize = 30;
 
 % Triggers (single-channel DataPixx pixel mode; see trigger map).
 cfg.triggerPulseFrames = 1;
+% Trigger-free flips between the operator's SPACE and the run-start
+% trigger (30 = 0.25 s at 120 Hz). They absorb the bad first-flip
+% timestamps seen on the stimulus PC, so no trigger frame is affected.
+cfg.warmupFrames = 30;
 cfg.timingToleranceFrames = 1;
 cfg.triggerRectSizePx = 1;
 % Measured KIT trigger -> PROPixx light delay (docs: Display and trigger
@@ -116,7 +120,6 @@ cfg.skipSyncTests = false;
 cfg.expectedRefreshHz = 120;
 cfg.refreshToleranceHz = 0.5;
 cfg.requireExpectedRefresh = true;
-cfg.abortOnTimingViolation = true;
 cfg.useDataPixx = true;
 cfg.outputRootName = 'data';      % BIDS root below the experiment folder
 
@@ -130,7 +133,6 @@ switch mode
         cfg.fullScreen = false;
         cfg.skipSyncTests = true;
         cfg.requireExpectedRefresh = false;
-        cfg.abortOnTimingViolation = false;
         cfg.triggerRectSizePx = 50;
         cfg.endScreenSeconds = 1.0;
         cfg.outputRootName = 'data_rehearsal';

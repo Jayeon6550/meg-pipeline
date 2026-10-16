@@ -69,6 +69,18 @@ each with exactly one row in `events.tsv`. Because the background is grey,
 the trigger pixel is drawn explicitly black on every other frame. Pixel mode
 is enabled only after SPACE and disabled before the end screen.
 
+## Timing checks
+
+- 30 trigger-free warm-up frames (`cfg.warmupFrames`, 0.25 s) follow SPACE
+  before the run-start pulse, so a bad first-flip timestamp on the stimulus PC
+  (PTB "beamposition timestamping computed an impossible stimulus onset")
+  never lands on a trigger frame.
+- Every timing check outside tolerance is logged (`*_ok` columns) and printed
+  as a warning. Timing never stops a run.
+- A pulse measured shorter than half a frame is a timestamp error, not a
+  trigger error: it is counted in `RunInfo.n_timestamp_anomalies`
+  (beh.json) and never stops the run.
+
 ## Output (BIDS)
 
 ```

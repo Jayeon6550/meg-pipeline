@@ -136,6 +136,19 @@ one 120 Hz frame and each with exactly one row in ``events.tsv``. The screen
 background is grey, so the trigger pixel is drawn black on every other frame.
 Pixel mode is enabled only after SPACE and disabled before the end screen.
 
+.. rubric:: Timing robustness on the stimulus PC
+
+- 30 trigger-free warm-up frames (0.25 s, ``cfg.warmupFrames``) follow SPACE
+  before the run-start pulse. The first flips after the start screen can
+  return a bad timestamp on the stimulus PC (PTB "beamposition timestamping
+  computed an impossible stimulus onset"); the warm-up keeps that away from
+  every trigger frame.
+- Every timing check outside tolerance is logged in the ``*_ok`` columns and
+  printed as a warning. Timing never stops a run.
+- A pulse whose flip timestamps give less than half a frame (impossible for a
+  1-frame pulse) is a timestamp error, not a trigger error: it is counted in
+  ``RunInfo.n_timestamp_anomalies`` in ``beh.json`` and never stops the run.
+
 Safety limits
 =============
 
@@ -210,7 +223,7 @@ Running the experiment
      - Output folder
    * - Production
      - ON
-     - Full screen, 120 Hz required, stops on timing or audio-sync faults
+     - Full screen, 120 Hz required, timing and audio sync logged, never fatal
      - ``data/``
    * - Full rehearsal
      - OFF

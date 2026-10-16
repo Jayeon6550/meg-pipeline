@@ -45,6 +45,18 @@ logged as `trigger_delay`, so filled press onsets are the button presses.
 
 Default run: 2 s + 80 x 3.5 s = **4 min 42 s**.
 
+## Timing checks
+
+- 30 trigger-free warm-up frames (`cfg.warmupFrames`, 0.25 s) follow SPACE
+  before the run-start pulse, so a bad first-flip timestamp on the stimulus PC
+  (PTB "beamposition timestamping computed an impossible stimulus onset")
+  never lands on a trigger frame.
+- Every timing check outside tolerance is logged (`*_ok` columns) and printed
+  as a warning. Timing never stops a run.
+- A pulse measured shorter than half a frame is a timestamp error, not a
+  trigger error: it is counted in `RunInfo.n_timestamp_anomalies`
+  (beh.json) and never stops the run.
+
 ## Output (BIDS)
 
 `meg/*_events.tsv/.json` (one row per pulse, sorted; columns include `hand`,

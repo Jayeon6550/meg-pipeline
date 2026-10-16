@@ -88,6 +88,10 @@ cfg.textColor = [30 30 30];
 cfg.textSize = 30;
 
 cfg.triggerPulseFrames = 1;
+% Trigger-free flips between the operator's SPACE and the run-start
+% trigger (30 = 0.25 s at 120 Hz). They absorb the bad first-flip
+% timestamps seen on the stimulus PC, so no trigger frame is affected.
+cfg.warmupFrames = 30;
 cfg.timingToleranceFrames = 1;
 cfg.triggerRectSizePx = 1;
 cfg.fullScreen = true;
@@ -96,7 +100,6 @@ cfg.skipSyncTests = false;
 cfg.expectedRefreshHz = 120;
 cfg.refreshToleranceHz = 0.5;
 cfg.requireExpectedRefresh = true;
-cfg.abortOnTimingViolation = true;
 cfg.useDataPixx = true;
 cfg.outputRootName = 'data';
 
@@ -110,7 +113,6 @@ switch mode
         cfg.fullScreen = false;
         cfg.skipSyncTests = true;
         cfg.requireExpectedRefresh = false;
-        cfg.abortOnTimingViolation = false;
         cfg.triggerRectSizePx = 50;
         cfg.endScreenSeconds = 1.0;
         cfg.outputRootName = 'data_rehearsal';

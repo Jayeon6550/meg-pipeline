@@ -45,6 +45,18 @@ Default run: 2 s + 120 x 1.4 s = **2 min 50 s**. dBFS is digital: calibrate the
 chain once to a comfortable SPL and keep the Windows volume fixed. Measure the
 sound-card-to-ear delay once and add it when epoching.
 
+## Timing checks
+
+- 30 trigger-free warm-up frames (`cfg.warmupFrames`, 0.25 s) follow SPACE
+  before the run-start pulse, so a bad first-flip timestamp on the stimulus PC
+  (PTB "beamposition timestamping computed an impossible stimulus onset")
+  never lands on a trigger frame.
+- Every timing check outside tolerance is logged (`*_ok` columns) and printed
+  as a warning. Timing never stops a run.
+- A pulse measured shorter than half a frame is a timestamp error, not a
+  trigger error: it is counted in `RunInfo.n_timestamp_anomalies`
+  (beh.json) and never stops the run.
+
 ## Output (BIDS)
 
 `data/sub-*/ses-*/meg/*_events.tsv/.json` (one row per pulse; `onset`/`sample`

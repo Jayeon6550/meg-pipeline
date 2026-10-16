@@ -114,6 +114,7 @@ runInfo.run_end_off_vbl = NaN;
 runInfo.run_end_pulse_duration = NaN;
 runInfo.run_end_pulse_ok = false;
 runInfo.actual_total_seconds = NaN;
+runInfo.n_timestamp_anomalies = 0;   % impossible flip timestamps (logged, not fatal)
 
 schedule = flipped_squares_init_results(emptySchedule(), cfg);
 imageInfo = struct();
@@ -244,6 +245,18 @@ try
         WaitSecs(0.1);
     end
 
+    % ---- Warm-up flips (no trigger) -------------------------------------
+    % The first flips after the start screen can return a bad timestamp on
+    % the stimulus PC (PTB "beamposition timestamping computed an impossible
+    % stimulus onset"). Absorb that on frames that carry no trigger.
+    drawFrame(window, [], 0, stimRect, fixRect, cfg.fixationColor, ...
+        trigRect, triggerMap.offRgb, bgColor);
+    for warm = 1:cfg.warmupFrames
+        flipAt(window, 0, ifi);
+        drawFrame(window, [], 0, stimRect, fixRect, cfg.fixationColor, ...
+            trigRect, triggerMap.offRgb, bgColor);
+    end
+
     % ---- Run start (channel 228) + grey baseline ------------------------
     drawFrame(window, [], 0, stimRect, fixRect, cfg.fixationColor, ...
         trigRect, triggerMap.runStart.rgb, bgColor);
@@ -255,12 +268,8 @@ try
         trigRect, triggerMap.offRgb, bgColor);
     runInfo.run_start_off_vbl = flipAt(window, t0 + ifi, ifi);
     runInfo.run_start_pulse_duration = runInfo.run_start_off_vbl - t0;
-    runInfo.run_start_pulse_ok = withinFrames( ...
-        runInfo.run_start_pulse_duration, cfg.triggerPulseFrames * ifi, ...
-        ifi, 0.5);
-    enforceTiming(cfg, runInfo.run_start_pulse_ok, 'run-start pulse', ...
-        0, runInfo.run_start_pulse_duration, ...
-        cfg.triggerPulseFrames * ifi, 0.5 * ifi);
+    runInfo.run_start_pulse_ok = checkPulse('run-start pulse', 0, ...
+        runInfo.run_start_pulse_duration, cfg.triggerPulseFrames * ifi);
 
     schedule.planned_onset_vbl = t0 + schedule.planned_onset_from_run_start;
     schedule.planned_offset_vbl = t0 + schedule.planned_offset_from_run_start;
@@ -311,9 +320,10 @@ try
             end
         end
         schedule.full_contrast_vbl(trial) = prevVbl;
-        schedule.trigger_pulse_timing_ok(trial) = withinFrames( ...
+        schedule.trigger_pulse_timing_ok(trial) = checkPulse( ...
+            'trigger pulse', trial, ...
             schedule.actual_trigger_pulse_duration(trial), ...
-            cfg.triggerPulseFrames * ifi, ifi, 0.5);
+            cfg.triggerPulseFrames * ifi);
 
         if trial > 1
             schedule.actual_isi_duration(trial - 1) = onsetVbl - ...
@@ -321,14 +331,10 @@ try
             schedule.isi_timing_ok(trial - 1) = withinFrames( ...
                 schedule.actual_isi_duration(trial - 1), ...
                 params.isiSeconds, ifi, cfg.timingToleranceFrames);
-            enforceTiming(cfg, schedule.isi_timing_ok(trial - 1), 'ISI', ...
+            warnTiming(schedule.isi_timing_ok(trial - 1), 'ISI', ...
                 trial - 1, schedule.actual_isi_duration(trial - 1), ...
                 params.isiSeconds, cfg.timingToleranceFrames * ifi);
         end
-        enforceTiming(cfg, schedule.trigger_pulse_timing_ok(trial), ...
-            'trigger pulse', trial, ...
-            schedule.actual_trigger_pulse_duration(trial), ...
-            cfg.triggerPulseFrames * ifi, 0.5 * ifi);
 
         % Hold at full contrast (nothing to redraw), then offset ramp.
         offRampStart = plannedOffset - nRamp * ifi;
@@ -389,13 +395,10 @@ try
         schedule.offset_trigger_emitted(trial) = hardwareInfo.pixel_mode_enabled;
         schedule.actual_offset_trigger_pulse_duration(trial) = ...
             offTrigOffVbl - offTrigVbl;
-        schedule.offset_trigger_pulse_timing_ok(trial) = withinFrames( ...
-            schedule.actual_offset_trigger_pulse_duration(trial), ...
-            cfg.triggerPulseFrames * ifi, ifi, 0.5);
-        enforceTiming(cfg, schedule.offset_trigger_pulse_timing_ok(trial), ...
+        schedule.offset_trigger_pulse_timing_ok(trial) = checkPulse( ...
             'offset trigger pulse', trial, ...
             schedule.actual_offset_trigger_pulse_duration(trial), ...
-            cfg.triggerPulseFrames * ifi, 0.5 * ifi);
+            cfg.triggerPulseFrames * ifi);
         schedule.actual_offset_vbl(trial) = offsetVbl;
         schedule.offset_error_ms(trial) = 1000 * (offsetVbl - plannedOffset);
         schedule.actual_stimulus_duration(trial) = offsetVbl - onsetVbl;
@@ -405,7 +408,7 @@ try
         schedule.n_flips(trial) = nFlips;
         schedule.n_missed_flips(trial) = nMissed;
         schedule.status{trial} = 'completed';
-        enforceTiming(cfg, schedule.stimulus_timing_ok(trial), ...
+        warnTiming(schedule.stimulus_timing_ok(trial), ...
             'stimulus', trial, schedule.actual_stimulus_duration(trial), ...
             params.stimulusSeconds, cfg.timingToleranceFrames * ifi);
 
@@ -468,6 +471,8 @@ try
         runInfo.actual_total_seconds, derived.totalSeconds);
     fprintf('  Timing checks outside tolerance: %d; missed flips: %d\n', ...
         nBad, sum(schedule.n_missed_flips));
+    fprintf('  Timestamp anomalies (logged, not fatal): %d\n', ...
+        runInfo.n_timestamp_anomalies);
     fprintf('  Events:  %s\n', paths.events);
     fprintf('  Beh:     %s\n', paths.beh);
     fprintf('  Snapshot: %s\n', paths.snapshot);
@@ -514,6 +519,25 @@ catch ME
     diary('off');
     rethrow(ME)
 end
+
+    function pulseOkOut = checkPulse(pulseName, pulseRef, pulseDuration, pulseExpected)
+        % A pulse can't really measure half a frame shorter than drawn: that
+        % value is a broken flip timestamp (e.g. a beamposition glitch on the
+        % stimulus PC), not a broken pulse. It is counted separately in
+        % runInfo.n_timestamp_anomalies. Nothing here stops the run.
+        if ~(isfinite(pulseDuration) && pulseDuration > pulseExpected - 0.5 * ifi)
+            runInfo.n_timestamp_anomalies = runInfo.n_timestamp_anomalies + 1;
+            fprintf(2, ['WARNING: %s %d: flip timestamps give %.6f s for a ' ...
+                '%.6f s pulse (impossible; timestamp anomaly, logged). ' ...
+                'Run continues.\n'], pulseName, pulseRef, pulseDuration, ...
+                pulseExpected);
+            pulseOkOut = false;
+            return;
+        end
+        pulseOkOut = pulseDuration < pulseExpected + 0.5 * ifi;
+        warnTiming(pulseOkOut, pulseName, pulseRef, pulseDuration, ...
+            pulseExpected, 0.5 * ifi);
+    end
 
     function state = collectState()
         state = struct();
@@ -582,12 +606,13 @@ function okay = withinFrames(measured, expected, ifi, toleranceFrames)
 okay = isfinite(measured) && abs(measured - expected) <= toleranceFrames * ifi;
 end
 
-function enforceTiming(cfg, okay, name, trial, measured, expected, tolerance)
-if cfg.abortOnTimingViolation && ~okay
-    error('FlippedSquares:TimingViolation', ...
-        ['Trial %d %s lasted %.6f s; expected %.6f s (+/- %.6f s). ' ...
-        'The run was stopped to protect data quality.'], ...
-        trial, name, measured, expected, tolerance);
+function warnTiming(okay, name, trial, measured, expected, tolerance)
+% Timing is measured and logged (the *_ok columns, beh.json), never enforced:
+% a run is never stopped for timing. Out-of-tolerance intervals are printed
+% so the operator sees them.
+if ~okay
+    fprintf(2, ['WARNING: timing outside tolerance (logged, run continues): ' ...
+        'Trial %d %s lasted %.6f s; expected %.6f s (+/- %.6f s).\n'], trial, name, measured, expected, tolerance);
 end
 end
 

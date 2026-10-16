@@ -111,6 +111,7 @@ runInfo.run_end_pulse_duration = NaN;
 runInfo.n_missed_flips = 0;
 runInfo.n_press_triggers_not_drawn = 0;
 runInfo.actual_total_seconds = NaN;
+runInfo.n_timestamp_anomalies = 0;   % impossible flip timestamps (logged, not fatal)
 
 [schedule, presses] = button_lr_init_results(emptySchedule(), cfg);
 cueInfo = struct();
@@ -188,6 +189,17 @@ try
         hardwareInfo.pixel_mode_was_enabled = true;
         fprintf('DataPixx pixel mode enabled; DIN capture: %s.\n', runInfo.din_method);
         WaitSecs(0.1);
+    end
+
+    % ---- Warm-up flips (no trigger) ---------------------------------------
+    % The first flips after the start screen can return a bad timestamp on
+    % the stimulus PC (PTB "beamposition timestamping computed an impossible
+    % stimulus onset"). Absorb that on frames that carry no trigger.
+    for warm = 1:cfg.warmupFrames
+        drawFrame(false, triggerMap.offRgb);
+        flipAt(window, 0, ifi);
+    end
+    if cfg.useDataPixx
         Datapixx('RegWrRd');
         readDin();   % discard anything logged before the run
     end
@@ -306,7 +318,7 @@ try
             schedule.cue_timing_ok(k) = withinFrames(schedule.actual_cue_duration(k), ...
                 cueFrames * ifi, ifi, cfg.timingToleranceFrames);
             schedule.status{k} = 'completed';
-            enforceTiming(cfg, schedule.cue_timing_ok(k), 'cue duration', k, ...
+            warnTiming(schedule.cue_timing_ok(k), 'cue duration', k, ...
                 schedule.actual_cue_duration(k), cueFrames * ifi, ifi);
         end
 
@@ -345,6 +357,8 @@ try
         numel(presses.press_index));
     fprintf('  Run length %.3f s (planned %.3f s); missed flips %d\n', ...
         runInfo.actual_total_seconds, derived.totalSeconds, runInfo.n_missed_flips);
+    fprintf('  Timestamp anomalies (logged, not fatal): %d\n', ...
+        runInfo.n_timestamp_anomalies);
     fprintf('  Events: %s\n\n', paths.events);
     diary('off');
 catch ME
@@ -436,7 +450,8 @@ end
     end
 
     function closePulse(pulse, duration)
-        pulseOk = withinFrames(duration, ifi, ifi, 0.5);
+        pulseOk = checkPulse([pulse.kind ' trigger pulse'], pulse.ref, ...
+            duration, ifi);
         switch pulse.kind
             case 'cue'
                 schedule.actual_trigger_pulse_duration(pulse.ref) = duration;
@@ -448,8 +463,25 @@ end
             case 'run_end'
                 runInfo.run_end_pulse_duration = duration;
         end
-        enforceTiming(cfg, pulseOk, [pulse.kind ' trigger pulse'], pulse.ref, ...
-            duration, ifi, 0.5 * ifi);
+    end
+
+    function pulseOkOut = checkPulse(pulseName, pulseRef, pulseDuration, pulseExpected)
+        % A pulse can't really measure half a frame shorter than drawn: that
+        % value is a broken flip timestamp (e.g. a beamposition glitch on the
+        % stimulus PC), not a broken pulse. It is counted separately in
+        % runInfo.n_timestamp_anomalies. Nothing here stops the run.
+        if ~(isfinite(pulseDuration) && pulseDuration > pulseExpected - 0.5 * ifi)
+            runInfo.n_timestamp_anomalies = runInfo.n_timestamp_anomalies + 1;
+            fprintf(2, ['WARNING: %s %d: flip timestamps give %.6f s for a ' ...
+                '%.6f s pulse (impossible; timestamp anomaly, logged). ' ...
+                'Run continues.\n'], pulseName, pulseRef, pulseDuration, ...
+                pulseExpected);
+            pulseOkOut = false;
+            return;
+        end
+        pulseOkOut = pulseDuration < pulseExpected + 0.5 * ifi;
+        warnTiming(pulseOkOut, pulseName, pulseRef, pulseDuration, ...
+            pulseExpected, 0.5 * ifi);
     end
 
     function m = checkMarker(m, vblTime, flag)
@@ -613,11 +645,13 @@ function okay = withinFrames(measured, expected, ifi, toleranceFrames)
 okay = isfinite(measured) && abs(measured - expected) <= toleranceFrames * ifi + 1e-9;
 end
 
-function enforceTiming(cfg, okay, name, trial, measured, expected, tolerance)
-if cfg.abortOnTimingViolation && ~okay
-    error('ButtonLR:TimingViolation', ['Trial %d %s: %.6f s; expected %.6f s ' ...
-        '(+/- %.6f s). The run was stopped to protect data quality.'], trial, ...
-        name, measured, expected, tolerance);
+function warnTiming(okay, name, trial, measured, expected, tolerance)
+% Timing is measured and logged (the *_ok columns, beh.json), never enforced:
+% a run is never stopped for timing. Out-of-tolerance intervals are printed
+% so the operator sees them.
+if ~okay
+    fprintf(2, ['WARNING: timing outside tolerance (logged, run continues): ' ...
+        'Trial %d %s: %.6f s; expected %.6f s (+/- %.6f s).\n'], trial, name, measured, expected, tolerance);
 end
 end
 

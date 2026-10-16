@@ -186,8 +186,9 @@ Production mode follows the lab's pixel-mode rules:
 
 Production uses the highest-numbered display in full-screen mode, leaves
 Psychtoolbox synchronization tests enabled, measures the flip interval, and
-requires **120 +/- 0.5 Hz**.  It aborts if a stimulus, blank, or trigger pulse
-falls outside its configured timing tolerance.  No screen resolution is
+requires **120 +/- 0.5 Hz**.  A stimulus, blank, or trigger pulse outside its
+configured timing tolerance is logged (``*_timing_ok`` columns) and printed
+as a warning; timing never stops a run.  No screen resolution is
 changed by the script.  Before collection, confirm that the highest-numbered
 display is actually the PROPixx output and record the 500 px square's physical
 size and resulting visual angle.  The protocol's nominal eye-to-screen viewing
