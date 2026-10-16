@@ -1,0 +1,46 @@
+function [schedule, presses] = button_lr_init_results(schedule, cfg)
+%BUTTON_LR_INIT_RESULTS Empty result columns for trials and the press log.
+n = numel(schedule.presentation_index);
+nanCol = NaN(n, 1);
+schedule.status = repmat({'pending'}, n, 1);
+schedule.presented = false(n, 1);
+schedule.trigger_expected = repmat(logical(cfg.useDataPixx), n, 1);
+schedule.trigger_emitted = false(n, 1);
+schedule.planned_onset_frame = nanCol;      % frames after the run-start frame
+schedule.cue_onset_vbl = nanCol;            % GetSecs clock
+schedule.cue_onset_marker = nanCol;         % DataPixx clock (production)
+schedule.cue_onset_response_clock = nanCol; % clock used for RTs
+schedule.actual_onset_from_run_start = nanCol;
+schedule.onset_error_ms = nanCol;
+schedule.actual_trigger_pulse_duration = nanCol;
+schedule.trigger_pulse_timing_ok = false(n, 1);
+schedule.marker_minus_vbl = nanCol;
+schedule.cue_offset_vbl = nanCol;
+schedule.actual_cue_duration = nanCol;
+schedule.cue_timing_ok = false(n, 1);
+schedule.response_hand = repmat({'n/a'}, n, 1);
+schedule.response_button = repmat({'n/a'}, n, 1);
+schedule.response_time = nanCol;
+schedule.correct = nanCol;
+schedule.n_presses_in_window = zeros(n, 1);
+schedule.response_press_index = nanCol;
+
+presses = struct();
+presses.press_index = zeros(0, 1);
+presses.press_time = zeros(0, 1);             % response clock
+presses.press_from_run_start = zeros(0, 1);   % response clock - run start
+presses.hand = cell(0, 1);
+presses.button = cell(0, 1);
+presses.din_bit = zeros(0, 1);
+presses.presentation_index = zeros(0, 1);
+presses.response_type = cell(0, 1);
+presses.correct = zeros(0, 1);
+presses.response_time = zeros(0, 1);
+presses.trigger_channel = zeros(0, 1);
+presses.trigger_drawn = false(0, 1);
+presses.trigger_emitted = false(0, 1);
+presses.trigger_vbl = zeros(0, 1);            % GetSecs clock
+presses.trigger_marker = zeros(0, 1);         % DataPixx clock
+presses.trigger_delay = zeros(0, 1);          % press -> trigger frame (s)
+presses.trigger_pulse_duration = zeros(0, 1);
+end

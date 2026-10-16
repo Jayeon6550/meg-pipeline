@@ -1493,7 +1493,7 @@ Screen('FillRect', window, cfg.backgroundColor);
 Screen('TextFont', window, 'Arial');
 Screen('TextSize', window, 32);
 if cfg.usePsychHIDKeyboardQueue
-    setupMessage = ['Keep your eyes centered on the cross at all times until experimetn is over.'];
+    setupMessage = ['Keep your eyes centered on the cross at all times until the experiment is over.'];
     controlMessage = sprintf([ ...
         'Press SPACE on the stimulus computer to start.\n' ...
         'ESC or Q aborts safely.']);

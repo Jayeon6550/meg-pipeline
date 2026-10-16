@@ -1,0 +1,2 @@
+C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\statsmodels\regression\mixed_linear_model.py:2237: ConvergenceWarning: The MLE may be on the boundary of the parameter space.
+  warnings.warn(msg, ConvergenceWarning)

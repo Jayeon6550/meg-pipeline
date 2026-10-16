@@ -1,0 +1,21 @@
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s07_source_setup.py", line 150, in main
+    rows.append(run_subject(cfg, sub, man, subjects_dir))
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s07_source_setup.py", line 132, in run_subject
+    forward_for(cfg, sub, info, subjects_dir, used_subject, trans_f, qc)
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s07_source_setup.py", line 110, in forward_for
+    fwd = mne.make_forward_solution(info, trans=str(trans_f), src=src,
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-378>", line 10, in make_forward_solution
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\forward\_make_forward.py", line 700, in make_forward_solution
+    sensors, rr, info, update_kwargs, bem = _prepare_for_forward(
+                                            ^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-377>", line 12, in _prepare_for_forward
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\forward\_make_forward.py", line 505, in _prepare_for_forward
+    sensors["meg"] = _prep_meg_channels(info, ignore_ref=ignore_ref)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-375>", line 12, in _prep_meg_channels
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\forward\_make_forward.py", line 350, in _prep_meg_channels
+    raise NotImplementedError(
+NotImplementedError: Cannot create forward solution with KIT reference channels. Consider using "ignore_ref=True" in calculation
