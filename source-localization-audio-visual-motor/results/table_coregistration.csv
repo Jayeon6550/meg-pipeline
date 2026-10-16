@@ -1,0 +1,27 @@
+metric,value
+scale_mode,uniform
+grow_hair_mm,5.0
+hair_offset,"{'all_median_mm': -2.848004549380607, 'top_median_mm': 9.509520466241874, 'top_p90_mm': 17.115152187623075, 'face_median_mm': -7.440034937249294, 'face_p90_mm': 3.57636642459997, 'n_top': 1346, 'n_face': 885}"
+n_headshape_before,3406
+n_headshape_after,893
+n_omitted,2513
+dig_mri_mean_mm,2.5811596381721915
+dig_mri_median_mm,2.43835751171912
+dig_mri_std_mm,1.93109557328544
+dig_mri_p95_mm,5.2232415970601345
+dig_mri_max_mm,30.0560675552652
+scale_factors,"[1.0528980786881914, 1.0528980786881914, 1.0528980786881914]"
+icp_iterations,40
+icp_weights,"{'nasion_weight': 10.0, 'lpa_weight': 1.0, 'rpa_weight': 1.0}"
+outlier_threshold_mm,5.0
+n_sources,5124
+n_sources_per_hemi,"[2562, 2562]"
+n_channels_fwd,207
+gain_shape,"[207, 15372]"
+bem_vertices,2562
+bem_conductivity,[0.3]
+src_spacing,ico4
+mindist_mm,5.0
+surrogate_subject,sub-001-fsaverage-scaled
+sensitivity_free_median,0.2168327731021237
+sensitivity_fixed_median,0.172676836694568

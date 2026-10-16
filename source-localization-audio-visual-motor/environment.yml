@@ -1,0 +1,21 @@
+name: avm-source
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - mne=1.10.2
+  - numpy>=2.0
+  - scipy>=1.15
+  - pandas>=2.0
+  - matplotlib>=3.10
+  - scikit-learn
+  - nibabel
+  - joblib
+  - h5io
+  - pyvista>=0.46
+  - pyvistaqt
+  - pyqt
+  - pip
+  - pip:
+      - python-picard
+      - autoreject

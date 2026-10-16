@@ -1,0 +1,19 @@
+analysis,parameter,value
+ear landmark assignment,mean_mm,8.36649474502585
+ear landmark assignment,rms_mm,9.465830997585776
+ear landmark assignment,max_mm,17.568785086399746
+ear landmark assignment,marker_repeat_mean_mm,1.4564445138565738
+scaling mode: uniform,scale_x,1.0745661041193546
+scaling mode: uniform,scale_y,1.0745661041193546
+scaling mode: uniform,scale_z,1.0745661041193546
+scaling mode: uniform,n_points_retained,907
+scaling mode: uniform,residual_retained_mm,2.5414763915988208
+scaling mode: uniform,residual_all_points_mm,11.883992509134627
+scaling mode: uniform,plausible_scale,True
+scaling mode: 3-axis,scale_x,0.9695471263964442
+scaling mode: 3-axis,scale_y,0.9798581089240751
+scaling mode: 3-axis,scale_z,1.5881698358161598
+scaling mode: 3-axis,n_points_retained,1806
+scaling mode: 3-axis,residual_retained_mm,2.209346657072613
+scaling mode: 3-axis,residual_all_points_mm,23.4523454060645
+scaling mode: 3-axis,plausible_scale,False

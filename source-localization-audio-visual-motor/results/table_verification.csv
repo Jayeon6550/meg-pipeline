@@ -1,0 +1,99 @@
+check,passed,critical,detail
+run 01 has 50 events per condition,True,True,"{'visual': 50, 'auditory': 50, 'motor': 50}"
+run 02 has 50 events per condition,True,True,"{'visual': 50, 'auditory': 50, 'motor': 50}"
+run 03 has 50 events per condition,True,True,"{'visual': 50, 'auditory': 50, 'motor': 50}"
+450 events in total,True,True,450
+projector lag applied to visual events only,True,True,8 samples
+marker acq-2 rejected,True,True,"used [1, 3]"
+rejected marker really is degenerate,True,True,0.54 mm
+valid markers agree within 3 mm,True,True,max 1.77 mm
+coil permutation unambiguous for acq-1,True,False,best 6.93 vs 8.44 mm
+coil permutation unambiguous for acq-3,True,False,best 7.05 vs 8.49 mm
+recomputed residual matches the reported value,True,True,recomputed 3.90 mm on the 893 retained points vs reported 2.58 mm
+residual over the retained points under 6 mm,True,True,3.90 mm
+"residual over all points is larger, as hair requires",True,False,all 12.60 mm vs retained 3.90 mm
+scale factors physically plausible (0.8 to 1.25),True,True,"[1.053, 1.053, 1.053]"
+gain matrix has the expected shape,True,True,"(207, 15372)"
+no non-finite values in the gain matrix,True,True,
+free-orientation gain has 3 columns per source,True,True,15372 = 3 x 5124
+retained epochs match the reported count,True,True,449 vs 449
+at least 70% of trials retained,True,True,99.8%
+at least 80 trials retained for visual,True,False,149
+at least 80 trials retained for auditory,True,False,150
+at least 80 trials retained for motor,True,False,150
+visual evoked amplitude is physiological (10-2000 fT),True,True,222 fT
+auditory evoked amplitude is physiological (10-2000 fT),True,True,177 fT
+motor evoked amplitude is physiological (10-2000 fT),True,True,187 fT
+visual/dSPM a priori peak in an expected region,True,True,cuneus-rh
+visual/dSPM unconstrained peak also in an expected region,True,False,precuneus-rh
+"visual/dSPM peak latency in [50, 200] ms",True,False,113 ms
+visual/dSPM a priori region carries >= 40% of the maximum,True,False,97%
+visual/eLORETA a priori peak in an expected region,True,True,cuneus-rh
+visual/eLORETA unconstrained peak also in an expected region,True,False,superiorparietal-rh
+"visual/eLORETA peak latency in [50, 200] ms",True,False,109 ms
+visual/eLORETA a priori region carries >= 40% of the maximum,True,False,76%
+visual/LCMV a priori peak in an expected region,True,True,cuneus-rh
+visual/LCMV unconstrained peak also in an expected region,True,False,precuneus-rh
+"visual/LCMV peak latency in [50, 200] ms",True,False,115 ms
+visual/LCMV a priori region carries >= 40% of the maximum,True,False,93%
+auditory/dSPM a priori peak in an expected region,True,True,transversetemporal-rh
+auditory/dSPM unconstrained peak also in an expected region,False,False,postcentral-rh
+"auditory/dSPM peak latency in [50, 200] ms",True,False,141 ms
+auditory/dSPM a priori region carries >= 40% of the maximum,True,False,62%
+auditory/eLORETA a priori peak in an expected region,True,True,superiortemporal-rh
+auditory/eLORETA unconstrained peak also in an expected region,False,False,precentral-rh
+"auditory/eLORETA peak latency in [50, 200] ms",True,False,141 ms
+auditory/eLORETA a priori region carries >= 40% of the maximum,True,False,49%
+auditory/LCMV a priori peak in an expected region,True,True,superiortemporal-lh
+auditory/LCMV unconstrained peak also in an expected region,False,False,postcentral-lh
+"auditory/LCMV peak latency in [50, 200] ms",True,False,156 ms
+auditory/LCMV a priori region carries >= 40% of the maximum,True,False,78%
+motor/dSPM a priori peak in an expected region,True,True,precentral-lh
+motor/dSPM unconstrained peak also in an expected region,True,False,precentral-lh
+"motor/dSPM peak latency in [-100, 200] ms",True,False,128 ms
+motor/dSPM a priori region carries >= 40% of the maximum,True,False,100%
+motor/eLORETA a priori peak in an expected region,True,True,postcentral-rh
+motor/eLORETA unconstrained peak also in an expected region,True,False,postcentral-rh
+"motor/eLORETA peak latency in [-100, 200] ms",True,False,123 ms
+motor/eLORETA a priori region carries >= 40% of the maximum,True,False,100%
+motor/LCMV a priori peak in an expected region,True,True,postcentral-lh
+motor/LCMV unconstrained peak also in an expected region,True,False,superiorparietal-rh
+"motor/LCMV peak latency in [-100, 200] ms",True,False,121 ms
+motor/LCMV a priori region carries >= 40% of the maximum,True,False,89%
+auditory localizes to the supratemporal plane for all three methods,True,True,
+motor localizes contralateral to the responding hand (dSPM),True,True,precentral-lh
+median cross-method separation of a priori peaks under 30 mm,True,True,25.4 mm
+visual/dSPM MNI inside the brain volume,True,False,"[14.0, -66.0, 15.0]"
+visual/eLORETA MNI inside the brain volume,True,False,"[7.0, -82.0, 33.0]"
+visual/LCMV MNI inside the brain volume,True,False,"[12.0, -73.0, 21.0]"
+auditory/dSPM MNI inside the brain volume,True,False,"[40.0, -26.0, 10.0]"
+auditory/eLORETA MNI inside the brain volume,True,False,"[62.0, -35.0, 15.0]"
+auditory/LCMV MNI inside the brain volume,True,False,"[-51.0, -43.0, 18.0]"
+motor/dSPM MNI inside the brain volume,True,False,"[-28.0, -12.0, 48.0]"
+motor/eLORETA MNI inside the brain volume,True,False,"[20.0, -32.0, 72.0]"
+motor/LCMV MNI inside the brain volume,True,False,"[-34.0, -34.0, 41.0]"
+all reported clusters have p < 0.05,True,True,max p = 0.0010
+at least one significant activation cluster per condition,True,False,"visual: 10, auditory: 10, motor: 10"
+permutation count as configured,True,False,1024 permutations
+figure1_design_and_pipeline exists and is non-trivial,True,False,214 kB
+figure2_trigger_validation exists and is non-trivial,True,False,183 kB
+figure3_coregistration exists and is non-trivial,True,False,267 kB
+figure4_sensor_evoked exists and is non-trivial,True,False,1050 kB
+figure5_source_estimates exists and is non-trivial,True,False,1158 kB
+figure6_roi_timecourses exists and is non-trivial,True,False,775 kB
+figure7_statistics exists and is non-trivial,True,False,662 kB
+figure8_method_agreement exists and is non-trivial,True,False,174 kB
+manuscript is substantial,True,True,9160 words
+no unfilled format placeholders,True,True,clean
+no em dashes,True,False,
+manuscript quotes the mean coregistration residual (2.58),True,False,2.58
+manuscript quotes the retained epochs (449),True,False,449
+manuscript quotes the total sources (5124),True,False,5124
+manuscript references figure1_design_and_pipeline,True,False,
+manuscript references figure2_trigger_validation,True,False,
+manuscript references figure3_coregistration,True,False,
+manuscript references figure4_sensor_evoked,True,False,
+manuscript references figure5_source_estimates,True,False,
+manuscript references figure6_roi_timecourses,True,False,
+manuscript references figure7_statistics,True,False,
+manuscript references figure8_method_agreement,True,False,
