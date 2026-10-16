@@ -35,7 +35,7 @@ d.nTrials = 120;            % total presentations (half pattern A, half B)
 d.stimulusSeconds = 0.5;    % pattern on screen (first ramp frame -> grey)
 d.isiSeconds = 1.5;         % grey screen + fixation between patterns
 d.contrast = 0.4;           % Michelson contrast of the checks (0-1)
-d.squareSizeDeg = 5.0;      % side length of the square image (deg)
+d.squareSizeDeg = 10.0;     % side length of the square image (deg)
 d.checksPerSide = 4;        % checks along each side (even number)
 d.rampSeconds = 0.05;       % raised-cosine contrast ramp at on and off
 cfg.defaults = d;
@@ -53,7 +53,7 @@ cfg.defaults = d;
 s = struct();
 s.minContrast = 0.05;
 s.maxContrast = 0.6;            % never full black/white
-s.maxSquareSizeDeg = 8;         % small central field (~3 % of the screen)
+s.maxSquareSizeDeg = 12;        % central field (~7 % of the screen, < 10 %)
 s.minCheckSizeDeg = 1.0;        % <= 0.5 cycles/deg: far below the
                                 % 2-4 c/deg range most provocative
 s.maxChecksPerSide = 8;         % <= 4 light-dark pairs per side (< 5)

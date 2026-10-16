@@ -1,7 +1,7 @@
 # Flipped squares (photosensitivity-safe pattern localizer)
 
 Passive visual MEG experiment for the KIT system, written for a participant
-with epilepsy. A small, low-contrast checkerboard square is shown in two
+with epilepsy. A low-contrast checkerboard square is shown in two
 polarity-flipped versions (pattern A / pattern B) on a mean-luminance grey
 background while the participant fixates a red dot. No response is needed.
 
@@ -46,7 +46,7 @@ grey, partial data saved).
 | Stimulus duration | 0.5 s | 0.2 to 2.0 s |
 | ISI (grey + fixation) | 1.5 s | 0.5 to 10 s; stimulus + ISI >= 1.0 s |
 | Contrast (Michelson) | 0.40 | 0.05 to 0.60 |
-| Square size | 5.0 deg | <= 8 deg |
+| Square size | 10.0 deg | <= 12 deg |
 | Checks per side | 4 (2 light-dark pairs) | even, 2 to 8; each check >= 1 deg |
 | On/off ramp (raised cosine) | 0.05 s | 0 or 1 frame to 0.25 s |
 

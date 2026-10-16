@@ -211,6 +211,14 @@ try
     end
 
     [window, windowRect, displayInfo] = openExperimentWindow(cfg);
+    % A visible cursor at the projector's top-left pixel would raise
+    % trigger lines: hide it on the stimulus screen and park it centrally.
+    HideCursor(displayInfo.screen_number);
+    try
+        [mouseX, mouseY] = RectCenter(windowRect);
+        SetMouse(round(mouseX), round(mouseY), window);
+    catch
+    end
     fprintf('Stimulus display: PTB Screen %d, %d x %d at %.3f Hz.\n', ...
         displayInfo.screen_number, displayInfo.width_px, ...
         displayInfo.height_px, displayInfo.measured_fps);
@@ -222,8 +230,15 @@ try
     destinationRect = centeredTextureRect(windowRect, cfg.textureSizePx);
     displayInfo.stimulus_rect = destinationRect;
 
-    showStartScreen(window, triggerRect, cfg, height(schedule));
+    startMessage = startScreenMessage(cfg, height(schedule));
+    fadeTextScreen(window, startMessage, 90, 0, 1, triggerRect, cfg, ...
+        displayInfo.ifi);
     waitForOperatorStartOrAbort(cfg);
+    fadeTextScreen(window, startMessage, 90, 1, 0, triggerRect, cfg, ...
+        displayInfo.ifi);
+    drawBlankFrame(window, triggerRect, triggerMap.offRgb, ...
+        fixationRects, cfg);
+    Screen('Flip', window);
 
     % The introduction is always shown with pixel mode disabled.  The pixel
     % currently on screen is black, so enabling pixel mode cannot create a
@@ -233,6 +248,16 @@ try
         hardwareInfo.pixel_mode_enabled = true;
         hardwareInfo.pixel_mode_was_enabled = true;
         WaitSecs(0.1);
+    end
+
+    % Trigger-free warm-up frames (fixation, black trigger pixel).  The
+    % first flips after the start screen can return a bad timestamp on the
+    % stimulus PC (PTB "beamposition timestamping computed an impossible
+    % stimulus onset"); these frames absorb it before the run-start pulse.
+    for warmupFrame = 1:cfg.warmupFrames
+        drawBlankFrame(window, triggerRect, triggerMap.offRgb, ...
+            fixationRects, cfg);
+        flipAtTarget(window, 0, displayInfo.ifi);
     end
 
     % Mark the start of the two-second pre-run fixation baseline on channel 228.
@@ -426,8 +451,12 @@ try
         hardwareInfo, triggerMap, manifestReport, manifest, schedule, ...
         rngStateBeforeSchedule, rngStateAfterSchedule, currentTrial, '');
 
-    showEndScreen(window, triggerRect, schedule, runInfo, displayInfo, cfg);
+    endMessage = endScreenMessage(schedule, runInfo, displayInfo);
+    fadeTextScreen(window, endMessage, 80, 0, 1, triggerRect, cfg, ...
+        displayInfo.ifi);
     WaitSecs(cfg.endScreenSeconds);
+    fadeTextScreen(window, endMessage, 80, 1, 0, triggerRect, cfg, ...
+        displayInfo.ifi);
     cleanupExperiment(window, textureHandles, displayInfo, cfg, ...
         keyboardCleanupRequired);
 
@@ -1051,7 +1080,9 @@ previousVisualDebugLevel = Screen('Preference', 'VisualDebugLevel');
 
 try
     Screen('Preference', 'SkipSyncTests', double(cfg.skipSyncTests));
-    Screen('Preference', 'VisualDebugLevel', 3);
+    % Level 1: no Psychtoolbox splash/test screens on the projector (a
+    % bright start-up screen is a luminance step); warnings still print.
+    Screen('Preference', 'VisualDebugLevel', 1);
     screens = Screen('Screens');
     screenNumber = max(screens);
 
@@ -1486,10 +1517,7 @@ rects = [centerX - halfSize, centerX - halfThickness; ...
     centerY + halfThickness, centerY + halfSize];
 end
 
-function showStartScreen(window, triggerRect, cfg, nPresentations)
-Screen('FillRect', window, cfg.backgroundColor);
-Screen('TextFont', window, 'Arial');
-Screen('TextSize', window, 32);
+function message = startScreenMessage(cfg, nPresentations)
 if cfg.usePsychHIDKeyboardQueue
     setupMessage = ['Keep your eyes centered on the cross at all times until the experiment is over.'];
     controlMessage = sprintf([ ...
@@ -1513,10 +1541,6 @@ message = sprintf([ ...
     '%s'], setupMessage, nPresentations, ...
     nPresentations * (cfg.stimulusSeconds + cfg.blankSeconds) / 60, ...
     controlMessage);
-DrawFormattedText(window, message, 'center', 'center', cfg.textColor, ...
-    90, [], [], 1.25);
-Screen('FillRect', window, cfg.backgroundColor, triggerRect);
-Screen('Flip', window);
 end
 
 function waitForOperatorStartOrAbort(cfg)
@@ -1653,24 +1677,40 @@ fprintf(fileId, '%s\n', jsonencode(value, 'PrettyPrint', true));
 clear fileGuard
 end
 
-function showEndScreen(window, triggerRect, schedule, runInfo, displayInfo, cfg)
+function message = endScreenMessage(schedule, runInfo, displayInfo)
 stimulusMisses = sum(~schedule.stimulus_timing_ok);
 blankMisses = sum(~schedule.blank_timing_ok);
 pulseMisses = sum(~schedule.trigger_pulse_timing_ok) + ...
     double(~runInfo.run_start_trigger_pulse_timing_ok);
-Screen('FillRect', window, cfg.backgroundColor);
-Screen('TextFont', window, 'Arial');
-Screen('TextSize', window, 32);
 message = sprintf([ ...
     'FINISHED\n\nThank you.\n\n' ...
     'Timing checks outside tolerance:\n' ...
     '%d stimulus, %d blank, %d trigger pulse\n' ...
     'Measured refresh: %.3f Hz'], stimulusMisses, blankMisses, ...
     pulseMisses, displayInfo.measured_fps);
-DrawFormattedText(window, message, 'center', 'center', cfg.textColor, ...
-    80, [], [], 1.25);
-Screen('FillRect', window, cfg.backgroundColor, triggerRect);
-Screen('Flip', window);
+end
+
+function fadeTextScreen(window, message, wrapAt, fromLevel, toLevel, ...
+        triggerRect, cfg, ifi)
+% Fade text between the background (level 0) and cfg.textColor (level 1)
+% over cfg.textFadeSeconds, so text never appears or vanishes abruptly.
+% Pixel mode is off whenever text is shown; the trigger area stays black.
+nFrames = max(1, round(cfg.textFadeSeconds / ifi));
+background = double(cfg.backgroundColor);
+for frame = 1:nFrames
+    level = fromLevel + (toLevel - fromLevel) * frame / nFrames;
+    Screen('FillRect', window, cfg.backgroundColor);
+    if level > 0
+        Screen('TextFont', window, 'Arial');
+        Screen('TextSize', window, 32);
+        textColor = round(background + level * ...
+            (double(cfg.textColor) - background));
+        DrawFormattedText(window, message, 'center', 'center', ...
+            textColor, wrapAt, [], [], 1.25);
+    end
+    Screen('FillRect', window, cfg.backgroundColor, triggerRect);
+    Screen('Flip', window);
+end
 end
 
 function cleanupExperiment(window, textureHandles, displayInfo, cfg, ...

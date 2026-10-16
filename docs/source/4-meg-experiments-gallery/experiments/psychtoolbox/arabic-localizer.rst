@@ -184,6 +184,19 @@ Production mode follows the lab's pixel-mode rules:
    the trigger, disable pixel mode, close DataPixx, restore the cursor, and
    close Psychtoolbox.
 
+Start and end are smooth, as in the other MEG experiments:
+
+- no Psychtoolbox splash screen (``VisualDebugLevel`` 1), and the mouse
+  cursor is hidden on the stimulus screen and parked in its centre;
+- the instruction and end texts are soft grey (200) and fade in and out over
+  1 s (``cfg.textFadeSeconds``) instead of appearing abruptly;
+- after SPACE the text fades out, the fixation cross appears, and 30
+  trigger-free frames (0.25 s, ``cfg.warmupFrames``) precede the run-start
+  pulse, so a bad first-flip timestamp on the stimulus PC never lands on a
+  trigger frame;
+- the window closes on a black frame; set the projector's desktop background
+  to black so closing MATLAB's window causes no luminance step.
+
 Production uses the highest-numbered display in full-screen mode, leaves
 Psychtoolbox synchronization tests enabled, measures the flip interval, and
 requires **120 +/- 0.5 Hz**.  A stimulus, blank, or trigger pulse outside its

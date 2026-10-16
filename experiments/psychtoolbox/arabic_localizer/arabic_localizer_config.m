@@ -33,13 +33,20 @@ cfg.stimulusSeconds = 1.0;
 cfg.blankSeconds = 1.0;
 cfg.preRunBlankSeconds = 2.0;
 cfg.endScreenSeconds = 2.0;
+% Smooth start and end (same behaviour as the other MEG experiments):
+% instruction and end texts fade in/out over textFadeSeconds instead of
+% appearing abruptly, and warmupFrames trigger-free frames follow SPACE
+% before the run-start trigger, so a bad first-flip timestamp on the
+% stimulus PC never lands on a trigger frame.
+cfg.textFadeSeconds = 1.0;
+cfg.warmupFrames = 30;            % 0.25 s at 120 Hz
 cfg.textureSizePx = 500;
 cfg.nominalViewingDistanceCm = 60;
 % Preserve the source SEEG protocol: discard PNG alpha channels and present
 % the stored RGB image as an opaque square on the black background.
 cfg.ignoreImageAlpha = true;
 cfg.backgroundColor = [0 0 0];
-cfg.textColor = [255 255 255];
+cfg.textColor = [200 200 200];   % soft grey, not full white, on black
 cfg.fixationColor = [180 180 180];
 cfg.fixationCrossSizePx = 24;
 cfg.fixationCrossThicknessPx = 4;

@@ -67,7 +67,7 @@ bad = {
     'isiSeconds', 0.4, 'ISI below minimum'
     'checksPerSide', 5, 'odd checks (luminance change)'
     'checksPerSide', 10, 'too many checks'
-    'squareSizeDeg', 10, 'square too large'
+    'squareSizeDeg', 13, 'square too large'
     'nTrials', 121, 'odd trial count'
     'nTrials', 0, 'zero trials'
     'nTrials', 2.5, 'fractional trials'
@@ -88,7 +88,7 @@ p = cfg.defaults; p.contrast = true;
 assert(~flipped_squares_check_params(p, cfg), 'Must refuse logicals.');
 p = cfg.defaults; p.rampSeconds = 0.004;            % < 1 frame at 120 Hz
 assert(~flipped_squares_check_params(p, cfg), 'Must refuse sub-frame ramp.');
-p = cfg.defaults; p.checksPerSide = 8;              % 0.625 deg checks
+p = cfg.defaults; p.squareSizeDeg = 5; p.checksPerSide = 8;   % 0.625 deg checks
 assert(~flipped_squares_check_params(p, cfg), 'Must refuse small checks.');
 p = cfg.defaults; p.stimulusSeconds = 0.2; p.rampSeconds = 0.1;
 assert(~flipped_squares_check_params(p, cfg), 'Ramp must fit stimulus.');

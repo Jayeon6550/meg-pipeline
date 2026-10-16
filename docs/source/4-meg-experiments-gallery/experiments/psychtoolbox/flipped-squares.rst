@@ -12,7 +12,7 @@ Description
 ===========
 
 A passive visual experiment for the KIT MEG system, designed for a participant
-with **epilepsy**. A small, low-contrast checkerboard square is shown in two
+with **epilepsy**. A low-contrast checkerboard square is shown in two
 polarity-flipped versions on a mean-luminance grey background while the
 participant fixates a static red dot. There is no task and no response box.
 
@@ -33,8 +33,8 @@ Code:
    :alt: Pattern A and pattern B checkerboards on a grey background with a red fixation dot
 
    The two stimuli with default settings: 4 x 4 checks, Michelson contrast
-   0.40, 5 deg, on grey 128. The red fixation dot is visible throughout the
-   run.
+   0.40, 10 deg (2.5 deg checks), on grey 128. The red fixation dot is
+   visible throughout the run.
 
 Presentation sequence
 =====================
@@ -130,8 +130,8 @@ stays far from each of them:
      - 4 x 4 / at most 8 x 8; each check at least 1 deg
      - At most 4 light-dark pairs per side (below 5); at most 0.5 cycles/deg.
    * - Size
-     - 5 deg (about 1 % of the screen) / at most 8 deg (about 3 %)
-     - Small central field.
+     - 10 deg (about 5 % of the screen) / at most 12 deg (about 7 %)
+     - Central field, well below the 10-25 % area at which risk rises.
    * - Onset/offset ramp
      - 0.05 s / 0 or 1 frame to 0.25 s
      - Softens every transition.
