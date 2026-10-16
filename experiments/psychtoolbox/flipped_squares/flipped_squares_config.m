@@ -37,7 +37,7 @@ d.isiSeconds = 1.5;         % grey screen + fixation between patterns
 d.contrast = 0.4;           % Michelson contrast of the checks (0-1)
 d.squareSizeDeg = 10.0;     % side length of the square image (deg)
 d.checksPerSide = 4;        % checks along each side (even number)
-d.rampSeconds = 0.05;       % raised-cosine contrast ramp at on and off
+d.rampSeconds = 0.15;       % raised-cosine contrast ramp at on and off
 cfg.defaults = d;
 
 % ---------------------------------------------------------------------

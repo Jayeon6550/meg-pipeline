@@ -58,11 +58,12 @@ exactly one row in ``events.tsv``.
 
    Default timing: 0.5 s pattern, 1.5 s grey ISI, so one onset every 2 s.
    Each trigger is a single 120 Hz frame. The offset pulse sits on the first
-   offset-ramp frame (0.45 s with the default 0.05 s ramp); ``run_end`` follows
+   offset-ramp frame (0.35 s with the default 0.15 s ramp); ``run_end`` follows
    the final ISI.
 
-Pattern onset and offset use a short raised-cosine **contrast ramp** (default
-0.05 s, i.e. 6 frames at 120 Hz). The ramp scales only the check contrast
+Pattern onset and offset use a raised-cosine **contrast ramp** (default
+0.15 s, i.e. 18 frames at 120 Hz, so the pattern fades in and out gently;
+with the default 0.5 s stimulus it is at full contrast for 0.2 s). The ramp scales only the check contrast
 around the background, so the mean luminance stays constant during the ramp
 as well. Triggers mark the first frame on which the contrast changes:
 
@@ -78,9 +79,10 @@ the first pattern frame to the first grey frame (ramps included).
    :width: 100%
    :alt: Frame-by-frame contrast at pattern onset and offset with the trigger frame highlighted
 
-   Frame-level view of one trial. Full contrast is reached 50 ms after the
-   onset trigger; the offset trigger is 50 ms before the planned offset and
-   the pattern is fully gone at 500 ms. Set the ramp to 0 for abrupt
+   Frame-level view of one trial, drawn with a 0.05 s ramp for legibility
+   (the default is now 0.15 s). Full contrast is reached one ramp length
+   after the onset trigger; the offset trigger is one ramp length before the
+   planned offset and the pattern is fully gone at 500 ms. Set the ramp to 0 for abrupt
    transitions (onset trigger on the first full-contrast frame, offset trigger
    on the first grey frame).
 
@@ -133,7 +135,7 @@ stays far from each of them:
      - 10 deg (about 5 % of the screen) / at most 12 deg (about 7 %)
      - Central field, well below the 10-25 % area at which risk rises.
    * - Onset/offset ramp
-     - 0.05 s / 0 or 1 frame to 0.25 s
+     - 0.15 s / 0 or 1 frame to 0.25 s
      - Softens every transition.
    * - Fixation dot
      - static red, 0.2 deg
@@ -229,14 +231,14 @@ pulses for the default 120 trials. An aborted run has no ``run_end``, and the
 trial interrupted on screen has an onset but no offset pulse; ``events.tsv``
 always lists exactly the pulses that were sent. Each pulse lasts one refresh
 (8.33 ms at 120 Hz); the script checks every pulse width from the flip
-timestamps, and production stops if one is off by more than half a frame.
+timestamps; a pulse off by more than half a frame is logged and printed as a warning.
 
 Channels 224, 225, 226, 228 and 229 must be wired and checked on the KIT
 before the first session (``test_all_meg_channels_triggers.m`` pulses all of 224-231). The trigger marks the start of frame
 scan-out, not the moment the participant sees the image: see
 :doc:`Display and trigger timing </2-meg-kit-system/8-display-and-trigger-timing>`
 for the measured projector lag (+8.36 ms). With the default ramp the pattern
-reaches full contrast 50 ms after the trigger.
+reaches full contrast 150 ms after the trigger.
 
 DataPixx and display safety
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^

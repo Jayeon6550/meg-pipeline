@@ -1,76 +1,129 @@
-function main(subjectId, mode)
+function main(varargin)
 %MAIN Run the Arabic language localizer in the KIT MEG laboratory.
 %
-% Interactive launcher (production selected by default):
+% Interactive launcher (recommended; production preset selected):
 %   main
+%   main([], 'debug')            % launcher with another preset selected
 %
-% Direct production launch (DataPixx required, full screen, 120 Hz):
-%   main('P001')
+% Scripted launch (bypasses the launcher; the limits are still enforced):
+%   spec = struct('subject', 'P01', 'session', '01', 'mode', 'debug');
+%   spec.params = struct('nPasses', 1);   % optional overrides
+%   main(spec)                            % run number = next free
 %
-% Full rehearsal without DataPixx:
-%   main('TEST', 'nohardware')
-%
-% Short windowed rehearsal (16 presentations, visible trigger patch):
-%   main('TEST', 'debug')
-%
-% Local visual preview without DataPixx, PsychHID, or Screen (auto-starting):
-%   main('TEST', 'visual')
+% Short forms (session 01, next free run):
+%   main('P01')                  % production: DataPixx + 120 Hz
+%   main('P01', 'nohardware')    % full rehearsal without DataPixx
+%   main('P01', 'debug')         % windowed 16-presentation rehearsal
+%   main('P01', 'visual')        % MATLAB figure; no DataPixx or PTB MEX
 %
 % Headless manifest/randomization test:
-%   main([], 'validate')
+%   main('validate')   or   main([], 'validate')
 %
 % The participant passively views Arabic words, Arabic nonwords, faces, and
 % houses.  No participant response is required.  Interactive modes use SPACE
 % to start and ESC/Q to abort.  Visual mode auto-starts without keyboard I/O.
+% Output is BIDS (sub/ses/task/run) below data/ (production) or
+% data_rehearsal/ (all other presets).
 
-if nargin < 1
-    subjectId = [];
+if nargin >= 1 && isstruct(varargin{1})
+    runExperiment(varargin{1});
+    return
 end
-if nargin < 2 || isempty(mode)
-    mode = "production";
+subjectArg = [];
+if nargin >= 1
+    subjectArg = varargin{1};
 end
-mode = normalizeMode(mode);
-
-if mode == "validate"
+presetMode = "production";
+if nargin >= 2 && ~isempty(varargin{2})
+    presetMode = normalizeMode(varargin{2});
+elseif nargin == 1 && (ischar(subjectArg) || isstring(subjectArg)) && ...
+        strcmpi(strtrim(char(subjectArg)), 'validate')
+    presetMode = "validate";
+    subjectArg = [];
+end
+if presetMode == "validate"
     self_test();
     return
 end
-
-if isempty(subjectId)
-    [subjectId, mode] = promptForRunSetup(mode);
-    if isempty(subjectId)
+if isempty(subjectArg)
+    spec = launchSetupWindow(char(presetMode));
+    if isempty(spec)
         fprintf('Arabic language localizer cancelled before startup.\n');
         return
     end
+else
+    spec = struct('subject', subjectArg, 'session', '01', ...
+        'mode', char(presetMode));
+end
+runExperiment(spec);
 end
 
+function runExperiment(spec)
+if ~isfield(spec, 'mode') || isempty(spec.mode)
+    spec.mode = 'production';
+end
+mode = normalizeMode(spec.mode);
+if mode == "validate"
+    error('ArabicLocalizer:InvalidMode', ...
+        'Use main(''validate'') for the self-test.');
+end
 cfg = arabic_localizer_config(mode);
 triggerMap = meg_trigger_map();
 projectRoot = fileparts(mfilename('fullpath'));
 manifestPath = fullfile(projectRoot, 'stimuli', 'stimulus_manifest.csv');
-[subjectId, safeSubjectId] = validateSubjectId(subjectId);
-filenameSubject = safeSubjectId;
-if startsWith(filenameSubject, "sub-", 'IgnoreCase', true)
-    filenameSubject = extractAfter(filenameSubject, 4);
-end
-if strlength(filenameSubject) == 0
-    error('ArabicLocalizer:InvalidSubjectId', ...
-        'subjectId must contain an ID after the optional sub- prefix.');
-end
-dataDir = fullfile(projectRoot, 'data', ['sub-' char(filenameSubject)]);
-logDir = dataDir;
-ensureDirectory(dataDir);
 
-runTimestamp = char(datetime('now', ...
-    'Format', 'yyyyMMdd''T''HHmmssSSS'));
-[~, runToken] = fileparts(tempname(logDir));
-runToken = lower(regexprep(runToken, '[^A-Za-z0-9]', ''));
-if numel(runToken) > 8
-    runToken = runToken(end - 7:end);
+% Run parameters: defaults, overridden by the launcher or spec.params, then
+% checked against cfg.safety before anything is created on disk.
+params = cfg.defaults;
+if isfield(spec, 'params') && isstruct(spec.params)
+    names = fieldnames(spec.params);
+    for k = 1:numel(names)
+        if ~isfield(params, names{k})
+            error('ArabicLocalizer:UnknownParameter', ...
+                'Unknown run parameter "%s".', names{k});
+        end
+        params.(names{k}) = spec.params.(names{k});
+    end
 end
-runBaseName = sprintf('sub-%s_task-arabiclocalizer_mode-%s_%s_%s', ...
-    char(filenameSubject), cfg.mode, runTimestamp, runToken);
-files = outputFiles(dataDir, logDir, runBaseName);
+[paramsOk, problems] = arabic_localizer_check_params(params, cfg, ...
+    countItemsPerCondition(manifestPath));
+if ~paramsOk
+    error('ArabicLocalizer:InvalidParameters', ...
+        'Run refused:\n  - %s', strjoin(problems, sprintf('\n  - ')));
+end
+cfg.nPasses = params.nPasses;
+cfg.stimulusSeconds = params.stimulusSeconds;
+cfg.blankSeconds = params.blankSeconds;
+cfg.rampSeconds = params.rampSeconds;
+
+% BIDS identity and output paths.
+if ~isfield(spec, 'subject') || isempty(spec.subject)
+    error('ArabicLocalizer:MissingSubject', 'spec.subject is required.');
+end
+subject = arabic_localizer_bids_label(spec.subject, 'sub');
+session = '01';
+if isfield(spec, 'session') && ~isempty(spec.session)
+    session = spec.session;
+end
+session = arabic_localizer_bids_label(session, 'ses');
+bidsRoot = fullfile(projectRoot, cfg.outputRootName);
+if isfield(spec, 'run') && ~isempty(spec.run)
+    runNumber = spec.run;
+else
+    runNumber = arabic_localizer_next_run(bidsRoot, subject, session, cfg);
+end
+paths = arabic_localizer_bids_paths(bidsRoot, subject, session, ...
+    runNumber, cfg, false);
+if runOutputExists(paths)
+    error('ArabicLocalizer:RunExists', ...
+        '%s already exists. Use run %d.', paths.base, ...
+        arabic_localizer_next_run(bidsRoot, subject, session, cfg));
+end
+paths = arabic_localizer_bids_paths(bidsRoot, subject, session, ...
+    runNumber, cfg, true, projectRoot);
+files = paths.files;
+subjectId = subject;
+runTimestamp = char(datetime('now', 'Format', 'yyyy-MM-dd''T''HH:mm:ss'));
 reserveConsoleLog(files.consoleLog);
 
 % These placeholders let a schedule-generation failure still write a crash
@@ -82,12 +135,14 @@ rngStateBeforeSchedule = rng;
 rngStateAfterSchedule = rng;
 
 runInfo = struct();
-runInfo.subject_id = char(subjectId);
-runInfo.safe_subject_id = char(safeSubjectId);
+runInfo.subject_id = subject;
+runInfo.session_id = session;
+runInfo.run_number = runNumber;
 runInfo.mode = cfg.mode;
 runInfo.run_timestamp = runTimestamp;
-runInfo.run_token = runToken;
-runInfo.run_base_name = runBaseName;
+runInfo.run_base_name = paths.base;
+runInfo.bids_root = bidsRoot;
+runInfo.params = params;
 runInfo.code_version = cfg.codeVersion;
 runInfo.project_root = projectRoot;
 runInfo.manifest_path = manifestPath;
@@ -124,10 +179,13 @@ try
     fprintf('\nArabic language localizer\n');
     fprintf('  Started: %s\n', ...
         char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm:ss')));
-    fprintf('  Subject: %s\n', subjectId);
+    fprintf('  Subject: %s   Session: %s   Run: %02d\n', subjectId, ...
+        session, runNumber);
     fprintf('  Mode: %s\n', cfg.mode);
     fprintf('  Code version: %s\n', cfg.codeVersion);
-    fprintf('  Subject data folder: %s\n', dataDir);
+    fprintf('  Passes: %d   Image: %.2f s   Blank: %.2f s   Fade: %.2f s\n', ...
+        cfg.nPasses, cfg.stimulusSeconds, cfg.blankSeconds, cfg.rampSeconds);
+    fprintf('  Output: %s (%s)\n', bidsRoot, paths.base);
 
     manifest = readtable(manifestPath, 'TextType', 'string', ...
         'Encoding', 'UTF-8', 'VariableNamingRule', 'preserve');
@@ -180,7 +238,7 @@ try
         fprintf('  Presentations: %d\n', height(schedule));
         fprintf('  Timing: illustrative MATLAB-figure timing only\n');
         fprintf('  MAT snapshot: %s\n', files.final.mat);
-        fprintf('  Trial CSV: %s\n', files.final.trials);
+        fprintf('  Trial TSV: %s\n', files.final.trials);
         fprintf('  Events TSV: %s\n', files.final.events);
         fprintf('  Events JSON: %s\n', files.final.eventsJson);
         fprintf('  Console log: %s\n\n', files.consoleLog);
@@ -526,7 +584,7 @@ try
     fprintf('  Presentations: %d\n', height(schedule));
     fprintf('  Timing checks outside tolerance: %d\n', timingMisses);
     fprintf('  MAT snapshot: %s\n', files.final.mat);
-    fprintf('  Trial CSV: %s\n', files.final.trials);
+    fprintf('  Trial TSV: %s\n', files.final.trials);
     fprintf('  Events TSV: %s\n', files.final.events);
     fprintf('  Events JSON: %s\n', files.final.eventsJson);
     fprintf('  Console log: %s\n\n', files.consoleLog);
@@ -600,326 +658,389 @@ if ~isscalar(mode) || ~ismember(mode, validModes)
 end
 end
 
-function [subjectId, mode] = promptForRunSetup(defaultMode)
-% Present all safe run presets before any hardware or output is initialized.
-%
-% The presets deliberately keep coupled safety settings together.  For
-% example, selecting visual preview switches the display backend as well as
-% DataPixx and keyboard input; the GUI does not offer unsafe arbitrary mixes.
+function spec = launchSetupWindow(defaultMode)
+% Setup window: subject/session/run, preset, and run parameters.  The run
+% length is recomputed and shown every time a value changes; Start stays
+% disabled while any value is invalid or outside cfg.safety.  Nothing is
+% initialized (DataPixx, Psychtoolbox, files) until Start is pressed.
+spec = [];
 if ~usejava('desktop')
     error('ArabicLocalizer:InteractiveLauncherUnavailable', ...
         ['The setup window requires interactive desktop MATLAB. For an ' ...
-        'automated or headless run, pass both values explicitly, for ' ...
-        'example main(''TEST'', ''visual'').']);
+        'automated or headless run, pass a spec struct, for example ' ...
+        'main(struct(''subject'', ''TEST'', ''mode'', ''visual'')).']);
 end
-
 modeValues = {'production', 'nohardware', 'debug', 'visual'};
 modeLabels = { ...
-    'Production | DataPixx ON | full screen | 120 Hz', ...
-    'Full rehearsal | DataPixx OFF | full screen', ...
-    'Short PTB debug | DataPixx OFF | windowed', ...
-    'Local visual preview | no DataPixx or PTB MEX'};
-defaultIndex = find(strcmp(modeValues, char(defaultMode)), 1);
+    'Production:  DataPixx triggers ON,  full screen,  120 Hz required', ...
+    'Full rehearsal:  DataPixx OFF,  full screen', ...
+    'Debug:  DataPixx OFF,  windowed,  16 images,  visible 50 px trigger patch', ...
+    'Visual preview:  no DataPixx or Psychtoolbox,  MATLAB figure,  16 images'};
+modeNames = {'Start production run', 'Start full rehearsal', ...
+    'Start debug run', 'Start visual preview'};
+defaultIndex = find(strcmp(modeValues, defaultMode), 1);
 if isempty(defaultIndex)
     defaultIndex = 1;
 end
-
-subjectId = [];
-mode = string(modeValues{defaultIndex});
+projectRoot = fileparts(mfilename('fullpath'));
+manifestPath = fullfile(projectRoot, 'stimuli', 'stimulus_manifest.csv');
+nItems = countItemsPerCondition(manifestPath);
+cfg0 = arabic_localizer_config('production');
+s = cfg0.safety;
+triggerMap = meg_trigger_map();
+bg = [0.94 0.94 0.94];
+runManuallyEdited = false;
 accepted = false;
-figureWidth = 720;
-figureHeight = 560;
-background = [0.94 0.94 0.94];
 
-launcher = figure( ...
-    'Name', 'MEG Arabic Language Localizer', ...
-    'Tag', 'ArabicLocalizerLauncher', ...
-    'NumberTitle', 'off', ...
-    'MenuBar', 'none', ...
-    'ToolBar', 'none', ...
-    'WindowStyle', 'modal', ...
-    'Resize', 'off', ...
-    'Visible', 'off', ...
-    'Color', background, ...
-    'Units', 'pixels', ...
-    'Position', [100 100 figureWidth figureHeight], ...
-    'CloseRequestFcn', @cancelLauncher, ...
-    'KeyPressFcn', @handleLauncherKey);
-movegui(launcher, 'center');
+fig = figure('Name', 'MEG Arabic Language Localizer', 'NumberTitle', 'off', ...
+    'MenuBar', 'none', 'ToolBar', 'none', 'Resize', 'off', ...
+    'Visible', 'off', 'Color', bg, 'Units', 'pixels', ...
+    'Position', [100 100 860 700], 'WindowStyle', 'normal', ...
+    'CloseRequestFcn', @onCancel, 'KeyPressFcn', @onKey);
+movegui(fig, 'center');
 
-uicontrol(launcher, ...
-    'Style', 'text', ...
-    'Units', 'pixels', ...
-    'Position', [30 510 660 32], ...
-    'BackgroundColor', background, ...
-    'ForegroundColor', [0.08 0.08 0.08], ...
-    'FontName', 'Arial', ...
-    'FontSize', 18, ...
-    'FontWeight', 'bold', ...
-    'HorizontalAlignment', 'center', ...
-    'String', 'Arabic Language Localizer');
-uicontrol(launcher, ...
-    'Style', 'text', ...
-    'Units', 'pixels', ...
-    'Position', [45 466 630 36], ...
-    'BackgroundColor', background, ...
-    'ForegroundColor', [0.2 0.2 0.2], ...
-    'FontName', 'Arial', ...
-    'FontSize', 10, ...
-    'HorizontalAlignment', 'center', ...
-    'String', ['Choose a validated preset. Production is the default; ' ...
-    'the details below show exactly which hardware is used.']);
+uiLabel(fig, [30 652 800 34], cfg0.taskLongName, 17, 'bold', 'center');
+uiLabel(fig, [30 628 800 22], ['Passive viewing of Arabic words, ' ...
+    'nonwords, faces and houses. No participant response.'], ...
+    10, 'normal', 'center');
 
-uicontrol(launcher, ...
-    'Style', 'text', ...
-    'Units', 'pixels', ...
-    'Position', [50 421 135 24], ...
-    'BackgroundColor', background, ...
-    'FontName', 'Arial', ...
-    'FontSize', 11, ...
-    'HorizontalAlignment', 'left', ...
-    'String', 'Subject ID');
-subjectEdit = uicontrol(launcher, ...
-    'Style', 'edit', ...
-    'Tag', 'ArabicLocalizerSubjectId', ...
-    'Units', 'pixels', ...
-    'Position', [190 418 480 31], ...
-    'BackgroundColor', [1 1 1], ...
-    'FontName', 'Arial', ...
-    'FontSize', 11, ...
-    'HorizontalAlignment', 'left', ...
-    'String', '');
+% --- Identity row --------------------------------------------------------
+uiLabel(fig, [30 580 70 24], 'Subject', 11, 'normal', 'left');
+subjectEdit = uiEdit(fig, [100 580 150 28], '', @onIdentityChanged);
+uiLabel(fig, [275 580 70 24], 'Session', 11, 'normal', 'left');
+sessionEdit = uiEdit(fig, [345 580 70 28], '01', @onIdentityChanged);
+uiLabel(fig, [440 580 40 24], 'Run', 11, 'normal', 'left');
+runEdit = uiEdit(fig, [480 580 60 28], '1', @onRunEdited);
+runHint = uiLabel(fig, [550 580 290 24], '(next free run suggested)', 9, ...
+    'normal', 'left');
 
-uicontrol(launcher, ...
-    'Style', 'text', ...
-    'Units', 'pixels', ...
-    'Position', [50 371 135 24], ...
-    'BackgroundColor', background, ...
-    'FontName', 'Arial', ...
-    'FontSize', 11, ...
-    'HorizontalAlignment', 'left', ...
-    'String', 'Run preset');
-modePopup = uicontrol(launcher, ...
-    'Style', 'popupmenu', ...
-    'Tag', 'ArabicLocalizerMode', ...
-    'Units', 'pixels', ...
-    'Position', [190 368 480 31], ...
-    'BackgroundColor', [1 1 1], ...
-    'FontName', 'Arial', ...
-    'FontSize', 10, ...
-    'String', modeLabels, ...
-    'Value', defaultIndex, ...
-    'Callback', @refreshModeDetails);
+uiLabel(fig, [30 538 70 24], 'Preset', 11, 'normal', 'left');
+modePopup = uicontrol(fig, 'Style', 'popupmenu', 'Units', 'pixels', ...
+    'Position', [100 538 730 28], 'String', modeLabels, ...
+    'Value', defaultIndex, 'FontName', 'Arial', 'FontSize', 10, ...
+    'BackgroundColor', [1 1 1], 'Callback', @onIdentityChanged);
 
-detailsPanel = uipanel(launcher, ...
-    'Title', 'Selected preset', ...
-    'Units', 'pixels', ...
-    'Position', [50 120 620 220], ...
-    'BackgroundColor', background, ...
-    'FontName', 'Arial', ...
-    'FontSize', 10, ...
-    'FontWeight', 'bold');
-detailsText = uicontrol(detailsPanel, ...
-    'Style', 'text', ...
-    'Units', 'pixels', ...
-    'Position', [18 12 582 180], ...
-    'BackgroundColor', background, ...
-    'ForegroundColor', [0.08 0.08 0.08], ...
-    'FontName', 'Consolas', ...
-    'FontSize', 10, ...
-    'HorizontalAlignment', 'left');
+% --- Parameters ----------------------------------------------------------
+paramPanel = uipanel(fig, 'Title', 'Run parameters', 'Units', 'pixels', ...
+    'Position', [30 285 430 240], 'BackgroundColor', bg, ...
+    'FontName', 'Arial', 'FontSize', 10, 'FontWeight', 'bold');
+fields = { ...
+    'nPasses',         'Passes (every image once)', sprintf('%d-%d', s.minPasses, s.maxPasses); ...
+    'stimulusSeconds', 'Image duration (s)',        sprintf('%.1f-%.1f', s.minStimulusSeconds, s.maxStimulusSeconds); ...
+    'blankSeconds',    'Blank + cross (s)',         sprintf('%.1f-%.1f', s.minBlankSeconds, s.maxBlankSeconds); ...
+    'rampSeconds',     'Fade in / fade out (s)',    sprintf('0-%.2f', s.maxRampSeconds)};
+paramEdits = struct();
+for k = 1:size(fields, 1)
+    y = 180 - (k - 1) * 38;
+    uiLabel(paramPanel, [12 y 190 24], fields{k, 2}, 10, 'normal', 'left');
+    paramEdits.(fields{k, 1}) = uiEdit(paramPanel, [205 y 80 28], ...
+        num2str(cfg0.defaults.(fields{k, 1})), @onParamChanged);
+    uiLabel(paramPanel, [295 y 125 24], fields{k, 3}, 9, 'normal', 'left');
+end
+uiLabel(paramPanel, [12 8 406 22], ['Image duration includes both fades; ' ...
+    'the trigger is on the first fade frame.'], 9, 'normal', 'left');
 
-uicontrol(launcher, ...
-    'Style', 'text', ...
-    'Units', 'pixels', ...
-    'Position', [50 82 620 24], ...
-    'BackgroundColor', background, ...
-    'ForegroundColor', [0.25 0.25 0.25], ...
-    'FontName', 'Arial', ...
-    'FontSize', 9, ...
-    'HorizontalAlignment', 'center', ...
-    'String', ['Passive task: the participant never uses a response ' ...
-    'button. SPACE/ESC/Q are operator controls where listed.']);
+% --- Run length summary ----------------------------------------------------
+summaryPanel = uipanel(fig, 'Title', 'Planned run', 'Units', 'pixels', ...
+    'Position', [475 285 355 240], 'BackgroundColor', bg, ...
+    'FontName', 'Arial', 'FontSize', 10, 'FontWeight', 'bold');
+durationText = uiLabel(summaryPanel, [10 178 335 36], '', 20, 'bold', 'center');
+detailsText = uiLabel(summaryPanel, [10 6 335 170], '', 9, 'normal', 'left');
+set(detailsText, 'FontName', 'Consolas');
 
-startButton = uicontrol(launcher, ...
-    'Style', 'pushbutton', ...
-    'Tag', 'ArabicLocalizerStart', ...
-    'Units', 'pixels', ...
-    'Position', [390 30 180 36], ...
-    'FontName', 'Arial', ...
-    'FontSize', 11, ...
-    'FontWeight', 'bold', ...
-    'String', 'Start selected run', ...
-    'Callback', @acceptLauncher);
-uicontrol(launcher, ...
-    'Style', 'pushbutton', ...
-    'Tag', 'ArabicLocalizerCancel', ...
-    'Units', 'pixels', ...
-    'Position', [580 30 90 36], ...
-    'FontName', 'Arial', ...
-    'FontSize', 10, ...
-    'String', 'Cancel', ...
-    'Callback', @cancelLauncher);
+% --- Validation messages ---------------------------------------------------
+statusPanel = uipanel(fig, 'Title', 'Checks', 'Units', 'pixels', ...
+    'Position', [30 95 800 180], 'BackgroundColor', bg, ...
+    'FontName', 'Arial', 'FontSize', 10, 'FontWeight', 'bold');
+statusText = uiLabel(statusPanel, [12 8 776 147], '', 10, 'normal', 'left');
 
-refreshModeDetails();
-set(launcher, 'Visible', 'on');
+uiLabel(fig, [30 68 800 20], ['Operator keys: SPACE starts; ESC or Q stops ' ...
+    'immediately and saves partial data.'], 9, 'normal', 'center');
+
+uicontrol(fig, 'Style', 'pushbutton', 'Units', 'pixels', ...
+    'Position', [30 20 150 38], 'String', 'Preview stimuli', ...
+    'FontName', 'Arial', 'FontSize', 10, 'Callback', @onPreview);
+uicontrol(fig, 'Style', 'pushbutton', 'Units', 'pixels', ...
+    'Position', [190 20 150 38], 'String', 'Restore defaults', ...
+    'FontName', 'Arial', 'FontSize', 10, 'Callback', @onDefaults);
+startButton = uicontrol(fig, 'Style', 'pushbutton', 'Units', 'pixels', ...
+    'Position', [530 20 190 38], 'String', 'Start', ...
+    'FontName', 'Arial', 'FontSize', 11, 'FontWeight', 'bold', ...
+    'Callback', @onStart);
+uicontrol(fig, 'Style', 'pushbutton', 'Units', 'pixels', ...
+    'Position', [730 20 100 38], 'String', 'Cancel', ...
+    'FontName', 'Arial', 'FontSize', 10, 'Callback', @onCancel);
+
+suggestRun();
+refresh();
+set(fig, 'Visible', 'on');
 drawnow;
 uicontrol(subjectEdit);
-uiwait(launcher);
-if isgraphics(launcher, 'figure')
-    delete(launcher);
+uiwait(fig);
+if isgraphics(fig, 'figure')
+    delete(fig);
 end
 if ~accepted
-    subjectId = [];
-    mode = string(modeValues{defaultIndex});
+    spec = [];
 end
 
-    function refreshModeDetails(varargin)
-        selectedMode = modeValues{get(modePopup, 'Value')};
-        set(detailsText, 'String', launcherModeDetails(selectedMode));
-        set(startButton, 'String', launcherModeActionLabel(selectedMode));
+    % ---- callbacks ----------------------------------------------------
+    function onIdentityChanged(varargin)
+        suggestRun();
+        refresh();
     end
 
-    function acceptLauncher(varargin)
-        try
-            [validatedSubject, ~] = validateSubjectId( ...
-                get(subjectEdit, 'String'));
-        catch validationError
-            errordlg(validationError.message, 'Invalid subject ID', 'modal');
-            uicontrol(subjectEdit);
+    function onRunEdited(varargin)
+        runManuallyEdited = true;
+        set(runHint, 'String', '(manual)');
+        refresh();
+    end
+
+    function onParamChanged(varargin)
+        refresh();
+    end
+
+    function onDefaults(varargin)
+        for kk = 1:size(fields, 1)
+            set(paramEdits.(fields{kk, 1}), 'String', ...
+                num2str(cfg0.defaults.(fields{kk, 1})));
+        end
+        refresh();
+    end
+
+    function onKey(~, event)
+        if strcmp(event.Key, 'escape')
+            onCancel();
+        end
+    end
+
+    function onCancel(varargin)
+        accepted = false;
+        if isgraphics(fig, 'figure')
+            uiresume(fig);
+        end
+    end
+
+    function onStart(varargin)
+        [ok, ~, ~, cfgSel, params, identity] = evaluate();
+        if ~ok
             return
         end
-        subjectId = validatedSubject;
-        mode = string(modeValues{get(modePopup, 'Value')});
+        if strcmp(cfgSel.mode, 'production')
+            answer = questdlg(sprintf(['Start PRODUCTION run %s?\n\n' ...
+                'DataPixx triggers will be sent. Confirm the KIT ' ...
+                'recording is running.'], identity.base), ...
+                'Confirm production run', 'Start', 'Back', 'Back');
+            if ~strcmp(answer, 'Start')
+                return
+            end
+        end
+        spec = struct('subject', identity.subject, 'session', ...
+            identity.session, 'run', identity.run, 'mode', cfgSel.mode, ...
+            'params', params);
         accepted = true;
         set(startButton, 'Enable', 'off');
-        uiresume(launcher);
+        uiresume(fig);
     end
 
-    function cancelLauncher(varargin)
-        accepted = false;
-        if isgraphics(launcher, 'figure')
-            uiresume(launcher);
+    function onPreview(varargin)
+        % One example image per condition, as on the projector: the
+        % image square on black (this monitor's size differs).
+        try
+            manifest = readtable(manifestPath, 'TextType', 'string', ...
+                'Encoding', 'UTF-8', 'VariableNamingRule', 'preserve');
+        catch err
+            errordlg(err.message, 'Cannot preview', 'modal');
+            return
+        end
+        conditions = triggerMap.conditions;
+        side = 220;
+        gap = 30;
+        figW = 4 * side + 5 * gap;
+        pv = figure('Name', 'Arabic localizer - stimulus preview', ...
+            'NumberTitle', 'off', 'MenuBar', 'none', 'ToolBar', 'none', ...
+            'Color', [0 0 0], 'Units', 'pixels', ...
+            'Position', [120 200 figW side + 110]);
+        for kk = 1:height(conditions)
+            rows = find(manifest.condition == conditions.condition(kk), 1);
+            ax = axes('Parent', pv, 'Units', 'pixels', 'Position', ...
+                [gap + (kk - 1) * (side + gap), 50, side, side]); %#ok<LAXES>
+            if ~isempty(rows)
+                img = imread(fullfile(projectRoot, ...
+                    char(manifest.asset_file(rows))));
+                if size(img, 3) == 1
+                    img = repmat(img, 1, 1, 3);
+                end
+                image(ax, img(:, :, 1:3));
+            end
+            axis(ax, 'image', 'off');
+            title(ax, sprintf('%s  (KIT %d)', ...
+                strrep(char(conditions.condition(kk)), '_', ' '), ...
+                conditions.channel(kk)), 'Color', [1 1 1], ...
+                'Interpreter', 'none');
+        end
+        uicontrol(pv, 'Style', 'text', 'Units', 'pixels', 'Position', ...
+            [10 8 figW - 20 24], 'BackgroundColor', [0 0 0], ...
+            'ForegroundColor', [0.8 0.8 0.8], 'FontName', 'Arial', ...
+            'FontSize', 9, 'String', sprintf(['First item of each ' ...
+            'condition; shown %d x %d px on the projector.'], ...
+            cfg0.textureSizePx, cfg0.textureSizePx));
+    end
+
+    % ---- helpers --------------------------------------------------------
+    function suggestRun()
+        if runManuallyEdited
+            return
+        end
+        cfgSel = arabic_localizer_config(modeValues{get(modePopup, 'Value')});
+        try
+            sub = arabic_localizer_bids_label(get(subjectEdit, 'String'), 'sub');
+            ses = arabic_localizer_bids_label(get(sessionEdit, 'String'), 'ses');
+            nextRun = arabic_localizer_next_run(fullfile(projectRoot, ...
+                cfgSel.outputRootName), sub, ses, cfgSel);
+        catch
+            nextRun = 1;
+        end
+        set(runEdit, 'String', num2str(nextRun));
+        set(runHint, 'String', '(next free run suggested)');
+    end
+
+    function params = readParams()
+        params = struct();
+        for kk = 1:size(fields, 1)
+            params.(fields{kk, 1}) = str2double( ...
+                get(paramEdits.(fields{kk, 1}), 'String'));
         end
     end
 
-    function handleLauncherKey(~, event)
-        if ismember(event.Key, {'return', 'enter'})
-            acceptLauncher();
-        elseif strcmp(event.Key, 'escape')
-            cancelLauncher();
+    function [ok, problems, derived, cfgSel, params, identity] = evaluate()
+        cfgSel = arabic_localizer_config(modeValues{get(modePopup, 'Value')});
+        params = readParams();
+        [ok, problems, derived] = arabic_localizer_check_params(params, ...
+            cfgSel, nItems);
+        identity = struct('subject', '', 'session', '', 'run', NaN, 'base', '');
+        try
+            identity.subject = arabic_localizer_bids_label( ...
+                get(subjectEdit, 'String'), 'sub');
+        catch err
+            problems{end + 1} = err.message;
         end
+        try
+            identity.session = arabic_localizer_bids_label( ...
+                get(sessionEdit, 'String'), 'ses');
+        catch err
+            problems{end + 1} = err.message;
+        end
+        identity.run = str2double(get(runEdit, 'String'));
+        if ~(isfinite(identity.run) && identity.run == round(identity.run) ...
+                && identity.run >= 1 && identity.run <= 99)
+            problems{end + 1} = 'Run must be a whole number 1-99.';
+        elseif ~isempty(identity.subject) && ~isempty(identity.session)
+            p = arabic_localizer_bids_paths(fullfile(projectRoot, ...
+                cfgSel.outputRootName), identity.subject, ...
+                identity.session, identity.run, cfgSel, false);
+            identity.base = p.base;
+            if runOutputExists(p)
+                problems{end + 1} = sprintf(['%s already exists; use run ' ...
+                    '%d.'], p.base, arabic_localizer_next_run( ...
+                    p.root, identity.subject, identity.session, cfgSel));
+            end
+        end
+        ok = isempty(problems);
+    end
+
+    function refresh()
+        [ok, problems, derived, cfgSel, params, identity] = evaluate();
+        if isfield(derived, 'totalSeconds')
+            set(durationText, 'String', ['Run length: ' ...
+                arabic_localizer_format_duration(derived.totalSeconds)]);
+            c = triggerMap.conditions;
+            set(detailsText, 'String', sprintf([ ...
+                '%d x (%.2f + %.2f s) = %s\n' ...
+                '+ %.2f s start (warm-up + baseline)\n\n' ...
+                'Words:     %3d x  (KIT %d)\n' ...
+                'Nonwords:  %3d x  (KIT %d)\n' ...
+                'Faces:     %3d x  (KIT %d)\n' ...
+                'Houses:    %3d x  (KIT %d)\n' ...
+                'Run start:   1 x  (KIT %d)\n\n' ...
+                'Fade:      %d frames in, %d out\n' ...
+                'Full image:%5.2f s of %.2f s\n' ...
+                'Output:    %s/'], ...
+                derived.nPresentations, params.stimulusSeconds, ...
+                params.blankSeconds, arabic_localizer_format_duration( ...
+                derived.sequenceSeconds), derived.startSeconds, ...
+                derived.nPerCondition, c.channel(1), ...
+                derived.nPerCondition, c.channel(2), ...
+                derived.nPerCondition, c.channel(3), ...
+                derived.nPerCondition, c.channel(4), ...
+                triggerMap.runStart.channel, derived.rampFrames, ...
+                derived.rampFrames, max(0, derived.fullContrastSeconds), ...
+                params.stimulusSeconds, cfgSel.outputRootName));
+        else
+            set(durationText, 'String', 'Run length: -');
+            set(detailsText, 'String', 'Enter a number in every field.');
+        end
+        if ok
+            set(statusText, 'ForegroundColor', [0 0.45 0], 'String', ...
+                sprintf(['OK. All values are inside the limits.\n\n' ...
+                'Will save %s in %s/ (BIDS).'], identity.base, ...
+                cfgSel.outputRootName));
+            set(startButton, 'Enable', 'on');
+        else
+            set(statusText, 'ForegroundColor', [0.75 0 0], 'String', ...
+                strjoin(cellfun(@(t) ['- ' t], problems, ...
+                'UniformOutput', false), sprintf('\n')));
+            set(startButton, 'Enable', 'off');
+        end
+        set(startButton, 'String', modeNames{get(modePopup, 'Value')});
     end
 end
 
-function details = launcherModeDetails(mode)
-cfg = arabic_localizer_config(mode);
-if isfinite(cfg.itemsPerCondition)
-    nPresentations = cfg.nPasses * 4 * cfg.itemsPerCondition;
+function h = uiLabel(parent, position, text, fontSize, weight, align)
+if isprop(parent, 'BackgroundColor')
+    background = get(parent, 'BackgroundColor');
 else
-    nPresentations = 160;
+    background = get(parent, 'Color');
 end
-plannedSeconds = cfg.preRunBlankSeconds + nPresentations * ...
-    (cfg.stimulusSeconds + cfg.blankSeconds);
-if plannedSeconds >= 60
-    runLength = sprintf('%d min %d s', floor(plannedSeconds / 60), ...
-        round(mod(plannedSeconds, 60)));
-else
-    runLength = sprintf('%d s', round(plannedSeconds));
+h = uicontrol(parent, 'Style', 'text', 'Units', 'pixels', ...
+    'Position', position, 'String', text, 'FontName', 'Arial', ...
+    'FontSize', fontSize, 'FontWeight', weight, ...
+    'HorizontalAlignment', align, 'BackgroundColor', background);
 end
 
-if cfg.usePsychtoolboxScreen
-    screenDescription = 'ON';
-    if cfg.fullScreen
-        displayDescription = 'Psychtoolbox, full screen';
-    else
-        displayDescription = 'Psychtoolbox, windowed';
+function h = uiEdit(parent, position, text, callback)
+h = uicontrol(parent, 'Style', 'edit', 'Units', 'pixels', ...
+    'Position', position, 'String', text, 'FontName', 'Arial', ...
+    'FontSize', 11, 'HorizontalAlignment', 'left', ...
+    'BackgroundColor', [1 1 1], 'Callback', callback);
+end
+
+function n = countItemsPerCondition(manifestPath)
+% Images per condition in the manifest (smallest condition); 20 if the
+% manifest cannot be read here (the run validates it fully later).
+n = 20;
+try
+    manifest = readtable(manifestPath, 'TextType', 'string', ...
+        'Encoding', 'UTF-8', 'VariableNamingRule', 'preserve');
+    conditions = meg_trigger_map().conditions.condition;
+    counts = arrayfun(@(c) nnz(manifest.condition == c), conditions);
+    if all(counts > 0)
+        n = min(counts);
     end
-else
-    screenDescription = 'OFF';
-    displayDescription = 'standard MATLAB figure, windowed';
-end
-
-if ~cfg.usePsychtoolboxScreen
-    timingDescription = 'illustrative; never validated';
-elseif cfg.requireExpectedRefresh
-    timingDescription = sprintf('%.0f Hz required; timing logged', ...
-        cfg.expectedRefreshHz);
-else
-    timingDescription = 'synchronization relaxed; logged only';
-end
-
-switch mode
-    case 'production'
-        modeNote = 'COLLECTION MODE - use only in the prepared MEG room.';
-    case 'nohardware'
-        modeNote = 'Full rehearsal without hardware trigger emission.';
-    case 'debug'
-        modeNote = ['Short PTB rehearsal with a visible 50 x 50 ' ...
-            'trigger patch.'];
-    case 'visual'
-        modeNote = 'Content check that needs no Psychtoolbox MEX files.';
-    otherwise
-        error('ArabicLocalizer:InvalidMode', ...
-            'No launcher description exists for mode %s.', mode);
-end
-if cfg.usePsychHIDKeyboardQueue
-    keyboardDescription = 'ON (SPACE / ESC / Q)';
-else
-    keyboardDescription = 'OFF (auto-start; close window to abort)';
-end
-details = sprintf([ ...
-    'CONFIGURED USE (dependencies are checked after Start)\n\n' ...
-    'DataPixx / VPixx trigger requested : %s\n' ...
-    'Psychtoolbox Screen requested      : %s\n' ...
-    'PsychHID keyboard requested        : %s\n' ...
-    'Display                  : %s\n' ...
-    'Schedule                 : %d presentations (~%s)\n' ...
-    'Timing                   : %s\n\n%s'], ...
-    launcherOnOff(cfg.useDataPixx), screenDescription, ...
-    keyboardDescription, displayDescription, nPresentations, runLength, ...
-    timingDescription, modeNote);
-end
-
-function label = launcherModeActionLabel(mode)
-switch mode
-    case 'production'
-        label = 'Start production run';
-    case 'nohardware'
-        label = 'Start full rehearsal';
-    case 'debug'
-        label = 'Start PTB debug';
-    case 'visual'
-        label = 'Start visual preview';
-    otherwise
-        label = 'Start selected run';
+catch
 end
 end
 
-function value = launcherOnOff(enabled)
-if enabled
-    value = 'ON';
-else
-    value = 'OFF';
-end
-end
-
-function [subjectId, safeSubjectId] = validateSubjectId(subjectId)
-subjectId = strtrim(string(subjectId));
-if ~isscalar(subjectId) || strlength(subjectId) == 0
-    error('ArabicLocalizer:InvalidSubjectId', ...
-        'subjectId must be one nonblank value.');
-end
-safeSubjectId = regexprep(subjectId, '[^A-Za-z0-9_-]', '_');
-if strlength(safeSubjectId) == 0
-    error('ArabicLocalizer:InvalidSubjectId', ...
-        'subjectId must contain a filename-safe character.');
-end
-end
-
-function ensureDirectory(pathName)
-if exist(pathName, 'dir') ~= 7
-    mkdir(pathName);
+function exists = runOutputExists(paths)
+% True when any file of this run (meg/, beh/ or sourcedata/) exists.
+exists = false;
+dirsToScan = {paths.megDir, paths.behDir, paths.sourceDir};
+for k = 1:numel(dirsToScan)
+    if exist(dirsToScan{k}, 'dir') == 7 && ...
+            ~isempty(dir(fullfile(dirsToScan{k}, [paths.base '_*'])))
+        exists = true;
+        return
+    end
 end
 end
 
@@ -1064,19 +1185,6 @@ schedule.stimulus_timing_ok = false(nTrials, 1);
 schedule.blank_timing_ok = false(nTrials, 1);
 end
 
-function files = outputFiles(dataDir, logDir, runBaseName)
-files = struct();
-files.final = artifactPaths(dataDir, runBaseName);
-files.initialized = artifactPaths(dataDir, ...
-    [runBaseName '_desc-initialized']);
-files.autosave = artifactPaths(dataDir, ...
-    [runBaseName '_desc-autosave']);
-files.abort = artifactPaths(dataDir, [runBaseName '_desc-abort']);
-files.crash = artifactPaths(dataDir, [runBaseName '_desc-crash']);
-files.consoleLog = fullfile(logDir, ...
-    [runBaseName '_desc-matlabconsole_log.txt']);
-end
-
 function hardwareInfo = emergencyQuiesceTriggers(window, cfg, hardwareInfo)
 % Clear a possibly asserted trigger before slower recovery-file writes.
 hardwareInfo.emergency_quiesce_attempted = true;
@@ -1121,14 +1229,6 @@ end
 
 hardwareInfo.emergency_quiesce_succeeded = ...
     screenCleared && pixelModeDisabled;
-end
-
-function paths = artifactPaths(dataDir, prefix)
-paths = struct();
-paths.mat = fullfile(dataDir, [prefix '_beh.mat']);
-paths.trials = fullfile(dataDir, [prefix '_trials.csv']);
-paths.events = fullfile(dataDir, [prefix '_events.tsv']);
-paths.eventsJson = fullfile(dataDir, [prefix '_events.json']);
 end
 
 function configureKeyboard()
@@ -1727,7 +1827,6 @@ function saveExperimentSnapshot(files, saveKind, cfg, runInfo, ...
         displayInfo, hardwareInfo, triggerMap, manifestReport, manifest, ...
         schedule, rngStateBeforeSchedule, rngStateAfterSchedule, ...
         currentTrial, errorReport)
-paths = files.(saveKind);
 snapshot = struct();
 snapshot.save_kind = saveKind;
 snapshot.saved_at = datetime('now');
@@ -1744,8 +1843,6 @@ snapshot.rng_state_before_schedule = rngStateBeforeSchedule;
 snapshot.rng_state_after_schedule = rngStateAfterSchedule;
 snapshot.manifest = manifest;
 snapshot.schedule = schedule;
-save(paths.mat, 'snapshot');
-writetable(schedule, paths.trials, 'Encoding', 'UTF-8');
 [events, eventsSidecar] = build_arabic_localizer_events( ...
     schedule, runInfo, cfg, triggerMap);
 % Say in the sidecar how complete this file is, so partial (abort/crash)
@@ -1756,6 +1853,25 @@ eventsSidecar.RunStatus = statusNames.(saveKind);
 eventsSidecar.PresentationsPlanned = height(schedule);
 eventsSidecar.PresentationsShown = sum(schedule.presented);
 eventsSidecar.EventRows = height(events);
+if isfield(runInfo, 'params')
+    eventsSidecar.TaskParameters = runInfo.params;
+end
+writeRunFiles(files.(saveKind), snapshot, schedule, events, eventsSidecar);
+% An aborted or crashed run that already sent triggers also gets the main
+% meg/ and beh/ files (RunStatus says it is partial), so every recorded
+% run has its events.tsv next to the MEG data.  The desc-abort/desc-crash
+% copies stay in sourcedata/.
+if ismember(saveKind, {'abort', 'crash'}) && ...
+        isfield(runInfo, 'run_start_trigger_drawn') && ...
+        runInfo.run_start_trigger_drawn
+    writeRunFiles(files.final, snapshot, schedule, events, eventsSidecar);
+end
+end
+
+function writeRunFiles(paths, snapshot, schedule, events, eventsSidecar)
+save(paths.mat, 'snapshot');
+writetable(schedule, paths.trials, 'FileType', 'text', ...
+    'Delimiter', 'tab', 'Encoding', 'UTF-8');
 write_arabic_localizer_events(events, paths.events);
 writeJsonFile(paths.eventsJson, eventsSidecar);
 end

@@ -49,7 +49,7 @@ The console prints `Trial k/N done, M left, about T to go` after each trial.
 | Contrast (Michelson) | 0.40 | 0.05 to 0.60 |
 | Square size | 10.0 deg | <= 12 deg |
 | Checks per side | 4 (2 light-dark pairs) | even, 2 to 8; each check >= 1 deg |
-| On/off ramp (raised cosine) | 0.05 s | 0 or 1 frame to 0.25 s |
+| On/off ramp (raised cosine) | 0.15 s | 0 or 1 frame to 0.25 s |
 
 Default run: 2 s baseline + 120 x 2 s = **4 min 02 s**.
 

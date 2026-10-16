@@ -196,15 +196,15 @@ Start and end are smooth, as in the other MEG experiments:
   trigger frame;
 - the window closes on a black frame; set the projector's desktop background
   to black so closing MATLAB's window causes no luminance step.
-- every image **fades in and out** with a 0.1 s raised-cosine luminance
-  ramp (12 frames at 120 Hz, ``cfg.rampSeconds``) instead of switching on and
+- every image **fades in and out** with a 0.25 s raised-cosine luminance
+  ramp (30 frames at 120 Hz; "Fade in / fade out" in the launcher) instead of switching on and
   off in one frame, and the fixation cross cross-fades the other way. The
   trigger is on the first (faint) ramp frame; the 1 s stimulus runs from that
   frame to the first fully blank frame, ramps included, so the run length is
   unchanged. Per-trial ``full_contrast_onset`` and ``offset_ramp_onset``
-  (trials CSV) and the realized ramp (``displayInfo.ramp_frames``,
+  (``beh.tsv``) and the realized ramp (``displayInfo.ramp_frames``,
   ``ramp_alphas``) are logged. When epoching, remember the image reaches full
-  contrast about 0.1 s after the trigger. ``visual`` preview mode does not
+  contrast one fade length (0.25 s by default) after the trigger. ``visual`` preview mode does not
   ramp.
 
 Production uses the highest-numbered display in full-screen mode, leaves
@@ -226,17 +226,50 @@ Operator launcher
 
 Open
 :github-file:`main.m <experiments/psychtoolbox/arabic_localizer/main.m>`
-in the MATLAB Editor and click **Run**.  With no input arguments, the script
-first opens a standard MATLAB setup window; it does not initialize DataPixx or
-Psychtoolbox merely to show this window.  Enter the subject ID, review the run
-preset, and click the preset-specific Start button.  The subject field starts
-blank to prevent an accidental production run being saved as a test/default
-participant.
+in the MATLAB Editor and click **Run**.  The setup window has the same layout
+as the other MEG experiments (flipped squares, two tones, button press); it
+does not initialize DataPixx or Psychtoolbox merely to show this window.
 
-**Production is selected by default.**  The details panel updates immediately
-and explicitly shows whether DataPixx/VPixx output, Psychtoolbox ``Screen``,
-and the PsychHID operator keyboard are on, as well as the window type, schedule
-length, and timing policy.
+- **Subject, Session, Run**: BIDS labels (letters and digits only; a
+  ``sub-``/``ses-`` prefix is accepted and removed).  The subject field starts
+  blank.  The run number is set to the next free run for that subject and
+  session; typing a run marks it as manual, and a run whose files already
+  exist cannot be started.
+- **Preset**: production is selected by default (table below).
+- **Run parameters**: number of passes (each pass shows every image once),
+  image duration, blank duration and fade in/out.  The allowed range is shown
+  next to each field.
+- **Planned run**: the run length, recomputed whenever a value changes, the
+  number of images per condition with its KIT channel, the fade length in
+  frames and how long each image is at full contrast.
+- **Checks**: what is wrong with the current values.  Start stays disabled
+  until every value is valid.  A production start asks for confirmation that
+  the KIT recording is running.
+- **Preview stimuli** shows the first image of each condition; **Restore
+  defaults** resets the run parameters.  Cancel, the window close button and
+  Escape leave without creating any file.
+
+.. list-table:: Run parameters
+   :header-rows: 1
+   :widths: 35 20 45
+
+   * - Parameter
+     - Default
+     - Allowed
+   * - Passes
+     - 2 (160 images)
+     - 1-4
+   * - Image duration
+     - 1.0 s
+     - 0.3-3.0 s, fades included
+   * - Blank + fixation cross
+     - 1.0 s
+     - 0.3-5.0 s; image + blank >= 1 s
+   * - Fade in / fade out
+     - 0.25 s
+     - 0, or 1 frame to 0.4 s; both fades must fit in the image duration
+
+A run longer than 15 min is refused; use fewer passes and record two runs.
 
 .. list-table:: Launcher presets
    :header-rows: 1
@@ -249,42 +282,45 @@ length, and timing policy.
    * - Production (default)
      - On
      - Full-screen Psychtoolbox; PsychHID keyboard
-     - 160-presentation MEG collection at required 120 Hz
+     - MEG collection at required 120 Hz; saves to ``data/``
    * - Full rehearsal
      - Off
      - Full-screen Psychtoolbox; PsychHID keyboard
-     - Complete rehearsal without emitting hardware triggers
-   * - Short PTB debug
+     - Complete rehearsal without hardware triggers; ``data_rehearsal/``
+   * - Debug
      - Off
      - Windowed Psychtoolbox; PsychHID keyboard
-     - 16-presentation display/timing rehearsal
-   * - Local visual preview
+     - 16-image display/timing rehearsal; ``data_rehearsal/``
+   * - Visual preview
      - Off
      - Standard MATLAB figure; no PsychHID
-     - 16-presentation content check without Psychtoolbox MEX files
+     - 16-image content check without Psychtoolbox MEX files;
+       ``data_rehearsal/``
 
 These are coupled, validated presets rather than independent hardware
 checkboxes.  In particular, the launcher cannot combine live DataPixx output
 with the enlarged debug trigger patch or the non-Psychtoolbox visual backend.
-Cancel, the window close button, and Escape leave without creating run files.
 
 Scripted launch and validation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Calls with a nonempty subject ID bypass the launcher and remain available for
-automation and developer testing.  Validation also remains headless.  Passing
-only a mode with an empty subject ID opens the launcher with that preset
-selected:
+A spec struct bypasses the launcher; the parameter limits are still checked.
+Short forms with only a subject use session 01 and the next free run:
 
 .. code-block:: matlab
 
-   cd('C:\path\to\nw-main\experiments\psychtoolbox\arabic_localizer')
+   cd('C:\path\to\neurowaves-lab-documentation\experiments\psychtoolbox\arabic_localizer')
 
-   main('P001')                  % production: DataPixx + 120 Hz, 160 trials
+   spec = struct('subject', 'P01', 'session', '01', 'mode', 'debug');
+   spec.params = struct('nPasses', 1);   % optional overrides
+   main(spec)                            % run = next free run
+
+   main('P01')                   % production: DataPixx + 120 Hz
    main('TEST', 'nohardware')    % full rehearsal without DataPixx
-   main('TEST', 'debug')         % windowed 16-presentation rehearsal
+   main('TEST', 'debug')         % windowed 16-image rehearsal
    main('TEST', 'visual')        % local figure; no DataPixx or PTB MEX
-   main([], 'validate')          % headless asset/schedule self-test
+   main([], 'debug')             % launcher with the debug preset selected
+   main('validate')              % headless asset/schedule/limits self-test
 
 Use ``visual`` on a local computer when the aim is only to inspect the images,
 layout, sequence, and enlarged trigger patch.  It opens a short standard
@@ -345,7 +381,8 @@ polled because this is intentionally a passive task.
 
 The console prints a progress line after each trial (``Trial 17/160 done, 143
 left, about 4 min 46 s to go``). ESC/Q is acted on between trials. A stopped
-run is saved as ``*_desc-abort_*`` (snapshot, trials CSV, events TSV/JSON); its
+run is saved as ``*_desc-abort_*`` (snapshot, beh TSV, events TSV/JSON) and,
+because triggers were sent, also as the run's main ``meg/`` and ``beh/`` files; its
 events JSON states ``RunStatus`` (``aborted``), ``PresentationsShown`` and
 ``EventRows``, and ``events.tsv`` has exactly one row per trigger actually sent
 (run start plus every image shown, including one interrupted mid-fade, whose
@@ -379,22 +416,39 @@ versus object contrast is not automatically specific to language.
 Saved data
 ==========
 
-Runtime output is written below the experiment's Git-ignored ``data/`` and
-``logs/`` directories.  An initialized checkpoint is written before the
-hardware run, while the unqualified final files are written after the stimulus
-sequence and timing checks complete.
+Output is a BIDS tree with the same layout as the other MEG experiments.
+Production writes to ``data/``; the rehearsal, debug and visual presets write
+to ``data_rehearsal/``, so test runs never mix with participant data.  Both
+folders are Git-ignored.  For subject P01, session 01, run 1:
+
+.. code-block:: text
+
+   data/
+     dataset_description.json, README
+     stimuli/arabic/, faces/, houses/          (copied on the first run)
+     sub-P01/ses-01/meg/sub-P01_ses-01_task-arabiclocalizer_run-01_events.tsv
+     sub-P01/ses-01/meg/sub-P01_ses-01_task-arabiclocalizer_run-01_events.json
+     sub-P01/ses-01/beh/sub-P01_ses-01_task-arabiclocalizer_run-01_beh.tsv
+     sourcedata/sub-P01/ses-01/beh/<base>_desc-snapshot_beh.mat
+     sourcedata/sub-P01/ses-01/beh/<base>_desc-matlabconsole_log.txt
+     sourcedata/sub-P01/ses-01/beh/<base>_desc-{initialized,autosave,abort,crash}_*
+
+An initialized checkpoint is written before the hardware run, while the main
+``meg/`` and ``beh/`` files are written after the stimulus sequence and timing
+checks complete (or when an abort or crash stops a run that already sent its
+run-start trigger).
 
 ``visual`` writes the same diagnostic file set and console transcript, but its
 saved ``display_info.backend`` is ``matlab_figure_preview``, every
 ``hardware_emitted`` value is false, and its timing-valid flag is false.  These
 files help audit the local content check; they are not MEG acquisition data.
 
-Each timestamped run writes:
+Each run writes:
 
 - ``*_beh.mat``: complete snapshot containing configuration, participant/run
   metadata, manifest validation, trigger map, RNG states, display and hardware
   information, and the trial schedule;
-- ``*_trials.csv``: one row per planned presentation with identity, condition,
+- ``*_beh.tsv``: one row per planned presentation with identity, condition,
   trigger mapping, planned and actual VBL times, flip diagnostics, durations,
   timing checks, and run status.  In ``visual`` mode the figure-clock onsets
   and durations are diagnostic, while Psychtoolbox-specific VBL/flip fields
@@ -415,13 +469,12 @@ Each timestamped run writes:
   an abort or crash interrupted the interval before it could be measured;
   run-start ``duration`` is zero.  The custom ``planned_duration`` retains the
   configured 1 s target, while detailed VBL timing remains in
-  ``*_trials.csv``;
+  ``*_beh.tsv``;
 - ``*_events.json``: the accompanying data dictionary describing every
   standard and experiment-specific event column.  Its top-level
   ``"TriggerMode": "single_channel"`` declaration is required by the lab's
   KIT trigger-count and event-computation pipelines; and
-- ``*_desc-matlabconsole_log.txt``: a unique timestamp-and-token MATLAB
-  console transcript for every accepted run attempt, starting before schedule
+- ``*_desc-matlabconsole_log.txt``: a MATLAB console transcript for every accepted run attempt, starting before schedule
   generation.  The file is pre-created to prevent accidental appending, and a
   cleanup guard closes and flushes the diary on success, operator abort, or
   crash.  Configuration/manifest validation and the subject prompt occur
@@ -438,15 +491,13 @@ BIDS 1.8.0; see the `BIDS 1.8 task-events specification
 and `MNE-BIDS event-file behavior
 <https://mne.tools/mne-bids/stable/generated/mne_bids.events_file_to_annotation_kwargs.html>`_.
 
-These timestamped runtime artifacts are intentionally not final BIDS files:
-their mode, timestamp, and uniqueness token prevent one attempt from
-overwriting another.  Preprocessing must align triggers, fill numeric
-acquisition-relative ``onset`` (and ``sample`` for explicit sample alignment),
-and rename/move the TSV and JSON so their entities match the corresponding raw
-MEG file.  It must also copy the versioned ``arabic/``, ``faces/``, and
-``houses/`` asset directories into ``<bids_root>/stimuli/``, preserving their
-relative paths, so each ``stim_file`` value resolves from the dataset-level
-``stimuli`` directory.  The lab's scoped event resolver accepts both standard
+File names already carry the BIDS ``sub``/``ses``/``task``/``run`` entities,
+and a run number is never reused, so one attempt cannot overwrite another.
+Preprocessing must align triggers, fill numeric acquisition-relative
+``onset`` (and ``sample`` for explicit sample alignment), and copy the
+``meg/`` events TSV and JSON next to the converted KIT recording with the
+same entities.  The ``stim_file`` values resolve from the dataset-level
+``stimuli/`` folder, which the run copies from the experiment folder.  The lab's scoped event resolver accepts both standard
 ``.tsv`` and legacy ``.csv`` tables.
 
 The script writes ``*_desc-initialized_*`` before presentation.
@@ -454,7 +505,7 @@ Psychtoolbox-backed runs update a separate autosave every ten trials and at the
 pass boundary; the short ``visual`` preview writes initialized and final files
 without intermediate autosaves.  An operator abort writes
 ``*_desc-abort_*`` files; another error writes ``*_desc-crash_*`` files with
-the full MATLAB error report.  In partial trial CSV files, use ``presented``
+the full MATLAB error report.  In partial ``beh.tsv`` files, use ``presented``
 and ``status`` to distinguish completed rows from the remainder of the planned
 schedule.
 
