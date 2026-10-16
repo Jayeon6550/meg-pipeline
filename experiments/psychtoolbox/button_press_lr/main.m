@@ -231,6 +231,8 @@ try
     activeCueStart = NaN;
     queue = [];
     runEndDone = false;
+    windowFrames = round(params.responseWindowSeconds / ifi);
+    lastProgressTrial = 0;
 
     % ---- Frame loop --------------------------------------------------------
     while true
@@ -320,6 +322,16 @@ try
             schedule.status{k} = 'completed';
             warnTiming(schedule.cue_timing_ok(k), 'cue duration', k, ...
                 schedule.actual_cue_duration(k), cueFrames * ifi, ifi);
+        end
+
+        % Progress for the operator, printed once the response window has
+        % closed (no cue or response is due for > 1 s, so no frame is lost).
+        if activeCue > lastProgressTrial && fIdx >= activeCueStart + windowFrames
+            lastProgressTrial = activeCue;
+            fprintf('  Trial %d/%d done, %d left, about %s to go\n', ...
+                activeCue, nTrials, nTrials - activeCue, ...
+                button_lr_format_duration(max(0, round(t0 + ...
+                derived.totalSeconds - vbl))));
         end
 
         % Responses and operator keys.

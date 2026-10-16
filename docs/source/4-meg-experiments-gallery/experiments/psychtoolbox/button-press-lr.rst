@@ -187,6 +187,12 @@ projector desktop background to black.
 Running the experiment
 ======================
 
+The console prints a progress line after each trial (``Trial 17/80 done, 63
+left, about 3 min 41 s to go``). A run stopped early keeps the standard file
+names with ``RunStatus`` ``aborted`` in ``beh.json``; ``events.tsv`` has
+exactly one row per trigger actually sent, so its onsets can be filled from the
+MEG recording and the completed trials analysed.
+
 .. code-block:: matlab
 
    cd experiments/psychtoolbox/button_press_lr

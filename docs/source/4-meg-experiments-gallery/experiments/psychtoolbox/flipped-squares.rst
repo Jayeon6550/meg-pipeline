@@ -338,6 +338,12 @@ Launcher
 Operator keys: **SPACE** starts the run, **ESC** or **Q** stops it at any time
 and saves the partial data. The participant never presses anything.
 
+The console prints a progress line after each trial (``Trial 17/120 done, 103
+left, about 3 min 26 s to go``). A run stopped early keeps the standard file
+names with ``RunStatus`` ``aborted`` in ``beh.json``; ``events.tsv`` has
+exactly one row per trigger actually sent, so its onsets can be filled from the
+MEG recording and the completed trials analysed.
+
 Run length
 ^^^^^^^^^^
 

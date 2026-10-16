@@ -45,6 +45,12 @@ logged as `trigger_delay`, so filled press onsets are the button presses.
 
 Default run: 2 s + 80 x 3.5 s = **4 min 42 s**.
 
+## Console and aborts
+
+The console prints `Trial k/N done, M left, about T to go` after each
+trial. ESC/Q saves everything so far: `events.tsv` has one row per trigger
+actually sent, so a partial run can still be filled and analysed.
+
 ## Timing checks
 
 - 30 trigger-free warm-up frames (`cfg.warmupFrames`, 0.25 s) follow SPACE

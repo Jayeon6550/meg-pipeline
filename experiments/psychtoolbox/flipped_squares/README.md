@@ -37,6 +37,7 @@ main(spec)
 
 Operator keys: SPACE starts; ESC or Q stops at once (pattern replaced by
 grey, partial data saved).
+The console prints `Trial k/N done, M left, about T to go` after each trial.
 
 ## Design (defaults)
 

@@ -45,6 +45,12 @@ Default run: 2 s + 120 x 1.4 s = **2 min 50 s**. dBFS is digital: calibrate the
 chain once to a comfortable SPL and keep the Windows volume fixed. Measure the
 sound-card-to-ear delay once and add it when epoching.
 
+## Console and aborts
+
+The console prints `Tone k/N done, M left, about T to go` after each
+tone. ESC/Q saves everything so far: `events.tsv` has one row per trigger
+actually sent, so a partial run can still be filled and analysed.
+
 ## Timing checks
 
 - 30 trigger-free warm-up frames (`cfg.warmupFrames`, 0.25 s) follow SPACE

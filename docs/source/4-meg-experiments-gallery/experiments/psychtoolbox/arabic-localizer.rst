@@ -343,6 +343,15 @@ aborts while saving recoverable partial data; ``visual`` mode has no keyboard
 handling and auto-starts.  Participant response boxes are never initialized or
 polled because this is intentionally a passive task.
 
+The console prints a progress line after each trial (``Trial 17/160 done, 143
+left, about 4 min 46 s to go``). ESC/Q is acted on between trials. A stopped
+run is saved as ``*_desc-abort_*`` (snapshot, trials CSV, events TSV/JSON); its
+events JSON states ``RunStatus`` (``aborted``), ``PresentationsShown`` and
+``EventRows``, and ``events.tsv`` has exactly one row per trigger actually sent
+(run start plus every image shown, including one interrupted mid-fade, whose
+duration is n/a), so onsets can be filled from the MEG recording and the shown
+trials analysed.
+
 Protocol decisions before collection
 ====================================
 

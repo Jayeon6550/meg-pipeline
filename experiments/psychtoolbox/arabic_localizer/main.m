@@ -112,6 +112,7 @@ hardwareInfo = initialHardwareInfo(cfg);
 window = [];
 textureHandles = [];
 currentTrial = 0;
+lastTriggeredTrial = 0;   % last trial whose trigger frame was flipped
 errorReport = '';
 keyboardCleanupRequired = false;
 
@@ -338,6 +339,7 @@ try
                 stimulusFlipCall, stimulusFlipReturn] = ...
             flipAtTarget(window, plannedStimulusOnset, ...
             displayInfo.ifi);
+        lastTriggeredTrial = trial;   % trigger is out: must be logged
 
         % Clear the trigger on the next refresh before updating the MATLAB
         % trial table. Table assignments and timing checks can take longer
@@ -465,6 +467,12 @@ try
             cfg.stimulusSeconds, displayInfo.ifi);
 
         schedule.status(trial) = "completed";
+        % Progress for the operator (printed in the blank, off the flip path).
+        secondsLeft = max(0, round(schedule.planned_blank_onset(end) + ...
+            cfg.blankSeconds - GetSecs()));
+        fprintf('  Trial %d/%d done, %d left, about %d min %02d s to go\n', ...
+            trial, height(schedule), height(schedule) - trial, ...
+            floor(secondsLeft / 60), mod(secondsLeft, 60));
         if shouldAutosave(trial, schedule, cfg)
             saveExperimentSnapshot(files, 'autosave', cfg, runInfo, ...
                 displayInfo, hardwareInfo, triggerMap, manifestReport, ...
@@ -527,6 +535,20 @@ catch ME
     % A failed off-flip can otherwise leave a KIT trigger line high while
     % recovery files are written.  Quiesce pixel mode before any disk I/O.
     hardwareInfo = emergencyQuiesceTriggers(window, cfg, hardwareInfo);
+    % If the run stopped between a trial's trigger frame and its
+    % bookkeeping (e.g. during the fade-in), still log that trial: its
+    % pulse is in the MEG recording, so events.tsv must have its row for
+    % onsets to be filled one-to-one.  Its duration stays n/a.
+    try
+        if lastTriggeredTrial > 0 && ...
+                ~schedule.presented(lastTriggeredTrial)
+            schedule.presented(lastTriggeredTrial) = true;
+            schedule.trigger_drawn(lastTriggeredTrial) = true;
+            schedule.trigger_emitted(lastTriggeredTrial) = cfg.useDataPixx;
+            schedule.status(lastTriggeredTrial) = "interrupted";
+        end
+    catch
+    end
     errorReport = getReport(ME, 'extended', 'hyperlinks', 'off');
     if strcmp(ME.identifier, 'ArabicLocalizer:UserAbort')
         saveKind = 'abort';
@@ -1726,6 +1748,14 @@ save(paths.mat, 'snapshot');
 writetable(schedule, paths.trials, 'Encoding', 'UTF-8');
 [events, eventsSidecar] = build_arabic_localizer_events( ...
     schedule, runInfo, cfg, triggerMap);
+% Say in the sidecar how complete this file is, so partial (abort/crash)
+% runs can be reused safely: rows = run_start + every presented image.
+statusNames = struct('final', 'completed', 'initialized', 'initialized', ...
+    'autosave', 'running', 'abort', 'aborted', 'crash', 'crashed');
+eventsSidecar.RunStatus = statusNames.(saveKind);
+eventsSidecar.PresentationsPlanned = height(schedule);
+eventsSidecar.PresentationsShown = sum(schedule.presented);
+eventsSidecar.EventRows = height(events);
 write_arabic_localizer_events(events, paths.events);
 writeJsonFile(paths.eventsJson, eventsSidecar);
 end
