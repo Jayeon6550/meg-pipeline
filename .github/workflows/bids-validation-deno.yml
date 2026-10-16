@@ -29,7 +29,7 @@ on:
         required: false
         default: "true"
   schedule:
-    - cron: "0 20 * * *"  # daily 20:00 UTC; unchanged days cost ~2 minutes
+    - cron: "0 20 * * 5"  # weekly, Friday 20:00 UTC (Saturday 00:00 UAE), on the lab's self-hosted Linux runner
   pull_request:
     branches:
       - main
@@ -44,7 +44,9 @@ on:
 jobs:
   validate:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    # Self-hosted Linux runner (WSL on the MEG Workstation, label local-linux): free.
+    # The full validation takes ~5 h and used >90% of the org's Actions minutes on GitHub-hosted runners.
+    runs-on: [self-hosted, local-linux]
     timeout-minutes: 330
 
     steps:

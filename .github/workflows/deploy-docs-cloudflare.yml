@@ -59,7 +59,7 @@ env:
 
 jobs:
   build-and-deploy:
-    runs-on: ${{ (inputs.runner == 'local' || (inputs.runner != 'hosted' && vars.RUNNER_TARGET == 'local')) && fromJSON('["self-hosted","MEG Workstation"]') || 'ubuntu-22.04' }}
+    runs-on: ${{ (inputs.runner == 'local' || (inputs.runner != 'hosted' && vars.RUNNER_TARGET == 'local')) && fromJSON('["self-hosted","local-ci"]') || 'ubuntu-22.04' }}
     timeout-minutes: 45
     defaults:
       run:
