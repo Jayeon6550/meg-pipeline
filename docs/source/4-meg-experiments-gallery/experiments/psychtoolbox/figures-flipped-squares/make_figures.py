@@ -1,7 +1,8 @@
 """Regenerate the figures of the flipped-squares documentation page.
 
 Run from this folder:  python make_figures.py
-Writes stimuli.png, trial-timeline.png and onset-offset-frames.png.
+Writes stimuli.png, trial-timeline.png (block timeline with triggers) and
+onset-offset-frames.png (frame-level view of the fade-in and a reversal).
 The stimulus values follow flipped_squares_make_images.m with the default
 parameters (4 x 4 checks, contrast 0.40, grey background 128, gamma 1).
 launcher.png is a screenshot of the launcher and is not generated here.
@@ -13,12 +14,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 # Default run parameters (flipped_squares_config.m)
-CHECKS, CONTRAST, STIM, ISI, RAMP, BASELINE = 4, 0.40, 0.5, 1.5, 0.05, 2.0
+CHECKS, CONTRAST, RATE, RAMP, BASELINE, POST = 4, 0.40, 2.0, 1.0, 2.0, 2.0
+PERIOD = 1 / RATE
 IFI = 1 / 120
 # Trigger channels and colours (validated categorical palette)
-CH = {224: ("#2a78d6", "pattern_a"), 225: ("#eb6834", "pattern_b"),
-      226: ("#1baf7a", "pattern_offset"), 228: ("#eda100", "run_start"),
-      229: ("#6250d6", "run_end")}
+CH = {224: ("#2a78d6", "reversal_to_a"), 225: ("#eb6834", "reversal_to_b"),
+      226: ("#1baf7a", "pattern_fade_out"), 227: ("#c94f9a", "pattern_fade_in"),
+      228: ("#eda100", "run_start"), 229: ("#6250d6", "run_end")}
 INK, MUTED, GRID = "#1f1f1e", "#6b6a64", "#d9d8d2"
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10,
                      "axes.edgecolor": MUTED, "axes.labelcolor": INK,
@@ -44,7 +46,7 @@ def ramp_alphas(n):
 
 def fig_stimuli():
     fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.9), facecolor="#808080")
-    for ax, pol, ch in zip(axes, (0, 1), (224, 225)):
+    for ax, pol, ch, name in zip(axes, (0, 1), (224, 225), ("Pattern A", "Pattern B")):
         img, (bg, light, dark) = checkerboard(polarity=pol)
         pad = 40
         canvas = np.full((img.shape[0] + 2 * pad,) * 2, bg)
@@ -53,7 +55,7 @@ def fig_stimuli():
         cx = canvas.shape[0] / 2 - 0.5
         ax.plot(cx, cx, "o", ms=6, color="#dc0000", mec="none")
         ax.set_axis_off()
-        ax.set_title(f"{CH[ch][1]}  (KIT {ch})", color=INK, fontsize=11)
+        ax.set_title(f"{name}  (reversal to it: KIT {ch})", color=INK, fontsize=11)
     fig.text(0.5, 0.04, f"Background {bg}, light checks {light}, dark checks {dark} "
              f"(8-bit). Equal light/dark area: mean = background.",
              ha="center", color=INK, fontsize=9)
@@ -61,67 +63,73 @@ def fig_stimuli():
     plt.close(fig)
 
 
-def contrast_envelope(t, onsets):
+def signed_contrast(t, n_rev):
+    """Contrast of the top-left check: + light (pattern A), - dark (B)."""
+    fade_in = BASELINE
+    full = fade_in + RAMP
+    fade_out = full + (n_rev + 1) * PERIOD
+    off = fade_out + RAMP
     env = np.zeros_like(t)
-    for on in onsets:
-        up = (t >= on) & (t < on + RAMP)
-        env[up] = 0.5 * (1 - np.cos(np.pi * (t[up] - on) / RAMP))
-        env[(t >= on + RAMP) & (t < on + STIM - RAMP)] = 1
-        dn = (t >= on + STIM - RAMP) & (t < on + STIM)
-        env[dn] = 0.5 * (1 + np.cos(np.pi * (t[dn] - (on + STIM - RAMP)) / RAMP))
-    return env
+    up = (t >= fade_in) & (t < full)
+    env[up] = 0.5 * (1 - np.cos(np.pi * (t[up] - fade_in) / RAMP))
+    env[(t >= full) & (t < fade_out)] = 1
+    dn = (t >= fade_out) & (t < off)
+    env[dn] = 0.5 * (1 + np.cos(np.pi * (t[dn] - fade_out) / RAMP))
+    k = np.floor((t - full) / PERIOD).clip(0, n_rev)  # reversals so far
+    sign = np.where(k % 2 == 0, 1.0, -1.0)
+    return env * sign, fade_in, full, fade_out, off
 
 
 def fig_timeline():
-    soa = STIM + ISI
-    onsets = [BASELINE + k * soa for k in range(3)]
-    labels = ["A", "B", "B"]
-    channels = [224, 225, 225]
-    t = np.linspace(-0.6, 8.9, 8000)
-    run_end = BASELINE + 3 * soa
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(9, 5.4), sharex=True,
-                                   gridspec_kw={"height_ratios": [1.2, 1.25]})
-    env = contrast_envelope(t, onsets)
-    ax1.fill_between(t, env, color="#9a9a96", lw=0)
-    ax1.plot(t, env, color=INK, lw=1.5)
-    for on, lab in zip(onsets, labels):
-        ax1.text(on + STIM / 2, 1.08, lab, ha="center", color=INK, fontweight="bold")
-    ax1.set_ylim(0, 1.45)
-    ax1.set_yticks([0, 1], ["grey", "pattern"])
-    ax1.set_ylabel("Pattern contrast")
+    n_rev = 8                                   # short example block
+    t = np.linspace(-0.6, 14.2, 12000)
+    c, fade_in, full, fade_out, off = signed_contrast(t, n_rev)
+    revs = [full + k * PERIOD for k in range(1, n_rev + 1)]
+    run_end = off + POST
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(9.5, 5.8), sharex=True,
+                                   gridspec_kw={"height_ratios": [1.3, 1.4]})
+    ax1.fill_between(t, c, color="#9a9a96", lw=0, step="post")
+    ax1.plot(t, c, color=INK, lw=1.2)
+    ax1.axhline(0, color=GRID, lw=1)
+    ax1.set_ylim(-1.5, 1.6)
+    ax1.set_yticks([-1, 0, 1], ["B", "grey", "A"])
+    ax1.set_ylabel("Top-left check")
     ax1.axvspan(-0.6, 0, color="#ecebe6", lw=0)
-    ax1.text(-0.3, 0.55, "start\nscreen", ha="center", va="center", fontsize=8,
+    ax1.text(-0.3, 0.0, "start\nscreen", ha="center", va="center", fontsize=8,
              color=MUTED)
     arrow = dict(arrowstyle="<->", color=MUTED, lw=1)
-    for x0, x1, txt, y in [(0, BASELINE, "2 s grey baseline", 0.5),
-                           (onsets[0], onsets[0] + STIM, "0.5 s", 0.55),
-                           (onsets[0] + STIM, onsets[1], "1.5 s grey ISI", 0.5),
-                           (onsets[1], onsets[2], "SOA 2 s (0.5 onsets/s)", 1.24)]:
+    for x0, x1, txt, y in [(0, BASELINE, "2 s grey", 1.25),
+                           (fade_in, full, "1 s fade in", 1.25),
+                           (revs[0], revs[1], "0.5 s", -1.25),
+                           (fade_out, off, "1 s fade out", 1.25),
+                           (off, run_end, "2 s grey", 1.25)]:
         ax1.annotate("", (x0, y), (x1, y), arrowprops=arrow)
-        ax1.text((x0 + x1) / 2, y + 0.06, txt, ha="center", fontsize=8.5, color=INK)
-    ax1.text(0.08, 1.3, "SPACE: pixel mode on", fontsize=8, color=MUTED,
-             va="center")
-    # Trigger lines
-    rows = {228: 4, 224: 3, 225: 2, 226: 1, 229: 0}
-    events = ([(0.0, 228)] + list(zip(onsets, channels))
-              + [(on + STIM - RAMP, 226) for on in onsets] + [(run_end, 229)])
-    ax1.axvline(run_end, color=MUTED, lw=1, ls=":")
-    ax1.text(run_end + 0.05, 0.75, "run end\n(after the\nlast ISI)", fontsize=8,
-             color=MUTED)
+        ax1.text((x0 + x1) / 2, y + 0.1, txt, ha="center", fontsize=8.5, color=INK)
+    ax1.text((full + fade_out) / 2, 1.35, "abrupt reversals A <-> B, 2 per second",
+             ha="center", fontsize=8.5, color=INK)
+    rows = {228: 5, 227: 4, 224: 3, 225: 2, 226: 1, 229: 0}
+    events = ([(0.0, 228), (fade_in, 227)]
+              + [(r, 225 if k % 2 == 0 else 224) for k, r in enumerate(revs)]
+              + [(fade_out, 226), (run_end, 229)])
     for ch, y in rows.items():
         ax2.hlines(y, t[0], t[-1], color=GRID, lw=1)
-        ax2.text(t[0] - 0.08, y, f"KIT {ch}", ha="right", va="center", color=INK,
+        ax2.text(t[0] - 0.1, y, f"KIT {ch}", ha="right", va="center", color=INK,
                  fontsize=9)
+    last = {}
     for x, ch in events:
         y = rows[ch]
         ax2.vlines(x, y, y + 0.6, color=CH[ch][0], lw=2.2)
-        ax2.text(x + 0.07, y + 0.3, CH[ch][1], va="center", fontsize=8, color=INK)
-    ax2.text(t[-1] - 0.05, -0.6, "each pulse = 1 frame (8.33 ms at 120 Hz); "
-             "example run with 3 trials", ha="right", fontsize=8, color=MUTED)
-    ax2.set_ylim(-0.8, 4.8)
+        last[ch] = x
+    for ch, x in last.items():   # label after the last pulse of each channel
+        ax2.text(x + 0.12, rows[ch] + 0.3, CH[ch][1], va="center", fontsize=8,
+                 color=INK)
+    ax2.text(t[-1] - 0.05, -0.65, "each pulse = 1 frame (8.33 ms at 120 Hz); "
+             f"example block with {n_rev} reversals (default 240)", ha="right",
+             fontsize=8, color=MUTED)
+    ax2.set_ylim(-0.9, 5.8)
     ax2.set_yticks([])
-    ax2.set_xlabel("Time from operator SPACE (s)")
-    ax1.set_title("Pattern contrast and trigger pulses", color=INK, fontsize=11,
+    ax2.set_xlabel("Time from the run-start trigger (s)")
+    ax1.set_title("Pattern polarity and trigger pulses", color=INK, fontsize=11,
                   loc="left")
     ax2.set_xlim(t[0], t[-1])
     for ax in (ax1, ax2):
@@ -135,44 +143,41 @@ def fig_timeline():
 
 def fig_frames():
     n = round(RAMP / IFI)
+    period = round(PERIOD / IFI)
     a = ramp_alphas(n)
-    on_alpha = np.r_[a, 1.0]
-    nstim = round(STIM / IFI)
-    fig, axes = plt.subplots(1, 2, figsize=(9, 3.4), sharey=True)
-    # Onset: frames 0..n+3 ; offset: last n+3 frames of stimulus + grey
-    on_frames = np.arange(n + 4)
-    on_vals = np.r_[on_alpha, np.ones(3)]
-    off_frames = np.arange(nstim - n - 3, nstim + 2)
-    off_vals = np.r_[np.ones(3), a[::-1], 0, 0]
-    for ax, fr, vals, title in [(axes[0], on_frames, on_vals, "Onset"),
-                                (axes[1], off_frames, off_vals, "Offset")]:
-        ms = fr * IFI * 1000
-        ax.bar(ms, vals, width=IFI * 1000 - 1.2, align="edge", color="#9a9a96")
-        ax.set_title(title, color=INK)
-        ax.set_xlabel("Time from pattern onset (ms)")
+    fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.5), sharey=True,
+                             gridspec_kw={"width_ratios": [1.25, 1]})
+    # Left: whole fade-in (every 4th frame drawn for legibility).
+    fr = np.arange(n + 1)
+    vals = np.r_[a, 1.0]
+    ms = fr * IFI * 1000
+    axes[0].bar(ms, vals, width=IFI * 1000 * 0.8, align="edge", color="#9a9a96")
+    axes[0].bar(0, 1.32, width=IFI * 1000 * 2.5, align="edge", color="none",
+                edgecolor=CH[227][0], lw=2, hatch="///")
+    axes[0].text(25, 1.25, "trigger [0 1 0] (KIT 227) on the first fade frame",
+                 fontsize=8, color=INK, va="center")
+    axes[0].text(n * IFI * 1000 - 5, 1.07, f"full contrast at {n * IFI * 1000:.0f} ms",
+                 fontsize=8, color=INK, ha="right")
+    axes[0].set_title(f"Fade-in: {n} frames, raised cosine", color=INK)
+    axes[0].set_xlabel("Time from fade-in trigger (ms)")
+    axes[0].set_ylabel("Contrast (A positive, B negative)")
+    # Right: frames around the first reversal (A -> B).
+    fr = np.arange(-4, 6)
+    vals = np.where(fr < 0, 1.0, -1.0)
+    ms = fr * IFI * 1000
+    axes[1].bar(ms, vals, width=IFI * 1000 - 1.2, align="edge",
+                color=np.where(vals > 0, "#9a9a96", "#5c5c58"))
+    axes[1].bar(0, -1.32, width=IFI * 1000 - 1.2, align="edge", color="none",
+                edgecolor=CH[225][0], lw=2, hatch="///")
+    axes[1].axhline(0, color=GRID, lw=1)
+    axes[1].text(IFI * 1000 + 1, -1.25, "trigger [16 0 0] (KIT 225)\non the first B frame only",
+                 fontsize=8, color=INK, va="center")
+    axes[1].set_title(f"Reversal: abrupt, one frame (every {period} frames)", color=INK)
+    axes[1].set_xlabel("Time from reversal trigger (ms)")
+    for ax in axes:
         for s in ("top", "right"):
             ax.spines[s].set_visible(False)
-        ax.set_ylim(0, 1.45)
-    axes[0].set_ylabel("Contrast scale (alpha)")
-    c = CH[224][0]
-    axes[0].bar(0, 1.32, width=IFI * 1000 - 1.2, align="edge", bottom=0,
-                color="none", edgecolor=c, lw=2, hatch="///")
-    axes[0].text(IFI * 1000 + 1, 1.25, "trigger pixel = [4 0 0] (KIT 224)\n"
-                 "on frame 0 only, black from frame 1", fontsize=8, color=INK,
-                 va="center")
-    axes[0].text(n * IFI * 1000 + 1, 1.05, f"full contrast at {n * IFI * 1000:.0f} ms",
-                 fontsize=8, color=INK)
-    axes[1].text(nstim * IFI * 1000 + 0.5, 0.08, f"grey at {STIM * 1000:.0f} ms",
-                 fontsize=8, color=INK)
-    c2 = CH[226][0]
-    x_off = (nstim - n) * IFI * 1000
-    axes[1].bar(x_off, 1.32, width=IFI * 1000 - 1.2, align="edge", color="none",
-                edgecolor=c2, lw=2, hatch="///")
-    axes[1].text(x_off + IFI * 1000 + 1, 1.25, "trigger pixel = [64 0 0] (KIT 226)\n"
-                 "first frame below full contrast", fontsize=8, color=INK,
-                 va="center")
-    fig.suptitle(f"{n}-frame raised-cosine ramp ({RAMP * 1000:.0f} ms) at 120 Hz",
-                 color=INK, fontsize=11)
+        ax.set_ylim(-1.45, 1.45)
     fig.tight_layout()
     fig.savefig("onset-offset-frames.png", dpi=150)
     plt.close(fig)

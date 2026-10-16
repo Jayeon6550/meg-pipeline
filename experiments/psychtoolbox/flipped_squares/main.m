@@ -1,22 +1,24 @@
 function main(varargin)
-%MAIN Flipped squares: photosensitivity-safe pattern localizer for KIT MEG.
+%MAIN Flipped squares: photosensitivity-safe pattern reversal for KIT MEG.
 %
 % Interactive launcher (recommended; production preset selected):
 %   main
 %
 % Scripted launch (bypasses the launcher; safety limits still enforced):
 %   spec = struct('subject', 'P01', 'session', '01', 'mode', 'debug');
-%   spec.params = struct('nTrials', 10);       % optional overrides
+%   spec.params = struct('nReversals', 20);    % optional overrides
 %   main(spec)                                 % run number = next free
 %
 % Headless self-test (no Psychtoolbox / DataPixx needed):
 %   main('validate')
 %
-% The participant passively fixates a red dot while a small low-contrast
-% checkerboard square appears in one of two polarity-flipped versions
-% (pattern A / pattern B) on a mean-luminance grey background.  The design
-% is built for a participant with epilepsy; see flipped_squares_config.m
-% for the photosensitivity limits that every run must satisfy.
+% The participant passively fixates a red dot.  After a grey baseline a
+% low-contrast checkerboard fades in and then reverses polarity
+% continuously (A <-> B, abrupt, 2 reversals/s by default) for the whole
+% block, then fades out.  The mean luminance never changes.  By default
+% (epilepsySafe = 1) every photosensitivity limit in flipped_squares_config.m
+% applies and the pattern is a small central square.  For a participant
+% WITHOUT epilepsy the launcher allows a full-screen checkerboard.
 %
 % Operator keys during the run: SPACE starts, ESC or Q aborts at once
 % (the stimulus is replaced by grey and partial data are saved).
@@ -107,6 +109,20 @@ runInfo.run_start_vbl = NaN;
 runInfo.run_start_off_vbl = NaN;
 runInfo.run_start_pulse_duration = NaN;
 runInfo.run_start_pulse_ok = false;
+runInfo.fade_in_drawn = false;
+runInfo.fade_in_emitted = false;
+runInfo.fade_in_vbl = NaN;
+runInfo.fade_in_off_vbl = NaN;
+runInfo.fade_in_pulse_ok = false;
+runInfo.full_contrast_vbl = NaN;
+runInfo.fade_out_drawn = false;
+runInfo.fade_out_emitted = false;
+runInfo.fade_out_vbl = NaN;
+runInfo.fade_out_off_vbl = NaN;
+runInfo.fade_out_pulse_ok = false;
+runInfo.pattern_off_vbl = NaN;
+runInfo.actual_block_seconds = NaN;
+runInfo.n_missed_flips = 0;
 runInfo.run_end_drawn = false;
 runInfo.run_end_emitted = false;
 runInfo.run_end_vbl = NaN;
@@ -136,12 +152,21 @@ try
     fprintf('  Run:      %s\n', paths.base);
     fprintf('  Mode:     %s (DataPixx %d)\n', cfg.mode, cfg.useDataPixx);
     fprintf('  Code:     %s\n', cfg.codeVersion);
-    fprintf('  Trials:   %d (%g s pattern + %g s ISI), ramp %g s\n', ...
-        params.nTrials, params.stimulusSeconds, params.isiSeconds, ...
-        params.rampSeconds);
-    fprintf('  Pattern:  %d x %d checks, %.1f deg, contrast %.2f\n', ...
-        params.checksPerSide, params.checksPerSide, ...
-        params.squareSizeDeg, params.contrast);
+    fprintf('  Reversals: %d at %g /s (abrupt), fade in/out %g s\n', ...
+        params.nReversals, params.reversalRateHz, params.rampSeconds);
+    if params.epilepsySafe == 1
+        fprintf('  Profile:  EPILEPSY-SAFE (all photosensitivity limits)\n');
+    else
+        fprintf('  Profile:  participant without epilepsy\n');
+    end
+    if params.fullScreen == 1
+        fprintf('  Pattern:  FULL SCREEN, %.2f deg checks, contrast %.2f\n', ...
+            params.checkSizeDeg, params.contrast);
+    else
+        fprintf('  Pattern:  %d x %d checks, %.1f deg square, contrast %.2f\n', ...
+            params.checksPerSide, params.checksPerSide, ...
+            params.squareSizeDeg, params.contrast);
+    end
     fprintf('  Planned run length: %s\n', ...
         flipped_squares_format_duration(derived.totalSeconds));
     fprintf('  BIDS root: %s\n\n', bidsRoot);
@@ -182,19 +207,36 @@ try
     % ---- Geometry and stimuli ------------------------------------------
     pxPerCm = displayInfo.screen_width_px / cfg.screenWidthCm;
     deg2px = @(deg) 2 * cfg.viewingDistanceCm * tand(deg / 2) * pxPerCm;
-    [imageA, imageB, imageInfo] = flipped_squares_make_images(params, ...
-        cfg, round(deg2px(params.squareSizeDeg)));
-    imageInfo.squareDeg = 2 * atand(imageInfo.squarePx / pxPerCm / 2 / ...
-        cfg.viewingDistanceCm);
-    imageInfo.checkDeg = imageInfo.squareDeg / params.checksPerSide;
+    px2deg = @(px) 2 * atand(px / pxPerCm / 2 / cfg.viewingDistanceCm);
+    if params.fullScreen == 1
+        % The board fills the stimulus window (the whole screen in
+        % production), centred on the fixation dot.
+        windowSizePx = [windowRect(3) - windowRect(1), ...
+            windowRect(4) - windowRect(2)];
+        [imageA, imageB, imageInfo] = flipped_squares_make_images(params, ...
+            cfg, windowSizePx, round(deg2px(params.checkSizeDeg)));
+        imageInfo.squareDeg = NaN;
+        imageInfo.fieldDeg = [px2deg(imageInfo.widthPx), ...
+            px2deg(imageInfo.heightPx)];
+    else
+        [imageA, imageB, imageInfo] = flipped_squares_make_images(params, ...
+            cfg, round(deg2px(params.squareSizeDeg)));
+        imageInfo.squareDeg = px2deg(imageInfo.squarePx);
+        imageInfo.fieldDeg = imageInfo.squareDeg * [1 1];
+    end
+    imageInfo.checkDeg = px2deg(imageInfo.checkPx);
     stimNames = saveStimulusImages(paths, imageA, imageB, imageInfo);
     schedule.stim_file = stimNames(schedule.condition_index);
     textures = [Screen('MakeTexture', window, imageA), ...
         Screen('MakeTexture', window, imageB)];
 
     [cx, cy] = RectCenter(windowRect);
-    stimRect = CenterRectOnPointd([0 0 imageInfo.squarePx ...
-        imageInfo.squarePx], cx, cy);
+    if params.fullScreen == 1
+        stimRect = windowRect;
+    else
+        stimRect = CenterRectOnPointd([0 0 imageInfo.squarePx ...
+            imageInfo.squarePx], cx, cy);
+    end
     fixPx = max(cfg.fixationMinDiameterPx, ...
         round(deg2px(cfg.fixationDiameterDeg)));
     fixRect = CenterRectOnPointd([0 0 fixPx fixPx], cx, cy);
@@ -210,13 +252,7 @@ try
     offAlphas = fliplr(rampAlphas);
     imageInfo.actualRampSeconds = nRamp * ifi;
     imageInfo.rampFrames = nRamp;
-    nStimFrames = round(params.stimulusSeconds / ifi);
-    if nStimFrames < 2 * nRamp + 2
-        error('FlippedSquares:StimulusTooShort', ...
-            ['%.3f s is %d frames at %.2f Hz; a %d-frame ramp needs at ' ...
-            'least %d.'], params.stimulusSeconds, nStimFrames, ...
-            1 / ifi, nRamp, 2 * nRamp + 2);
-    end
+    periodFrames = round(derived.periodSeconds / ifi);
 
     displayInfo.px_per_cm = pxPerCm;
     displayInfo.px_per_deg_center = deg2px(1);
@@ -227,8 +263,7 @@ try
     displayInfo.background_rgb = bgColor;
     displayInfo.ramp_frames = nRamp;
     displayInfo.ramp_alphas = rampAlphas;
-    displayInfo.nominal_stimulus_frames = nStimFrames;
-    displayInfo.nominal_isi_frames = round(params.isiSeconds / ifi);
+    displayInfo.nominal_reversal_period_frames = periodFrames;
     displayInfo.nominal_trigger_pulse_ms = 1000 * cfg.triggerPulseFrames * ifi;
     flipped_squares_write_outputs(paths, 'initialized', collectState());
 
@@ -271,164 +306,147 @@ try
     runInfo.run_start_pulse_ok = checkPulse('run-start pulse', 0, ...
         runInfo.run_start_pulse_duration, cfg.triggerPulseFrames * ifi);
 
+    block = schedule.block;
     schedule.planned_onset_vbl = t0 + schedule.planned_onset_from_run_start;
-    schedule.planned_offset_vbl = t0 + schedule.planned_offset_from_run_start;
-    nTrials = numel(schedule.presentation_index);
+    nReversals = numel(schedule.presentation_index);
+    nMissedTotal = 0;
 
-    % ---- Trial loop ------------------------------------------------------
-    for trial = 1:nTrials
-        currentTrial = trial;
-        schedule.status{trial} = 'running';
-        tex = textures(schedule.condition_index(trial));
-        trigRgb = [schedule.trigger_rgb_r(trial), ...
-            schedule.trigger_rgb_g(trial), schedule.trigger_rgb_b(trial)];
-        plannedOnset = schedule.planned_onset_vbl(trial);
-        plannedOffset = schedule.planned_offset_vbl(trial);
-        nFlips = 0;
-        nMissed = 0;
-
-        waitUntilWithAbort(plannedOnset - 3 * ifi);
-
-        % Onset ramp: trigger on the first frame only.
-        prevVbl = NaN;
-        for j = 1:numel(onAlphas)
-            if j == 1
-                frameTrig = trigRgb;
-                target = plannedOnset;
-            else
-                frameTrig = triggerMap.offRgb;
-                target = prevVbl + ifi;
-            end
-            drawFrame(window, tex, onAlphas(j), stimRect, fixRect, ...
-                cfg.fixationColor, trigRect, frameTrig, bgColor);
-            [prevVbl, missed] = flipAt(window, target, ifi);
-            nFlips = nFlips + 1;
-            nMissed = nMissed + double(missed > 0);
-            if j == 1
-                onsetVbl = prevVbl;
-                schedule.actual_onset_vbl(trial) = onsetVbl;
-                schedule.actual_onset_from_run_start(trial) = onsetVbl - t0;
-                schedule.onset_error_ms(trial) = 1000 * ...
-                    (onsetVbl - plannedOnset);
-                schedule.presented(trial) = true;
-                schedule.trigger_emitted(trial) = ...
-                    hardwareInfo.pixel_mode_enabled;
-            elseif j == 2
-                schedule.trigger_off_vbl(trial) = prevVbl;
-                schedule.actual_trigger_pulse_duration(trial) = ...
-                    prevVbl - onsetVbl;
-            end
-        end
-        schedule.full_contrast_vbl(trial) = prevVbl;
-        schedule.trigger_pulse_timing_ok(trial) = checkPulse( ...
-            'trigger pulse', trial, ...
-            schedule.actual_trigger_pulse_duration(trial), ...
-            cfg.triggerPulseFrames * ifi);
-
-        if trial > 1
-            schedule.actual_isi_duration(trial - 1) = onsetVbl - ...
-                schedule.actual_offset_vbl(trial - 1);
-            schedule.isi_timing_ok(trial - 1) = withinFrames( ...
-                schedule.actual_isi_duration(trial - 1), ...
-                params.isiSeconds, ifi, cfg.timingToleranceFrames);
-            warnTiming(schedule.isi_timing_ok(trial - 1), 'ISI', ...
-                trial - 1, schedule.actual_isi_duration(trial - 1), ...
-                params.isiSeconds, cfg.timingToleranceFrames * ifi);
-        end
-
-        % Hold at full contrast (nothing to redraw), then offset ramp.
-        offRampStart = plannedOffset - nRamp * ifi;
-        waitUntilWithAbort(offRampStart - 3 * ifi);
-        % The offset trigger (KIT 226) rides on the first frame whose
-        % contrast is lower than full: the first offset-ramp frame, or the
-        % first grey frame when there is no ramp.  It is cleared on the
-        % next frame.
-        offTrigVbl = NaN;
-        offTrigOffVbl = NaN;
-        for j = 1:nRamp
-            if j == 1
-                target = offRampStart;
-                frameTrig = triggerMap.offset.rgb;
-            else
-                target = prevVbl + ifi;
-                frameTrig = triggerMap.offRgb;
-            end
-            drawFrame(window, tex, offAlphas(j), stimRect, fixRect, ...
-                cfg.fixationColor, trigRect, frameTrig, bgColor);
-            [prevVbl, missed] = flipAt(window, target, ifi);
-            nFlips = nFlips + 1;
-            nMissed = nMissed + double(missed > 0);
-            if j == 1
-                schedule.offset_ramp_start_vbl(trial) = prevVbl;
-                offTrigVbl = prevVbl;
-            elseif j == 2
-                offTrigOffVbl = prevVbl;
-            end
-        end
-
-        % First grey frame ends the stimulus.
-        if nRamp > 0
-            target = prevVbl + ifi;
-            frameTrig = triggerMap.offRgb;
+    % ---- Fade-in of pattern A (channel 227 on its first frame) -----------
+    fadeInTarget = t0 + block.fade_in_from_run_start;
+    waitUntilWithAbort(fadeInTarget - 3 * ifi);
+    prevVbl = NaN;
+    for j = 1:numel(onAlphas)
+        if j == 1
+            frameTrig = triggerMap.fadeIn.rgb;
+            target = fadeInTarget;
         else
-            target = plannedOffset;
-            frameTrig = triggerMap.offset.rgb;
+            frameTrig = triggerMap.offRgb;
+            target = prevVbl + ifi;
         end
-        drawFrame(window, [], 0, stimRect, fixRect, cfg.fixationColor, ...
-            trigRect, frameTrig, bgColor);
-        [offsetVbl, missed] = flipAt(window, target, ifi);
-        nFlips = nFlips + 1;
-        nMissed = nMissed + double(missed > 0);
-        if nRamp == 0
-            % Clear the offset trigger on the next (identical grey) frame.
-            offTrigVbl = offsetVbl;
-            drawFrame(window, [], 0, stimRect, fixRect, cfg.fixationColor, ...
-                trigRect, triggerMap.offRgb, bgColor);
-            [offTrigOffVbl, missed] = flipAt(window, offsetVbl + ifi, ifi);
-            nFlips = nFlips + 1;
-            nMissed = nMissed + double(missed > 0);
-        elseif nRamp == 1
-            offTrigOffVbl = offsetVbl;
+        drawFrame(window, textures(1), onAlphas(j), stimRect, fixRect, ...
+            cfg.fixationColor, trigRect, frameTrig, bgColor);
+        [prevVbl, missed] = flipAt(window, target, ifi);
+        nMissedTotal = nMissedTotal + double(missed > 0);
+        if j == 1
+            runInfo.fade_in_vbl = prevVbl;
+            runInfo.fade_in_drawn = true;
+            runInfo.fade_in_emitted = hardwareInfo.pixel_mode_enabled;
+        elseif j == 2
+            runInfo.fade_in_off_vbl = prevVbl;
         end
-        schedule.offset_trigger_vbl(trial) = offTrigVbl;
-        schedule.offset_trigger_off_vbl(trial) = offTrigOffVbl;
-        schedule.offset_trigger_emitted(trial) = hardwareInfo.pixel_mode_enabled;
-        schedule.actual_offset_trigger_pulse_duration(trial) = ...
-            offTrigOffVbl - offTrigVbl;
-        schedule.offset_trigger_pulse_timing_ok(trial) = checkPulse( ...
-            'offset trigger pulse', trial, ...
-            schedule.actual_offset_trigger_pulse_duration(trial), ...
+        checkForAbort();
+    end
+    runInfo.full_contrast_vbl = prevVbl;
+    runInfo.fade_in_pulse_ok = checkPulse('fade-in pulse', 0, ...
+        runInfo.fade_in_off_vbl - runInfo.fade_in_vbl, ...
+        cfg.triggerPulseFrames * ifi);
+
+    % ---- Continuous reversals (abrupt; trigger on the new polarity) ------
+    % Reversal k is planned on a fixed grid from the run-start frame, so
+    % timing errors never accumulate.  Between reversals nothing is
+    % redrawn: the pattern simply stays on screen.
+    prevOnset = NaN;
+    for k = 1:nReversals
+        currentTrial = k;
+        schedule.status{k} = 'running';
+        tex = textures(schedule.condition_index(k));
+        trigRgb = [schedule.trigger_rgb_r(k), schedule.trigger_rgb_g(k), ...
+            schedule.trigger_rgb_b(k)];
+        planned = schedule.planned_onset_vbl(k);
+        waitUntilWithAbort(planned - 3 * ifi);
+
+        drawFrame(window, tex, 1, stimRect, fixRect, cfg.fixationColor, ...
+            trigRect, trigRgb, bgColor);
+        [onsetVbl, missedOn] = flipAt(window, planned, ifi);
+        schedule.actual_onset_vbl(k) = onsetVbl;
+        schedule.presented(k) = true;
+        schedule.trigger_emitted(k) = hardwareInfo.pixel_mode_enabled;
+        drawFrame(window, tex, 1, stimRect, fixRect, cfg.fixationColor, ...
+            trigRect, triggerMap.offRgb, bgColor);
+        [offVbl, missedOff] = flipAt(window, onsetVbl + ifi, ifi);
+
+        % Bookkeeping after both flips (off the time-critical path).
+        schedule.actual_onset_from_run_start(k) = onsetVbl - t0;
+        schedule.onset_error_ms(k) = 1000 * (onsetVbl - planned);
+        schedule.trigger_off_vbl(k) = offVbl;
+        schedule.actual_trigger_pulse_duration(k) = offVbl - onsetVbl;
+        schedule.n_missed_flips(k) = double(missedOn > 0) + ...
+            double(missedOff > 0);
+        nMissedTotal = nMissedTotal + schedule.n_missed_flips(k);
+        schedule.trigger_pulse_timing_ok(k) = checkPulse( ...
+            'reversal trigger pulse', k, ...
+            schedule.actual_trigger_pulse_duration(k), ...
             cfg.triggerPulseFrames * ifi);
-        schedule.actual_offset_vbl(trial) = offsetVbl;
-        schedule.offset_error_ms(trial) = 1000 * (offsetVbl - plannedOffset);
-        schedule.actual_stimulus_duration(trial) = offsetVbl - onsetVbl;
-        schedule.stimulus_timing_ok(trial) = withinFrames( ...
-            schedule.actual_stimulus_duration(trial), ...
-            params.stimulusSeconds, ifi, cfg.timingToleranceFrames);
-        schedule.n_flips(trial) = nFlips;
-        schedule.n_missed_flips(trial) = nMissed;
-        schedule.status{trial} = 'completed';
-        warnTiming(schedule.stimulus_timing_ok(trial), ...
-            'stimulus', trial, schedule.actual_stimulus_duration(trial), ...
-            params.stimulusSeconds, cfg.timingToleranceFrames * ifi);
-
-        % Progress for the operator (printed in the ISI, off the flip path).
-        fprintf('  Trial %d/%d done, %d left, about %s to go\n', trial, ...
-            nTrials, nTrials - trial, flipped_squares_format_duration( ...
-            max(0, round(t0 + derived.totalSeconds - GetSecs()))));
-
-        % Autosave in the ISI only when there is ample time before the
-        % next onset, so slow disks cannot delay a stimulus.
-        if mod(trial, cfg.autosaveEveryTrials) == 0 && trial < nTrials && ...
-                schedule.planned_onset_vbl(trial + 1) - GetSecs() > 0.4
-            flipped_squares_write_outputs(paths, 'running', collectState());
+        if k > 1
+            schedule.actual_interval(k - 1) = onsetVbl - prevOnset;
+            schedule.interval_timing_ok(k - 1) = withinFrames( ...
+                schedule.actual_interval(k - 1), derived.periodSeconds, ...
+                ifi, cfg.timingToleranceFrames);
+            warnTiming(schedule.interval_timing_ok(k - 1), ...
+                'reversal interval', k - 1, ...
+                schedule.actual_interval(k - 1), derived.periodSeconds, ...
+                cfg.timingToleranceFrames * ifi);
+        end
+        prevOnset = onsetVbl;
+        schedule.status{k} = 'completed';
+        if mod(k, cfg.progressEveryReversals) == 0 || k == nReversals
+            fprintf('  Reversal %d/%d, about %s to go\n', k, nReversals, ...
+                flipped_squares_format_duration(max(0, round(t0 + ...
+                derived.totalSeconds - GetSecs()))));
         end
     end
 
-    % ---- Final ISI, then run-end trigger (channel 229) ---------------------
-    % Every trial has been shown, so ESC no longer turns this into an
-    % aborted run: just wait out the final ISI.
-    runEndTarget = schedule.actual_offset_vbl(end) + params.isiSeconds;
+    % ---- Fade-out (channel 226 on its first frame), then grey -----------
+    fadeOutTarget = t0 + block.fade_out_from_run_start;
+    waitUntilWithAbort(fadeOutTarget - 3 * ifi);
+    lastTex = textures(schedule.condition_index(end));
+    fadeFrames = [offAlphas, 0];   % last entry = first grey frame
+    for j = 1:numel(fadeFrames)
+        if j == 1
+            frameTrig = triggerMap.fadeOut.rgb;
+            target = fadeOutTarget;
+        else
+            frameTrig = triggerMap.offRgb;
+            target = prevVbl + ifi;
+        end
+        if fadeFrames(j) > 0
+            drawFrame(window, lastTex, fadeFrames(j), stimRect, fixRect, ...
+                cfg.fixationColor, trigRect, frameTrig, bgColor);
+        else
+            drawFrame(window, [], 0, stimRect, fixRect, ...
+                cfg.fixationColor, trigRect, frameTrig, bgColor);
+        end
+        [prevVbl, missed] = flipAt(window, target, ifi);
+        nMissedTotal = nMissedTotal + double(missed > 0);
+        if j == 1
+            runInfo.fade_out_vbl = prevVbl;
+            runInfo.fade_out_drawn = true;
+            runInfo.fade_out_emitted = hardwareInfo.pixel_mode_enabled;
+            schedule.actual_interval(end) = prevVbl - prevOnset;
+            schedule.interval_timing_ok(end) = withinFrames( ...
+                schedule.actual_interval(end), derived.periodSeconds, ...
+                ifi, cfg.timingToleranceFrames);
+        elseif j == 2
+            runInfo.fade_out_off_vbl = prevVbl;
+        end
+    end
+    if nRamp == 0
+        % Abrupt: the trigger rode on the grey frame; clear it next frame.
+        drawFrame(window, [], 0, stimRect, fixRect, cfg.fixationColor, ...
+            trigRect, triggerMap.offRgb, bgColor);
+        runInfo.fade_out_off_vbl = flipAt(window, prevVbl + ifi, ifi);
+    end
+    runInfo.pattern_off_vbl = prevVbl;
+    runInfo.fade_out_pulse_ok = checkPulse('fade-out pulse', 0, ...
+        runInfo.fade_out_off_vbl - runInfo.fade_out_vbl, ...
+        cfg.triggerPulseFrames * ifi);
+    runInfo.actual_block_seconds = runInfo.pattern_off_vbl - ...
+        runInfo.fade_in_vbl;
+
+    % ---- Post-run grey baseline, then run-end trigger (channel 229) -------
+    % Every reversal has been shown, so ESC no longer turns this into an
+    % aborted run: just wait out the baseline.
+    runEndTarget = runInfo.pattern_off_vbl + cfg.postRunBaselineSeconds;
     WaitSecs('UntilTime', runEndTarget - 3 * ifi);
     drawFrame(window, [], 0, stimRect, fixRect, cfg.fixationColor, ...
         trigRect, triggerMap.runEnd.rgb, bgColor);
@@ -442,12 +460,8 @@ try
         runInfo.run_end_vbl;
     runInfo.run_end_pulse_ok = withinFrames(runInfo.run_end_pulse_duration, ...
         cfg.triggerPulseFrames * ifi, ifi, 0.5);
-    schedule.actual_isi_duration(end) = runInfo.run_end_vbl - ...
-        schedule.actual_offset_vbl(end);
-    schedule.isi_timing_ok(end) = withinFrames( ...
-        schedule.actual_isi_duration(end), params.isiSeconds, ifi, ...
-        cfg.timingToleranceFrames);
     runInfo.actual_total_seconds = runInfo.run_end_vbl - t0;
+    runInfo.n_missed_flips = nMissedTotal;
 
     % The frame on screen is grey with a black trigger pixel.  Disable
     % pixel mode before any text is drawn.
@@ -457,25 +471,26 @@ try
     end
     flipped_squares_write_outputs(paths, 'completed', collectState());
 
-    nBad = sum(~schedule.stimulus_timing_ok) + sum(~schedule.isi_timing_ok) ...
-        + sum(~schedule.trigger_pulse_timing_ok) + ...
-        sum(~schedule.offset_trigger_pulse_timing_ok) + ...
-        double(~runInfo.run_start_pulse_ok) + double(~runInfo.run_end_pulse_ok);
+    nBad = sum(~schedule.interval_timing_ok) + ...
+        sum(~schedule.trigger_pulse_timing_ok) + ...
+        double(~runInfo.run_start_pulse_ok) + ...
+        double(~runInfo.fade_in_pulse_ok) + ...
+        double(~runInfo.fade_out_pulse_ok) + double(~runInfo.run_end_pulse_ok);
     showEndScreen(window, cfg, bgColor, trigRect, triggerMap.offRgb, ...
-        nBad, sum(schedule.n_missed_flips), displayInfo);
+        nBad, nMissedTotal, displayInfo);
     WaitSecs(cfg.endScreenSeconds);
     fadeToBlack(window, cfg, bgColor);
     cleanupExperiment(window, textures, displayInfo, cfg, ...
         keyboardCleanupRequired, bgColor);
 
     fprintf('\nFlipped squares finished: %s\n', paths.base);
-    fprintf('  Presentations: %d (A %d, B %d)\n', nTrials, ...
+    fprintf('  Reversals: %d (to A %d, to B %d) at %.2f /s\n', nReversals, ...
         sum(schedule.condition_index == 1), ...
-        sum(schedule.condition_index == 2));
+        sum(schedule.condition_index == 2), params.reversalRateHz);
     fprintf('  Run length: %.3f s (planned %.3f s)\n', ...
         runInfo.actual_total_seconds, derived.totalSeconds);
     fprintf('  Timing checks outside tolerance: %d; missed flips: %d\n', ...
-        nBad, sum(schedule.n_missed_flips));
+        nBad, nMissedTotal);
     fprintf('  Timestamp anomalies (logged, not fatal): %d\n', ...
         runInfo.n_timestamp_anomalies);
     fprintf('  Events:  %s\n', paths.events);
@@ -510,7 +525,7 @@ catch ME
     if strcmp(status, 'aborted')
         if saved
             fprintf(['\nRun aborted by the operator after %d of %d ' ...
-                'presentations. Partial data saved:\n  %s\n\n'], ...
+                'reversals. Partial data saved:\n  %s\n\n'], ...
                 sum(schedule.presented), numel(schedule.presented), ...
                 paths.events);
         else
@@ -626,12 +641,19 @@ function showStartScreen(window, cfg, params, derived, bgColor, trigRect, ...
 Screen('FillRect', window, bgColor);
 Screen('TextFont', window, 'Arial');
 Screen('TextSize', window, cfg.textSize);
+if params.fullScreen == 1
+    what = 'A checkerboard will fill the screen and keep flipping.';
+else
+    what = 'A checkered square will appear around it and keep flipping.';
+end
 message = sprintf([ ...
     'Please keep your eyes on the red dot.\n' ...
-    'A checkered square will appear around it. No response is needed.\n\n\n' ...
+    '%s\n' ...
+    'No response is needed.\n\n\n' ...
     'Operator: confirm KIT recording is running and the participant is ready.\n' ...
-    '%d presentations, about %s.  SPACE = start,  ESC / Q = stop at any time.'], ...
-    params.nTrials, flipped_squares_format_duration(derived.totalSeconds));
+    '%d reversals at %g per second, about %s.  SPACE = start,  ESC / Q = stop at any time.'], ...
+    what, params.nReversals, params.reversalRateHz, ...
+    flipped_squares_format_duration(derived.totalSeconds));
 [~, cy] = RectCenter(Screen('Rect', window));
 DrawFormattedText(window, message, 'center', cy - 4 * cfg.textSize, ...
     cfg.textColor, 90, [], [], 1.4);
@@ -911,9 +933,15 @@ end
 function names = saveStimulusImages(paths, imageA, imageB, info)
 % Save the exact images shown into <bids>/stimuli/task-flippedsquares/.
 % The name encodes every property, so identical settings share one file.
-stem = sprintf('checks-%d_contrast-%03d_px-%d_gamma-%03d', ...
-    info.checksPerSide, round(1000 * info.actualContrast), ...
-    info.squarePx, round(100 * info.displayGamma));
+if info.fullScreen
+    stem = sprintf('fullscreen_check-%dpx_contrast-%03d_px-%dx%d_gamma-%03d', ...
+        info.checkPx, round(1000 * info.actualContrast), info.widthPx, ...
+        info.heightPx, round(100 * info.displayGamma));
+else
+    stem = sprintf('checks-%d_contrast-%03d_px-%d_gamma-%03d', ...
+        info.checksPerSide, round(1000 * info.actualContrast), ...
+        info.squarePx, round(100 * info.displayGamma));
+end
 names = cell(2, 1);
 images = {imageA, imageB};
 letters = {'a', 'b'};
@@ -958,7 +986,6 @@ schedule.trigger_rgb_g = zeros(0, 1);
 schedule.trigger_rgb_b = zeros(0, 1);
 schedule.stim_file = cell(0, 1);
 schedule.planned_onset_from_run_start = zeros(0, 1);
-schedule.planned_offset_from_run_start = zeros(0, 1);
 end
 
 function value = getOr(s, name, default)
@@ -992,43 +1019,61 @@ accepted = false;
 fig = figure('Name', 'MEG Flipped Squares', 'NumberTitle', 'off', ...
     'MenuBar', 'none', 'ToolBar', 'none', 'Resize', 'off', ...
     'Visible', 'off', 'Color', bg, 'Units', 'pixels', ...
-    'Position', [100 100 860 760], 'WindowStyle', 'normal', ...
+    'Position', [100 100 860 850], 'WindowStyle', 'normal', ...
     'CloseRequestFcn', @onCancel, 'KeyPressFcn', @onKey);
 movegui(fig, 'center');
 
-uiLabel(fig, [30 712 800 34], cfg0.taskLongName, 17, 'bold', 'center');
-uiLabel(fig, [30 688 800 22], ['Passive viewing for a participant with ' ...
-    'epilepsy. Values outside the safety limits cannot be started.'], ...
-    10, 'normal', 'center');
+uiLabel(fig, [30 802 800 34], cfg0.taskLongName, 17, 'bold', 'center');
+uiLabel(fig, [30 778 800 22], ['Passive viewing. Values outside the ' ...
+    'limits cannot be started.'], 10, 'normal', 'center');
 
 % --- Identity row --------------------------------------------------------
-uiLabel(fig, [30 640 70 24], 'Subject', 11, 'normal', 'left');
-subjectEdit = uiEdit(fig, [100 640 150 28], '', @onIdentityChanged);
-uiLabel(fig, [275 640 70 24], 'Session', 11, 'normal', 'left');
-sessionEdit = uiEdit(fig, [345 640 70 28], '01', @onIdentityChanged);
-uiLabel(fig, [440 640 40 24], 'Run', 11, 'normal', 'left');
-runEdit = uiEdit(fig, [480 640 60 28], '1', @onRunEdited);
-runHint = uiLabel(fig, [550 640 290 24], '(next free run suggested)', 9, ...
+uiLabel(fig, [30 730 70 24], 'Subject', 11, 'normal', 'left');
+subjectEdit = uiEdit(fig, [100 730 150 28], '', @onIdentityChanged);
+uiLabel(fig, [275 730 70 24], 'Session', 11, 'normal', 'left');
+sessionEdit = uiEdit(fig, [345 730 70 28], '01', @onIdentityChanged);
+uiLabel(fig, [440 730 40 24], 'Run', 11, 'normal', 'left');
+runEdit = uiEdit(fig, [480 730 60 28], '1', @onRunEdited);
+runHint = uiLabel(fig, [550 730 290 24], '(next free run suggested)', 9, ...
     'normal', 'left');
 
-uiLabel(fig, [30 598 70 24], 'Preset', 11, 'normal', 'left');
+uiLabel(fig, [30 688 70 24], 'Preset', 11, 'normal', 'left');
 modePopup = uicontrol(fig, 'Style', 'popupmenu', 'Units', 'pixels', ...
-    'Position', [100 598 730 28], 'String', modeLabels, 'Value', 1, ...
+    'Position', [100 688 730 28], 'String', modeLabels, 'Value', 1, ...
     'FontName', 'Arial', 'FontSize', 10, 'BackgroundColor', [1 1 1], ...
     'Callback', @onIdentityChanged);
+
+% --- Participant profile ---------------------------------------------------
+% Epilepsy-safe is the default.  Full screen can only be ticked after the
+% operator has confirmed the participant does not have epilepsy.
+profilePanel = uipanel(fig, 'Title', 'Participant', 'Units', 'pixels', ...
+    'Position', [30 595 800 82], 'BackgroundColor', bg, ...
+    'FontName', 'Arial', 'FontSize', 10, 'FontWeight', 'bold');
+epilepsyBox = uicontrol(profilePanel, 'Style', 'checkbox', ...
+    'Units', 'pixels', 'Position', [12 34 776 24], 'Value', ...
+    cfg0.defaults.epilepsySafe, 'BackgroundColor', bg, ...
+    'FontName', 'Arial', 'FontSize', 10, 'String', ['Participant has ' ...
+    '(or may have) photosensitive epilepsy: all safety limits, small ' ...
+    'central square'], 'Callback', @onEpilepsyToggled);
+fullScreenBox = uicontrol(profilePanel, 'Style', 'checkbox', ...
+    'Units', 'pixels', 'Position', [12 8 776 24], 'Value', ...
+    cfg0.defaults.fullScreen, 'BackgroundColor', bg, ...
+    'FontName', 'Arial', 'FontSize', 10, 'String', ['Full-screen ' ...
+    'checkerboard (only for participants WITHOUT epilepsy)'], ...
+    'Callback', @onParamChanged);
 
 % --- Parameters ----------------------------------------------------------
 paramPanel = uipanel(fig, 'Title', 'Run parameters', 'Units', 'pixels', ...
     'Position', [30 300 430 285], 'BackgroundColor', bg, ...
     'FontName', 'Arial', 'FontSize', 10, 'FontWeight', 'bold');
 fields = { ...
-    'nTrials',         'Number of trials',        sprintf('even, %d-%d', s.minTrials, s.maxTrials); ...
-    'stimulusSeconds', 'Stimulus duration (s)',   sprintf('%.1f-%.1f', s.minStimulusSeconds, s.maxStimulusSeconds); ...
-    'isiSeconds',      'ISI, grey (s)',           sprintf('%.1f-%.1f', s.minIsiSeconds, s.maxIsiSeconds); ...
+    'nReversals',      'Number of reversals',     sprintf('even, %d-%d', s.minReversals, s.maxReversals); ...
+    'reversalRateHz',  'Reversals per second',    sprintf('%.1f-%.1f', s.minReversalRateHz, s.maxReversalRateHz); ...
     'contrast',        'Contrast (0-1)',          sprintf('%.2f-%.2f', s.minContrast, s.maxContrast); ...
     'squareSizeDeg',   'Square size (deg)',       sprintf('<= %.1f', s.maxSquareSizeDeg); ...
     'checksPerSide',   'Checks per side',         sprintf('even, 2-%d', s.maxChecksPerSide); ...
-    'rampSeconds',     'On/off ramp (s)',         sprintf('0-%.2f', s.maxRampSeconds)};
+    'checkSizeDeg',    'Check size, full screen (deg)', sprintf('%.1f-%.0f', s.minCheckSizeDeg, s.maxCheckSizeDeg); ...
+    'rampSeconds',     'Fade in / out (s)',       sprintf('0-%.1f', s.maxRampSeconds)};
 paramEdits = struct();
 for k = 1:size(fields, 1)
     y = 225 - (k - 1) * 33;
@@ -1103,7 +1148,36 @@ end
             set(paramEdits.(fields{kk, 1}), 'String', ...
                 num2str(cfg0.defaults.(fields{kk, 1})));
         end
+        set(epilepsyBox, 'Value', cfg0.defaults.epilepsySafe);
+        set(fullScreenBox, 'Value', cfg0.defaults.fullScreen);
         refresh();
+    end
+
+    function onEpilepsyToggled(varargin)
+        if get(epilepsyBox, 'Value') == 0
+            answer = questdlg(['Confirm that this participant does NOT ' ...
+                'have epilepsy or a history of photosensitivity.' ...
+                sprintf('\n\n') 'This removes the small-square limit and ' ...
+                'allows the full-screen checkerboard.'], ...
+                'Participant without epilepsy', 'Confirm', 'Cancel', ...
+                'Cancel');
+            if ~strcmp(answer, 'Confirm')
+                set(epilepsyBox, 'Value', 1);
+            end
+        end
+        if get(epilepsyBox, 'Value') == 1
+            set(fullScreenBox, 'Value', 0);
+        end
+        refresh();
+    end
+
+    function updateEnables()
+        epilepsySafe = get(epilepsyBox, 'Value') == 1;
+        full = get(fullScreenBox, 'Value') == 1;
+        set(fullScreenBox, 'Enable', onOff(~epilepsySafe));
+        set(paramEdits.squareSizeDeg, 'Enable', onOff(~full));
+        set(paramEdits.checksPerSide, 'Enable', onOff(~full));
+        set(paramEdits.checkSizeDeg, 'Enable', onOff(full));
     end
 
     function onKey(~, event)
@@ -1126,8 +1200,10 @@ end
         end
         if strcmp(cfgSel.mode, 'production')
             answer = questdlg(sprintf(['Start PRODUCTION run %s?\n\n' ...
+                'Participant: %s\nPattern: %s\n\n' ...
                 'DataPixx triggers will be sent. Confirm the KIT ' ...
-                'recording is running.'], identity.base), ...
+                'recording is running.'], identity.base, ...
+                profileText(params), patternText(params)), ...
                 'Confirm production run', 'Start', 'Back', 'Back');
             if ~strcmp(answer, 'Start')
                 return
@@ -1152,30 +1228,42 @@ end
             return
         end
         try
-            [imgA, imgB, info] = flipped_squares_make_images(params, ...
-                cfgSel, max(8, derived.squarePxEstimate));
+            if derived.fullScreen
+                % Whole projector screen, shown scaled down.
+                screenPx = [cfgSel.nominalScreenWidthPx, round( ...
+                    cfgSel.nominalScreenWidthPx * cfgSel.screenHeightCm / ...
+                    cfgSel.screenWidthCm)];
+                [imgA, imgB, info] = flipped_squares_make_images(params, ...
+                    cfgSel, screenPx, derived.checkPxEstimate);
+                boxW = 480;
+                boxH = round(boxW * info.heightPx / info.widthPx);
+            else
+                [imgA, imgB, info] = flipped_squares_make_images(params, ...
+                    cfgSel, max(8, derived.squarePxEstimate));
+                boxW = info.squarePx;
+                boxH = info.squarePx;
+            end
         catch err
             errordlg(err.message, 'Cannot preview', 'modal');
             return
         end
         bgRgb = info.backgroundValue * [1 1 1] / 255;
-        sq = info.squarePx;
-        figW = max(640, 2 * sq + 240);
-        gap = (figW - 2 * sq) / 3;
+        figW = max(640, 2 * boxW + 240);
+        gap = (figW - 2 * boxW) / 3;
         pv = figure('Name', 'Flipped squares - stimulus preview', ...
             'NumberTitle', 'off', 'MenuBar', 'none', 'ToolBar', 'none', ...
             'Color', bgRgb, 'Units', 'pixels', ...
-            'Position', [150 150 figW, sq + 180]);
+            'Position', [150 150 figW, boxH + 180]);
         tm = flipped_squares_trigger_map();
         imgs = {imgA, imgB};
         for kk = 1:2
             ax = axes('Parent', pv, 'Units', 'pixels', 'Position', ...
-                [gap + (kk - 1) * (sq + gap), 100, sq, sq]); %#ok<LAXES>
+                [gap + (kk - 1) * (boxW + gap), 100, boxW, boxH]); %#ok<LAXES>
             image(ax, imgs{kk});
             axis(ax, 'image', 'off');
             hold(ax, 'on');
-            c = (info.squarePx + 1) / 2;
-            plot(ax, c, c, 'o', 'MarkerSize', 5, 'MarkerFaceColor', ...
+            plot(ax, info.widthPx / 2 + 0.5, info.heightPx / 2 + 0.5, 'o', ...
+                'MarkerSize', 5, 'MarkerFaceColor', ...
                 cfgSel.fixationColor / 255, 'MarkerEdgeColor', 'none');
             title(ax, sprintf('%s  (KIT %d)', tm.conditions{kk}, ...
                 tm.channels(kk)), 'Interpreter', 'none', 'Color', [0 0 0]);
@@ -1184,10 +1272,10 @@ end
             [10 8 figW - 20, 58], 'BackgroundColor', bgRgb, ...
             'FontName', 'Arial', 'FontSize', 9, 'String', sprintf([ ...
             'Pixel values: background %d, light %d, dark %d (contrast %.3f)\n' ...
-            '~%d px square at the KIT projector geometry\nThis monitor''s ' ...
+            '%s at the KIT projector geometry\nThis monitor''s ' ...
             'size and luminance differ from the PROPixx'], ...
             info.backgroundValue, info.lightValue, info.darkValue, ...
-            info.actualContrast, info.squarePx));
+            info.actualContrast, patternText(params)));
     end
 
     % ---- helpers --------------------------------------------------------
@@ -1210,6 +1298,8 @@ end
 
     function params = readParams()
         params = struct();
+        params.epilepsySafe = double(get(epilepsyBox, 'Value') == 1);
+        params.fullScreen = double(get(fullScreenBox, 'Value') == 1);
         for kk = 1:size(fields, 1)
             params.(fields{kk, 1}) = str2double( ...
                 get(paramEdits.(fields{kk, 1}), 'String'));
@@ -1252,29 +1342,46 @@ end
     end
 
     function refresh()
+        updateEnables();
         [ok, problems, derived, cfgSel, params, identity] = evaluate();
         if isfield(derived, 'totalSeconds')
             set(durationText, 'String', ['Run length: ' ...
                 flipped_squares_format_duration(derived.totalSeconds)]);
             tm = flipped_squares_trigger_map();
+            if derived.fullScreen
+                fieldLine = sprintf('Pattern:    FULL SCREEN, %.0f x %.0f deg', ...
+                    derived.fieldDeg(1), derived.fieldDeg(2));
+            else
+                fieldLine = sprintf('Square:     ~%d px, %.1f cm, %.1f%% screen', ...
+                    derived.squarePxEstimate, derived.squareCm, ...
+                    100 * derived.fractionOfScreenArea);
+            end
+            checkLine = sprintf('Check size: %.2f deg (~%d px) = %.2f c/deg', ...
+                derived.checkSizeDeg, derived.checkPxEstimate, ...
+                derived.cyclesPerDeg);
             set(detailsText, 'String', sprintf([ ...
-                '%d x (%.2f + %.2f s) = %s\n' ...
-                '+ %.1f s grey baseline at start\n\n' ...
-                'Pattern A: %g x  (KIT %d)\n' ...
-                'Pattern B: %g x  (KIT %d)\n' ...
-                'Run start:   1 x  (KIT %d)\n\n' ...
-                'Onsets/s:   %.2f  (limit %.2f)\n' ...
-                'Check size: %.2f deg = %.2f c/deg\n' ...
-                'Square:     ~%d px, %.1f cm, %.1f%% screen\n' ...
+                '%d reversals at %g /s, abrupt\n' ...
+                '%.1f s grey + %.2f s fade in\n' ...
+                '... %s reversing ...\n' ...
+                '%.2f s fade out + %.1f s grey\n\n' ...
+                'To A:   %4d x  (KIT %d)\n' ...
+                'To B:   %4d x  (KIT %d)\n' ...
+                'Fade in/out:  KIT %d / %d\n' ...
+                'Run start/end: KIT %d / %d\n\n' ...
+                'Changes/s:  %.2f per check (limit %.1f)\n' ...
+                '%s\n' ...
+                '%s\n' ...
                 'Output:     %s/'], ...
-                params.nTrials, params.stimulusSeconds, params.isiSeconds, ...
-                flipped_squares_format_duration(derived.sequenceSeconds), ...
-                cfgSel.preRunBaselineSeconds, derived.nPerPattern, ...
-                tm.channels(1), derived.nPerPattern, tm.channels(2), ...
-                tm.runStart.channel, derived.onsetRateHz, ...
-                1 / cfgSel.safety.minSoaSeconds, derived.checkSizeDeg, ...
-                derived.cyclesPerDeg, derived.squarePxEstimate, ...
-                derived.squareCm, 100 * derived.fractionOfScreenArea, ...
+                params.nReversals, params.reversalRateHz, ...
+                cfgSel.preRunBaselineSeconds, params.rampSeconds, ...
+                flipped_squares_format_duration((params.nReversals + 1) ...
+                * derived.periodSeconds), params.rampSeconds, ...
+                cfgSel.postRunBaselineSeconds, derived.nToA, ...
+                tm.channels(1), derived.nToB, tm.channels(2), ...
+                tm.fadeIn.channel, tm.fadeOut.channel, ...
+                tm.runStart.channel, tm.runEnd.channel, ...
+                derived.transitionsPerSecond, ...
+                cfgSel.safety.maxReversalRateHz, fieldLine, checkLine, ...
                 cfgSel.outputRootName));
         else
             set(durationText, 'String', 'Run length: -');
@@ -1282,8 +1389,9 @@ end
         end
         if ok
             set(statusText, 'ForegroundColor', [0 0.45 0], 'String', ...
-                sprintf(['OK. All values are inside the photosensitivity ' ...
-                'safety limits.\n\nWill save %s in %s/ (BIDS).'], ...
+                sprintf(['OK. All values are inside the limits.\n' ...
+                'Participant: %s\nPattern: %s\n\nWill save %s in %s/ ' ...
+                '(BIDS).'], profileText(params), patternText(params), ...
                 identity.base, cfgSel.outputRootName));
             set(startButton, 'Enable', 'on');
         else
@@ -1315,4 +1423,29 @@ h = uicontrol(parent, 'Style', 'edit', 'Units', 'pixels', ...
     'Position', position, 'String', text, 'FontName', 'Arial', ...
     'FontSize', 11, 'HorizontalAlignment', 'left', ...
     'BackgroundColor', [1 1 1], 'Callback', callback);
+end
+
+function value = onOff(enabled)
+if enabled
+    value = 'on';
+else
+    value = 'off';
+end
+end
+
+function text = profileText(params)
+if params.epilepsySafe == 1
+    text = 'epilepsy-safe (all photosensitivity limits)';
+else
+    text = 'without epilepsy (confirmed by operator)';
+end
+end
+
+function text = patternText(params)
+if params.fullScreen == 1
+    text = sprintf('full screen, %.2f deg checks', params.checkSizeDeg);
+else
+    text = sprintf('%.1f deg square, %d x %d checks', ...
+        params.squareSizeDeg, params.checksPerSide, params.checksPerSide);
+end
 end

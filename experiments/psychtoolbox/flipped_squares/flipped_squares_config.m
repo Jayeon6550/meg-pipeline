@@ -22,22 +22,37 @@ if ~ismember(mode, validModes)
 end
 
 cfg = struct();
-cfg.codeVersion = 'flipped_squares_meg_v1.0';
+cfg.codeVersion = 'flipped_squares_meg_v2.0';
 cfg.mode = mode;
 cfg.taskName = 'flippedsquares';          % BIDS task label
-cfg.taskLongName = 'Flipped squares (photosensitivity-safe pattern localizer)';
+cfg.taskLongName = 'Flipped squares (pattern reversal, epilepsy-safe by default)';
+
+% Design: one continuous block.  After a grey baseline the checkerboard
+% (pattern A) fades in, then reverses abruptly A <-> B at reversalRateHz
+% for nReversals reversals, then fades out to grey.  Every reversal swaps
+% light and dark checks; the mean luminance never changes.
 
 % ---------------------------------------------------------------------
 % Run parameters editable in the launcher (defaults shown at start-up).
 % ---------------------------------------------------------------------
 d = struct();
-d.nTrials = 120;            % total presentations (half pattern A, half B)
-d.stimulusSeconds = 0.5;    % pattern on screen (first ramp frame -> grey)
-d.isiSeconds = 1.5;         % grey screen + fixation between patterns
+% Participant safety profile.  1 (default) = the participant has (or may
+% have) photosensitive epilepsy: every limit in cfg.safety applies and the
+% pattern is a small central square.  0 = participant without epilepsy:
+% the full-screen checkerboard may be selected (all other limits still
+% apply).  The launcher asks the operator to confirm before setting 0.
+d.epilepsySafe = 1;
+d.fullScreen = 0;           % 1 = checkerboard fills the whole screen
+                            % (only allowed with epilepsySafe = 0)
+d.nReversals = 240;         % pattern reversals (even: half to A, half to B)
+d.reversalRateHz = 2.0;     % reversals per second (2/s = one every 0.5 s)
 d.contrast = 0.4;           % Michelson contrast of the checks (0-1)
 d.squareSizeDeg = 10.0;     % side length of the square image (deg)
 d.checksPerSide = 4;        % checks along each side (even number)
-d.rampSeconds = 0.15;       % raised-cosine contrast ramp at on and off
+d.checkSizeDeg = 2.5;       % check size for the full-screen board (deg)
+d.rampSeconds = 1.0;        % raised-cosine fade in at the start of the
+                            % block and fade out at its end (reversals
+                            % themselves are abrupt)
 cfg.defaults = d;
 
 % ---------------------------------------------------------------------
@@ -48,37 +63,39 @@ cfg.defaults = d;
 % Ofcom): risk rises for luminance changes at >= 3 per second, for
 % oscillating patterns with >= 5 light-dark stripe pairs, for flashing
 % areas above ~10-25 % of the visual field, for high luminance, and for
-% saturated red flashes.  The defaults sit far inside every one of these.
+% saturated red flashes.  Each reversal changes the luminance of every
+% check once, so <= 2 reversals/s means <= 2 luminance changes per second
+% at any point of the screen (< 3 per second).  The defaults sit far inside
+% every one of these limits.
 % ---------------------------------------------------------------------
 s = struct();
 s.minContrast = 0.05;
 s.maxContrast = 0.6;            % never full black/white
 s.maxSquareSizeDeg = 12;        % central field (~7 % of the screen, < 10 %)
+                                % (epilepsy profile; the full-screen board
+                                % is refused for that profile)
+s.maxCheckSizeDeg = 20;         % full-screen board
 s.minCheckSizeDeg = 1.0;        % <= 0.5 cycles/deg: far below the
                                 % 2-4 c/deg range most provocative
 s.maxChecksPerSide = 8;         % <= 4 light-dark pairs per side (< 5)
 s.requireEvenChecks = true;     % equal light/dark area: mean luminance of
                                 % the screen never changes
-s.minSoaSeconds = 1.0;          % <= 1 onset/s, i.e. <= 2 luminance
-                                % transitions/s (< 3 per second)
-s.minStimulusSeconds = 0.2;
-s.maxStimulusSeconds = 2.0;
-s.minIsiSeconds = 0.5;
-s.maxIsiSeconds = 10.0;
-s.maxRampSeconds = 0.25;
-s.minTrials = 2;
-s.maxTrials = 600;
+s.maxReversalRateHz = 2.0;      % <= 2 luminance changes/s per check (< 3)
+s.minReversalRateHz = 0.5;
+s.maxRampSeconds = 3.0;
+s.minReversals = 2;
+s.maxReversals = 1200;
 s.maxRunSeconds = 15 * 60;      % keep each run short; schedule breaks
 cfg.safety = s;
 
 % ---------------------------------------------------------------------
 % Fixed design / display settings.
 % ---------------------------------------------------------------------
-cfg.preRunBaselineSeconds = 2.0;  % grey + fixation before first pattern
+cfg.preRunBaselineSeconds = 2.0;  % grey + fixation before the fade-in
+cfg.postRunBaselineSeconds = 2.0; % grey + fixation after the fade-out
 cfg.endScreenSeconds = 2.0;
 cfg.fadeOutSeconds = 2.0;         % grey -> black before the window closes
-cfg.maxConditionRun = 3;          % never more than 3 identical patterns
-cfg.autosaveEveryTrials = 20;
+cfg.progressEveryReversals = 20;  % console progress line
 
 % Mean-luminance grey background.  Luminance values are normalized 0-1
 % and converted to 8-bit pixel values through displayGamma.  The VPixx
