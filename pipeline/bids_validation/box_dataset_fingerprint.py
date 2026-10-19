@@ -44,6 +44,38 @@ EXCLUDE_NAMES = {
     "bids_validation_summary.md",
 }
 
+# The fingerprint must cover exactly what the validator looks at, nothing more.
+# Anything outside that scope (pipeline logs, ICA outputs, rendered reports,
+# datasets that are never validated) changes almost daily; fingerprinting it
+# triggers the ~5 hour full validation even though its result cannot change.
+#
+# 1) Top-level dataset folders the validator never validates.
+#    github_action_validate_box_deno.py imports this as its --exclude-dataset
+#    default, so the two scripts cannot drift apart.
+EXCLUDE_DATASETS = {"kidlang", "non-nyu-data", "opm-install", "arabic-localizer"}
+
+# 2) Folders at a dataset root that the BIDS validator ignores (it runs without
+#    --recursive). The validator's mirror does not download them either.
+DATASET_ROOT_SKIP_DIRS = {"derivatives", "sourcedata"}
+
+_EXCLUDE_DATASETS_CF = {name.casefold() for name in EXCLUDE_DATASETS}
+_DATASET_ROOT_SKIP_DIRS_CF = {name.casefold() for name in DATASET_ROOT_SKIP_DIRS}
+
+
+def in_scope(path):
+    """True if a Box path (relative to the datasets root) is seen by the validator.
+
+    A trailing "/" marks a folder, so whole subtrees can be pruned during the walk.
+    """
+    parts = path.split("/")
+    if len(parts) > 1 and parts[0].casefold() in _EXCLUDE_DATASETS_CF:
+        return False
+    if len(parts) > 2 and parts[1].casefold() in _DATASET_ROOT_SKIP_DIRS_CF:
+        return False
+    if parts[-1] in EXCLUDE_NAMES:
+        return False
+    return True
+
 
 def authenticate():
     raw = os.environ.get("BOX_CLIENT_SDK_CONFIG")
@@ -60,9 +92,13 @@ def walk(client, folder_id, prefix, entries):
     for item in client.folder(folder_id).get_items(limit=1000, fields=LIST_FIELDS):
         path = f"{prefix}/{item.name}" if prefix else item.name
         if item.type == "folder":
+            # Prune out-of-scope subtrees without listing them (also keeps
+            # this metadata pass fast).
+            if not in_scope(f"{path}/"):
+                continue
             walk(client, item.id, path, entries)
         elif item.type == "file":
-            if item.name in EXCLUDE_NAMES:
+            if not in_scope(path):
                 continue
             entries.append(
                 {
@@ -157,8 +193,13 @@ def main():
 
     state = load_state(args.state_file)
     same_folder = state is not None and str(state.get("box_folder_id")) == str(args.box_folder_id)
-    old_fp = state.get("fingerprint") if same_folder else None
-    old_entries = state.get("files", []) if same_folder else []
+    # Re-derive the previous fingerprint from the recorded file list under the
+    # CURRENT scope, so narrowing the scope never forces a spurious full run.
+    old_entries = (
+        [e for e in state.get("files", []) if in_scope(e.get("path", ""))]
+        if same_folder else []
+    )
+    old_fp = fingerprint_of(old_entries) if same_folder else None
 
     unchanged = old_fp == new_fp and old_fp is not None
     changed = args.force or not unchanged
