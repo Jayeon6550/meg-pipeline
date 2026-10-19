@@ -124,6 +124,19 @@ coregistration:
   require_mri_qc: true
   # 3-D QA figure (scalp, head-shape points coloured by distance, sensors).
   save_plots: true
+  # Stage 8-a: automatic coregistration to the fsaverage template (MNE's
+  # Coregistration API: fiducial fit, then ICP on the digitised head shape).
+  # It covers the subjects stage 8 has not coregistered yet (no MRI, verdict
+  # pending, or a first pass before the GUI session); a complete stage-8
+  # transform always takes precedence downstream (source.coregistration).
+  automatic:
+    enabled: true
+    apply_to: missing # missing = subjects without a complete stage-8 transform; all = every selected subject
+    scale_mode: 3-axis # none | uniform | 3-axis; the scaled template is written as sub-<label> next to fsaverage
+    icp_iterations: 20
+    omit_distance_mm: 10.0 # after the first ICP, points farther than this from the scalp are dropped and the fit repeated (0 = keep all)
+    subjects_dir: null # fsaverage and the scaled copies; null = derivatives/8-a-kit_auto_coreg/subjects (fsaverage is fetched there if missing)
+    save_plots: true
 
 # Bad channel detection (stage 3-a). Audits the 207 KIT head gradiometers
 # (MNE type 'mag'); reference magnetometers and MEG 092 ('ref_meg') are never
@@ -236,7 +249,18 @@ events: # Event extraction and the event files used by stage 6
     # only same-sample onsets. Review ambiguous codes when channels overlap.
     max_onset_skew_ms: 2.0
 
-epoching: # Used when executing kit_evoked_response_single_channel.py
+  # Condition catalogue of stages 10-13 and the report: event code -> name and
+  # factor levels. Every key other than name is a factor (used for RSA model
+  # RDMs and for factor selectors such as {condition: phrase} in contrasts).
+  # A code that is not listed is named code-<code> and has no factors.
+  conditions: {} # e.g. {"224": {name: tone, task: listening, condition: tone}}
+epoching: # Used when executing 6-kit_evoked_response_single_channel.py
+  # Which FIF is epoched. filtered (default): the stage-4 output, which already
+  # carries the stage 3-a bad channels, the stage 3-b ICA and the filters; a
+  # recording without a valid stage-4 FIF is reported, not epoched. raw: the
+  # unfiltered stage-2 FIF (bad channels applied, no ICA, no filter), for an
+  # explicit unfiltered analysis only.
+  input: filtered
   # Global defaults (used when an event code is not listed below)
   tmin: -0.2
   tmax: 0.8
@@ -269,6 +293,106 @@ plots:
     - MISC 2
     - MISC 3
   subdir: figures # saved under derivatives/triggers_to_events/.../figures
+
+# ---------------------------------------------------------------------------
+# Source analysis: stages 9 (forward), 10 (inverse), 11 (group)
+# ---------------------------------------------------------------------------
+source:
+  # Which head -> MRI transform the forward model uses: stage8_then_auto (the
+  # reviewed stage-8 transform when complete, else the automatic stage 8-a
+  # one), stage8 (reviewed only), auto (stage 8-a only).
+  coregistration: stage8_then_auto
+  template_subjects_dir: null # SUBJECTS_DIR with fsaverage for morphing/labels; null = found automatically (stage 8-a, FreeSurfer, stage 8)
+  forward: # stage 9
+    spacing: ico4 # setup_source_space spacing (ico4 = 2562 sources per hemisphere; oct6 = 4098)
+    bem_ico: 4 # make_bem_model surface downsampling (4 = 5120 triangles)
+    conductivity: [0.3] # one layer (inner skull) is sufficient for MEG
+    mindist_mm: 5.0 # sources closer than this to the inner skull are excluded
+    n_jobs: 1
+    save_plots: true
+  inverse: # stage 10
+    method: dSPM # MNE | dSPM | sLORETA | eLORETA (dSPM and sLORETA are noise-normalised)
+    snr: 3.0 # regularisation: lambda2 = 1 / snr**2 (3 for evoked responses, lower for single trials)
+    loose: 0.2 # orientation constraint (0 = normal to the cortex, 1 = free)
+    depth: 0.8 # depth weighting (null = none)
+    fixed: false # true = strictly normal orientation (then loose is ignored)
+    pick_ori: null # null (magnitude) | normal | vector
+    resample_hz: 100 # the evoked is resampled before the inverse (0 = keep); keeps the estimates small
+    noise_cov:
+      window: null # [tmin, tmax] within the epochs; null = each condition's baseline window
+      method: [shrunk, diagonal_fixed, empirical] # compute_covariance keeps the estimator with the best log-likelihood
+      rank: null # null = estimated from the data (ICA reduces it); or {mag: 190}
+    morph:
+      subject_to: fsaverage
+      spacing: 4 # fsaverage ico grade of the morphed estimates (4 = 2562 vertices per hemisphere)
+    labels: # ROI time courses on the morphed estimates
+      parc: aparc # FreeSurfer parcellation of fsaverage (aparc = Desikan-Killiany, 68 labels)
+      names: [] # [] = every label; or e.g. [superiortemporal-lh, superiortemporal-rh]
+      mode: mean_flip # extract_label_time_course mode
+    save_plots: true
+  group: # stage 11 (also the contrasts stages 12 and 13 test by default)
+    conditions: [] # names, codes or factor selectors; [] = every condition stage 10 produced
+    contrasts: # a minus b; entries are condition names, codes or factor selectors
+      - { name: phrase_vs_object, a: [{ condition: phrase }], b: [{ condition: object }] }
+    min_subjects: 3 # a condition/contrast needs this many subjects to be averaged or tested
+    peak_window: [0.0, 1.0] # where the peak reported in the tables is searched (s)
+    save_plots: true
+
+# ---------------------------------------------------------------------------
+# Statistics: stage 12 (spatio-temporal cluster permutation tests)
+# ---------------------------------------------------------------------------
+stats:
+  cluster:
+    enabled: true
+    levels: [sensor, source] # evoked fields (channel adjacency) and/or fsaverage estimates (vertex adjacency)
+    contrasts: [] # [] = source.group.contrasts
+    tmin: null # window tested; null = the common window of the conditions
+    tmax: null
+    resample_hz: 100
+    p_threshold: 0.05 # cluster-forming threshold, converted to a t value with n_subjects - 1 df
+    n_permutations: 1024
+    tail: 0 # 0 two-sided, 1 a > b, -1 a < b
+    cluster_alpha: 0.05 # clusters below this corrected p are reported as significant
+    hemi: both # source level: both | lh | rh
+    exclude_medial_wall: true # source level: aparc 'unknown' vertices never join a cluster
+    sensor:
+      interpolate_bads: true # bad channels are interpolated so every subject has the same 207 channels
+    n_jobs: 1 # parallel permutations (joblib)
+    seed: 97
+
+# ---------------------------------------------------------------------------
+# Multivariate analyses: stage 13 (RDMs, RSA, decoding)
+# ---------------------------------------------------------------------------
+rsa:
+  enabled: true
+  space: source # source = stage-11 subject estimates on fsaverage; sensor = evoked fields
+  conditions: [] # [] = every condition
+  window: null # [tmin, tmax]; null = the common window of the conditions
+  resample_hz: 100
+  metric: correlation # neural RDM distance (any scipy pdist metric: correlation, euclidean, cosine, ...)
+  temporal_radius_s: 0.05 # half-width of the sliding window the RDM is computed in
+  models: [] # factors of events.conditions used as model RDMs; [] = all factors
+  rsa_metric: spearman # spearman | pearson | kendall-tau-a | partial-spearman | regression
+  # partial-spearman: each model's correlation with the other models partialled out. Use it when
+  # the factors are crossed (task x condition): their 0/1 model RDMs are then correlated with each
+  # other, and a plain Spearman value for one model partly reflects the other.
+  rdm_windows: [[0.1, 0.3], [0.3, 0.6]] # windows whose RDM is shown in the report (s)
+  cluster: { p_threshold: 0.05, n_permutations: 1024 } # 1-D cluster test of the group RSA against zero
+  save_plots: true
+
+decoding:
+  enabled: true
+  contrasts: [] # two-class contrasts; [] = source.group.contrasts
+  window: null # [tmin, tmax]; null = the common window of the epochs
+  resample_hz: 100
+  scoring: roc_auc # sklearn scorer (roc_auc, accuracy, balanced_accuracy)
+  cv: 5 # stratified folds
+  classifier: logistic # logistic | svm (linear), after standard scaling
+  generalization: false # also compute the temporal generalisation matrix (slower)
+  n_jobs: 1 # parallel folds/time points (joblib)
+  max_trials_per_class: 0 # 0 = all trials
+  cluster: { p_threshold: 0.05, n_permutations: 1024 } # 1-D cluster test of the group score against chance
+  save_plots: true
 
 # ---------------------------------------------------------------------------
 # Report generation
@@ -305,6 +429,12 @@ reports:
     7-freesurfer_reconstruction: true
     7-a-freesurfer_qc: true
     8-kit_mri_coreg: true
+    8-a-kit_auto_coreg: true
+    9-kit_forward_model: true
+    10-kit_inverse_solution: true
+    11-kit_group_source: true
+    12-kit_cluster_stats: true
+    13-kit_rsa_decoding: true
     report_template_refresh: true # refresh command/watch trigger
   formats: ["html", "pdf"] # any subset of ["html", "pdf"]
   fail_on_error: false # if true, a failing quarto raises in the pipeline script

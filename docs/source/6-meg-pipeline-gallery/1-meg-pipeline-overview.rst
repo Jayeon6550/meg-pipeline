@@ -228,6 +228,7 @@ covered on the setup page and in the pipeline's ``README.md``.
     notebooks/mne/1-mne_pipeline_kit2fiff
     notebooks/mne/1-a-mne_pipeline_kit_detect_bad_channels
     notebooks/mne/1-b-mne_pipeline_kit_ica
+    notebooks/mne/4-mne_pipeline_kit_source_analysis
     notebooks/mne/2-mne_pipeline_trigger_count_sanity_check_single-channel
     notebooks/mne/3-mne_pipeline_compute-events_single-channel
     notebooks/mne/mne_manual-usage_kit2fiff

@@ -21,6 +21,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     NYUAD_KIT_CONSTANTS as C,
     BidsSelection,
     current_summary_output_paths,
+    merge_summary_rows,
     resolve_kit2fiff_derivative_root,
 )
 
@@ -172,6 +173,7 @@ def main():
                 if len(events) == 0:
                     print("    No events found; leaving the event output unwritten.")
                     summary_rows.append({
+                        "timestamp": datetime.now().isoformat(timespec="seconds"),
                         "subject": sub,
                         "input_file": str(fif_path),
                         "events_found": 0,
@@ -211,6 +213,7 @@ def main():
                     status = "skipped_existing_output" if complete_pair else "incomplete_existing_output"
                     print(f"    {status} for {fif_path.name}; use --overwrite to rebuild.")
                     summary_rows.append({
+                        "timestamp": datetime.now().isoformat(timespec="seconds"),
                         "subject": sub,
                         "input_file": str(fif_path),
                         "events_found": "",
@@ -230,6 +233,8 @@ def main():
                 df.to_csv(tsv_path, sep="\t", index=False)
                 
                 summary_rows.append({
+                
+                    "timestamp": datetime.now().isoformat(timespec="seconds"),
                     "subject": sub,
                     "input_file": str(fif_path),
                     "events_found": len(events),
@@ -240,6 +245,7 @@ def main():
             except Exception as e:
                 print(f"    Failed to process {fif_path.name}: {e}")
                 summary_rows.append({
+                    "timestamp": datetime.now().isoformat(timespec="seconds"),
                     "subject": sub,
                     "input_file": str(fif_path),
                     "events_found": 0,
@@ -250,14 +256,16 @@ def main():
                 if raw is not None:
                     raw.close()
 
-    # Saving summary
-    sum_df = pd.DataFrame(summary_rows, columns=[
-        "subject", "input_file", "events_found", "output_eve", "status"
-    ])
+    # Saving summary: rows of the recordings processed now replace their
+    # previous rows, the other recordings keep theirs (stage 6 only epochs
+    # events listed here).
+    for row in summary_rows:
+        row["mne_version"] = mne.__version__
     sum_path = output_root / "events_summary.csv"
-    sum_df["mne_version"] = mne.__version__
-    sum_df.to_csv(sum_path, index=False)
-    print(f"\nSummary saved to: {sum_path} ({len(summary_rows)} rows)")
+    merged = merge_summary_rows(sum_path, summary_rows, ("subject", "input_file"), [
+        "timestamp", "subject", "input_file", "events_found", "output_eve", "status", "mne_version",
+    ])
+    print(f"\nSummary saved to: {sum_path} ({len(merged)} rows, {len(summary_rows)} from this run)")
     render_pipeline_report(CFG, config_path, Path(__file__).stem)
 
 if __name__ == "__main__":

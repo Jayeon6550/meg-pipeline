@@ -4,9 +4,14 @@
 #
 # Bad channels: when stage 3-a (3-a-kit_detect_bad_channels.py) has audited the
 # recording, its final bad-channel list is written into info['bads'] of the
-# filtered FIF and recorded in the provenance sidecar and the summary, so ICA,
+# filtered FIF and recorded in the provenance sidecar and the summary, so
 # epoching and the report inherit one list. Without a stage 3-a record the
 # FIF keeps whatever info['bads'] the stage-2 file carried.
+# ICA: when stage 3-b (3-b-kit_ica.py) has a reviewed solution, the excluded
+# components are removed from the unfiltered data before the notch and
+# band-pass (COGNESTIC: fit on filtered, apply to original), and the
+# exclusions are recorded in the same sidecar and summary. Stage 6 only
+# epochs FIFs listed as success/skipped in filter_summary.csv.
 
 import argparse
 import json
@@ -28,8 +33,10 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     file_identity as _file_identity,
     final_bad_channels_for_recording,
     final_ica_for_recording,
+    merge_summary_rows,
     parse_bids_entities_from_name,
     resolve_kit2fiff_derivative_root,
+    RECORDING_KEY_COLUMNS,
 )
 
 DESC_TAG = "filtered"  # BIDS labels cannot contain underscores.
@@ -421,17 +428,20 @@ def main():
             ]
             _append_subject_log(sub_log, log_lines)
 
-    # Root summary
+    # Root summary: rows of the recordings processed now replace their previous
+    # rows, every other recording keeps its row (stages 5-a and 6 only use
+    # filtered FIFs listed here, so a subject-by-subject run must not drop them).
     summary_csv = OUT_ROOT / "filter_summary.csv"
-    summary_df = pd.DataFrame(summary_rows, columns=[
+    for row in summary_rows:
+        row["mne_version"] = mne.__version__
+    merged = merge_summary_rows(summary_csv, summary_rows, RECORDING_KEY_COLUMNS, [
         "timestamp", "subject", "session", "task", "run", "split", "proc",
         "in_fif", "out_fif", "notch_enabled", "line_freq", "bandpass_l_freq",
         "bandpass_h_freq", "bad_channels", "bad_channel_source", "ica_excluded", "ica_source",
-        "status", "error",
+        "status", "error", "mne_version",
     ])
-    summary_df["mne_version"] = mne.__version__
-    summary_df.to_csv(summary_csv, index=False)
-    print(f"\nWrote summary table: {summary_csv} ({len(summary_rows)} rows)")
+    print(f"\nWrote summary table: {summary_csv} ({len(merged)} rows, "
+          f"{len(summary_rows)} from this run)")
 
     render_pipeline_report(CFG, cfg_path, Path(__file__).stem)
     print("Done.")

@@ -1,0 +1,14 @@
+==============================================================================
+VERIFICATION REPORT
+==============================================================================
+checks run          : 98
+passed              : 95
+failed (critical)   : 0
+failed (warning)    : 3
+
+Not passed:
+  [WARN] auditory/dSPM unconstrained peak also in an expected region  (postcentral-rh)
+  [WARN] auditory/eLORETA unconstrained peak also in an expected region  (precentral-rh)
+  [WARN] auditory/LCMV unconstrained peak also in an expected region  (postcentral-lh)
+
+RESULT: PASS

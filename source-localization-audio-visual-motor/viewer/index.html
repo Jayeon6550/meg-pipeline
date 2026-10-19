@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Audio-visual-motor source estimates over time</title>
+<style>
+  :root {
+    --nyu: #57068c;
+    --nyu-light: #f5f0fa;
+    --nyu-border: #e1d5f0;
+    --ink: #1f2430;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --visual: #1f77b4;
+    --auditory: #d62728;
+    --motor: #2ca02c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 22px 26px 40px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                 "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    background: #fafafb;
+  }
+  header { max-width: 1500px; margin: 0 auto 16px; }
+  h1 { font-size: 1.32rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 0.86rem; margin: 0; }
+  .sub code {
+    background: #eef0f3; padding: 1px 5px; border-radius: 3px;
+    font-size: 0.82em;
+  }
+
+  .controls {
+    max-width: 1500px; margin: 14px auto 18px; display: flex;
+    align-items: center; gap: 14px; flex-wrap: wrap;
+    background: #fff; border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 14px;
+  }
+  .controls .group { display: flex; align-items: center; gap: 8px; }
+  .controls label { font-size: 0.8rem; color: var(--muted); }
+  button.primary {
+    background: var(--nyu); color: #fff; border: none; border-radius: 7px;
+    padding: 7px 16px; font-size: 0.86rem; font-weight: 600; cursor: pointer;
+    min-width: 92px;
+  }
+  button.primary:hover { background: #6b0fa8; }
+  button.ghost {
+    background: var(--nyu-light); color: var(--nyu);
+    border: 1px solid var(--nyu-border); border-radius: 7px;
+    padding: 6px 12px; font-size: 0.82rem; cursor: pointer;
+  }
+  button.ghost:hover { background: #eadbf4; }
+  input[type="range"] { accent-color: var(--nyu); }
+  .switch { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; }
+
+  .grid {
+    max-width: 1500px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+  }
+  @media (max-width: 1150px) { .grid { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 8px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .panel-head {
+    display: flex; align-items: baseline; gap: 9px;
+    border-bottom: 1px solid #f1f1f4; padding-bottom: 7px;
+  }
+  .panel-head strong { font-size: 1.02rem; text-transform: capitalize; }
+  .tag {
+    font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.08em;
+    padding: 2px 6px; border-radius: 3px; font-weight: 700; color: #fff;
+  }
+  .panel-head .note {
+    margin-left: auto; font-size: 0.72rem; color: var(--muted);
+    font-style: italic;
+  }
+
+  .frame {
+    position: relative; background: #fff; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    aspect-ratio: 1 / 1; overflow: hidden;
+  }
+  .frame img {
+    width: 100%; height: 100%; object-fit: contain; display: block;
+  }
+  .frame .badge {
+    position: absolute; top: 8px; left: 8px; font-size: 0.72rem;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 700;
+    padding: 3px 9px; border-radius: 999px;
+    background: var(--nyu-light); color: var(--nyu);
+    border: 1px solid var(--nyu-border);
+  }
+  .frame .badge.post { background: #fff4e5; color: #b45309; border-color: #fde4b7; }
+
+  .phase { font-size: 0.78rem; color: var(--muted); min-height: 1.1em; }
+  .phase b { color: var(--ink); font-weight: 600; }
+
+  .legend { display: flex; align-items: center; gap: 7px; font-size: 0.66rem;
+            color: var(--muted); }
+  .legend .bar {
+    flex: 1; height: 9px; border-radius: 3px; border: 1px solid #d8dbe0;
+    background: linear-gradient(to right, #3a3a3a 0%, #b31200 22%,
+                #e64a00 45%, #ffa500 70%, #ffff88 100%);
+  }
+  .legend .lab {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.64rem; color: #6b7280; white-space: nowrap;
+  }
+
+  .trace { width: 100%; height: 52px; display: block; }
+
+  .slider-row { display: flex; align-items: center; gap: 8px; }
+  .slider-row input[type="range"] { flex: 1; }
+  .step {
+    background: var(--nyu-light); color: var(--nyu);
+    border: 1px solid var(--nyu-border); border-radius: 6px;
+    width: 27px; height: 26px; font-size: 0.68rem; cursor: pointer;
+    line-height: 1; padding: 0;
+  }
+  .step:hover { background: #eadbf4; }
+  .step.play-one { width: 34px; font-size: 0.6rem; letter-spacing: -1px; }
+  .step.active {
+    background: var(--nyu); color: #fff; border-color: var(--nyu);
+  }
+  .panel:hover { border-color: var(--nyu-border); }
+  .axis {
+    display: flex; justify-content: space-between; font-size: 0.66rem;
+    color: #9ca3af; padding: 0 2px;
+  }
+  footer {
+    max-width: 1500px; margin: 22px auto 0; font-size: 0.76rem;
+    color: var(--muted); line-height: 1.55;
+    border-top: 1px solid var(--line); padding-top: 12px;
+  }
+  footer b { color: var(--ink); }
+  .loading {
+    max-width: 1500px; margin: 40px auto; text-align: center;
+    color: var(--muted); font-size: 0.9rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Cortical source estimates through time</h1>
+  <p class="sub">
+    Single participant, NYUAD KIT 208-channel MEG, dSPM on a scaled fsaverage
+    surrogate anatomy. Inflated cortex: lateral views above, medial below.
+    Each condition keeps <b>one fixed colour scale across all time points</b>,
+    so what you see brighten really is the response growing, not a rescaled
+    frame.
+  </p>
+</header>
+
+<div class="controls" id="controls" style="display:none">
+  <button class="primary" id="play">Play</button>
+  <div class="group">
+    <label for="speed">Speed</label>
+    <input type="range" id="speed" min="1" max="30" value="12" style="width:110px" />
+    <span id="speedLabel" style="font-size:0.78rem; color:var(--muted); width:56px">12 fps</span>
+  </div>
+  <div class="group switch">
+    <input type="checkbox" id="lock" />
+    <label for="lock"><b>Link</b> the three sliders (off = examine each
+      condition independently)</label>
+  </div>
+  <div class="group">
+    <button class="ghost" id="toBaseline">Baseline</button>
+    <button class="ghost" id="toOnset">Stimulus onset</button>
+    <button class="ghost" id="toPeak">Response peak</button>
+  </div>
+</div>
+
+<div class="loading" id="loading">Loading frames&hellip;</div>
+<div class="grid" id="grid"></div>
+
+<footer id="footer" style="display:none"></footer>
+
+<script src="frames/manifest.js"></script>
+<script>
+const ORDER = ["visual", "auditory", "motor"];
+const BLURB = {
+  visual:   "full-field flash, 500 ms",
+  auditory: "200 Hz tone, 500 ms",
+  motor:    "button press (response-locked)"
+};
+const COLOR = { visual: "#1f77b4", auditory: "#d62728", motor: "#2ca02c" };
+
+let M = null, times = [], nFrames = 0, timer = null;
+let hovered = null;                 // condition whose panel the mouse is over
+const state = {};
+const playing = { visual: false, auditory: false, motor: false };
+
+function pad(n) { return String(n).padStart(2, "0"); }
+function fmt(t) { return (t < 0 ? "−" : "+") + Math.abs(t).toFixed(0).padStart(3, "0"); }
+
+function phaseLabel(cond, tms) {
+  if (cond === "motor") {
+    if (tms < -60) return "before the press";
+    if (tms < 20)  return "movement onset";
+    if (tms < 200) return "<b>movement-evoked field</b>";
+    if (tms < 350) return "somatosensory reafference";
+    return "return toward baseline";
+  }
+  if (tms < -20) return "baseline, before the stimulus";
+  if (tms < 50)  return "stimulus on, no cortical response yet";
+  if (tms < 90)  return "earliest sensory response";
+  if (tms < 180) return "<b>primary cortical response</b>";
+  if (tms < 320) return "later cortical processing";
+  return "late component, decaying";
+}
+
+function buildPanels() {
+  const grid = document.getElementById("grid");
+  ORDER.forEach(cond => {
+    const c = M.conditions[cond];
+    const peak = (M.peaks || {})[cond] || {};
+    const el = document.createElement("div");
+    el.className = "panel";
+    el.innerHTML = `
+      <div class="panel-head">
+        <span class="tag" style="background:${COLOR[cond]}">${cond}</span>
+        <strong>${cond}</strong>
+        <span class="note">${BLURB[cond]}</span>
+      </div>
+      <div class="frame">
+        <img id="img-${cond}" alt="${cond} source estimate" decoding="async" />
+        <span class="badge" id="badge-${cond}">t = +000 ms</span>
+      </div>
+      <div class="phase" id="phase-${cond}"></div>
+      <div class="legend">
+        <span class="lab">${c.clim[0].toFixed(1)}</span>
+        <span class="bar"></span>
+        <span class="lab">${c.clim[2].toFixed(1)} dSPM</span>
+      </div>
+      <canvas class="trace" id="trace-${cond}"></canvas>
+      <div class="slider-row">
+        <button class="step play-one" id="playone-${cond}" data-play="${cond}"
+                title="play this condition only">&#9654;&#9654;</button>
+        <button class="step" data-cond="${cond}" data-dir="-1">&#9664;</button>
+        <input type="range" id="slider-${cond}" min="0" max="${nFrames - 1}" step="1" />
+        <button class="step" data-cond="${cond}" data-dir="1">&#9654;</button>
+      </div>
+      <div class="axis"><span>&minus;200 ms</span><span>0</span><span>+500 ms</span></div>
+    `;
+    grid.appendChild(el);
+    el.addEventListener("mouseenter", () => { hovered = cond; });
+    el.addEventListener("mouseleave", () => {
+      if (hovered === cond) hovered = null;
+    });
+    state[cond] = { idx: nearestIdx(0) };
+  });
+
+  document.querySelectorAll(".step").forEach(b => {
+    b.addEventListener("click", () => {
+      if (b.dataset.play) { setPlaying(b.dataset.play, !playing[b.dataset.play]); return; }
+      const c = b.dataset.cond, d = parseInt(b.dataset.dir, 10);
+      setIdx(c, state[c].idx + d, document.getElementById("lock").checked);
+    });
+  });
+  ORDER.forEach(cond => {
+    document.getElementById(`slider-${cond}`).addEventListener("input", e => {
+      setIdx(cond, parseInt(e.target.value, 10),
+             document.getElementById("lock").checked);
+    });
+  });
+}
+
+function nearestIdx(tms) {
+  let best = 0, bd = Infinity;
+  times.forEach((t, i) => {
+    const d = Math.abs(t * 1000 - tms);
+    if (d < bd) { bd = d; best = i; }
+  });
+  return best;
+}
+
+function setIdx(cond, idx, linked) {
+  idx = Math.max(0, Math.min(nFrames - 1, idx));
+  const conds = linked ? ORDER : [cond];
+  conds.forEach(c => {
+    state[c].idx = idx;
+    render(c);
+  });
+}
+
+function render(cond) {
+  const i = state[cond].idx;
+  const tms = times[i] * 1000;
+  document.getElementById(`img-${cond}`).src = `frames/${cond}-${pad(i)}.webp`;
+  const badge = document.getElementById(`badge-${cond}`);
+  badge.textContent = `t = ${fmt(tms)} ms`;
+  badge.classList.toggle("post", tms >= 0);
+  document.getElementById(`phase-${cond}`).innerHTML = phaseLabel(cond, tms);
+  document.getElementById(`slider-${cond}`).value = i;
+  drawTrace(cond);
+}
+
+function drawTrace(cond) {
+  const cv = document.getElementById(`trace-${cond}`);
+  const g = M.gfp[cond];
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = 52;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const ys = g.gfp_fT, n = ys.length;
+  const ymax = Math.max(...ys) * 1.12;
+  const X = i => (i / (n - 1)) * (w - 2) + 1;
+  const Y = v => h - 12 - (v / ymax) * (h - 18);
+
+  // zero line
+  const zx = X(nearestIdx(0));
+  ctx.strokeStyle = "#c9ccd2"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(zx, 2); ctx.lineTo(zx, h - 10); ctx.stroke();
+
+  // filled GFP
+  ctx.beginPath(); ctx.moveTo(X(0), h - 10);
+  ys.forEach((v, i) => ctx.lineTo(X(i), Y(v)));
+  ctx.lineTo(X(n - 1), h - 10); ctx.closePath();
+  ctx.fillStyle = COLOR[cond] + "22"; ctx.fill();
+
+  ctx.beginPath();
+  ys.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)));
+  ctx.strokeStyle = COLOR[cond]; ctx.lineWidth = 1.4; ctx.stroke();
+
+  // cursor
+  const cx = X(state[cond].idx);
+  ctx.strokeStyle = "#1f2430"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(cx, 2); ctx.lineTo(cx, h - 10); ctx.stroke();
+  ctx.fillStyle = "#1f2430";
+  ctx.beginPath(); ctx.arc(cx, Y(ys[state[cond].idx]), 3, 0, 6.284); ctx.fill();
+
+  ctx.fillStyle = "#9ca3af"; ctx.font = "9px system-ui, sans-serif";
+  ctx.fillText("sensor global field power", 3, h - 1);
+}
+
+function anyPlaying() { return ORDER.some(c => playing[c]); }
+
+function step() {
+  const linked = document.getElementById("lock").checked;
+  if (linked) {
+    if (!anyPlaying()) return;
+    let i = state.visual.idx + 1;
+    if (i >= nFrames) i = 0;
+    setIdx("visual", i, true);      // setIdx propagates to the other panels
+  } else {
+    ORDER.forEach(c => {
+      if (!playing[c]) return;
+      let i = state[c].idx + 1;
+      if (i >= nFrames) i = 0;
+      setIdx(c, i, false);
+    });
+  }
+}
+
+/* setPlaying(cond, on) toggles one condition; setPlaying(null, on) toggles all.
+   A single timer ticks whichever conditions are currently playing, so a panel
+   can animate on its own without disturbing the others. */
+function setPlaying(cond, on) {
+  (cond ? [cond] : ORDER).forEach(c => { playing[c] = on; });
+  ORDER.forEach(c => {
+    const b = document.getElementById("playone-" + c);
+    if (b) {
+      b.textContent = playing[c] ? "❚❚" : "▶▶";
+      b.classList.toggle("active", playing[c]);
+    }
+  });
+  document.getElementById("play").textContent =
+    ORDER.every(c => playing[c]) ? "Pause all" : "Play all";
+  restartTimer();
+}
+
+/* Rebuild the interval at the current speed, preserving which panels play. */
+function restartTimer() {
+  if (timer) { clearInterval(timer); timer = null; }
+  if (anyPlaying()) {
+    const fps = parseInt(document.getElementById("speed").value, 10);
+    timer = setInterval(step, 1000 / fps);
+  }
+}
+
+// Prefer the inlined manifest (works from file://), fall back to fetch.
+const manifestReady = window.AVM_MANIFEST
+  ? Promise.resolve(window.AVM_MANIFEST)
+  : fetch("frames/manifest.json").then(r => r.json());
+
+manifestReady
+  .then(m => {
+    M = m;
+    times = m.times;
+    nFrames = times.length;
+    document.getElementById("loading").style.display = "none";
+    document.getElementById("controls").style.display = "flex";
+    buildPanels();
+    ORDER.forEach(render);
+
+    setPlaying(null, false);        // sets the button labels
+    document.getElementById("play").addEventListener("click",
+      () => setPlaying(null, !ORDER.every(c => playing[c])));
+    document.getElementById("speed").addEventListener("input", e => {
+      document.getElementById("speedLabel").textContent = e.target.value + " fps";
+      restartTimer();
+    });
+    document.getElementById("toBaseline").addEventListener("click",
+      () => ORDER.forEach(c => setIdx(c, nearestIdx(-150), false)));
+    document.getElementById("toOnset").addEventListener("click",
+      () => ORDER.forEach(c => setIdx(c, nearestIdx(0), false)));
+    document.getElementById("toPeak").addEventListener("click", () => {
+      ORDER.forEach(c => {
+        const p = (M.peaks || {})[c];
+        setIdx(c, nearestIdx(p ? p.sensor_peak_ms : 110), false);
+      });
+    });
+    // Arrow keys act on the panel the mouse is over, so they follow whichever
+    // condition you are actually looking at. With no panel hovered they step
+    // every panel, and they respect the link toggle either way.
+    window.addEventListener("keydown", e => {
+      if (e.key === " ") {
+        e.preventDefault();
+        // space plays the hovered panel, or all of them if none is hovered
+        if (hovered) setPlaying(hovered, !playing[hovered]);
+        else setPlaying(null, !ORDER.every(c => playing[c]));
+        return;
+      }
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      const d = e.key === "ArrowRight" ? 1 : -1;
+      const linked = document.getElementById("lock").checked;
+      if (linked) { setIdx("visual", state.visual.idx + d, true); return; }
+      const targets = hovered ? [hovered] : ORDER;
+      targets.forEach(c => setIdx(c, state[c].idx + d, false));
+    });
+    window.addEventListener("resize", () => ORDER.forEach(drawTrace));
+
+    // preload so scrubbing is smooth
+    ORDER.forEach(c => times.forEach((_, i) => {
+      const im = new Image(); im.src = `frames/${c}-${pad(i)}.webp`;
+    }));
+
+    const f = document.getElementById("footer");
+    const pk = M.peaks || {};
+    f.style.display = "block";
+    f.innerHTML = `
+      <b>How to read this.</b> Colour is dSPM amplitude, noise-normalised, on
+      the inflated fsaverage surface. Within a condition the scale is identical
+      in every frame, set from the
+      ${M.conditions.visual ? "96th to 99.95th percentile" : ""} of the
+      post-stimulus distribution, so brightness is comparable across time but
+      <em>not</em> across the three conditions. The trace under each slider is
+      the sensor-level global field power for that condition, with the current
+      time marked.
+      <br /><br />
+      <b>What to look for.</b> The visual response appears over medial
+      occipital cortex around
+      ${pk.visual ? Math.round(pk.visual.sensor_peak_ms) : 111} ms; the auditory
+      response over the supratemporal plane around
+      ${pk.auditory ? Math.round(pk.auditory.sensor_peak_ms) : 151} ms, later
+      than a textbook M100 because the sound-delivery latency at this site is
+      not yet characterised; the motor response around
+      ${pk.motor ? Math.round(pk.motor.sensor_peak_ms) : 127} ms, and because
+      its trigger is written when the button press is detected, activity
+      straddles time zero rather than following it.
+      <br /><br />
+      <b>Caveats.</b> One participant, no individual MRI: the anatomy is
+      fsaverage scaled to this person's digitized head shape, so treat
+      locations as indicative of a gyrus rather than precise. Distributed
+      inverse solutions are biased toward superficial cortex, which is why the
+      brightest vertex for the two deep generators sits slightly above the
+      structure that produced them. Frames are ${M.step_ms} ms apart, from
+      &minus;200 to +500 ms.
+    `;
+  })
+  .catch(err => {
+    document.getElementById("loading").innerHTML =
+      "No frames found. Run <code>python code/s11_animation_frames.py</code> " +
+      "to generate them.<br><br>" + err;
+  });
+</script>
+</body>
+</html>

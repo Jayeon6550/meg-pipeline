@@ -55,6 +55,8 @@ from mne_bids import find_matching_paths, get_entity_vals
 
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     config_copy_dir,
+    merge_summary_rows,
+    KIT2FIFF_SUMMARY_KEY,
     BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
@@ -739,21 +741,25 @@ def main():
     # Flatten per-subject row lists into the root summary
     summary_rows = [row for sub_rows in (results or []) for row in (sub_rows or [])]
 
-    # Root summary CSV
+    # Root summary CSV: the recordings converted now replace their previous
+    # rows, the others keep theirs (every later stage only accepts FIFs listed
+    # here, so a subject-by-subject run must not drop the rest of the cohort).
     summary_csv = DERIV_ROOT / "kit2fiff_summary.csv"
-    if summary_rows:
-        df = pd.DataFrame(summary_rows)
-    else:
-        df = pd.DataFrame(columns=[
-            "timestamp", "subject", "session", "run", "split", "con_path",
-            "mrk_paths", "hsp_path", "elp_points_edited", "fif_out", "status",
-            "error", "warning", "coreg_decision", "coreg_dropped",
-            "coreg_all_rms_mm", "coreg_chosen_rms_mm", "coreg_improvement_mm",
-            "coreg_improvement_rel", "coreg_plot", "coreg_plot_all", "coreg_info",
-        ])
-    df["mne_version"] = mne.__version__
-    df.to_csv(summary_csv, index=False)
-    print(f"\nWrote summary table: {summary_csv} ({len(df)} rows)")
+    for row in summary_rows:
+        row["mne_version"] = mne.__version__
+    default_columns = [
+        "timestamp", "subject", "session", "run", "split", "con_path",
+        "mrk_paths", "hsp_path", "elp_points_edited", "fif_out", "status",
+        "error", "warning", "coreg_decision", "coreg_dropped",
+        "coreg_all_rms_mm", "coreg_chosen_rms_mm", "coreg_improvement_mm",
+        "coreg_improvement_rel", "coreg_plot", "coreg_plot_all", "coreg_info",
+        "mne_version",
+    ]
+    columns = None if (summary_rows or summary_csv.is_file()) else default_columns
+    merged = merge_summary_rows(
+        summary_csv, summary_rows, KIT2FIFF_SUMMARY_KEY, columns,
+    )
+    print(f"\nWrote summary table: {summary_csv} ({len(merged)} rows, {len(summary_rows)} from this run)")
 
     # Re-render the Quarto pipeline report if enabled in the config.
     # Single render in the parent after all subjects have finished.

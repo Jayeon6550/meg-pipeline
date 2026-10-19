@@ -1,10 +1,26 @@
-# kit_epochs_evoked_from_config.py
-# Build epochs & evoked from FIFF and .eve (from triggers_to_events), configurable via YAML.
-# Supports per-event-type epoch windows via epoching.windows in config.
+# 6-kit_evoked_response_single_channel.py
+# Build epochs and evoked responses from the stage-4 filtered FIF and the
+# stage-5 .eve of each recording, configurable via YAML (per-event-type epoch
+# windows via epoching.windows).
+#
+# What the input already carries (and this stage records, never recomputes):
+#   * bad channels: the human decision of stage 3-a, written by stage 4 into
+#     info['bads'] of the filtered FIF. MNE keeps those channels in the epochs
+#     (marked bad) and ignores them for the peak-to-peak rejection;
+#   * ICA: the reviewed components of stage 3-b, removed by stage 4 before
+#     filtering;
+#   * notch + band-pass of stage 4.
+# Stage 6 therefore only accepts filtered FIFs that stage 4 lists as valid in
+# filter_summary.csv (a FIF whose bad-channel list or ICA changed since it was
+# filtered is reported, not epoched). epoching.input: raw epochs the stage-2
+# FIF instead (bad channels still applied, no ICA, no filter) for explicit
+# unfiltered analyses.
 
 import argparse
 import csv
+import json
 import os
+from collections import Counter
 from pathlib import Path
 from datetime import datetime
 import yaml
@@ -19,12 +35,26 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
     current_summary_output_paths,
+    file_identity,
+    filter_provenance_for_output,
+    final_bad_channels_for_recording,
+    merge_summary_rows,
     parse_bids_entities_from_name,
     resolve_kit2fiff_derivative_root,
+    RECORDING_KEY_COLUMNS,
 )
 
 DESC_EPOCHS = "epo"   # desc-epo in output epochs names
 DESC_EVOKED = "evk"   # desc-evk in output evoked names
+INPUT_KINDS = ("filtered", "raw")
+
+SUMMARY_COLUMNS = [
+    "timestamp", "subject", "session", "task", "run", "split", "proc",
+    "input_kind", "raw_in", "eve_in", "bad_channels", "ica_excluded",
+    "ev_code", "tmin", "tmax", "baseline",
+    "n_events", "n_epochs", "n_dropped", "drop_reasons",
+    "epochs_out", "evoked_out", "status", "message", "mne_version",
+]
 
 # ------------------------------- helpers -------------------------------
 def _ts():
@@ -66,6 +96,11 @@ def _same_recording(candidate: Path, input_entities: dict, events_desc: str) -> 
         )
     )
 
+
+def _recording_key(ent: dict) -> tuple:
+    return tuple(str(ent.get(key) or "") for key in _RECORDING_ENTITIES)
+
+
 def _normalize_windows_dict(wins_cfg):
     """Return a dict {event_code_str: {'tmin': float, 'tmax': float, 'baseline': (a,b)|None}}"""
     if not wins_cfg:
@@ -80,10 +115,42 @@ def _normalize_windows_dict(wins_cfg):
         out[code_str] = {"tmin": tmin, "tmax": tmax, "baseline": baseline}
     return out
 
+
+def _drop_statistics(epochs, n_events: int) -> tuple[int, dict]:
+    """(number of events that did not become an epoch, {reason: count}).
+
+    MNE's drop log names the first channel over ``reject``/``flat`` for an
+    amplitude rejection, ``TOO_SHORT`` / ``NO_DATA`` for windows outside the
+    recording and ``IGNORED`` for events skipped on purpose.
+    """
+    reasons = Counter()
+    for log in epochs.drop_log:
+        if log:
+            reasons[str(log[0])] += 1
+    n_dropped = max(0, int(n_events) - int(len(epochs)))
+    return n_dropped, dict(sorted(reasons.items()))
+
+
+def _reasons_text(reasons: dict) -> str:
+    return "; ".join(f"{reason}:{count}" for reason, count in reasons.items())
+
+
+def _base_row(ent: dict, sub: str, input_kind: str, fif_path, eve_path="", provenance=None) -> dict:
+    provenance = provenance or {}
+    return {
+        "timestamp": _ts(), "subject": ent.get("subject", sub),
+        "session": ent.get("session", ""), "task": ent.get("task", ""),
+        "run": ent.get("run", ""), "split": ent.get("split", ""),
+        "proc": ent.get("proc", ""), "input_kind": input_kind,
+        "raw_in": str(fif_path), "eve_in": str(eve_path) if eve_path else "",
+        "bad_channels": ";".join(provenance.get("bad_channels", [])),
+        "ica_excluded": ";".join(str(i) for i in provenance.get("ica_excluded", [])),
+    }
+
 # ------------------------------- main -------------------------------
 def main():
     parser = argparse.ArgumentParser(
-        description="Compute epochs and evoked from FIFF + .eve created by triggers_to_events; supports per-event windows."
+        description="Compute epochs and evoked from the stage-4 filtered FIF + stage-5 .eve; supports per-event windows."
     )
     parser.add_argument(
         "--config", "-c",
@@ -141,6 +208,9 @@ def main():
 
     # Epoching parameters
     ep_cfg = CFG.get("epoching", {}) or {}
+    input_kind = str(ep_cfg.get("input") or "filtered").lower()
+    if input_kind not in INPUT_KINDS:
+        raise ValueError(f"epoching.input must be one of {INPUT_KINDS} (got {input_kind!r})")
     # Global defaults (used when code not in windows)
     tmin_def = float(ep_cfg.get("tmin", -0.2))
     tmax_def = float(ep_cfg.get("tmax", 0.8))
@@ -151,33 +221,48 @@ def main():
     reject = ep_cfg.get("reject", None)
     flat = ep_cfg.get("flat", None)
     picks = ep_cfg.get("picks") or None  # An empty YAML list means MNE's default data picks.
+    epoch_settings = {
+        "input": input_kind, "tmin": tmin_def, "tmax": tmax_def,
+        "baseline": None if baseline_def is None else list(baseline_def),
+        "decim": decim, "reject": reject, "flat": flat, "picks": picks,
+        "windows": ep_cfg.get("windows", {}) or {},
+    }
 
     # Per-event windows
     windows_cfg = _normalize_windows_dict(ep_cfg.get("windows", {}))
 
-    # Input roots: prefer filtered → fallback to kit2fiff
-    # Look for renamed folders first
+    # Input roots
     SRC_FILTERED = Path(bids_root) / "derivatives" / "4-kit_apply_filters"
     if not SRC_FILTERED.exists():
         SRC_FILTERED = Path(bids_root) / "derivatives" / "filtered_data"
-
     SRC_KIT2FIFF = resolve_kit2fiff_derivative_root(bids_root, CFG)
-    current_filtered_outputs = current_summary_output_paths(
-        SRC_FILTERED, "filter_summary.csv", "out_fif"
-    )
     current_step2_outputs = current_summary_output_paths(
         SRC_KIT2FIFF, "kit2fiff_summary.csv", "fif_out"
     )
-    failed_filter_sources = set()
+    # Stage 4's own view of its outputs: one row per recording, status
+    # "success"/"skipped" (valid), or "error" (failed, or an existing FIF whose
+    # bad channels / ICA / settings no longer match: existing_output_unverified).
     filter_summary_path = SRC_FILTERED / "filter_summary.csv"
+    filter_rows = []
     if filter_summary_path.is_file():
         try:
             with filter_summary_path.open("r", newline="", encoding="utf-8-sig") as stream:
-                for row in csv.DictReader(stream):
-                    if row.get("status") == "error" and row.get("in_fif"):
-                        failed_filter_sources.add(Path(row["in_fif"]).resolve())
+                filter_rows = list(csv.DictReader(stream))
         except (OSError, csv.Error) as exc:
-            print(f"Could not inspect filter failures in {filter_summary_path}: {exc}")
+            print(f"Could not read {filter_summary_path}: {exc}")
+    current_filtered_outputs = current_summary_output_paths(
+        SRC_FILTERED, "filter_summary.csv", "out_fif"
+    )
+    if input_kind == "filtered":
+        print(f"Input: stage-4 filtered FIFs from {SRC_FILTERED}")
+        if not SRC_FILTERED.exists():
+            raise FileNotFoundError(
+                f"No stage-4 output at {SRC_FILTERED}; run 4-kit_apply_filters.py first "
+                "(or set epoching.input: raw for an explicit unfiltered analysis)."
+            )
+    else:
+        print(f"Input: UNFILTERED stage-2 FIFs from {SRC_KIT2FIFF} (epoching.input: raw): "
+              "stage 3-a bad channels are applied, the stage 3-b ICA and the stage 4 filters are NOT.")
 
     # The single-channel, multi-channel, and STI014 branches each write their
     # own event tree. Resolve the matching recording, and reject ambiguity.
@@ -210,12 +295,9 @@ def main():
         yaml.dump(CFG, f, default_flow_style=False)
     print(f"Saved copy of config to: {config_save_path}")
 
-    # Discover subjects from available FIFFs
-    sub_dirs = []
-    if SRC_FILTERED.exists():
-        sub_dirs += [p for p in SRC_FILTERED.glob("sub-*") if p.is_dir()]
-    if SRC_KIT2FIFF.exists():
-        sub_dirs += [p for p in SRC_KIT2FIFF.glob("sub-*") if p.is_dir()]
+    # Discover subjects from the input tree
+    source_root = SRC_FILTERED if input_kind == "filtered" else SRC_KIT2FIFF
+    sub_dirs = [p for p in source_root.glob("sub-*") if p.is_dir()] if source_root.exists() else []
     subjects_all = sorted({p.name.replace("sub-", "") for p in sub_dirs})
     subjects = sorted(s for s in (include or subjects_all) if s not in exclude)
     subjects = selection.filter_subjects(subjects)
@@ -223,57 +305,115 @@ def main():
 
     summary_rows = []
 
+    def _step2_recordings(sub: str) -> dict:
+        """{recording key: stage-2 FIF} of the selected recordings of a subject."""
+        out = {}
+        kit_subject = SRC_KIT2FIFF / f"sub-{sub}"
+        if not kit_subject.exists():
+            return out
+        for path in sorted(kit_subject.rglob("*.fif")):
+            if current_step2_outputs is not None and path.resolve() not in current_step2_outputs:
+                continue
+            if path.stem.rsplit("-", 1)[-1].isdigit() or not selection.matches(path):
+                continue  # MNE reads split part files through the base FIF.
+            out[_recording_key(parse_bids_entities_from_name(path))] = path
+        return out
+
     for sub in subjects:
         print("\n" + "=" * 70)
         print(f"Subject: {sub}")
         print("=" * 70)
 
-        # Pick each selected recording once. A filtered copy takes precedence
-        # over its KIT-to-FIFF source; other selected recordings still fall back.
-        filtered_subject = SRC_FILTERED / f"sub-{sub}"
-        kit_subject = SRC_KIT2FIFF / f"sub-{sub}"
-        selected_files = {}
-        for source_root in (kit_subject, filtered_subject):
-            if not source_root.exists():
-                continue
-            allowed = (
-                current_filtered_outputs if source_root == filtered_subject
-                else current_step2_outputs
-            )
-            for path in sorted(source_root.rglob("*.fif")):
-                if allowed is not None and path.resolve() not in allowed:
-                    continue
-                if path.stem.rsplit("-", 1)[-1].isdigit() or not selection.matches(path):
-                    continue  # MNE reads split part files through the base FIF.
-                if source_root == kit_subject and path.resolve() in failed_filter_sources:
-                    print(f"Skipping unfiltered fallback after failed filtering: {path}")
+        # ---- Which FIFs to epoch, and which recordings cannot be
+        step2 = _step2_recordings(sub)
+        jobs = []  # (fif_path, entities)
+        if input_kind == "filtered":
+            filtered_subject = SRC_FILTERED / f"sub-{sub}"
+            seen = set()
+            if filter_rows:
+                for row in filter_rows:
+                    if str(row.get("subject", "")) != sub:
+                        continue
+                    out_fif = Path(row.get("out_fif") or "")
+                    if not str(out_fif) or str(out_fif) == "." or not selection.matches(out_fif):
+                        continue
+                    ent = parse_bids_entities_from_name(out_fif)
+                    seen.add(_recording_key(ent))
+                    if row.get("status") == "error" or not out_fif.is_file():
+                        message = (
+                            f"stage 4 reports: {row.get('error') or row.get('status')}"
+                            if row.get("status") == "error"
+                            else "stage 4 lists this FIF but it is missing on disk"
+                        )
+                        print(f"  {out_fif.name}: {message}; rerun stage 4 with --overwrite.")
+                        summary_rows.append({
+                            **_base_row(ent, sub, input_kind, out_fif),
+                            "status": "blocked_unverified_filter",
+                            "message": message + "; rerun 4-kit_apply_filters.py with --overwrite",
+                        })
+                        continue
+                    if current_filtered_outputs is not None and out_fif.resolve() not in current_filtered_outputs:
+                        continue
+                    jobs.append((out_fif, ent))
+            elif filtered_subject.exists():
+                # Filtered tree without a summary (runs before the summary existed)
+                for path in sorted(filtered_subject.rglob("*.fif")):
+                    if path.stem.rsplit("-", 1)[-1].isdigit() or not selection.matches(path):
+                        continue
+                    ent = parse_bids_entities_from_name(path)
+                    seen.add(_recording_key(ent))
+                    jobs.append((path, ent))
+            for key, path in step2.items():
+                if key not in seen:
+                    ent = parse_bids_entities_from_name(path)
+                    print(f"  {path.name}: no stage-4 filtered output; run 4-kit_apply_filters.py.")
                     summary_rows.append({
-                        "timestamp": _ts(), "subject": sub, "raw_in": str(path),
-                        "status": "blocked_failed_filter",
-                        "message": "Stage 4 reported a filtering error; rerun stage 4 with --overwrite",
+                        **_base_row(ent, sub, input_kind, path),
+                        "status": "missing_filtered_input",
+                        "message": "no stage-4 filtered FIF for this recording; run 4-kit_apply_filters.py",
                     })
-                    continue
-                entities = parse_bids_entities_from_name(path)
-                recording_key = tuple(
-                    entities.get(key)
-                    for key in _RECORDING_ENTITIES
-                )
-                selected_files[recording_key] = path
-        fif_files = sorted(selected_files.values())
-        if not fif_files:
-            print(f"No FIFF files matching bids_selection for sub-{sub}; skipping.")
+        else:
+            for key, path in step2.items():
+                jobs.append((path, parse_bids_entities_from_name(path)))
+
+        if not jobs:
+            print(f"No FIFF files to epoch for sub-{sub}; skipping.")
             continue
 
         sub_out_root = OUT_ROOT / f"sub-{sub}"
         sub_log = sub_out_root / "epochs_evoked_log.txt"
 
-        for fif_path in fif_files:
-            ent = parse_bids_entities_from_name(fif_path)
-
+        for fif_path, ent in jobs:
             out_dir = sub_out_root
             if ent.get("session"):
                 out_dir = out_dir / f"ses-{ent['session']}"
             out_dir.mkdir(parents=True, exist_ok=True)
+
+            # ---- What the input carries: bad channels and ICA (from stage 4's
+            #      sidecar), or the stage 3-a decision for an unfiltered input.
+            provenance = {"bad_channels": [], "ica_excluded": [], "bad_channel_source": "",
+                          "ica_source": "", "filter_settings": None, "stage4_sidecar": ""}
+            stage_bads = []
+            if input_kind == "filtered":
+                sidecar = filter_provenance_for_output(fif_path)
+                if sidecar:
+                    provenance.update({
+                        "bad_channels": sorted(sidecar.get("bad_channels_in_output", sidecar.get("bad_channels", []))),
+                        "ica_excluded": [int(i) for i in sidecar.get("ica_excluded", [])],
+                        "bad_channel_source": str(sidecar.get("bad_channel_source", "")),
+                        "ica_source": str(sidecar.get("ica_source", "")),
+                        "filter_settings": sidecar.get("settings"),
+                        "stage4_sidecar": str(Path(str(fif_path) + ".json")),
+                    })
+                else:
+                    print("  NOTE: no stage-4 provenance sidecar; bad channels taken from the FIF itself.")
+            else:
+                stage_bads, bads_status, bads_record = final_bad_channels_for_recording(bids_root, ent, fif_path)
+                provenance.update({"bad_channels": sorted(stage_bads), "bad_channel_source": bads_status,
+                                   "ica_source": "not_applied_raw_input"})
+                if bads_status == "pending_review":
+                    print("  WARNING: stage 3-a has unconfirmed candidates for this recording; only "
+                          "human-provided bad channels are applied.")
 
             event_candidates = []
             for event_root in event_roots:
@@ -296,10 +436,7 @@ def main():
                     status = "missing_events"
                 print(f"{message} for {fif_path.name} — skipping.")
                 summary_rows.append({
-                    "timestamp": _ts(), "subject": ent.get("subject", sub),
-                    "session": ent.get("session", ""), "task": ent.get("task", ""),
-                    "run": ent.get("run", ""), "split": ent.get("split", ""),
-                    "proc": ent.get("proc", ""), "raw_in": str(fif_path),
+                    **_base_row(ent, sub, input_kind, fif_path, provenance=provenance),
                     "status": status, "message": message,
                 })
                 continue
@@ -310,14 +447,12 @@ def main():
             base_epochs_fname = build_fif_output_name_from_entities(ent_for_names, DESC_EPOCHS).replace(".fif", "_epo.fif")
             evoked_fname = build_fif_output_name_from_entities(ent_for_names, DESC_EVOKED).replace(".fif", "_ave.fif")
             evoked_out = out_dir / evoked_fname
+            record_path = evoked_out.with_suffix(".json")
             if evoked_out.exists() and not args.overwrite:
                 print(f"Existing evoked output for {fif_path.name}; skipping (use --overwrite).")
                 summary_rows.append({
-                    "timestamp": _ts(), "subject": ent.get("subject", sub),
-                    "session": ent.get("session", ""), "task": ent.get("task", ""),
-                    "run": ent.get("run", ""), "split": ent.get("split", ""),
-                    "proc": ent.get("proc", ""), "raw_in": str(fif_path),
-                    "eve_in": str(eve_path), "evoked_out": str(evoked_out),
+                    **_base_row(ent, sub, input_kind, fif_path, eve_path, provenance),
+                    "evoked_out": str(evoked_out),
                     "status": "skipped_existing_output",
                     "message": "Complete evoked output already exists",
                 })
@@ -328,19 +463,23 @@ def main():
             try:
                 raw = mne.io.read_raw_fif(fif_path, preload=True, verbose=False)
                 events_all = mne.read_events(str(eve_path))
+                if input_kind == "raw" and stage_bads:
+                    raw.info["bads"] = sorted(set(raw.info["bads"]) | {name for name in stage_bads if name in raw.ch_names})
+                if input_kind == "filtered" and not provenance["stage4_sidecar"]:
+                    provenance["bad_channels"] = sorted(raw.info["bads"])
             except Exception as e:
                 if raw is not None:
                     raw.close()
                 print(f"Error loading inputs for {fif_path.name}: {e}")
                 summary_rows.append({
-                    "timestamp": _ts(), "subject": ent.get("subject", sub),
-                    "session": ent.get("session", ""), "task": ent.get("task", ""),
-                    "run": ent.get("run", ""), "split": ent.get("split", ""),
-                    "proc": ent.get("proc", ""), "raw_in": str(fif_path),
-                    "eve_in": str(eve_path), "status": "failed_loading_input",
-                    "message": str(e),
+                    **_base_row(ent, sub, input_kind, fif_path, eve_path, provenance),
+                    "status": "failed_loading_input", "message": str(e),
                 })
                 continue
+            bads_in_data = sorted(raw.info["bads"])
+            print(f"IN : {fif_path}\n     events {eve_path.name}; bad channels (kept, marked): "
+                  f"{', '.join(bads_in_data) or 'none'}; ICA removed: "
+                  f"{', '.join(f'ICA{i:03d}' for i in provenance['ica_excluded']) or 'none'}")
 
             # Group by event code (3rd column)
             codes_present = np.unique(events_all[:, 2]).tolist()
@@ -363,6 +502,7 @@ def main():
 
                 if ev_code.size == 0:
                     continue
+                n_events = int(len(ev_code))
 
                 # Build epochs for this event type
                 try:
@@ -382,14 +522,15 @@ def main():
                     )
                     # MNE applies the configured baseline in the Epochs constructor.
                     epochs.drop_bad()
+                    n_dropped, drop_reasons = _drop_statistics(epochs, n_events)
                     if len(epochs) == 0:
                         print(f"No usable epochs for code {code_str} in {fif_path.name}; skipping.")
                         summary_rows.append({
-                            "timestamp": _ts(), "subject": ent.get("subject", sub),
-                            "session": ent.get("session", ""), "task": ent.get("task", ""),
-                            "run": ent.get("run", ""), "split": ent.get("split", ""),
-                            "proc": ent.get("proc", ""), "raw_in": str(fif_path),
-                            "eve_in": str(eve_path), "ev_code": code_str,
+                            **_base_row(ent, sub, input_kind, fif_path, eve_path, provenance),
+                            "ev_code": code_str, "tmin": tmin, "tmax": tmax,
+                            "baseline": "" if baseline is None else f"{baseline}",
+                            "n_events": n_events, "n_epochs": 0, "n_dropped": n_dropped,
+                            "drop_reasons": _reasons_text(drop_reasons),
                             "status": "no_usable_epochs",
                             "message": "All candidate epochs were rejected or fell outside the recording",
                         })
@@ -410,23 +551,23 @@ def main():
                         print(f"  Exists → {epochs_out.name} (skip; use --overwrite)")
                     else:
                         epochs.save(str(epochs_out), overwrite=True)
-                        print(f"✓ Saved epochs: {epochs_out}  (n={len(epochs)})")
+                        print(f"✓ Saved epochs: {epochs_out}  (n={len(epochs)} of {n_events} events"
+                              + (f"; dropped {n_dropped}: {_reasons_text(drop_reasons)}" if n_dropped else "") + ")")
 
                     per_code_info.append({
                         "code": code_str, "tmin": tmin, "tmax": tmax,
                         "baseline": "" if baseline is None else f"{baseline}",
-                        "n_epochs": int(len(epochs)),
+                        "baseline_value": None if baseline is None else list(baseline),
+                        "n_events": n_events, "n_epochs": int(len(epochs)),
+                        "n_dropped": n_dropped, "drop_reasons": drop_reasons,
                         "epochs_out": str(epochs_out),
                     })
 
                 except Exception as e:
                     print(f"Epoching failed for code {code_str} in {fif_path.name}: {e}")
                     summary_rows.append({
-                        "timestamp": _ts(), "subject": ent.get("subject", sub),
-                        "session": ent.get("session", ""), "task": ent.get("task", ""),
-                        "run": ent.get("run", ""), "split": ent.get("split", ""),
-                        "proc": ent.get("proc", ""), "raw_in": str(fif_path),
-                        "eve_in": str(eve_path), "ev_code": code_str,
+                        **_base_row(ent, sub, input_kind, fif_path, eve_path, provenance),
+                        "ev_code": code_str, "n_events": n_events,
                         "status": "failed_epoching", "message": str(e),
                     })
 
@@ -444,23 +585,49 @@ def main():
                         evoked_error = str(exc)
                         print(f"Failed to save evoked for {fif_path.name}: {exc}")
 
+            # Provenance record next to the evoked file: what went in, what came out
+            if per_code_info:
+                try:
+                    record = {
+                        "stage": script_name, "timestamp": _ts(),
+                        "subject": ent.get("subject", sub),
+                        "entities": {key: value for key, value in ent.items() if value not in (None, "")},
+                        "input_kind": input_kind,
+                        "input": file_identity(fif_path), "events": str(eve_path),
+                        "bad_channels_in_data": bads_in_data,
+                        "bad_channel_source": provenance["bad_channel_source"],
+                        "ica_excluded": provenance["ica_excluded"], "ica_source": provenance["ica_source"],
+                        "filter_settings": provenance["filter_settings"],
+                        "stage4_sidecar": provenance["stage4_sidecar"],
+                        "epoch_settings": epoch_settings,
+                        "conditions": [
+                            {
+                                "code": info["code"], "tmin": info["tmin"], "tmax": info["tmax"],
+                                "baseline": info["baseline_value"], "n_events": info["n_events"],
+                                "n_epochs": info["n_epochs"], "n_dropped": info["n_dropped"],
+                                "drop_reasons": info["drop_reasons"], "epochs_out": info["epochs_out"],
+                            }
+                            for info in per_code_info
+                        ],
+                        "evoked_out": str(evoked_out), "evoked_error": evoked_error,
+                        "mne_version": mne.__version__,
+                    }
+                    record_path.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                except Exception as exc:
+                    print(f"  Could not write the provenance record {record_path.name}: {exc}")
+
             # Log & summary
             for info in per_code_info:
                 row = {
-                    "timestamp": _ts(),
-                    "subject": ent.get("subject", sub),
-                    "session": ent.get("session", ""),
-                    "task": ent.get("task", ""),
-                    "run": ent.get("run", ""),
-                    "split": ent.get("split", ""),
-                    "proc": ent.get("proc", ""),
-                    "raw_in": str(fif_path),
-                    "eve_in": str(eve_path),
+                    **_base_row(ent, sub, input_kind, fif_path, eve_path, provenance),
                     "ev_code": info["code"],
                     "tmin": info["tmin"],
                     "tmax": info["tmax"],
                     "baseline": info["baseline"],
+                    "n_events": info["n_events"],
                     "n_epochs": info["n_epochs"],
+                    "n_dropped": info["n_dropped"],
+                    "drop_reasons": _reasons_text(info["drop_reasons"]),
                     "epochs_out": info["epochs_out"],
                     "evoked_out": str(evoked_out),
                     "status": "failed_evoked" if evoked_error else "created",
@@ -470,11 +637,14 @@ def main():
 
                 _append_subject_log(sub_log, [
                     f"[{row['timestamp']}] sub={row['subject']} ses={row['session']} run={row['run']} split={row['split']} code={row['ev_code']}",
-                    f"  RAW : {row['raw_in']}",
+                    f"  RAW : {row['raw_in']}  ({input_kind})",
                     f"  EVE : {row['eve_in']}",
+                    f"  BADS: {', '.join(bads_in_data) or 'none'}   ICA removed: "
+                    f"{', '.join(f'ICA{i:03d}' for i in provenance['ica_excluded']) or 'none'}",
                     f"  OUT : epochs={row['epochs_out']}  evoked={row['evoked_out']}",
                     f"  WIN : tmin={row['tmin']}, tmax={row['tmax']}, baseline={row['baseline']}",
-                    f"  N   : epochs={row['n_epochs']}",
+                    f"  N   : epochs={row['n_epochs']} of {row['n_events']} events"
+                    + (f"  dropped={row['n_dropped']} ({row['drop_reasons']})" if row['n_dropped'] else ""),
                     ""
                 ])
 
@@ -484,16 +654,14 @@ def main():
             except Exception:
                 pass
 
-    # Root summary
+    # Root summary: the rows of the recordings processed now replace their
+    # previous rows (all event codes of a recording together); every other
+    # recording keeps its rows, so subject-by-subject runs add up.
     summary_csv = OUT_ROOT / "epochs_evoked_summary.csv"
-    summary_df = pd.DataFrame(summary_rows, columns=[
-        "timestamp", "subject", "session", "task", "run", "split", "proc",
-        "raw_in", "eve_in", "ev_code", "tmin", "tmax", "baseline",
-        "n_epochs", "epochs_out", "evoked_out", "status", "message",
-    ])
-    summary_df["mne_version"] = mne.__version__
-    summary_df.to_csv(summary_csv, index=False)
-    print(f"\nWrote summary table: {summary_csv} ({len(summary_rows)} rows)")
+    for row in summary_rows:
+        row["mne_version"] = mne.__version__
+    merged = merge_summary_rows(summary_csv, summary_rows, RECORDING_KEY_COLUMNS, SUMMARY_COLUMNS)
+    print(f"\nWrote summary table: {summary_csv} ({len(merged)} rows, {len(summary_rows)} from this run)")
 
     render_pipeline_report(CFG, cfg_path, Path(__file__).stem)
     print("Done.")

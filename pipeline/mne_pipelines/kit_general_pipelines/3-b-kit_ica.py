@@ -3,10 +3,11 @@
 # the COGNESTIC course (08_EEG_MEG/A_1_Artifact_Correction.ipynb, after the
 # MNE-Python ICA tutorial) does it:
 #
-#   1. fit the ICA on a copy of the data high-pass filtered at 1 Hz, because
-#      slow drifts are detrimental to the decomposition (and, for broadband
-#      KIT data, low-passed at 40 Hz so that sensor noise does not eat the
-#      components; COGNESTIC's sample data was already 0-40 Hz)
+#   1. fit the ICA on a copy of the data band-pass filtered 1-40 Hz in one
+#      zero-phase FIR pass (raw.filter(l_freq, h_freq)): the 1 Hz high-pass
+#      because slow drifts are detrimental to the decomposition (COGNESTIC),
+#      the 40 Hz low-pass because broadband KIT sensor noise would otherwise
+#      eat the components (COGNESTIC's sample data was already 0-40 Hz)
 #      (ICA(n_components=0.90, method="fastica", max_iter="auto",
 #      random_state=97); fit with decim for speed);
 #   2. look at the solution: plot_sources, plot_components, plot_properties,
@@ -41,6 +42,7 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import importlib
 import json
 import multiprocessing
@@ -350,9 +352,10 @@ def _aux_channels(raw, settings: dict) -> list[str]:
 
 def _load_fit_raw(raw, names: list[str], aux: list[str], settings: dict):
     """
-    COGNESTIC step 1: a copy of the data high-pass filtered at ``fit.l_freq``
-    (and low-passed at ``fit.h_freq`` when set), restricted to the channels
-    the ICA is fitted on plus the EOG/proxy channels used for proposals.
+    COGNESTIC step 1: a copy of the data band-pass filtered between
+    ``fit.l_freq`` and ``fit.h_freq`` in one call (``raw.filter``; a plain
+    high-pass when ``h_freq`` is null), restricted to the channels the ICA is
+    fitted on plus the EOG/proxy channels used for proposals.
     """
     fit_raw = raw.copy()
     fit_raw.info["bads"] = []
@@ -390,7 +393,7 @@ def _plan_cuts(raw, settings: dict) -> list[tuple[float, float]]:
 def _build_review_raw(fit_raw, settings: dict):
     """
     The data shown in the browser and used by the property/overlay figures:
-    evenly spaced cuts of the (already high-passed) fit copy, resampled, with
+    evenly spaced cuts of the (already filtered) fit copy, resampled, with
     an annotation at the start of each cut. The whole recording with
     ``ica.review.whole_recording: true``.
     """
@@ -418,13 +421,22 @@ def _build_review_raw(fit_raw, settings: dict):
     }
 
 
+def _fit_band_text(settings: dict) -> str:
+    """'1-40 Hz band-passed' or '1 Hz high-passed' (when fit.h_freq is null)."""
+    l_freq, h_freq = settings["fit"]["l_freq"], settings["fit"]["h_freq"]
+    if h_freq:
+        return f"{l_freq:g}-{h_freq:g} Hz band-passed"
+    return f"{l_freq:g} Hz high-passed"
+
+
 def _describe_review_data(info: dict, settings: dict) -> str:
-    if info.get("mode") == "cuts":
-        cuts = info["cuts"]
+    info = info or {}
+    cuts = info.get("cuts") or []
+    if info.get("mode") == "cuts" and cuts:
         return (f"{len(cuts)} cuts of {cuts[0]['tmax'] - cuts[0]['tmin']:g} s "
-                f"({_mmss(info['total_s'])} in total) of the {settings['fit']['l_freq']:g} Hz "
-                f"high-passed data at {info['sfreq']:g} Hz")
-    return "the whole high-passed recording"
+                f"({_mmss(info.get('total_s', 0.0))} in total) of the {_fit_band_text(settings)} "
+                f"fit copy at {info.get('sfreq', 0.0):g} Hz")
+    return f"the whole {_fit_band_text(settings)} recording"
 
 
 # -------------------------------
@@ -565,6 +577,72 @@ def _save_fig(fig, path: Path) -> Path | None:
         plt.close(fig)
 
 
+def _label_scores_figure(fig, scores, highlight=None, n_label: int = 6, hover: bool = False):
+    """
+    Make a `plot_scores` figure readable: one tick per component (the index,
+    every component when there are few, every 5th otherwise, with minor ticks
+    for the rest), the proposed and the ``n_label`` largest |score| bars
+    labelled ICAnnn with their value, and, for a live figure, a hover
+    annotation naming the bar under the mouse.
+    """
+    try:
+        scores = np.asarray(scores, dtype=float)
+        n = len(scores)
+        if n == 0 or fig is None:
+            return
+        axes = [ax for ax in fig.axes if len(ax.patches) >= n]
+        if not axes:
+            return
+        ax = axes[0]
+        bars = [patch for patch in ax.patches if hasattr(patch, "get_x")][:n]
+        step = 1 if n <= 40 else 5
+        ax.set_xticks(np.arange(0, n, step))
+        ax.set_xticks(np.arange(n), minor=True)
+        ax.tick_params(axis="x", which="major", labelsize=7, rotation=90 if n > 25 else 0)
+        ax.tick_params(axis="x", which="minor", length=2)
+        ax.set_xlim(-0.8, n - 0.2)
+        ax.grid(axis="x", which="both", alpha=0.15)
+        order = np.argsort(-np.abs(np.nan_to_num(scores)))
+        to_label = set(int(i) for i in (highlight or []))
+        to_label |= {int(i) for i in order[:n_label]}
+        span = float(np.nanmax(np.abs(scores))) if np.isfinite(scores).any() else 1.0
+        previous = None
+        for index in sorted(to_label):
+            if index >= n or not np.isfinite(scores[index]):
+                continue
+            value = scores[index]
+            lift = 16 if (previous is not None and index - previous <= 1 and np.sign(scores[previous]) == np.sign(value)) else 0
+            previous = index if lift == 0 else None  # alternate neighbours
+            ax.annotate(f"ICA{index:03d}\n{value:+.2f}", (index, value),
+                        xytext=(0, (4 + lift) if value >= 0 else -(4 + lift)), textcoords="offset points",
+                        ha="center", va="bottom" if value >= 0 else "top", fontsize=7,
+                        color="#b91c1c" if index in set(int(i) for i in (highlight or [])) else "#111827")
+        ax.margins(y=0.15)
+        if not hover:
+            return
+        tip = ax.annotate("", xy=(0, 0), xytext=(12, 12), textcoords="offset points",
+                          bbox=dict(boxstyle="round", fc="#fffbeb", ec="#92400e"), fontsize=9, zorder=10)
+        tip.set_visible(False)
+
+        def _on_move(event):
+            if event.inaxes is not ax or event.xdata is None:
+                if tip.get_visible():
+                    tip.set_visible(False); fig.canvas.draw_idle()
+                return
+            index = int(round(event.xdata))
+            if 0 <= index < n and abs(event.xdata - index) <= 0.5:
+                tip.xy = (index, scores[index] if np.isfinite(scores[index]) else 0.0)
+                tip.set_text(f"ICA{index:03d}: {scores[index]:+.3f}")
+                tip.set_visible(True)
+            else:
+                tip.set_visible(False)
+            fig.canvas.draw_idle()
+
+        fig.canvas.mpl_connect("motion_notify_event", _on_move)
+    except Exception as exc:  # cosmetics only
+        print(f"  (score labels unavailable: {exc})")
+
+
 def _save_figures(ica, review_raw, ecg_evoked, proposals: dict, highlight: list[int],
                   figure_dir: Path, prefix: str, settings: dict, keys=None) -> dict:
     """Components, scores, properties of the highlighted components, overlay, ECG sources."""
@@ -592,6 +670,7 @@ def _save_figures(ica, review_raw, ecg_evoked, proposals: dict, highlight: list[
                     np.asarray(proposal["scores"], dtype=float), exclude=proposal.get("indices", []),
                     title=f"{_short_label(prefix)}: {key.upper()} match scores", show=False,
                 )
+                _label_scores_figure(fig, proposal["scores"], proposal.get("indices", []))
                 saved = _save_fig(fig, figure_dir / f"{prefix}_scores-{key}.png")
                 if saved:
                     paths[f"scores_{key}"] = str(saved)
@@ -648,7 +727,7 @@ def _automatic_part(fif_path: str, names: list[str], aux: list[str], settings: d
         raise ValueError(f"only {len(names)} channel(s) left to decompose (all others bad?)")
     if float(raw.times[-1]) < MIN_FIT_S:
         raise ValueError(f"recording too short for an ICA ({raw.times[-1]:.1f} s < {MIN_FIT_S:g} s)")
-    print(f"    {tag}loading and high-pass filtering {len(names)} channels "
+    print(f"    {tag}loading and filtering ({_fit_band_text(settings)}) {len(names)} channels "
           f"({raw.times[-1] / 60:.1f} min)...", flush=True)
     fit_raw = _load_fit_raw(raw, names, aux, settings)
     raw.close()
@@ -672,8 +751,10 @@ def _automatic_part(fif_path: str, names: list[str], aux: list[str], settings: d
     review_raw, review_info = _build_review_raw(fit_raw, settings)
     del fit_raw
     # The review data is kept on disk so the GUI run (or a later --review-all)
-    # does not load and filter the whole recording again.
+    # does not load and filter the whole recording again. The output folder may
+    # not exist yet when this runs in the background for the *next* recording.
     try:
+        Path(review_path).parent.mkdir(parents=True, exist_ok=True)
         review_raw.save(review_path, overwrite=True, verbose=False)
     except Exception as exc:
         print(f"    {tag}could not save the review data ({exc}).")
@@ -794,8 +875,11 @@ def _open_live_figures(ica, review_raw, ecg_evoked, proposals: dict, candidates:
         if not proposal or not proposal.get("scores") or all(np.isnan(proposal["scores"])):
             continue
         try:
-            keep(ica.plot_scores(np.asarray(proposal["scores"], dtype=float), exclude=proposal.get("indices", []),
-                                 title=f"{_short_label(prefix)}: {key.upper()} match scores (red = proposed)", show=False))
+            fig = ica.plot_scores(np.asarray(proposal["scores"], dtype=float), exclude=proposal.get("indices", []),
+                                  title=f"{_short_label(prefix)}: {key.upper()} match scores (red = proposed; hover a bar for its number)",
+                                  show=False)
+            _label_scores_figure(fig, proposal["scores"], proposal.get("indices", []), hover=True)
+            keep(fig)
         except Exception as exc:
             print(f"  Score figure ({key}) unavailable: {exc}")
     try:
@@ -830,6 +914,31 @@ def _close_figures(figures) -> None:
             pass
 
 
+def _settle_qt() -> None:
+    """
+    Finish the previous review's Qt clean-up before anything new is created.
+
+    Closed browser windows and figures are deleted by Qt *later*, on the next
+    event-loop pass. If the next browser is created first, its own garbage
+    collection (mne-qt-browser calls ``gc.collect()`` in ``__init__``) frees
+    Python wrappers of Qt objects that are being deleted at the same time;
+    on 2026-10-12 that ended a KidLang run with "Windows fatal exception:
+    code 0xc0000374" (heap corruption) in ``_init_precompute``. So: run the
+    deferred deletions now, then collect, at a point where no Qt call is in
+    progress.
+    """
+    try:
+        from qtpy.QtCore import QCoreApplication, QEvent
+        app = QCoreApplication.instance()
+        if app is not None:
+            for _ in range(3):
+                QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+                app.processEvents()
+    except Exception:
+        pass
+    gc.collect()
+
+
 def _review_components(ica, review_raw, review_info: dict, ecg_evoked, proposals: dict,
                        candidates: list[int], start_exclude: list[int], prefix: str,
                        settings: dict) -> dict:
@@ -862,20 +971,34 @@ def _review_components(ica, review_raw, review_info: dict, ecg_evoked, proposals
         backend = "qt"
     except Exception:
         mne.viz.set_browser_backend("matplotlib", verbose=False)
-    figures = _open_live_figures(ica, review_raw, ecg_evoked, proposals, candidates, prefix, settings)
+    _settle_qt()
+    # While the figures and the browser are being built, no garbage collection
+    # may touch what already exists (see _settle_qt): freeze the survivors.
+    gc.freeze()
+    frozen = True
+    fig = None
+    figures = []
     ica.exclude = list(start_exclude)
     rv = settings["review"]
     try:
+        figures = _open_live_figures(ica, review_raw, ecg_evoked, proposals, candidates, prefix, settings)
         if backend == "qt":
             fig = ica.plot_sources(review_raw, start=0.0, stop=rv["window_s"], title=f"Review ICA: {_short_label(prefix)}",
-                                   show_scrollbars=True, block=False, show=True, use_opengl=rv["use_opengl"])
+                                   show_scrollbars=True, block=False, show=True, use_opengl=rv["use_opengl"],
+                                   precompute=False)
             _apply_browser_drawing_settings(fig, settings)
+            gc.unfreeze()
+            frozen = False
             _block_browser(fig)
         else:
             ica.plot_sources(review_raw, start=0.0, stop=rv["window_s"], title=f"Review ICA: {_short_label(prefix)}",
                              show_scrollbars=True, block=True)
     finally:
+        if frozen:
+            gc.unfreeze()
         _close_figures(figures)
+        fig = None
+        _settle_qt()
     excluded = sorted(int(i) for i in ica.exclude)
     print(f"Decision: excluded {[f'ICA{i:03d}' for i in excluded] or 'nothing'}", flush=True)
     return {"reviewed_at": _ts(), "backend": backend, "pre_marked": sorted(start_exclude),
@@ -1294,4 +1417,21 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # Exit diagnostics (2026-10-12): interactive runs have ended silently with
+    # exit code 1 while opening the next review. Every way the process can end
+    # is logged to %TEMP%/3-b-kit_ica_exit_diagnostic_<timestamp>.log (the path
+    # is printed first); send that file when a run stops without a message.
+    if "--no-gui" not in sys.argv[1:] and "-h" not in sys.argv[1:] and "--help" not in sys.argv[1:]:
+        try:
+            from pipeline.mne_pipelines.kit_general_pipelines.diagnose_exit import install_exit_diagnostics
+            install_exit_diagnostics(Path(__file__).stem, note=f"argv={sys.argv[1:]}", dump_interval=5.0)
+        except Exception as exc:  # pragma: no cover
+            print(f"[exit diagnostics] not installed: {exc}")
+    try:
+        main()
+    except SystemExit as exc:
+        if exc.code not in (None, 0):
+            import traceback
+            print(f"[exit diagnostics] SystemExit({exc.code!r}) reached the top level:", flush=True)
+            traceback.print_exc()
+        raise

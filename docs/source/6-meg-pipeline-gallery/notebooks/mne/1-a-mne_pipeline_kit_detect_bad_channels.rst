@@ -316,10 +316,10 @@ On each segment, for each of the 207 gradiometers:
        (SQUID jumps, resets); ``peak_fraction`` stored.
      - flagged in at least ``peak.min_segment_fraction`` of the segments
    * - ``variance``
-     - standard deviation of the segment band-passed with ``bandpass`` and
-       resampled to ``resample_hz``, as ``log10`` (``std_log10``); the stage
-       converts it to a robust z-score across channels (median and MAD,
-       ``std_z``).
+     - standard deviation of each channel in the segment band-passed with
+       ``bandpass`` and resampled to ``resample_hz``, taken as ``log10``
+       (``std_log10``), then a robust z-score across channels
+       (``std_z``); see *The variance check in detail* below.
      - ``|std_z| >= variance.z_threshold`` (dead channels are low, noisy
        ones high)
    * - ``psd``
@@ -355,14 +355,62 @@ On each segment, for each of the 207 gradiometers:
 
 Across segments the metrics are combined by their **median** (fractions for
 the per-segment flags), so a transient artefact in one segment does not flag
-a channel. The robust z-scores are ``(x - median) / (1.4826 * MAD)`` over the
-207 channels, which keeps one dead channel from shifting the scale for the
-others.
+a channel. The robust z-scores are ``(x - median(x)) / (1.4826 * MAD(x))``
+over the 207 channels, which keeps one dead channel from shifting the scale
+for the others.
 
 A channel becomes a **candidate** when it is flat, or when at least
 ``decision.min_detectors`` (2) of the other checks agree; channels in
 ``ignore_detected[subject]`` are removed. Candidates are proposals and
 nothing more: they are never written as bad on their own.
+
+The variance check in detail
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ``variance``, ``psd`` and ``line_noise`` checks share the same robust
+z-score; the variance check is the simplest to follow, and the order of its
+steps is what matters:
+
+1. In each segment, every channel ``c`` has a standard deviation
+   ``sigma_c`` over time (in tesla; about 100 to 200 fT for a KIT
+   gradiometer after the 1 to 40 Hz band-pass). The stage takes
+   ``x_c = log10(sigma_c)`` **first**, channel by channel. Sensor noise is
+   multiplicative (a channel twice as noisy as the others is as abnormal as
+   one half as noisy) and the standard deviations across sensors are skewed
+   to the right; on the log scale a factor of 10 is one unit, the spread is
+   symmetric and a dead channel (``sigma_c`` near zero) is simply far below.
+2. The median of ``x_c`` over the segments gives one value per channel,
+   ``std_log10`` in the metrics table, so one noisy snapshot cannot flag a
+   channel.
+3. Across the channels of the recording the stage takes
+   ``m = median(x)`` and ``MAD = median(|x - m|)`` (median absolute
+   deviation). Both are medians: up to half of the sensors could be bad
+   before the reference moves, whereas the mean and standard deviation
+   would be pulled by a single dead channel and could hide the others.
+4. ``z_c = (x_c - m) / (1.4826 * MAD)`` is ``std_z``. The constant
+   ``1.4826 = 1 / 0.6745`` makes the denominator equal to the standard
+   deviation when the values are normally distributed (for a normal
+   distribution the MAD is 0.6745 standard deviations), so
+   ``variance.z_threshold`` reads like an ordinary z-score. A channel is
+   flagged when ``|z_c| >= variance.z_threshold`` (5 by default): far
+   above the others is noisy, far below is dead or attenuated.
+
+The quantity is therefore not "standard deviation minus its median": it is
+the log of each channel's standard deviation compared with the median of
+those logs. In raw units a z-score of 5 means a factor
+``10 ** (5 * 1.4826 * MAD)`` above or below the median channel. For a
+typical KidLang recording (median channel 120 fT, MAD 0.08 log10 units,
+scale 0.125) that is a factor of about 4: channels below 30 fT or above
+520 fT would be flagged, while the ordinary sensors span z = -2.3 to 2.4.
+The pipeline report states these limits for every recording in its
+per-recording blocks. The same construction gives ``psd_z`` from
+``psd_db`` (where the scale is in dB, so a z of 5 is typically 15 to 20 dB
+from the median) and ``line_noise_z`` from ``line_noise_db``.
+
+If more than half of the channels share the same value the MAD is zero;
+the stage then falls back to the classical standard deviation, and to
+z = 0 for every channel when that is zero as well (identical channels,
+which only happens with synthetic data).
 
 Pass 3: human confirmation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
