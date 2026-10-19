@@ -5,6 +5,23 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "(Kidlang) Pipeline console (GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_console.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
             "name": "(Kidlang) CON TO FIF Manual Alignment",
             "type": "debugpy",
             "request": "launch",

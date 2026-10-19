@@ -47,17 +47,48 @@ per subject (and optionally per session):
 
    sub-<id>/[ses-<id>/]meg/
      sub-<id>[_ses-<id>]_task-<task>[_acq-...][_run-<n>][_split-<n>][_proc-<label>]_meg.con
-     sub-<id>[_ses-<id>]_task-<task>_acq-<n>_space-ALS_markers.mrk      (two or more)
+     sub-<id>[_ses-<id>]_task-rest_acq-<k>_space-ALS_markers.mrk         (k = chronological number)
      sub-<id>[_ses-<id>]_acq-head_headshape.txt                          (laser head surface)
      sub-<id>[_ses-<id>]_acq-points_headshape.txt                        (laser stylus points)
+     sub-<id>[_ses-<id>]_scans.tsv                                       (optional: declared marker pairs)
 
 Rules applied by the script:
 
-- **MRK pairing**: CONs are ordered by (``run``, ``split``), MRKs by ``acq``.
-  With *n* CONs and *n+1* MRKs, CON *i* uses MRK *i* (before) and MRK *i+1*
-  (after). Any other count is paired best-effort and flagged with a warning in
-  the summary (for example CON *i* uses only the last MRK). A CON with no MRK
-  is skipped.
+- **MRK pairing** (``utilities.pair_mrks_per_con``), per session, on every
+  CON on disk (so that excluding a recording cannot shift the pairs of the
+  others). Marker files are named after their chronological order in the
+  session; which recordings a measurement bounds is decided in this order:
+
+  1. *Declared in* ``scans.tsv``. When the session's BIDS acquisition table
+     ``sub-<id>[_ses-<id>]_scans.tsv`` has the two additional columns
+     ``marker_before`` and ``marker_after`` (paths relative to the subject or
+     session folder, ``meg/...``, or bare file names; ``n/a`` for none), every
+     recording of the session takes the files it lists, one or two. This is
+     how a measurement shared by several recordings is expressed: for
+     *marker, task A, task B, marker* both rows list the same two files. The
+     table is the declaration of record: a recording missing from it, or a
+     listed file that does not exist, is an ``error`` row (no conversion),
+     and two rows of one recording (raw and ``proc`` variant) that disagree
+     are an error too. Describe the columns in ``scans.json`` for the BIDS
+     validator (the draft writer below produces one).
+  2. *The chain* (no table, or a table without the marker columns): CONs are
+     ordered by (``run``, ``split``, ``acq``), MRKs by ``acq``. With *n* CONs
+     and *n+1* MRKs, CON *i* uses MRK *i* (before) and MRK *i+1* (after); the
+     ``after`` of one recording is the ``before`` of the next. Any other count
+     is paired best effort and flagged with a warning in the summary
+     (``no_mrk``, ``single_mrk_for_N_cons``, ``non_ideal_mrk_count``,
+     ``non_ideal_mrk_count_trailing_con``: that CON uses only the last MRK);
+     a CON with no MRK is skipped. The chain needs session-wide ``run``
+     numbers in recording order and a marker measurement between every two
+     consecutive files, splits included (each split is a chain slot).
+
+  The ``mrk_pairing`` column of the summary names the source and the counts
+  used for every recording (``scans.tsv (2 MRK)``, ``chain (3 CON, 4 MRK)``).
+  ``--write-scans-draft`` writes a draft ``scans.tsv`` (and ``scans.json``) per
+  subject and session under the stage's derivatives folder, listing every
+  recording with its header time (``acq_time``) and the pair the rule in
+  force assigns to it; correct the rows that need it and copy both files next
+  to the data. The raw dataset is never written by the stage.
 - **Head shape / points**: resolved per subject and session, never filtered by
   task or run. A session-level file wins; otherwise a subject-level file is
   used. Another session's digitisation is never borrowed. If several
@@ -177,7 +208,8 @@ What the script does
 1. Load the YAML and resolve the BIDS root (``<parent>/<project.name>``).
 2. Discover subjects (``include`` empty = all; ``exclude`` removed) and apply
    ``bids_selection``.
-3. Group CONs by run and split, order MRKs by ``acq``, pair them.
+3. Pair the MRKs with the CONs: the session's ``scans.tsv`` when it declares
+   ``marker_before``/``marker_after``, else the chronological chain.
 4. Resolve head shape and points per subject/session; write the edited points
    once per scope.
 5. Read the KIT data with the configured stim settings, fit the
@@ -241,6 +273,10 @@ Edge cases & safeguards
 
 - **Missing MRKs**: the CON is skipped with ``status=skipped``.
 - **Short MRK list**: best-effort pairing with a ``warning`` in the summary.
+- **scans.tsv problems** (recording not listed, listed marker file missing,
+  both marker cells empty, raw and ``proc`` rows disagreeing): ``status=error``
+  with the reason in ``error``; nothing is converted for that recording until
+  the table is fixed.
 - **Missing head shape or points**: the CON is skipped with a warning.
 - **Ambiguous digitizer files** for one scope: error, nothing is written for
   that subject until the dataset is fixed.

@@ -307,6 +307,25 @@ stage (including the KidLang-specific ones) and ``.vscode/tasks.json`` tasks
 that refresh the Quarto report. All launch entries set
 ``PYTHONPATH=${workspaceFolder}`` so the ``pipeline`` package is importable.
 
+The pipeline console
+^^^^^^^^^^^^^^^^^^^^
+
+``pipeline_console.py`` (launch entry "(Kidlang) Pipeline console (GUI)", or
+``python pipeline/mne_pipelines/kit_general_pipelines/pipeline_console.py -c
+<config.yml>``) is one window for the whole pipeline. It reads the summary
+tables the stages write and shows, per recording (stages 2 to 10), per subject
+(7, 7-a, 8, 8-a) and for the group stages, what is done, what a person still
+has to review, what carries a warning and what failed; double-clicking a cell
+opens the summary rows behind it. The **Run a stage** panel runs the chosen
+stage with its options as a separate process (the command line is shown and
+can be copied) and streams the output into the **Log** tab; a stage that opens
+windows runs in its own process, so its crash never closes the console. The
+**Markers** tab previews the marker pairing of a subject and writes the
+``scans.tsv`` draft (see the KIT-to-FIF page). The toolbar opens the config,
+the derivatives folder and the rendered report. The console never computes
+anything itself: every value on screen comes from the files the stages
+produce, and every button runs a script a person could run by hand.
+
 Run the stages
 --------------
 

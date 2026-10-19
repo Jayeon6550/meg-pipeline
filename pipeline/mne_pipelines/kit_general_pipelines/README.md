@@ -15,6 +15,28 @@ It creates the `neurowaves` environment, including the KIT GUI, MRI/3-D plotting
 support, and Quarto. Separate FreeSurfer/WSL and optional LaTeX setup are
 described in §4 of `SETUP.md`.
 
+## The pipeline console
+
+`pipeline_console.py` is a window that shows where every recording of a
+dataset stands and launches the stages:
+
+```bash
+python pipeline/mne_pipelines/kit_general_pipelines/pipeline_console.py -c pipeline_config_files/kidlang_config.yml
+```
+
+(launch entry "(Kidlang) Pipeline console (GUI)"). It orchestrates the scripts
+and never re-implements them: the **Recordings**, **Subjects** and **Group**
+tabs are read from the summary CSVs the stages write (green = done, yellow = a
+person must review, orange = check the warning, red = error, grey = nothing yet;
+double-click a cell for the rows behind it), the **Run a stage** panel runs the
+stage's script as a separate process with the chosen options and streams its
+output into the **Log** tab (the exact command is shown and can be copied), and
+the **Markers** tab previews the marker pairing of a subject and writes the
+`scans.tsv` draft. A stage that opens windows (2, 3-a, 3-b, 7-a, 8) runs in
+its own process, so a GUI crash never takes the console down. The toolbar opens
+the config, the derivatives folder and the rendered report. The config path
+and the interpreter are remembered between sessions.
+
 ---
 
 ## The pipeline stages
@@ -78,6 +100,18 @@ Each Python stage writes a timestamped copy of the config it used into its own
 output folder. The standalone FreeSurfer stage records its command-line options,
 host, scheduler allocation, and the FreeSurfer version available to that run in
 `run_metadata.txt`.
+
+Marker files (`task-rest_acq-<k>_space-ALS_markers.mrk`, `k` = chronological
+number in the session) are paired with the `.con` recordings per session: from
+the session's BIDS `scans.tsv` when it has the columns `marker_before` and
+`marker_after` (the way to say that one measurement bounds several recordings,
+e.g. marker, task A, task B, marker), otherwise by the chronological chain
+(`n` recordings ordered by run and split, `n + 1` markers, recording `i` gets
+markers `i` and `i + 1`; other counts are paired best effort with a warning).
+`python 2-kit_con_to_fif.py -c <config> --write-scans-draft` writes a draft
+`scans.tsv` + `scans.json` per subject and session under the stage's
+derivatives folder; review, then copy them next to the data. The summary's
+`mrk_pairing` column records which rule served each recording.
 
 Stage 2 is selected with `kit2fiff.coreg.mode`:
 
@@ -479,7 +513,7 @@ One file controls every stage. The full schema and per-key documentation are in 
 - `project` — dataset name and where it lives (`root_override` or `root_env`).
 - `subjects` — `include` / `exclude` lists; empty `include` means "all subjects".
 - `bids_selection` — optional include and exclude filters for BIDS filename entities in the MEG stages (1–6 and 8).
-- `kit2fiff` — KIT→FIF stim-channel decoding (`stim`, `slope`, `stimthresh`, `stim_code`), coregistration selection (`coreg.mode`: `automatic` or `manual`), **subject-level parallelism** for automatic mode (`n_jobs`), and the automatic **conservative drop policy** (`coreg.min_improvement_abs_mm`, `coreg.min_improvement_rel`).
+- `kit2fiff` — KIT→FIF stim-channel decoding (`stim`, `slope`, `stimthresh`, `stim_code`), coregistration selection (`coreg.mode`: `automatic` or `manual`), **subject-level parallelism** for automatic mode (`n_jobs`), and the automatic **conservative drop policy** (`coreg.min_improvement_abs_mm`, `coreg.min_improvement_rel`). Marker pairing has no config key: a session's `scans.tsv` with `marker_before`/`marker_after` columns declares the pairs, otherwise the chronological chain applies (`--write-scans-draft` produces the table to review).
 - `bad_channels` — stage 3-a detectors, thresholds, segment plan, per-subject `manual` and `ignore_detected` lists, decision rule.
 - `ica` — stage 3-b fit (`l_freq`, `n_components`, `method`, `random_state`, `decim`), proposers (`ecg`, `eog`, `muscle`), per-subject `manual_exclude`, review browser settings.
 - `filters` — notch + bandpass settings for stage 4.

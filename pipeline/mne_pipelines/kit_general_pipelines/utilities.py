@@ -236,25 +236,192 @@ class BidsSelection:
         ]
 
 
-def pair_selected_mrks_per_con(con_matches, mrk_matches, selection: BidsSelection):
-    """Pair markers with physical CON recordings before selecting variants.
+SCANS_MARKER_COLUMNS = ("marker_before", "marker_after")
+_RECORDING_KEY_ENTITIES = (
+    "subject", "session", "task", "acquisition", "run", "recording", "space", "split",
+)
 
-    Processing variants of one recording share its marker window. Each session
-    is paired independently so an excluded recording cannot shift later pairs.
+
+def _numeric_entity(value) -> int:
+    try:
+        return int(str(value))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _recording_key(entities: Mapping) -> tuple:
+    """The physical recording: every entity but ``proc`` (variants share the markers), as text."""
+    return tuple(None if entities.get(name) is None else str(entities.get(name)) for name in _RECORDING_KEY_ENTITIES)
+
+
+def _recording_key_from_name(path: str | Path) -> tuple:
+    parsed = parse_bids_entities_from_name(path)
+    entities = {
+        "subject": parsed.get("subject"), "session": parsed.get("session"), "task": parsed.get("task"),
+        "acquisition": parsed.get("acq"), "run": parsed.get("run"), "recording": parsed.get("rec"),
+        "space": parsed.get("space"), "split": parsed.get("split"),
+    }
+    return _recording_key(entities)
+
+
+def _con_order_key(key: tuple) -> tuple:
+    """CON order inside a session: run, split, acq (numeric), then the entities as text."""
+    return (
+        _numeric_entity(key[4]), _numeric_entity(key[7]), _numeric_entity(key[3]),
+        tuple(str(value) for value in key[2:]),
+    )
+
+
+def scans_tsv_path(bids_root: str | Path, subject: str, session: str | None) -> Path:
+    """``sub-XX/[ses-YY/]sub-XX[_ses-YY]_scans.tsv`` (BIDS per-session acquisition table)."""
+    root = Path(bids_root) / f"sub-{subject}"
+    if session:
+        return root / f"ses-{session}" / f"sub-{subject}_ses-{session}_scans.tsv"
+    return root / f"sub-{subject}_scans.tsv"
+
+
+def read_scans_marker_pairs(bids_root: str | Path, subject: str, session: str | None) -> dict | None:
     """
-    def numeric_entity(value):
-        try:
-            return int(str(value))
-        except (TypeError, ValueError):
-            return 0
+    Marker pairs declared per recording in the BIDS ``scans.tsv`` of a subject
+    or session, through two additional columns, ``marker_before`` and
+    ``marker_after`` (relative paths as in ``filename``, ``meg/...``, or bare
+    file names; empty or ``n/a`` = no marker on that side).
 
-    groups = {}
+    Returns ``None`` when there is no ``scans.tsv`` or it has no marker column
+    (the chain rule then applies), else ``{"path": Path, "pairs": {recording
+    key: [Path, ...]}, "errors": {recording key: str}}``. A listed marker file
+    that does not exist is an error for that recording, never a silent fallback.
+    """
+    path = scans_tsv_path(bids_root, subject, session)
+    if not path.is_file():
+        return None
+    import csv
+    with open(path, "r", encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        columns = [c.strip() for c in (reader.fieldnames or [])]
+        if not all(column in columns for column in SCANS_MARKER_COLUMNS):
+            return None
+        rows = list(reader)
+    folder = path.parent
+    pairs: dict[tuple, list] = {}
+    errors: dict[tuple, str] = {}
+
+    def resolve(cell: str) -> Path | None:
+        cell = (cell or "").strip()
+        if cell in ("", "n/a", "N/A", "nan"):
+            return None
+        candidate = folder / cell
+        if candidate.is_file():
+            return candidate
+        by_name = folder / "meg" / Path(cell).name
+        return by_name if by_name.is_file() else candidate  # a missing file is reported by the caller
+
+    for row in rows:
+        filename = (row.get("filename") or "").strip()
+        if not filename or not filename.lower().endswith((".con", ".sqd")):
+            continue
+        key = _recording_key_from_name(filename)
+        if key[0] is None:
+            key = (subject,) + key[1:]
+        if key[1] is None and session:
+            key = (key[0], session) + key[2:]
+        paired, missing = [], []
+        for column in SCANS_MARKER_COLUMNS:
+            marker = resolve(row.get(column, ""))
+            if marker is None:
+                continue
+            if not marker.is_file():
+                missing.append(str(row.get(column, "")).strip())
+            elif marker not in paired:
+                paired.append(marker)
+        if missing:
+            errors[key] = f"scans_tsv_marker_missing: {', '.join(missing)} (listed in {path.name})"
+        elif not paired:
+            errors[key] = f"scans_tsv_no_marker: both marker columns are empty for {filename} in {path.name}"
+        elif key in pairs and [str(m) for m in pairs[key]] != [str(m) for m in paired]:
+            errors[key] = (f"scans_tsv_conflict: {filename} and another row of the same recording "
+                           f"(a proc variant) list different marker files in {path.name}")
+            pairs.pop(key, None)
+        else:
+            pairs[key] = paired
+    return {"path": path, "pairs": pairs, "errors": errors}
+
+
+def _chain_pairs(n_con: int, marker_paths: list) -> list[tuple[list, str]]:
+    """
+    The before/after chain: with ``n_mrk == n_con + 1`` CON ``i`` gets
+    ``[mrk[i], mrk[i + 1]]`` and no warning; otherwise best effort with a
+    warning per CON.
+    """
+    n_mrk = len(marker_paths)
+    ideal = n_mrk == n_con + 1
+    pairs = []
+    for index in range(n_con):
+        if index < n_mrk - 1:
+            paired = marker_paths[index:index + 2]
+        elif n_mrk:
+            paired = [marker_paths[-1]]
+        else:
+            paired = []
+        if ideal:
+            warning = ""
+        elif n_mrk == 0:
+            warning = "no_mrk: subject has zero marker files"
+        elif n_mrk == 1 and n_con > 1:
+            warning = (
+                f"single_mrk_for_{n_con}_cons: only one MRK available; "
+                "the same MRK is used for every CON file"
+            )
+        elif n_mrk < n_con + 1 and index >= n_mrk - 1:
+            warning = (
+                f"non_ideal_mrk_count_trailing_con: only mrk[{n_mrk - 1}] "
+                f"used for this CON (no paired 'after' MRK available); "
+                f"n_mrk={n_mrk}, n_con={n_con}"
+            )
+        elif n_mrk < n_con + 1:
+            warning = (
+                f"non_ideal_mrk_count: n_mrk={n_mrk}, n_con={n_con} "
+                f"(ideal would be n_mrk={n_con + 1})"
+            )
+        else:
+            warning = (
+                f"non_ideal_mrk_count: n_mrk={n_mrk} > n_con+1={n_con + 1}; "
+                f"only the first {n_con + 1} MRKs are used"
+            )
+        pairs.append((paired, warning))
+    return pairs
+
+
+def pair_mrks_per_con(con_matches, mrk_matches, selection: BidsSelection,
+                      scans_pairs: Mapping[str | None, dict | None] | None = None) -> list[dict]:
+    """
+    Pair marker (``.mrk``) files with the physical CON recordings of a subject.
+
+    One record per selected CON, in processing order: ``{"con", "mrks",
+    "warning", "error", "pairing"}``. Processing variants (``proc-*``) of one
+    recording share its markers. Each session is paired on its own, on every
+    CON on disk (not only the selected ones), so excluding a recording cannot
+    shift the pairs of the others.
+
+    Two sources, the explicit one first:
+
+    1. ``scans.tsv`` (``scans_pairs``: ``{session: read_scans_marker_pairs(...)}``).
+       When the session's ``scans.tsv`` has the ``marker_before`` /
+       ``marker_after`` columns, every CON of the session takes the markers
+       it lists (one or two files). A CON absent from the table, or listing a
+       file that does not exist, gets an ``error`` and no markers: the table
+       is the declaration of record and is never completed by guessing.
+    2. The chain (no table, or no marker columns): CONs ordered by run, split
+       and acq, MRKs by their ``acq`` number, ``CON[i] <- [mrk[i], mrk[i + 1]]``
+       (one marker measurement before each recording plus a final one after
+       the last, ``n_mrk == n_con + 1``); any other count is best effort with
+       a ``warning`` (``no_mrk``, ``single_mrk_for_N_cons``, ``non_ideal_mrk_count*``).
+
+    ``pairing`` names the source and the counts, for the summary CSV.
+    """
+    groups: dict[tuple, list] = {}
     for con in con_matches:
-        entities = con.entities
-        key = tuple(entities.get(name) for name in (
-            "subject", "session", "task", "acquisition", "run",
-            "recording", "space", "split",
-        ))
+        key = _recording_key(con.entities)
         groups.setdefault(key, []).append(con)
 
     selected_sessions = {
@@ -263,77 +430,141 @@ def pair_selected_mrks_per_con(con_matches, mrk_matches, selection: BidsSelectio
         if any(selection.matches(con) for con in variants)
     }
     all_sessions = {key[1] for key in groups}
-    cons, per_con_mrks, warnings = [], [], []
+    records = []
     for session in sorted(selected_sessions, key=lambda value: (value is not None, str(value))):
-        session_keys = sorted(
-            (key for key in groups if key[1] == session),
-            key=lambda key: (
-                numeric_entity(key[4]), numeric_entity(key[7]),
-                numeric_entity(key[3]),
-                tuple(str(value) for value in key[2:]),
-            ),
-        )
-        markers = [
-            marker for marker in mrk_matches
-            if marker.entities.get("session") == session
-        ]
-        if session is not None and not markers and len(all_sessions) == 1:
-            # A single session may use subject-level marker files.
-            markers = [
-                marker for marker in mrk_matches
-                if marker.entities.get("session") is None
-            ]
-        markers = sorted(
-            markers,
-            key=lambda marker: (
-                numeric_entity(marker.entities.get("acquisition")),
-                str(marker.fpath),
-            ),
-        )
-        marker_paths = [Path(marker.fpath) for marker in markers]
-        n_con, n_mrk = len(session_keys), len(marker_paths)
-        ideal = n_mrk == n_con + 1
-        for index, key in enumerate(session_keys):
-            if index < n_mrk - 1:
-                paired = marker_paths[index:index + 2]
-            elif n_mrk:
-                paired = [marker_paths[-1]]
-            else:
-                paired = []
+        session_keys = sorted((key for key in groups if key[1] == session), key=_con_order_key)
+        table = (scans_pairs or {}).get(session)
+        if table is not None:
+            # ---- explicit declaration
+            info_by_key = {}
+            for key in session_keys:
+                if key in table["pairs"]:
+                    paired = table["pairs"][key]
+                    info_by_key[key] = {"mrks": list(paired), "warning": "", "error": "",
+                                        "pairing": f"scans.tsv ({len(paired)} MRK)"}
+                elif key in table["errors"]:
+                    info_by_key[key] = {"mrks": [], "warning": "", "error": table["errors"][key],
+                                        "pairing": "scans.tsv (error)"}
+                else:
+                    info_by_key[key] = {
+                        "mrks": [], "warning": "", "pairing": "scans.tsv (not listed)",
+                        "error": f"scans_tsv_missing_row: this recording is not listed in {table['path'].name}, "
+                                 "which declares the marker pairs of the session",
+                    }
+        else:
+            # ---- the chain
+            markers = [marker for marker in mrk_matches if marker.entities.get("session") == session]
+            if session is not None and not markers and len(all_sessions) == 1:
+                # A single session may use subject-level marker files.
+                markers = [marker for marker in mrk_matches if marker.entities.get("session") is None]
+            markers = sorted(
+                markers,
+                key=lambda marker: (_numeric_entity(marker.entities.get("acquisition")), str(marker.fpath)),
+            )
+            marker_paths = [Path(marker.fpath) for marker in markers]
+            label = f"chain ({len(session_keys)} CON, {len(marker_paths)} MRK)"
+            info_by_key = {
+                key: {"mrks": paired, "warning": warning, "error": "", "pairing": label}
+                for key, (paired, warning) in zip(session_keys, _chain_pairs(len(session_keys), marker_paths))
+            }
 
-            if ideal:
-                warning = ""
-            elif n_mrk == 0:
-                warning = "no_mrk: subject has zero marker files"
-            elif n_mrk == 1 and n_con > 1:
-                warning = (
-                    f"single_mrk_for_{n_con}_cons: only one MRK available; "
-                    "the same MRK is used for every CON file"
-                )
-            elif n_mrk < n_con + 1 and index >= n_mrk - 1:
-                warning = (
-                    f"non_ideal_mrk_count_trailing_con: only mrk[{n_mrk - 1}] "
-                    f"used for this CON (no paired 'after' MRK available); "
-                    f"n_mrk={n_mrk}, n_con={n_con}"
-                )
-            elif n_mrk < n_con + 1:
-                warning = (
-                    f"non_ideal_mrk_count: n_mrk={n_mrk}, n_con={n_con} "
-                    f"(ideal would be n_mrk={n_con + 1})"
-                )
-            else:
-                warning = (
-                    f"non_ideal_mrk_count: n_mrk={n_mrk} > n_con+1={n_con + 1}; "
-                    f"only the first {n_con + 1} MRKs are used"
-                )
-
+        for key in session_keys:
+            info = info_by_key[key]
             for con in sorted(groups[key], key=lambda path: str(path.fpath)):
                 if selection.matches(con):
-                    cons.append(con)
-                    per_con_mrks.append(paired)
-                    warnings.append(warning)
+                    records.append({"con": con, **info})
+    return records
 
-    return cons, per_con_mrks, warnings
+
+def pair_selected_mrks_per_con(con_matches, mrk_matches, selection: BidsSelection, scans_pairs=None):
+    """``pair_mrks_per_con`` as the three parallel lists (cons, marker paths, warnings or errors)."""
+    records = pair_mrks_per_con(con_matches, mrk_matches, selection, scans_pairs)
+    return (
+        [record["con"] for record in records],
+        [record["mrks"] for record in records],
+        [record["error"] or record["warning"] for record in records],
+    )
+
+
+def write_scans_draft(out_path: str | Path, rows: list[Mapping], *, subject_root: Path) -> Path:
+    """
+    A draft ``scans.tsv`` (``filename``, ``acq_time``, ``marker_before``,
+    ``marker_after``) for one subject or session, from the chain pairing and
+    the recordings' header times, written under the derivatives (never into
+    the raw dataset); the user reviews it and copies it next to the data.
+    ``rows``: ``{"con": Path, "acq_time": str, "mrks": [Path, ...]}``.
+    """
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def rel(path: Path | None) -> str:
+        if path is None:
+            return "n/a"
+        try:
+            return Path(path).resolve().relative_to(Path(subject_root).resolve()).as_posix()
+        except ValueError:
+            return Path(path).name
+
+    lines = ["filename\tacq_time\tmarker_before\tmarker_after"]
+    for row in sorted(rows, key=lambda r: (str(r.get("acq_time") or ""), str(r["con"]))):
+        mrks = list(row.get("mrks") or [])
+        before = mrks[0] if mrks else None
+        after = mrks[1] if len(mrks) > 1 else None
+        lines.append(f"{rel(row['con'])}\t{row.get('acq_time') or 'n/a'}\t{rel(before)}\t{rel(after)}")
+    out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    sidecar = out_path.with_suffix(".json")
+    sidecar.write_text(json.dumps({
+        "acq_time": {"Description": "Start of the recording from the KIT file header (ISO 8601, local clock of the acquisition computer)."},
+        "marker_before": {"Description": "HPI marker coil measurement (.mrk) taken before this recording; path relative to the subject or session folder; n/a when none."},
+        "marker_after": {"Description": "HPI marker coil measurement (.mrk) taken after this recording; the same file may serve as marker_after of one recording and marker_before of the next; n/a when none."},
+    }, indent=2) + "\n", encoding="utf-8")
+    return out_path
+
+
+class _EveryRecording:
+    """Selection that matches every recording (used for the scans.tsv drafts)."""
+
+    def matches(self, candidate, **kwargs) -> bool:
+        return True
+
+
+def con_acquisition_time(con_path: str | Path) -> str:
+    """Start of a KIT recording from its header (ISO 8601, no time zone), or ``n/a``."""
+    try:
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            raw = mne.io.read_raw_kit(str(con_path), preload=False, verbose=False)
+        meas_date = raw.info.get("meas_date")
+        if meas_date is None:
+            return "n/a"
+        return meas_date.replace(tzinfo=None).isoformat(timespec="seconds")
+    except Exception:
+        return "n/a"
+
+
+def write_scans_drafts_for_subject(deriv_root: str | Path, subject: str, bids_root: str | Path,
+                                   con_matches, mrk_matches, scans_pairs=None) -> list[Path]:
+    """
+    One draft ``scans.tsv`` (+ ``.json``) per session of the subject under
+    ``derivatives/<stage>/sub-XX/[ses-YY/]``, listing every CON of the session
+    with its header time and the marker pair the pairing in force assigns to
+    it (the declared table where one exists, else the chain). Nothing is
+    written into the raw dataset.
+    """
+    records = pair_mrks_per_con(con_matches, mrk_matches, _EveryRecording(), scans_pairs)
+    by_session: dict = {}
+    for record in records:
+        by_session.setdefault(record["con"].entities.get("session"), []).append(record)
+    written = []
+    for session, session_records in by_session.items():
+        subject_root = Path(bids_root) / f"sub-{subject}" / (f"ses-{session}" if session else "")
+        out_dir = Path(deriv_root) / f"sub-{subject}" / (f"ses-{session}" if session else "")
+        name = f"sub-{subject}" + (f"_ses-{session}" if session else "") + "_scans.tsv"
+        rows = [{"con": Path(r["con"].fpath), "acq_time": con_acquisition_time(r["con"].fpath), "mrks": r["mrks"]}
+                for r in session_records]
+        written.append(write_scans_draft(out_dir / name, rows, subject_root=subject_root))
+    return written
 
 
 def get_kit2fiff_coreg_mode(config: Mapping | None) -> str:

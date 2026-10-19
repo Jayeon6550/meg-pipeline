@@ -54,7 +54,9 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
     get_kit2fiff_coreg_mode,
-    pair_selected_mrks_per_con,
+    pair_mrks_per_con,
+    read_scans_marker_pairs,
+    write_scans_drafts_for_subject,
     parse_bids_entities_from_name,
 )
 
@@ -62,7 +64,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
 DESC_TAG = "rawkit"
 MANUAL_SUMMARY_COLUMNS = [
     "timestamp", "subject", "session", "run", "split", "con_path",
-    "mrk_paths", "hsp_path", "elp_points_edited", "fif_out", "status",
+    "mrk_paths", "mrk_pairing", "hsp_path", "elp_points_edited", "fif_out", "status",
     "error", "warning", "source_marker_1_file", "source_marker_1_checked",
     "source_marker_1_unchecked", "source_marker_2_file",
     "source_marker_2_checked", "source_marker_2_unchecked",
@@ -953,6 +955,7 @@ def _process_subject(
     selection: BidsSelection,
     kit_cfg: Mapping,
     overwrite: bool,
+    write_scans_draft: bool = False,
 ) -> list[dict]:
     """Process one subject serially, opening one GUI per CON recording."""
     prefix = f"[{subject}]"
@@ -977,16 +980,32 @@ def _process_subject(
         subjects=subject,
         extensions=tuple(C.HEAD_POSITION_INDICATOR_EXTENSIONS),
     ) or []
-    cons, per_con_mrks, warnings = pair_selected_mrks_per_con(
-        all_raw_matches, mrk_matches, selection
-    )
+    # MRK pairing: scans.tsv (marker_before / marker_after) first, else the chain
+    sessions = {match.entities.get("session") for match in all_raw_matches}
+    scans_pairs = {ses: read_scans_marker_pairs(bids_root, subject, ses) for ses in sessions}
+    for ses, table in scans_pairs.items():
+        if table is not None:
+            print(f"{prefix}   MRK pairing from {table['path'].name}: {len(table['pairs'])} recordings, "
+                  f"{len(table['errors'])} with errors")
+    pairing_records = pair_mrks_per_con(all_raw_matches, mrk_matches, selection, scans_pairs)
+    cons = [record["con"] for record in pairing_records]
+    per_con_mrks = [record["mrks"] for record in pairing_records]
+    warnings = [record["warning"] for record in pairing_records]
+    errors = [record["error"] for record in pairing_records]
+    pairings = [record["pairing"] for record in pairing_records]
+    if write_scans_draft:
+        for draft in write_scans_drafts_for_subject(derivative_root, subject, bids_root, all_raw_matches,
+                                                    mrk_matches, scans_pairs):
+            print(f"{prefix}   scans.tsv draft: {draft}")
 
     subject_root = derivative_root / f"sub-{subject}"
     subject_root.mkdir(parents=True, exist_ok=True)
     subject_log = subject_root / "kit2fiff_log.txt"
     edited_points_cache = {}
 
-    for raw_match, mrk_files, pairing_warning in zip(cons, per_con_mrks, warnings):
+    for raw_match, mrk_files, pairing_warning, pairing_error, mrk_pairing in zip(
+        cons, per_con_mrks, warnings, errors, pairings
+    ):
         entities = raw_match.entities
         con_file = Path(raw_match.fpath)
         session = entities.get("session")
@@ -1002,6 +1021,7 @@ def _process_subject(
             "split": _safe_int(entities.get("split"), 0),
             "con_path": str(con_file),
             "mrk_paths": ";".join(str(path) for path in mrk_files),
+            "mrk_pairing": mrk_pairing,
             "hsp_path": "",
             "elp_points_edited": "",
             "fif_out": "",
@@ -1012,9 +1032,14 @@ def _process_subject(
         }
 
         if not mrk_files:
-            base_row["error"] = "no_mrk"
+            if pairing_error:
+                base_row["status"] = "error"
+                base_row["error"] = pairing_error
+                print(f"{prefix} {con_file.name}: {pairing_error}")
+            else:
+                base_row["error"] = "no_mrk"
+                print(f"{prefix} No MRK available for {con_file.name}; skipping.")
             rows.append(base_row)
-            print(f"{prefix} No MRK available for {con_file.name}; skipping.")
             continue
 
         try:
@@ -1191,7 +1216,7 @@ def _process_subject(
             f"session={base_row['session']} run={base_row['run']} "
             f"split={base_row['split']}",
             f"  CON : {base_row['con_path']}",
-            f"  MRK : {base_row['mrk_paths']}",
+            f"  MRK : {base_row['mrk_paths']} [{base_row['mrk_pairing']}]",
             f"  HSP : {base_row['hsp_path']}",
             f"  ELP*: {base_row['elp_points_edited']}  (*edited points)",
             f"  OUT : {base_row['fif_out']}",
@@ -1250,6 +1275,16 @@ def main():
         "--overwrite",
         action="store_true",
         help="Open the GUI again and replace existing manual FIF outputs.",
+    )
+    parser.add_argument(
+        "--write-scans-draft",
+        action="store_true",
+        help=(
+            "Also write, per subject and session, a draft BIDS scans.tsv (filename, acq_time, "
+            "marker_before, marker_after) under the stage's derivatives folder, from the marker "
+            "pairing in force and the recordings' header times. Review it, then copy it next to "
+            "the data as sub-XX[_ses-YY]_scans.tsv to declare the marker pairs explicitly."
+        ),
     )
     args = parser.parse_args()
 
@@ -1341,6 +1376,7 @@ def main():
             selection,
             kit_cfg,
             args.overwrite,
+            bool(args.write_scans_draft),
         )
         for subject in subjects
     ]
