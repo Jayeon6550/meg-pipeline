@@ -189,6 +189,13 @@ Build status
 
     4-meg-experiments-gallery/1-meg-experiments
 
+.. toctree::
+   :maxdepth: 2
+   :caption: Projects
+   :hidden:
+
+   10-projects/1-epilepsy-project
+
 
 
 .. toctree::
