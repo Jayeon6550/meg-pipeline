@@ -2850,7 +2850,8 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                     + "\n\n"
                 ))
                 columns = [c for c in (
-                    "subject", "status", "current_review", "verdict", "verdict_note", "reviewed_at",
+                    "subject", "status", "current_review", "verdict", "verdict_note", "visual_check",
+                    "visual_check_comment", "reviewed_at",
                     "review_source", "n_flags", "flags", "used_cw256", "surface_holes", "lh_euler",
                     "rh_euler", "talairach_qa", "talairach_qa_z_fs", "etiv_cm3", "lh_thickness_mm",
                     "rh_thickness_mm", "lh_wg_contrast", "rh_wg_contrast", "wm_snr",
@@ -2911,6 +2912,16 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                             f"({review.get('source', '')}, {review.get('reviewed_at', '')})"
                             + (f": {record.get('verdict_note', '')}" if record.get("verdict_note") else ".")
                         )
+                        visual = record.get("visual_check") or review.get("visual_check") or {}
+                        if visual:
+                            body.append(
+                                f"Visual check in {visual.get('tool', 'freeview')}: **{visual.get('result', '')}**"
+                                + (f" ({visual.get('comment')})" if visual.get("comment") else "")
+                                + (f"; {visual.get('error')}" if visual.get("error") else "") + "."
+                            )
+                        checks = review.get("checks") or {}
+                        if checks:
+                            body.append("Review steps confirmed: " + ", ".join(f"{k} ({v})" for k, v in checks.items()) + ".")
                     elif record.get("status") == "ok":
                         body.append("**Pending review**: stage 12 will not use this reconstruction yet.")
                     for note in record.get("scalp_notes") or []:

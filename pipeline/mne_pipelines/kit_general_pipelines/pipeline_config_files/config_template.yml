@@ -100,8 +100,11 @@ freesurfer_qc:
   # Flag when the scalp surface comes closer than this to the pial surface.
   min_scalp_brain_mm: 3.0
   mosaic_slices: 12
-  # Offer an "Open in freeview (WSL)" button in the review window.
+  # Visual check in freeview (step 5 of the review window): T1 with the white
+  # and pial surfaces. freeview: false removes the step; freeview_auto_open:
+  # false keeps the step but waits for the "Open freeview" button.
   freeview: true
+  freeview_auto_open: true
   wsl_distro: null # null -> FREESURFER_WSL_DISTRO or Ubuntu-22.04
   # Verdicts given in the YAML instead of the GUI (count as human decisions).
   # verdict: pass | pass_with_note | fail_needs_edit | use_fsaverage; note required unless pass.
