@@ -1,5 +1,5 @@
 ---------------------------------
-Stage 3-a: Bad channel detection
+Stage 5: Bad channel detection
 ---------------------------------
 
 Author: Hadi Zaatiti <hadi.zaatiti@nyu.edu>
@@ -7,9 +7,9 @@ Author: Hadi Zaatiti <hadi.zaatiti@nyu.edu>
 What & why
 ----------
 
-Stage 3-a of the KIT general pipeline establishes, for every recording
+Stage 5 of the KIT general pipeline establishes, for every recording
 converted by stage 2, the list of **bad MEG channels** that the rest of the
-pipeline uses: stage 4 writes it into ``info['bads']`` of the filtered FIF,
+pipeline uses: stage 7 writes it into ``info['bads']`` of the filtered FIF,
 and ICA, epoching and the report inherit it from there.
 
 The stage is built on one rule: **no channel is labelled bad by an
@@ -45,7 +45,7 @@ which returns exactly the 207 gradiometers.
 What you need to provide
 ------------------------
 
-- The stage-2 outputs: ``<bids_root>/derivatives/2-kit_con_to_fif[_manual]/``
+- The stage-2 outputs: ``<bids_root>/derivatives/2-kit_con_to_fif/``
   with ``kit2fiff_summary.csv`` and the ``*_desc-rawkit_raw.fif`` files. Only
   FIFs listed in the summary are processed; split parts (``*_raw-1.fif``) are
   read through their base file.
@@ -113,7 +113,7 @@ channels are removed from the candidates (useful for a known false positive)
 but can still be marked by hand.
 
 The stage also uses ``project``, ``subjects`` and ``bids_selection`` exactly
-as stage 2 does, and ``reports.scripts.3-a-kit_detect_bad_channels`` to
+as stage 2 does, and ``reports.scripts.5-kit_detect_bad_channels`` to
 enable or disable the report refresh after it.
 
 How to run
@@ -123,7 +123,7 @@ From the repository root with the ``neurowaves`` environment activated:
 
 .. code-block:: bash
 
-   python -m pipeline.mne_pipelines.kit_general_pipelines.3-a-kit_detect_bad_channels \
+   python -m pipeline.mne_pipelines.kit_general_pipelines.5-kit_detect_bad_channels \
        -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml
 
 Options:
@@ -144,7 +144,7 @@ Options:
        candidates appeared since the review (see below).
    * - ``--no-gui``
      - Compute the candidates, metrics, tables and figures only; label
-       nothing. Records get ``review_status: pending`` and stage 4 applies
+       nothing. Records get ``review_status: pending`` and stage 7 applies
        only the human-provided channels until a reviewer runs the GUI. Needs
        no display; use it to precompute the evidence on a server.
    * - ``--review-all``
@@ -179,7 +179,7 @@ Recommended workflow
    The stage can be stopped and restarted at any time: finished recordings
    are kept, their summary rows are rewritten on the next run, and the
    report follows each review.
-3. Run stage 4 (``4-kit_apply_filters.py``) afterwards; use ``--overwrite``
+3. Run stage 7 (``7-kit_apply_filters.py``) afterwards; use ``--overwrite``
    if a filtered FIF already exists, so the new list is written into it.
 
 Pass by pass
@@ -450,7 +450,7 @@ stages are not touched.
 
 .. code-block:: text
 
-   <bids_root>/derivatives/3-a-kit_detect_bad_channels/
+   <bids_root>/derivatives/5-kit_detect_bad_channels/
      config_<timestamp>.yml                 # copy of the config used by each run
      bad_channels_summary.csv               # one row per recording, whole cohort
      sub-<id>/
@@ -514,20 +514,20 @@ returns ``(bad_channels, status, record_path)`` with ``status``:
   FIF (stage 2 was rerun); the list is returned anyway;
 - ``no_record``: the stage has not run for this recording.
 
-Stage 4 calls it for every recording, warns on ``pending_review`` and
+Stage 7 calls it for every recording, warns on ``pending_review`` and
 ``stale_input``, sets ``info['bads']`` before filtering, stores the list in
 the ``.json`` provenance sidecar (``bad_channels``, ``bad_channel_source``,
 ``bad_channel_record``) and in the ``bad_channels`` column of
 ``filter_summary.csv``, and reports an existing filtered FIF whose list
 differs from the current decision as ``existing_output_unverified`` instead
-of reusing it (rerun stage 4 with ``--overwrite`` to refilter it).
+of reusing it (rerun stage 7 with ``--overwrite`` to refilter it).
 ICA and epoching read ``info['bads']`` from the filtered FIF, so the whole
 pipeline shares one list.
 
 Report
 ------
 
-The section *3-a. Bad channel detection* of the Quarto report explains the
+The section *5. Bad channel detection* of the Quarto report explains the
 three passes and every check with the parameter values of the run, then
 shows the cohort table (reviewed and pending counts) and, per recording, a
 collapsed block with the review outcome, the metrics of the flagged channels
@@ -549,7 +549,7 @@ Edge cases & safeguards
   many non-overlapping windows as fit. The review copy follows the same
   windows, so it is never longer than the recording.
 - **FIF changed since the review** (stage 2 rerun): the review is kept and a
-  note suggests ``--review-all``; stage 4 reports ``stale_input``.
+  note suggests ``--review-all``; stage 7 reports ``stale_input``.
 - **Manual channel not in the recording**: warning, recorded in
   ``unknown_manual``, otherwise ignored.
 - **A check fails** (for example Maxwell on a short segment): the error is
@@ -592,5 +592,5 @@ Troubleshooting
   or ``ignore_detected`` only re-applies the rule to the saved metrics.
 - **The report does not show a recording**: check that its row is in
   ``bad_channels_summary.csv`` and that its ``status`` is ``success``.
-- **Stage 4 warns about pending candidates**: run stage 3-a with the GUI for
-  that subject, then stage 4 with ``--overwrite``.
+- **Stage 7 warns about pending candidates**: run stage 5 with the GUI for
+  that subject, then stage 7 with ``--overwrite``.

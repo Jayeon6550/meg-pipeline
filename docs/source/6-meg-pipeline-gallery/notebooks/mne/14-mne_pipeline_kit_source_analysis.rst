@@ -4,10 +4,11 @@ KIT general pipeline: source analysis, statistics and multivariate
 
 Author: Hadi Zaatiti <hadi.zaatiti@nyu.edu>
 
-This page covers the stages after the epochs and evoked responses of stage 6:
-the forward and inverse models (stages 8-a, 9, 10), the group averages
-(stage 11), the cluster permutation tests (stage 12) and the representational
-similarity and decoding analyses (stage 13). Like every other stage they read
+This page covers the stages after the epochs and evoked responses of stage 9:
+the automatic template coregistration, the forward and inverse models
+(stages 13, 14 and 15), the group averages
+(stage 16), the cluster permutation tests (stage 17) and the representational
+similarity and decoding analyses (stage 18). Like every other stage they read
 one YAML config (``-c``) and write under ``<bids_root>/derivatives/<stage>/``
 with a timestamped copy of the config in ``configs/``, one merged summary
 table, a JSON record per output, PNG figures, and a refresh of the Quarto
@@ -31,66 +32,66 @@ Overview
      - Script
      - Reads
      - Writes (under ``<bids_root>/derivatives/``)
-   * - 8-a
-     - ``8-a-kit_auto_coreg.py``
+   * - 13
+     - ``13-kit_auto_coreg.py``
      - stage-2 ``.fif`` (digitisation), fsaverage
-     - ``8-a-kit_auto_coreg/sub-*/sub-*_trans.fif`` + ``.json``, scaled
+     - ``13-kit_auto_coreg/sub-*/sub-*_trans.fif`` + ``.json``, scaled
        template ``subjects/sub-*``, ``figures/*_desc-autocoregqa.png``,
        ``auto_coreg_summary.csv``
-   * - 9
-     - ``9-kit_forward_model.py``
-     - stage-8 or 8-a transform, the anatomy it refers to, stage-6 ``*_ave.fif``
+   * - 14
+     - ``14-kit_forward_model.py``
+     - stage-12 or 13 transform, the anatomy it refers to, stage-9 ``*_ave.fif``
        (sensor info of every recording)
-     - ``9-kit_forward_model/sub-*/sub-*_<spacing>_src.fif``, ``sub-*_bem-sol.fif``,
+     - ``14-kit_forward_model/sub-*/sub-*_<spacing>_src.fif``, ``sub-*_bem-sol.fif``,
        ``*_desc-forward_fwd.fif`` + ``.json``, ``figures/*_desc-forwardqa.png``,
        ``forward_summary.csv``
-   * - 10
-     - ``10-kit_inverse_solution.py``
-     - stage-6 ``*_epo.fif`` (noise covariance) and ``*_ave.fif``, stage-9 forward
-     - ``10-kit_inverse_solution/sub-*/*_desc-noise_cov.fif``, ``*_inv.fif``,
+   * - 15
+     - ``15-kit_inverse_solution.py``
+     - stage-9 ``*_epo.fif`` (noise covariance) and ``*_ave.fif``, stage-14 forward
+     - ``15-kit_inverse_solution/sub-*/*_desc-noise_cov.fif``, ``*_inv.fif``,
        ``*_cond-<name>_desc-<method>_space-fsaverage-{lh,rh}.stc``,
        ``*_labels.tsv``, ``*_inverse.json``, ``figures/*.png``, ``inverse_summary.csv``
-   * - 11
-     - ``11-kit_group_source.py``
-     - stage-10 estimates and ROI time courses
-     - ``11-kit_group_source/subjects_manifest.json``, ``group/cond-*``,
+   * - 16
+     - ``16-kit_group_source.py``
+     - stage-15 estimates and ROI time courses
+     - ``16-kit_group_source/subjects_manifest.json``, ``group/cond-*``,
        ``group/contrast-*`` (STCs, label TSVs), ``group/figures/*.png``,
        ``group_source_summary.csv``
-   * - 12
-     - ``12-kit_cluster_stats.py``
-     - stage-6 evoked (sensor level), stage-10/11 estimates (source level)
-     - ``12-kit_cluster_stats/group/<level>/contrast-*/clusters.json``,
+   * - 17
+     - ``17-kit_cluster_stats.py``
+     - stage-9 evoked (sensor level), stage-15/16 estimates (source level)
+     - ``17-kit_cluster_stats/group/<level>/contrast-*/clusters.json``,
        ``tobs.npz``, ``clusters_desc-summary_*.stc``, ``figures/*.png``,
        ``cluster_stats_summary.csv``
-   * - 13
-     - ``13-kit_rsa_decoding.py``
-     - stage-10/11 estimates or stage-6 evoked (RSA), stage-6 epochs (decoding)
-     - ``13-kit_rsa_decoding/sub-*/*_desc-rdm.npz``, ``*_desc-rsa.tsv``,
+   * - 18
+     - ``18-kit_rsa_decoding.py``
+     - stage-15/16 estimates or stage-9 evoked (RSA), stage-9 epochs (decoding)
+     - ``18-kit_rsa_decoding/sub-*/*_desc-rdm.npz``, ``*_desc-rsa.tsv``,
        ``*_contrast-*_desc-decoding.tsv``, ``group/*``, ``figures/*.png``,
        ``rsa_decoding_summary.csv``
 
-Run them in order after stage 6::
+Run them in order after stage 9::
 
-   python 8-a-kit_auto_coreg.py      -c pipeline_config_files/kidlang_config.yml
-   python 9-kit_forward_model.py     -c pipeline_config_files/kidlang_config.yml
-   python 10-kit_inverse_solution.py -c pipeline_config_files/kidlang_config.yml
-   python 11-kit_group_source.py     -c pipeline_config_files/kidlang_config.yml
-   python 12-kit_cluster_stats.py    -c pipeline_config_files/kidlang_config.yml
-   python 13-kit_rsa_decoding.py     -c pipeline_config_files/kidlang_config.yml
+   python 13-kit_auto_coreg.py      -c pipeline_config_files/kidlang_config.yml
+   python 14-kit_forward_model.py     -c pipeline_config_files/kidlang_config.yml
+   python 15-kit_inverse_solution.py -c pipeline_config_files/kidlang_config.yml
+   python 16-kit_group_source.py     -c pipeline_config_files/kidlang_config.yml
+   python 17-kit_cluster_stats.py    -c pipeline_config_files/kidlang_config.yml
+   python 18-kit_rsa_decoding.py     -c pipeline_config_files/kidlang_config.yml
 
-Stage 8-a is optional when every subject has a reviewed stage-8 transform.
-Stages 9 and 10 run per recording and reuse their outputs while the inputs and
-settings are unchanged (``--overwrite`` recomputes); stages 11 to 13 are group
-stages and always recompute from what stages 6 and 10 currently list. The
+Stage 13 is optional when every subject has a reviewed stage-12 transform.
+Stages 14 and 15 run per recording and reuse their outputs while the inputs and
+settings are unchanged (``--overwrite`` recomputes); stages 16 to 18 are group
+stages and always recompute from what stages 9 and 15 currently list. The
 launch entries ``(Kidlang) ...`` in ``.vscode/launch.json`` run each stage in
 the standalone MNE environment.
 
 Conditions: ``events.conditions``
 ---------------------------------
 
-Stages 10 to 13 and the report name the conditions through
+Stages 15 to 18 and the report name the conditions through
 ``events.conditions``, a mapping from the event code (as written in the
-stage-5 ``.eve`` files) to a name and factor levels::
+stage-8 ``.eve`` files) to a name and factor levels::
 
    events:
      conditions:
@@ -103,18 +104,18 @@ Every key other than ``name`` is a factor. Factors give **selectors** that
 expand to every condition with that level, usable wherever a list of
 conditions is expected (``{condition: phrase}`` selects the four phrase
 conditions of KidLang), and they define the **model RDMs** of the RSA. A code
-that is not listed keeps the name ``code-<code>`` and has no factors; stage 6
+that is not listed keeps the name ``code-<code>`` and has no factors; stage 9
 is unaffected by the catalogue (it keeps writing one evoked per code).
 
-Stage 8-a: automatic template coregistration
+Stage 13: automatic template coregistration
 --------------------------------------------
 
-``8-a-kit_auto_coreg.py`` gives a head-to-MRI transform to every subject
-without opening a GUI. It exists for the subjects stage 8 cannot serve yet:
+``13-kit_auto_coreg.py`` gives a head-to-MRI transform to every subject
+without opening a GUI. It exists for the subjects stage 12 cannot serve yet:
 participants without an MRI (children, typically), reconstructions whose
-stage 7-a verdict is pending, or simply a first run of the source stages
+stage 11 verdict is pending, or simply a first run of the source stages
 before the coregistration session. The transform is marked *automatic* in
-every downstream table, and a complete stage-8 transform replaces it
+every downstream table, and a complete stage-12 transform replaces it
 (``source.coregistration: stage8_then_auto``).
 
 The fit is MNE's :class:`mne.coreg.Coregistration` on the fsaverage template:
@@ -130,9 +131,9 @@ The fit is MNE's :class:`mne.coreg.Coregistration` on the fsaverage template:
    omitted (``omit_head_shape_points``) and the ICP repeated.
 4. With scaling, :func:`mne.scale_mri` writes the scaled template as
    ``sub-<label>`` next to fsaverage (``coregistration.automatic.subjects_dir``,
-   default ``derivatives/8-a-kit_auto_coreg/subjects``; fsaverage is fetched
+   default ``derivatives/13-kit_auto_coreg/subjects``; fsaverage is fetched
    there with :func:`mne.datasets.fetch_fsaverage` when missing). The scaled
-   copy keeps fsaverage's vertex numbering, so the morph of stage 10 back to
+   copy keeps fsaverage's vertex numbering, so the morph of stage 15 back to
    fsaverage is exact. A scaled copy takes roughly 200 MB; keep the folder
    outside a synced drive if that matters (``subjects_dir``).
 
@@ -141,19 +142,19 @@ the three scale factors, the distance from every digitised point to the
 scalp (``mne.dig_mri_distances``: median, 95th percentile, maximum, points
 over 5 mm), the fiducial errors, and the number of points omitted. A median
 around 2 to 3 mm is what MNE quotes for a good fit. A large 95th percentile or
-a scale far from 1 is the signal to coregister that subject in stage 8.
+a scale far from 1 is the signal to coregister that subject in stage 12.
 
-Stage 9: forward model
-----------------------
+Stage 14: forward model
+-----------------------
 
-``9-kit_forward_model.py`` builds, per subject, the source space and the BEM,
+``14-kit_forward_model.py`` builds, per subject, the source space and the BEM,
 and, per recording, the forward solution. The recording matters because the
 KIT marker coils give each recording its own device-to-head transform
 (``info['dev_head_t']``), so two splits of one session get two forwards.
 
-- Transform: ``source.coregistration`` picks the stage-8 transform when its
+- Transform: ``source.coregistration`` picks the stage-12 transform when its
   row in ``coreg_summary.csv`` is ``complete`` and the file is readable,
-  otherwise the stage 8-a transform (``stage8_then_auto``); ``stage8`` and
+  otherwise the stage 13 transform (``stage8_then_auto``); ``stage8`` and
   ``auto`` restrict the choice. The anatomy is the ``mri_subject`` that
   transform refers to, in its SUBJECTS_DIR.
 - :func:`mne.setup_source_space` (``source.forward.spacing``, default
@@ -174,18 +175,18 @@ source space and BEM it used, the counts, and the median of MNE's sensitivity
 map; the figure shows sources, sensors and head-shape points in head
 coordinates. ``forward_summary.csv`` keeps one row per recording.
 
-Stage 10: noise covariance, inverse operator, source estimates
+Stage 15: noise covariance, inverse operator, source estimates
 --------------------------------------------------------------
 
-``10-kit_inverse_solution.py`` works per recording:
+``15-kit_inverse_solution.py`` works per recording:
 
 1. **Noise covariance**: :func:`mne.compute_covariance` on the baseline window
-   of every stage-6 epoch file of the recording, all conditions pooled
+   of every stage-9 epoch file of the recording, all conditions pooled
    (``source.inverse.noise_cov.window`` pins one window instead of each
    condition's baseline). The estimators in ``method`` (``shrunk``,
    ``diagonal_fixed``, ``empirical``) are all fitted and the one with the best
    cross-validated log-likelihood is kept; the record lists them. The rank is
-   estimated from the data (``rank: null``); the ICA of stage 3-b lowers it.
+   estimated from the data (``rank: null``); the ICA of stage 6 lowers it.
 2. **Inverse operator**: :func:`mne.minimum_norm.make_inverse_operator` with
    ``loose`` (0.2), ``depth`` (0.8) and ``fixed`` (false), the lab's settings.
 3. **Source estimates**: :func:`mne.minimum_norm.apply_inverse` on each
@@ -206,10 +207,10 @@ hemispheres, rendered with MNE's matplotlib backend, so no 3-D stack is
 needed), and the ROI time courses. ``inverse_summary.csv`` has one row per
 recording and condition (``nave``, covariance method and rank, peak).
 
-Stage 11: group averages and contrasts
+Stage 16: group averages and contrasts
 --------------------------------------
 
-``11-kit_group_source.py`` reads ``inverse_summary.csv`` and writes
+``16-kit_group_source.py`` reads ``inverse_summary.csv`` and writes
 ``subjects_manifest.json``: per subject and condition the recordings that
 carry it, their ``nave`` and STC files. A subject with a condition in two
 recordings contributes the nave-weighted average, so every subject counts
@@ -230,12 +231,12 @@ subject's ROI time course (thin lines) under the group mean (black) in the
 six labels where the group effect is largest, with ``peak_window`` shaded.
 The report shows both after the group figures, so a group peak can be read
 against the subjects that produced it; the complete per-recording estimates
-remain stage 10's.
+remain stage 15's.
 
-Stage 12: spatio-temporal cluster permutation tests
+Stage 17: spatio-temporal cluster permutation tests
 ---------------------------------------------------
 
-``12-kit_cluster_stats.py`` tests every contrast with
+``17-kit_cluster_stats.py`` tests every contrast with
 :func:`mne.stats.spatio_temporal_cluster_1samp_test` at the levels in
 ``stats.cluster.levels``:
 
@@ -244,7 +245,7 @@ Stage 12: spatio-temporal cluster permutation tests
   (``sensor.interpolate_bads``), so all subjects share the 207 gradiometers;
   the adjacency is :func:`mne.channels.find_ch_adjacency` (the KIT-208
   neighbour template, restricted to the 207 channels).
-- **source**: the stage-11 subject estimates on fsaverage; the adjacency is
+- **source**: the stage-16 subject estimates on fsaverage; the adjacency is
   :func:`mne.spatial_src_adjacency` of the ico-4 source space, with the
   aparc ``unknown`` vertices (medial wall) excluded (``exclude_medial_wall``);
   ``hemi`` restricts the test to one hemisphere.
@@ -276,15 +277,15 @@ significant cluster is not carried by one participant.
 Permutation p-values cannot be smaller than ``1 / n_permutations``; 1024 is a
 screening value, use 5000 or more for a publication figure.
 
-Stage 13: RDMs, RSA and decoding
+Stage 18: RDMs, RSA and decoding
 --------------------------------
 
-``13-kit_rsa_decoding.py`` has two parts, each with per-subject and group
+``18-kit_rsa_decoding.py`` has two parts, each with per-subject and group
 outputs.
 
 **RSA** (``rsa``, with `mne-rsa <https://github.com/wmvanvliet/mne-rsa>`_,
 installed in the MNE environment). Per subject the condition patterns form an
-array conditions x locations x times (``rsa.space``: the stage-11 subject
+array conditions x locations x times (``rsa.space``: the stage-16 subject
 estimates on fsaverage, or the evoked fields). ``mne_rsa.searchlight`` with a
 temporal radius of ``temporal_radius_s`` and ``mne_rsa.rdm_array`` give the
 neural RDM at every time point (``metric``, ``correlation`` by default); each
@@ -310,7 +311,7 @@ the group mean and that model's significant spans shaded.
 
 **Decoding** (``decoding``, MNE's :class:`mne.decoding.SlidingEstimator`).
 For each two-class contrast (``decoding.contrasts``, default the group
-contrasts) the stage-6 single trials of the ``a`` and ``b`` conditions are
+contrasts) the stage-9 single trials of the ``a`` and ``b`` conditions are
 collected over the subject's recordings (bad channels interpolated,
 resampled, cropped to ``window``), a pipeline of ``StandardScaler`` and
 ``LogisticRegression`` (or a linear SVM, ``classifier``) is trained at every
@@ -333,7 +334,7 @@ KidLang settings
 ``kidlang_config.yml`` carries the catalogue of the 12 trigger IDs (4 tasks x
 phrase/object/baseline), the epoch windows of the KidLang guide (-0.7 to 2 s
 with the fixation baseline for dialogue, listening and reading; -0.1 to 5 s for
-production), ``decim: 4`` so the stage-6 epoch files stay small, the lab's
+production), ``decim: 4`` so the stage-9 epoch files stay small, the lab's
 inverse settings (ico-4, single-layer BEM, ``loose 0.2``, ``depth 0.8``,
 ``snr 3``, dSPM, morph to fsaverage), 16 language-network and sensory ROIs
 (``source.inverse.labels.names``: bilateral superior and middle temporal,
@@ -360,23 +361,23 @@ Troubleshooting
 
    * - Symptom
      - What to do
-   * - Stage 9 reports ``missing_coregistration``
-     - No complete stage-8 row and no stage 8-a transform for that subject.
-       Run ``8-a-kit_auto_coreg.py`` (or stage 8) first.
-   * - Stage 9 reports ``missing_anatomy`` naming ``bem/inner_skull.surf``
+   * - Stage 14 reports ``missing_coregistration``
+     - No complete stage-12 row and no stage 13 transform for that subject.
+       Run ``13-kit_auto_coreg.py`` (or stage 12) first.
+   * - Stage 14 reports ``missing_anatomy`` naming ``bem/inner_skull.surf``
      - The subject uses an individual reconstruction without BEM surfaces.
        Run ``mne watershed_bem -s sub-<label> -d <subjects_dir>`` in the
-       FreeSurfer environment (WSL on Windows), then rerun stage 9.
-   * - Stage 10 ``no stage-6 epochs with a baseline window``
-     - The stage-6 windows have no baseline (``baseline: null``) and
+       FreeSurfer environment (WSL on Windows), then rerun stage 14.
+   * - Stage 15 ``no stage-9 epochs with a baseline window``
+     - The stage-9 windows have no baseline (``baseline: null``) and
        ``source.inverse.noise_cov.window`` is null. Set a window.
-   * - Stage 11 ``too_few_subjects``
+   * - Stage 16 ``too_few_subjects``
      - Fewer subjects than ``source.group.min_subjects`` have that condition
-       in stage 10; lower the threshold for a pilot or process more subjects.
-   * - Stage 12 ``different sampling rates``
-     - Stage 10 ran with different ``resample_hz`` values across subjects.
-       Rerun stage 10 with ``--overwrite`` on one setting.
-   * - Stage 13 ``mne-rsa is not installed``
+       in stage 15; lower the threshold for a pilot or process more subjects.
+   * - Stage 17 ``different sampling rates``
+     - Stage 15 ran with different ``resample_hz`` values across subjects.
+       Rerun stage 15 with ``--overwrite`` on one setting.
+   * - Stage 18 ``mne-rsa is not installed``
      - ``python -m pip install mne-rsa`` in the MNE environment.
    * - A figure is missing in the report
      - The stage's JSON record names the error (``*_error`` keys); the stage

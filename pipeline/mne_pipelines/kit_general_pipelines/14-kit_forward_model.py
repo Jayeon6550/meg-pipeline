@@ -1,15 +1,15 @@
-# 9-kit_forward_model.py
-# Stage 9: the forward model of every epoched recording: source space, BEM
+# 14-kit_forward_model.py
+# Stage 14: the forward model of every epoched recording: source space, BEM
 # and forward solution (``mne.make_forward_solution``).
 #
 # Inputs
-#   - the head -> MRI transform of the subject: the reviewed stage-8 transform
-#     when its coregistration is complete, otherwise the automatic stage 8-a
+#   - the head -> MRI transform of the subject: the reviewed stage-12 transform
+#     when its coregistration is complete, otherwise the automatic stage 13
 #     transform (``source.coregistration``: stage8_then_auto | stage8 | auto);
 #   - the anatomy that transform refers to (``mri_subject`` in the subject's
 #     SUBJECTS_DIR: the FreeSurfer reconstruction, fsaverage, or the scaled
-#     fsaverage copy stage 8-a wrote);
-#   - the stage-6 evoked file of each recording: its ``info`` carries the
+#     fsaverage copy stage 13 wrote);
+#   - the stage-9 evoked file of each recording: its ``info`` carries the
 #     sensor positions, the device -> head transform of that recording (the
 #     marker coils are measured per recording, so each split gets its own
 #     forward) and the bad channels.
@@ -27,7 +27,7 @@
 #      ``ignore_ref=True`` is required for KIT: the reference magnetometers are
 #      not compensation channels and must not enter the forward model.
 #
-# Outputs, under derivatives/9-kit_forward_model/sub-<label>/:
+# Outputs, under derivatives/14-kit_forward_model/sub-<label>/:
 #   sub-<label>_<spacing>_src.fif, sub-<label>_bem-sol.fif   (per subject, reused)
 #   <recording>_desc-forward_fwd.fif + .json   (per recording: provenance, counts, sensitivity)
 #   figures/<recording>_desc-forwardqa.png     (sources, sensors, head shape; sensitivity map)
@@ -162,7 +162,7 @@ def _qa_figure(fwd, info, trans, sens, path, title):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Stage 9: source space, BEM and forward solution per recording.")
+    parser = argparse.ArgumentParser(description="Stage 14: source space, BEM and forward solution per recording.")
     parser.add_argument("--config", "-c", type=str,
                         default=str(Path(__file__).resolve().parent / "pipeline_config_files" / "config_template.yml"))
     parser.add_argument("--overwrite", action="store_true", help="Recompute forwards whose inputs are unchanged.")
@@ -176,7 +176,7 @@ def main():
     snapshot_config(cfg, out_root, config_path)
     save_plots = settings["save_plots"] and not args.no_plots
     subjects = select_subjects(cfg, stage6_subjects(bids_root))
-    print(f"Subjects with stage-6 outputs to process ({len(subjects)}): {subjects}")
+    print(f"Subjects with stage-9 outputs to process ({len(subjects)}): {subjects}")
     print(f"Source space {settings['spacing']}, BEM ico {settings['bem_ico']} conductivity {settings['conductivity']}, "
           f"mindist {settings['mindist_mm']} mm")
 
@@ -185,7 +185,7 @@ def main():
         print(f"\nsub-{subject}")
         recordings = stage6_recordings(bids_root, cfg, subject)
         if not recordings:
-            print("  no stage-6 recordings selected; skipping")
+            print("  no stage-9 recordings selected; skipping")
             continue
         coreg, coreg_message = coreg_for_subject(bids_root, cfg, subject)
         base = {"timestamp": now_iso(), "subject": subject, "mne_version": mne.__version__,

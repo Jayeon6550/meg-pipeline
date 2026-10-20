@@ -62,17 +62,22 @@ class StageSpec:
 STAGES: list[StageSpec] = [
     StageSpec("2", "KIT to FIF (coregistration)", "2-kit_con_to_fif.py", "recording", "2-kit_con_to_fif",
               "kit2fiff_summary.csv",
-              "Converts every .con to FIF with the marker coregistration (automatic, or the manual GUI when "
-              "kit2fiff.coreg.mode is manual; the script dispatches). The output folder follows the mode.",
-              [Flag("--overwrite", "Manual mode: reopen the GUI and replace existing FIFs"),
+              "Converts every .con to FIF in the KIT-to-FIFF GUI: one window per recording, preloaded with the "
+              "paired markers, head shape and points; the operator checks the alignment and saves.",
+              [Flag("--overwrite", "Reopen the GUI and replace existing FIFs"),
                Flag("--write-scans-draft", "Write a draft scans.tsv (marker pairs) per subject under the derivatives")],
               gui=True, order=20),
-    StageSpec("2-a", "Head shape and sensor alignment plots", "2-a-kit_fif_plot_headshape_sensor_alignment.py",
-              "recording", "2-a-kit_fif_plot_headshape_sensor_alignment", "alignment_summary.csv",
+    StageSpec("3", "Head shape and sensor alignment plots", "3-kit_fif_plot_headshape_sensor_alignment.py",
+              "recording", "3-kit_fif_plot_headshape_sensor_alignment", "alignment_summary.csv",
               "Quality-control figures of the conversion: digitised head shape against the sensor array.",
               [Flag("--show", "Show the figures interactively")], order=25),
-    StageSpec("3-a", "Bad channels (human-first)", "3-a-kit_detect_bad_channels.py", "recording",
-              "3-a-kit_detect_bad_channels", "bad_channels_summary.csv",
+    StageSpec("4", "Head movement between markers", "4-kit_head_movement.py", "recording",
+              "4-kit_head_movement", "head_movement_summary.csv",
+              "HPI coil displacement between the markers bounding each recording, and the head position over "
+              "the session relative to the first marker; one figure per session.",
+              [Flag("--no-plots", "Tables only, no figures")], order=27),
+    StageSpec("5", "Bad channels (human-first)", "5-kit_detect_bad_channels.py", "recording",
+              "5-kit_detect_bad_channels", "bad_channels_summary.csv",
               "Inspection in the MNE browser, automatic candidates, confirmation. Nothing is marked bad without a person.",
               [Flag("--no-gui", "Candidates only, no browser (reviews stay pending)"),
                Flag("--review-all", "Open the browser again for recordings already reviewed"),
@@ -80,7 +85,7 @@ STAGES: list[StageSpec] = [
                Flag("--overwrite", "Recompute the automatic candidates"),
                Flag("--no-plots", "Skip the audit figures")],
               gui=True, order=30),
-    StageSpec("3-b", "ICA (fit + human review)", "3-b-kit_ica.py", "recording", "3-b-kit_ica", "ica_summary.csv",
+    StageSpec("6", "ICA (fit + human review)", "6-kit_ica.py", "recording", "6-kit_ica", "ica_summary.csv",
               "COGNESTIC ICA on a 1-40 Hz copy, ECG-like candidates proposed, components reviewed in the browser.",
               [Flag("--no-gui", "Fit only (reviews stay pending)"),
                Flag("--review-all", "Review again recordings already reviewed"),
@@ -89,55 +94,55 @@ STAGES: list[StageSpec] = [
                Flag("--no-plots", "Skip the figures"),
                Flag("--save-cleaned", "Also save the cleaned raw")],
               gui=True, order=35),
-    StageSpec("4", "Filters (bads + ICA applied)", "4-kit_apply_filters.py", "recording", "4-kit_apply_filters",
+    StageSpec("7", "Filters (bads + ICA applied)", "7-kit_apply_filters.py", "recording", "7-kit_apply_filters",
               "filter_summary.csv",
               "Applies the reviewed bad channels and ICA, then notch and band-pass. A changed review marks the output unverified.",
               [Flag("--overwrite", "Rewrite existing filtered files")], order=40),
-    StageSpec("5-a", "Events (STI 014)", "5-a-kit_compute_events_STI014.py", "recording",
-              "5-a-kit_compute_events_STI014", "events_summary.csv",
+    StageSpec("8", "Events (STI 014)", "8-kit_compute_events_STI014.py", "recording",
+              "8-kit_compute_events_STI014", "events_summary.csv",
               "mne.find_events on the stage-2 FIF; .eve files and a detail table.",
               [Flag("--overwrite", "Recompute existing event files")], order=50),
-    StageSpec("6", "Epochs and evoked", "6-kit_evoked_response_single_channel.py", "recording",
-              "6-kit_evoked_response_single_channel", "epochs_evoked_summary.csv",
+    StageSpec("9", "Epochs and evoked", "9-kit_evoked_response_single_channel.py", "recording",
+              "9-kit_evoked_response_single_channel", "epochs_evoked_summary.csv",
               "Epochs per event code from the filtered FIF and the events, one evoked per code.",
               [Flag("--overwrite", "Rewrite existing epoch and evoked files")], order=60),
-    StageSpec("7", "FreeSurfer reconstruction", "7-freesurfer_reconstruction.py", "subject",
-              "7-freesurfer_reconstruction", "freesurfer_summary.csv",
+    StageSpec("10", "FreeSurfer reconstruction", "10-freesurfer_reconstruction.py", "subject",
+              "10-freesurfer_reconstruction", "freesurfer_summary.csv",
               "recon-all per subject (WSL or Linux); long, usually run outside the console.",
               [Flag("--force", "Rerun completed reconstructions"), Flag("--dry-run", "Print the commands only")],
               order=70),
-    StageSpec("7-a", "FreeSurfer QC (human verdict)", "7-a-freesurfer_qc.py", "subject", "7-a-freesurfer_qc",
+    StageSpec("11", "FreeSurfer QC (human verdict)", "11-freesurfer_qc.py", "subject", "11-freesurfer_qc",
               "freesurfer_qc_summary.csv",
               "Reconstruction quality metrics and a verdict per subject, given by a person.",
               [Flag("--no-gui", "Metrics only"), Flag("--review-all", "Review again"),
                Flag("--reset-review", "Forget the verdicts"), Flag("--overwrite", "Recompute the metrics"),
                Flag("--no-plots", "Skip the figures")],
               gui=True, order=75),
-    StageSpec("8", "MRI coregistration (GUI)", "8-kit_mri_coreg.py", "subject", "8-kit_mri_coreg", "coreg_summary.csv",
+    StageSpec("12", "MRI coregistration (GUI)", "12-kit_mri_coreg.py", "subject", "12-kit_mri_coreg", "coreg_summary.csv",
               "mne coreg per subject, on the verified reconstruction or fsaverage; a person saves the transform.",
               [Flag("--redo", "Open the GUI again for coregistered subjects"), Flag("--qa-only", "Only the QA figures"),
                Flag("--no-plots", "Skip the figures")],
               gui=True, order=80),
-    StageSpec("8-a", "Automatic template coregistration", "8-a-kit_auto_coreg.py", "subject", "8-a-kit_auto_coreg",
+    StageSpec("13", "Automatic template coregistration", "13-kit_auto_coreg.py", "subject", "13-kit_auto_coreg",
               "auto_coreg_summary.csv",
-              "Fiducials + ICP + scaled fsaverage without a reviewer, for subjects stage 8 has not coregistered.",
+              "Fiducials + ICP + scaled fsaverage without a reviewer, for subjects stage 12 has not coregistered.",
               [Flag("--redo", "Refit subjects already fitted"), Flag("--no-plots", "Skip the figures")], order=85),
-    StageSpec("9", "Forward model", "9-kit_forward_model.py", "recording", "9-kit_forward_model", "forward_summary.csv",
+    StageSpec("14", "Forward model", "14-kit_forward_model.py", "recording", "14-kit_forward_model", "forward_summary.csv",
               "Source space, BEM and one forward solution per recording.",
               [Flag("--overwrite", "Recompute existing forwards"), Flag("--no-plots", "Skip the figures")], order=90),
-    StageSpec("10", "Inverse solution", "10-kit_inverse_solution.py", "recording", "10-kit_inverse_solution",
+    StageSpec("15", "Inverse solution", "15-kit_inverse_solution.py", "recording", "15-kit_inverse_solution",
               "inverse_summary.csv",
               "Noise covariance, inverse operator, one source estimate per condition, morphed to fsaverage.",
               [Flag("--overwrite", "Recompute existing estimates"), Flag("--no-plots", "Skip the figures")], order=100),
-    StageSpec("11", "Group source averages", "11-kit_group_source.py", "group", "11-kit_group_source",
+    StageSpec("16", "Group source averages", "16-kit_group_source.py", "group", "16-kit_group_source",
               "group_source_summary.csv",
               "Grand averages, contrasts and ROI time courses over subjects, with the per-subject values.",
               [Flag("--no-plots", "Skip the figures")], order=110),
-    StageSpec("12", "Cluster permutation tests", "12-kit_cluster_stats.py", "group", "12-kit_cluster_stats",
+    StageSpec("17", "Cluster permutation tests", "17-kit_cluster_stats.py", "group", "17-kit_cluster_stats",
               "cluster_stats_summary.csv",
               "Spatio-temporal cluster tests of the contrasts at the sensor and source level.",
               [Flag("--no-plots", "Skip the figures")], order=120),
-    StageSpec("13", "RSA and decoding", "13-kit_rsa_decoding.py", "group", "13-kit_rsa_decoding",
+    StageSpec("18", "RSA and decoding", "18-kit_rsa_decoding.py", "group", "18-kit_rsa_decoding",
               "rsa_decoding_summary.csv",
               "RDMs, RSA against the factor models, time-resolved decoding; per subject and group.",
               [Flag("--no-plots", "Skip the figures"), Flag("--skip-rsa", "Decoding only"),
@@ -179,10 +184,7 @@ def resolve_bids_root(cfg: Mapping, config_path: str | Path) -> Path:
 
 
 def stage_output_folder(cfg: Mapping, stage: StageSpec) -> str:
-    """Stage 2 writes under the folder of its mode."""
-    if stage.key == "2":
-        mode = str(((cfg.get("kit2fiff") or {}).get("coreg") or {}).get("mode", "automatic")).lower()
-        return "2-kit_con_to_fif_manual" if mode == "manual" else "2-kit_con_to_fif"
+    """Derivative folder of a stage."""
     return stage.folder or ""
 
 
@@ -353,22 +355,32 @@ def cell_for_stage(stage: StageSpec, rows: list[dict]) -> Cell:
                 return Cell(WARNING, label, "; ".join(warnings)[:300], rows)
             return Cell(DONE, label, _text(last, "mrk_pairing") or "converted", rows)
         return Cell(MISSING, "no FIF", "; ".join(errors + warnings)[:300] or "FIF not found", rows)
-    if key == "2-a":
+    if key == "3":
         if any(s in ("success", "ok", "created") for s in statuses):
             return Cell(DONE, "plots", "", rows)
         return Cell(ERROR if errors else WARNING, statuses[-1], "; ".join(errors)[:300], rows)
-    if key in ("3-a", "3-b"):
+    if key == "4":
+        if statuses[-1] == "error" or (errors and statuses[-1] != "single_marker"):
+            return Cell(ERROR, "error", "; ".join(errors)[:300], rows)
+        if statuses[-1] == "single_marker":
+            return Cell(DONE, "1 marker", "one marker only: displacement not measurable", rows)
+        moved = _text(last, "displacement_rms_mm")
+        label = f"moved {_fmt(moved)} mm" if moved else "no value"
+        if warnings:
+            return Cell(WARNING, label, "; ".join(warnings)[:300], rows)
+        return Cell(DONE, label, f"rotation {_fmt(_text(last, 'rotation_deg'))} deg", rows)
+    if key in ("5", "6"):
         review = _text(last, "review_status").lower()
         if any(s in ("error", "failed") for s in statuses):
             return Cell(ERROR, "error", "; ".join(errors)[:300], rows)
-        n = _text(last, "n_final_bads") if key == "3-a" else _text(last, "n_excluded")
-        what = "bad" if key == "3-a" else "excluded"
+        n = _text(last, "n_final_bads") if key == "5" else _text(last, "n_excluded")
+        what = "bad" if key == "5" else "excluded"
         if review == "reviewed":
-            return Cell(DONE, f"{n or 0} {what}", _text(last, "final_bads" if key == "3-a" else "excluded") or "none", rows)
+            return Cell(DONE, f"{n or 0} {what}", _text(last, "final_bads" if key == "5" else "excluded") or "none", rows)
         if review:
             return Cell(PENDING, "pending review", f"candidates: {_text(last, 'candidates') or 'none'}", rows)
         return Cell(WARNING, statuses[-1] or "?", "", rows)
-    if key == "4":
+    if key == "7":
         status = statuses[-1]
         out = _text(last, "out_fif")
         if status in ("ok", "success") and _exists(out):
@@ -378,11 +390,11 @@ def cell_for_stage(stage: StageSpec, rows: list[dict]) -> Cell:
         if status in ("error", "failed"):
             return Cell(ERROR, status, "; ".join(errors)[:300], rows)
         return Cell(MISSING if not out else WARNING, status, "; ".join(errors)[:300], rows)
-    if key == "5-a":
+    if key == "8":
         if statuses[-1] in ("success", "ok"):
             return Cell(DONE, f"{_text(last, 'events_found')} events", "", rows)
         return Cell(ERROR, statuses[-1], "; ".join(errors)[:300], rows)
-    if key == "6":
+    if key == "9":
         created = [r for r in rows if _text(r, "status").lower() in ("created", "success", "ok")]
         failed = [r for r in rows if _text(r, "status").lower() in ("error", "failed")]
         blocked = [r for r in rows if "blocked" in _text(r, "status").lower() or "missing" in _text(r, "status").lower()]
@@ -394,11 +406,11 @@ def cell_for_stage(stage: StageSpec, rows: list[dict]) -> Cell:
             n_epochs = sum(int(float(_text(r, "n_epochs") or 0)) for r in created)
             return Cell(DONE, f"{len(created)} codes, {n_epochs} epochs", "", rows)
         return Cell(WARNING, statuses[-1], "", rows)
-    if key == "9":
+    if key == "14":
         if statuses[-1] in ("created", "success", "ok", "skipped_existing_output", "skipped"):
             return Cell(DONE, f"{_text(last, 'coreg_source') or 'fwd'}", f"sources {_text(last, 'n_sources')}", rows)
         return Cell(ERROR if statuses[-1] in ("error", "failed") else WARNING, statuses[-1], "; ".join(messages)[:300], rows)
-    if key == "10":
+    if key == "15":
         created = [r for r in rows if _text(r, "status").lower() in ("created", "success", "ok", "skipped_existing_output", "skipped")]
         failed = [r for r in rows if _text(r, "status").lower() in ("error", "failed")]
         if failed:
@@ -406,27 +418,27 @@ def cell_for_stage(stage: StageSpec, rows: list[dict]) -> Cell:
         if created:
             return Cell(DONE, f"{len(created)} conditions", _text(last, "method"), rows)
         return Cell(WARNING, statuses[-1], "; ".join(messages)[:300], rows)
-    if key == "7":
+    if key == "10":
         if statuses[-1] in ("complete", "skipped_complete", "success", "ok"):
             return Cell(DONE, "recon-all", _text(last, "freesurfer_version"), rows)
         if statuses[-1] in ("error", "failed"):
             return Cell(ERROR, statuses[-1], _text(last, "message")[:300], rows)
         return Cell(WARNING, statuses[-1] or "?", _text(last, "message")[:300], rows)
-    if key == "7-a":
+    if key == "11":
         review = _text(last, "review_status").lower()
         verdict = _text(last, "verdict")
         if review == "reviewed" and verdict:
             return Cell(DONE if verdict.lower() in ("pass", "accept", "ok", "good") else WARNING, verdict,
                         _text(last, "verdict_note")[:300], rows)
         return Cell(PENDING, "pending verdict", f"{_text(last, 'n_flags') or 0} flags: {_text(last, 'flags')}"[:300], rows)
-    if key == "8":
+    if key == "12":
         status = statuses[-1]
         if status in ("complete", "success", "ok"):
             return Cell(DONE, "trans saved", f"median {_fmt(_text(last, 'dist_median_mm'))} mm", rows)
         if status in ("error", "failed"):
             return Cell(ERROR, status, _text(last, "message")[:300], rows)
         return Cell(PENDING, status or "incomplete", _text(last, "message")[:300], rows)
-    if key == "8-a":
+    if key == "13":
         status = statuses[-1]
         if status in ("complete", "success", "ok", "skipped", "skipped_existing_output"):
             return Cell(DONE, f"scale {_fmt(_text(last, 'scale_x'), 2)}", f"median {_fmt(_text(last, 'dist_median_mm'))} mm", rows)
@@ -478,7 +490,7 @@ def build_board(config_path: str | Path) -> Board:
         rows = read_summary(summary)
         if stage.level == "recording":
             by_key: dict = {}
-            loose: dict = {}  # rows whose proc column is empty (stage 10 names the proc in the file only)
+            loose: dict = {}  # rows whose proc column is empty (stage 15 names the proc in the file only)
             for row in rows:
                 key = row_key(row)
                 by_key.setdefault(key, []).append(row)

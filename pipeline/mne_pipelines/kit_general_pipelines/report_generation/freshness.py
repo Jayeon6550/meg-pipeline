@@ -10,7 +10,7 @@ inputs.
 The *fingerprint* hashes every file that ``report.qmd`` displays: the template
 files, the dataset YAML, the stage summary CSVs and configuration snapshots,
 saved figures and their sidecars, and the provenance recorded by stages 3 and
-7. A successful render records the fingerprint it rendered in
+10. A successful render records the fingerprint it rendered in
 ``<workspace>/state/report_refresh.json`` (the *stamp*). A producer that acquires the
 render lock and finds the stamp equal to the current fingerprint has nothing to
 do; a producer that finishes a render and finds the fingerprint changed renders
@@ -44,36 +44,57 @@ REPORT_STAGE_DIRS = (
     "1-kit_count_sanity_check_multi_channel",
     "sanity_check",
     "2-kit_con_to_fif",
-    "2-kit_con_to_fif_manual",
+    "2-kit_con_to_fif_manual",  # name before the 2026-10-20 renumbering
     "kit2fiff",
-    "2-a-kit_fif_plot_headshape_sensor_alignment",
+    "3-kit_fif_plot_headshape_sensor_alignment",
     "3-kit_fif_plot_headshape_sensor_alignment",  # name before 2026-10-07
     "sensor_digitization_coregistration",
-    "3-a-kit_detect_bad_channels",
-    "3-b-kit_ica",
-    "4-kit_apply_filters",
+    "4-kit_head_movement",
+    "5-kit_detect_bad_channels",
+    "6-kit_ica",
+    "7-kit_apply_filters",
     "filtered_data",
-    "5-a-kit_compute_events_STI014",
-    "5-kit_compute_events_multi_channel",
-    "5-kit_compute_events_single_channel",
+    "8-kit_compute_events_STI014",
+    "8-kit_compute_events_multi_channel",
+    "8-kit_compute_events_single_channel",
     "triggers_to_events",
-    "6-kit_evoked_response_single_channel",
+    "9-kit_evoked_response_single_channel",
     "epochs_evoked",
-    "7-freesurfer_reconstruction",
+    "10-freesurfer_reconstruction",
     "8-freesurfer_reconstruction_script",  # before the 2026-10 renumbering
-    "7-a-freesurfer_qc",
-    "8-kit_mri_coreg",
+    "11-freesurfer_qc",
+    "12-kit_mri_coreg",
     "7-kit_mri_coreg",  # before the 2026-10 renumbering
-    "8-a-kit_auto_coreg",
-    "9-kit_forward_model",
+    "13-kit_auto_coreg",
+    "14-kit_forward_model",
+    "15-kit_inverse_solution",
+    "16-kit_group_source",
+    "17-kit_cluster_stats",
+    "18-kit_rsa_decoding",
+    # names before the 2026-10-20 renumbering (stages 2-a .. 13)
     "10-kit_inverse_solution",
     "11-kit_group_source",
     "12-kit_cluster_stats",
     "13-kit_rsa_decoding",
+    "2-a-kit_fif_plot_headshape_sensor_alignment",
+    "2-b-kit_head_movement",
+    "3-a-kit_detect_bad_channels",
+    "3-b-kit_ica",
+    "4-kit_apply_filters",
+    "5-a-kit_compute_events_STI014",
+    "5-kit_compute_events_multi_channel",
+    "5-kit_compute_events_single_channel",
+    "6-kit_evoked_response_single_channel",
+    "7-a-freesurfer_qc",
+    "7-freesurfer_reconstruction",
+    "8-a-kit_auto_coreg",
+    "8-kit_mri_coreg",
+    "9-kit_forward_model",
 )
 REPORT_SUMMARIES = frozenset({
     "sanity_check_overview.csv", "kit2fiff_summary.csv",
     "alignment_summary.csv", "filter_summary.csv", "events_summary.csv",
+    "head_movement_summary.csv", "head_movement_markers.csv",
     "auto_events_index.csv", "epochs_evoked_summary.csv",
     "coreg_summary.csv", "freesurfer_summary.csv",
     "coreg_rms_overview.csv", "coreg_rms_group_stats.csv",
@@ -87,15 +108,35 @@ REPORT_FIGURE_SUFFIXES = frozenset({".png", ".svg", ".pdf"})
 REPORT_LARGE_SUFFIXES = REPORT_FIGURE_SUFFIXES | {".fif", ".mgz", ".nii", ".gz"}
 _FIGURE_STAGE_DIRS = frozenset({
     "2-kit_con_to_fif", "2-kit_con_to_fif_manual", "kit2fiff",
-    "2-a-kit_fif_plot_headshape_sensor_alignment",
+    "3-kit_fif_plot_headshape_sensor_alignment",
     "3-kit_fif_plot_headshape_sensor_alignment",  # name before 2026-10-07
+    "5-kit_detect_bad_channels",
+    "6-kit_ica",
+    "sensor_digitization_coregistration",
+    "4-kit_head_movement",
+    "8-kit_compute_events_single_channel", "triggers_to_events",
+    "11-freesurfer_qc", "12-kit_mri_coreg",
+    "13-kit_auto_coreg", "14-kit_forward_model", "15-kit_inverse_solution",
+    "16-kit_group_source", "17-kit_cluster_stats", "18-kit_rsa_decoding",
+    # names before the 2026-10-20 renumbering
+    "10-kit_inverse_solution",
+    "11-kit_group_source",
+    "12-kit_cluster_stats",
+    "13-kit_rsa_decoding",
+    "2-a-kit_fif_plot_headshape_sensor_alignment",
+    "2-b-kit_head_movement",
     "3-a-kit_detect_bad_channels",
     "3-b-kit_ica",
-    "sensor_digitization_coregistration",
-    "5-kit_compute_events_single_channel", "triggers_to_events",
-    "7-a-freesurfer_qc", "8-kit_mri_coreg",
-    "8-a-kit_auto_coreg", "9-kit_forward_model", "10-kit_inverse_solution",
-    "11-kit_group_source", "12-kit_cluster_stats", "13-kit_rsa_decoding",
+    "4-kit_apply_filters",
+    "5-a-kit_compute_events_STI014",
+    "5-kit_compute_events_multi_channel",
+    "5-kit_compute_events_single_channel",
+    "6-kit_evoked_response_single_channel",
+    "7-a-freesurfer_qc",
+    "8-a-kit_auto_coreg",
+    "8-kit_mri_coreg",
+    "9-kit_forward_model",
+    "2-kit_con_to_fif_manual",
 })
 
 
@@ -137,20 +178,20 @@ def report_inputs(bids_root: Path, config_path: Path) -> list[Path]:
                     or path.name.lower().endswith(".png.json")
                 )
             )
-        if stage_name == "10-kit_inverse_solution":
+        if stage_name == "15-kit_inverse_solution":
             paths.extend(stage_dir.rglob("*_inverse.json"))  # the report lists their figures
-        if stage_name == "12-kit_cluster_stats":
+        if stage_name == "17-kit_cluster_stats":
             paths.extend(stage_dir.rglob("clusters.json"))  # cluster tables shown in the report
-        if stage_name == "3-a-kit_detect_bad_channels":
+        if stage_name == "5-kit_detect_bad_channels":
             # The report shows the review outcome and the flagged-channel
             # metrics of every recording; a review can change without any
             # figure changing (--no-plots), so hash the records themselves.
             paths.extend(stage_dir.rglob("*_desc-badchannels.json"))
             paths.extend(stage_dir.rglob("*_desc-badchannels_metrics.tsv"))
-        if stage_name == "3-b-kit_ica":
+        if stage_name == "6-kit_ica":
             paths.extend(stage_dir.rglob("*_desc-ica.json"))
             paths.extend(stage_dir.rglob("*_desc-ica_scores.tsv"))
-        if stage_name in ("2-a-kit_fif_plot_headshape_sensor_alignment",
+        if stage_name in ("3-kit_fif_plot_headshape_sensor_alignment",
                           "3-kit_fif_plot_headshape_sensor_alignment"):
             audit = stage_dir / "alignment_summary.csv"
             if audit.is_file():
@@ -159,10 +200,10 @@ def report_inputs(bids_root: Path, config_path: Path) -> list[Path]:
                         source = row.get("input_fif")
                         if source:
                             paths.append(local_data_path(source))
-        if stage_name == "7-a-freesurfer_qc":
+        if stage_name == "11-freesurfer_qc":
             # Verdicts and flags live in the per-subject records.
             paths.extend(stage_dir.rglob("*_desc-reconqc.json"))
-        if stage_name in ("8-kit_mri_coreg", "7-kit_mri_coreg"):
+        if stage_name in ("12-kit_mri_coreg", "7-kit_mri_coreg"):
             audit = stage_dir / "coreg_summary.csv"
             if audit.is_file():
                 with audit.open("r", encoding="utf-8-sig", newline="") as handle:

@@ -1,5 +1,5 @@
 =============================================
-Stage 5: build MNE events from the triggers
+Stage 8: build MNE events from the triggers
 =============================================
 
 Author: Hadi Zaatiti <hadi.zaatiti@nyu.edu>
@@ -7,9 +7,9 @@ Author: Hadi Zaatiti <hadi.zaatiti@nyu.edu>
 What & why
 ----------
 
-Stage 5 turns the trigger information of each recording into an MNE **events**
+Stage 8 turns the trigger information of each recording into an MNE **events**
 array (``N x 3``: sample, previous value, event id) saved as a ``.eve`` text
-file, plus an **audit TSV** with one row per detected event. Stage 6 reads these
+file, plus an **audit TSV** with one row per detected event. Stage 9 reads these
 files to build epochs and evoked responses.
 
 Three variants exist; pick the one that matches how the triggers were coded
@@ -22,16 +22,16 @@ during acquisition:
    * - Script
      - Input
      - Use when
-   * - ``5-kit_compute_events_single_channel.py``
+   * - ``8-kit_compute_events_single_channel.py``
      - raw ``.con``
      - **Single-channel mode**: each event type on its own analog line
        (KIT 224 to 231). The event id is the KIT channel number.
-   * - ``5-kit_compute_events_multi_channel.py``
+   * - ``8-kit_compute_events_multi_channel.py``
      - raw ``.con``
      - **Binary-coded mode**: several lines rise together to encode one code.
        Channels rising within ``events.multi_channel.max_onset_skew_ms`` are
        combined into one event.
-   * - ``5-a-kit_compute_events_STI014.py``
+   * - ``8-kit_compute_events_STI014.py``
      - stage-2 ``.fif``
      - The digital ``STI 014`` stim channel already carries the event codes
        (the FIF was created with the ``kit2fiff`` stim settings). Uses
@@ -39,7 +39,7 @@ during acquisition:
 
 All three write into their own ``derivatives/<script-name>/`` folder, name the
 outputs with the recording's BIDS entities plus ``desc-<label>``, and register
-what they produced in an index CSV. Stage 6 reads ``events.desc`` and
+what they produced in an index CSV. Stage 9 reads ``events.desc`` and
 ``events.source`` from the YAML to find the right files.
 
 What you need to provide
@@ -76,12 +76,12 @@ Shared YAML, given with ``-c`` / ``--config``:
 
    kit2fiff:
      coreg:
-       mode: manual            # tells 5-a which stage-2 folder to read
+       mode: manual            # tells 8 which stage-2 folder to read
 
    events:
-     desc: sti014              # label written by stage 5; defaults: sti014 (5-a), autopulses (others)
-     source: sti014            # branch read by stage 6: single_channel | multi_channel | sti014 | legacy | null
-     find_events:              # 5-a only: keyword arguments of mne.find_events
+     desc: sti014              # label written by stage 8; defaults: sti014 (8), autopulses (others)
+     source: sti014            # branch read by stage 9: single_channel | multi_channel | sti014 | legacy | null
+     find_events:              # 8 only: keyword arguments of mne.find_events
        stim_channel: "STI 014"
        shortest_event: 1
        min_duration: 0.002
@@ -107,18 +107,18 @@ From the repository root with ``neurowaves`` activated:
    CONFIG=pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml
 
    # KidLang: STI 014 codes from the stage-2 FIFs
-   python -m $MODULE.5-a-kit_compute_events_STI014 -c $CONFIG
+   python -m $MODULE.8-kit_compute_events_STI014 -c $CONFIG
 
    # single-channel analog triggers
-   python -m $MODULE.5-kit_compute_events_single_channel -c <config.yml>
+   python -m $MODULE.8-kit_compute_events_single_channel -c <config.yml>
 
    # binary-coded analog triggers
-   python -m $MODULE.5-kit_compute_events_multi_channel -c <config.yml>
+   python -m $MODULE.8-kit_compute_events_multi_channel -c <config.yml>
 
 Options (all variants):
 
 - ``--desc <label>``: override ``events.desc`` for the output names. If you use
-  it, set the same label in the YAML before running stage 6.
+  it, set the same label in the YAML before running stage 9.
 - ``--overwrite``: replace existing ``.eve`` / ``_detail.tsv`` pairs. Without
   it an existing pair is reported as ``skipped_existing_output`` (or
   ``incomplete_existing_output`` when one of the two files is missing or
@@ -152,14 +152,14 @@ Same discovery and detection, then rising edges across lines that occur within
 ``max_onset_skew_ms`` of each other are combined into one binary code. A later
 rise starts a new event even if another line is still high. Overlaps,
 non-coactive codes and falling-edge-only changes are flagged in the detail TSV
-and the index as needing review; stage 6 can still read the file.
+and the index as needing review; stage 9 can still read the file.
 
 STI 014 variant
 ^^^^^^^^^^^^^^^
 
-1. Resolve the stage-2 folder from ``kit2fiff.coreg.mode``
-   (``2-kit_con_to_fif`` or ``2-kit_con_to_fif_manual``) and keep only the
-   FIFs listed as current in ``kit2fiff_summary.csv``.
+1. Resolve the stage-2 folder (``2-kit_con_to_fif``, or its
+   pre-renumbering name when only that exists) and keep only the FIFs listed
+   as current in ``kit2fiff_summary.csv``.
 2. For each FIF, call ``mne.find_events(raw, **events.find_events)``.
 3. Replace the ``desc-rawkit`` label and ``_raw`` suffix of the FIF name with
    ``desc-<label>_events``; write the ``.eve`` and a detail TSV with
@@ -184,7 +184,7 @@ Outputs
 
 .. code-block:: text
 
-   <bids_root>/derivatives/5-kit_compute_events_single_channel/     # or ..._multi_channel/
+   <bids_root>/derivatives/8-kit_compute_events_single_channel/     # or ..._multi_channel/
      auto_events_index.csv
      configs/config_<timestamp>.yml
      sub-<id>/[ses-<id>/]
@@ -192,7 +192,7 @@ Outputs
        sub-<id>..._desc-autopulses_events_detail.tsv
        figures/sub-<id>..._desc-stimplot.pdf
 
-   <bids_root>/derivatives/5-a-kit_compute_events_STI014/
+   <bids_root>/derivatives/8-kit_compute_events_STI014/
      events_summary.csv
      configs/config_<timestamp>.yml
      sub-<id>/[ses-<id>/]
@@ -222,8 +222,8 @@ Edge cases & safeguards
 - **MNE split files** (``..._raw-1.fif``): the STI 014 variant processes the
   base file only.
 - **Existing outputs**: preserved unless ``--overwrite``.
-- **Stage 6 ambiguity**: with ``events.source: null`` stage 6 searches every
-  stage-5 branch and skips a recording if more than one event file matches.
+- **Stage 9 ambiguity**: with ``events.source: null`` stage 9 searches every
+  stage-8 branch and skips a recording if more than one event file matches.
   Pin ``source`` when more than one variant has been run.
 
 Troubleshooting
@@ -231,21 +231,21 @@ Troubleshooting
 
 - **No outputs (analog)**: check that the events JSON exists at a valid scope
   and that ``TriggerMode`` matches the script you chose.
-- **No outputs (STI 014)**: stage 2 must have run with the same
-  ``kit2fiff.coreg.mode``; the FIFs must appear in ``kit2fiff_summary.csv``.
+- **No outputs (STI 014)**: stage 2 must have run for these recordings; the
+  FIFs must appear in ``kit2fiff_summary.csv``.
   Check that ``kit2fiff.stim`` / ``slope`` / ``stimthresh`` produced a
   non-empty ``STI 014`` channel.
 - **Unexpected counts**: compare with the stage-1 sanity check and open the
   ``_detail.tsv``; for ``find_events`` tune ``shortest_event`` /
   ``min_duration`` in ``events.find_events``.
-- **Stage 6 finds no events**: ``events.desc`` in the YAML must equal the label
-  used when stage 5 ran (including any ``--desc`` override).
+- **Stage 9 finds no events**: ``events.desc`` in the YAML must equal the label
+  used when stage 8 ran (including any ``--desc`` override).
 
 Summary
 -------
 
-Stage 5 converts the trigger stream into canonical MNE event files with
+Stage 8 converts the trigger stream into canonical MNE event files with
 entity-rich names and an audit trail. Choose the variant by trigger coding
 (single channel, binary coded, or ``STI 014``), keep ``events.desc`` and
-``events.source`` in the YAML consistent with it, and stage 6 will epoch
+``events.source`` in the YAML consistent with it, and stage 9 will epoch
 directly from these files.

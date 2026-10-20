@@ -1,5 +1,5 @@
 ----------------------------------------
-Stage 3-b: ICA artefact decomposition
+Stage 6: ICA artefact decomposition
 ----------------------------------------
 
 Author: Hadi Zaatiti <hadi.zaatiti@nyu.edu>
@@ -7,7 +7,7 @@ Author: Hadi Zaatiti <hadi.zaatiti@nyu.edu>
 What & why
 ----------
 
-Stage 3-b of the KIT general pipeline decomposes every stage-2 recording
+Stage 6 of the KIT general pipeline decomposes every stage-2 recording
 with independent component analysis (ICA) so that stereotyped artefacts
 (heartbeat, eye blinks and movements, muscle) can be removed before the
 data is filtered, epoched and averaged. It follows the recipe of the
@@ -27,15 +27,15 @@ on the MNE-Python ICA tutorial):
    the heartbeat-locked average as evidence;
 4. set ``ica.exclude`` and **apply the solution to the unfiltered data**.
 
-As in stage 3-a, **no component is removed without a human**: the
+As in stage 5, **no component is removed without a human**: the
 automatic matches are proposals, pre-marked in MNE's source browser next to
 the figures above; the reviewer confirms, rejects or extends them and closes
-the window, and that is the decision. Stage 4 then applies the reviewed
+the window, and that is the decision. Stage 7 then applies the reviewed
 solution to the unfiltered recording right before filtering, so no second
 copy of the raw data is written.
 
 The decomposition uses the **207 KIT head gradiometers** (MNE type ``mag``)
-minus the bad channels decided by stage 3-a. The reference magnetometers
+minus the bad channels decided by stage 5. The reference magnetometers
 (``ref_meg``, including MEG 092) never take part.
 
 What the ICA computes
@@ -97,7 +97,7 @@ a 42-minute KidLang split). MNE's steps, in order:
    whitening), which is what the seed pins down. Assumptions: mutually
    independent sources, at most one Gaussian, a mixing that does not change
    during the recording (sensor and source geometry), :math:`n \ge k`.
-5. **Cleaning** (stage 4, ``ica.apply``, all :math:`n` PCA components
+5. **Cleaning** (stage 7, ``ica.apply``, all :math:`n` PCA components
    kept). For the unfiltered recording :math:`X' \in \mathbb{R}^{n \times
    T'}` (same channels), :math:`S' = W P_k (X'/\sigma - m\,\mathbf{1}^{\top})`
    with the *same* :math:`\sigma, m, P_k, W`; nothing is refitted. With
@@ -122,7 +122,7 @@ What you need to provide
 ------------------------
 
 - The stage-2 outputs (``kit2fiff_summary.csv`` and the FIFs).
-- The stage 3-a records: a recording without one is decomposed with the
+- The stage 5 records: a recording without one is decomposed with the
   FIF's own ``info['bads']``; a recording whose candidates are still
   pending is decomposed with only its human-provided bad channels (the
   stage warns in both cases).
@@ -179,7 +179,7 @@ are the same):
      save_cleaned: false      # also write <entities>_desc-icaclean_raw.fif (large)
 
 ``manual_exclude`` is keyed by subject label with or without ``sub-`` and
-applies to every recording of that subject. ``reports.scripts.3-b-kit_ica``
+applies to every recording of that subject. ``reports.scripts.6-kit_ica``
 enables or disables the report refresh after the stage.
 
 How to run
@@ -189,7 +189,7 @@ From the repository root with the ``neurowaves`` environment activated:
 
 .. code-block:: bash
 
-   python -m pipeline.mne_pipelines.kit_general_pipelines.3-b-kit_ica \
+   python -m pipeline.mne_pipelines.kit_general_pipelines.6-kit_ica \
        -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml
 
 Options:
@@ -224,7 +224,7 @@ Options:
    * - ``--save-cleaned``
      - Also write ``<entities>_desc-icaclean_raw.fif``, the unfiltered
        recording with the reviewed components removed (as large as the
-       input). Stage 4 does not need it.
+       input). Stage 7 does not need it.
 
 A solution is reused when the FIF (path, size, modification time), the
 ``fit``/``ecg``/``eog``/``muscle`` settings and the bad-channel list are
@@ -236,11 +236,11 @@ variants.
 Recommended workflow
 ^^^^^^^^^^^^^^^^^^^^
 
-1. Finish the stage 3-a reviews first: the bad channels are excluded from
+1. Finish the stage 5 reviews first: the bad channels are excluded from
    the fit, and a bad channel left in produces its own component.
 2. Run ``--no-gui`` on all subjects unattended (a few minutes per
    recording), then the GUI run to review.
-3. Run stage 4 (``--overwrite`` if filtered FIFs already exist) so the
+3. Run stage 7 (``--overwrite`` if filtered FIFs already exist) so the
    exclusions are applied.
 
 Step by step
@@ -317,7 +317,7 @@ Step 3: proposals
 The union is the list of **candidates**; they are proposals and nothing
 more.
 
-Step 4: human review and decision
+Step 7: human review and decision
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 **What you decide.** Which components are *artefacts* (heartbeat, eye
@@ -388,7 +388,7 @@ table, draws the final overlay, closes the figures and opens the next
 recording.
 
 With ``--no-gui`` the review does not run: ``review_status`` stays
-``pending``, ``exclude`` holds only the manual components, and stage 4
+``pending``, ``exclude`` holds only the manual components, and stage 7
 warns that proposals are waiting. Proposals that appear after a review
 (changed proposer settings) are put to the reviewer on the next
 interactive run; a headless run records them as ``unseen_candidates``.
@@ -398,7 +398,7 @@ Outputs
 
 .. code-block:: text
 
-   <bids_root>/derivatives/3-b-kit_ica/
+   <bids_root>/derivatives/6-kit_ica/
      config_<timestamp>.yml
      ica_summary.csv                       # one row per recording, whole cohort, rewritten after every recording
      sub-<id>/
@@ -417,7 +417,7 @@ Outputs
            sub-<id>..._desc-ica_overlay.png
            sub-<id>..._desc-ica_overlay-final.png
 
-The JSON record holds ``exclude`` and ``review_status`` (what stage 4
+The JSON record holds ``exclude`` and ``review_status`` (what stage 7
 uses), ``candidates``, ``proposals`` (per proposer: indices, scores,
 method, threshold), ``manual_exclude``, ``unseen_candidates``, ``review``
 (pre-marked, decision, timestamp, browser backend, data shown,
@@ -446,7 +446,7 @@ How later stages use the result
 returns ``(ica_fif, exclude, status, record_path)`` with ``status``
 ``ok``, ``pending_review`` (only the manual components in ``exclude``),
 ``stale_input`` (record made from another version of the FIF),
-``missing_solution`` or ``no_record``. Stage 4 calls it after resolving the
+``missing_solution`` or ``no_record``. Stage 7 calls it after resolving the
 bad channels, warns on ``pending_review`` and ``stale_input``, applies
 ``ica.apply`` with the exclusions **before** the notch and band-pass
 filters (COGNESTIC applies the solution fitted on filtered data to the
@@ -455,13 +455,13 @@ with it), stores ``ica_excluded``, ``ica_source``, ``ica_record`` and
 ``ica_fif`` in the provenance sidecar and the ``ica_excluded`` /
 ``ica_source`` columns of ``filter_summary.csv``, and reports an existing
 filtered FIF whose exclusions differ as ``existing_output_unverified``
-(rerun stage 4 with ``--overwrite``). Nothing is applied when the record
+(rerun stage 7 with ``--overwrite``). Nothing is applied when the record
 excludes no component.
 
 Report
 ------
 
-The section *3-b. ICA artefact decomposition* of the Quarto report explains
+The section *6. ICA artefact decomposition* of the Quarto report explains
 the four steps with the parameter values of the run, shows the cohort table
 (reviewed and pending counts, components removed per recording) and, per
 recording, a collapsed block with the proposals, the decision, the scores of
@@ -476,8 +476,8 @@ Edge cases & safeguards
   refused with a clear error (``status: error``); the review cuts of a
   short recording shrink to what exists.
 - **FIF changed since the fit** (stage 2 rerun): the solution is refitted
-  on the next run; stage 4 reports ``stale_input`` until then.
-- **Bad-channel list changed** (stage 3-a rerun): the solution is refitted,
+  on the next run; stage 7 reports ``stale_input`` until then.
+- **Bad-channel list changed** (stage 5 rerun): the solution is refitted,
   since the channel set changed; the previous review is discarded with it.
 - **FastICA does not converge**: MNE warns; raise ``fit.max_iter`` or lower
   ``n_components``.
@@ -502,6 +502,6 @@ Troubleshooting
   which ones carry the QRS shape).
 - **Too many proposals**: raise the threshold, or ignore them in the review;
   only what is marked at close is removed.
-- **The browser is slow**: same remedies as for stage 3-a
+- **The browser is slow**: same remedies as for stage 5
   (``review.antialiasing: false``, ``review.use_opengl: true`` on a machine
   with a GPU, ``mne-qt-browser`` installed, no debugger).

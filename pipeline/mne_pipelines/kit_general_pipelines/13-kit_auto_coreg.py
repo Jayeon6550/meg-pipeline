@@ -1,13 +1,13 @@
-# 8-a-kit_auto_coreg.py
-# Stage 8-a: automatic MEG-MRI coregistration to the fsaverage template.
+# 13-kit_auto_coreg.py
+# Stage 13: automatic MEG-MRI coregistration to the fsaverage template.
 #
-# Stage 8 is the reviewed coregistration (a human fits the head shape in the
+# Stage 12 is the reviewed coregistration (a human fits the head shape in the
 # MNE GUI, on the subject's own reconstruction or on fsaverage). This stage
 # gives every selected subject a transform without a GUI session, for the
-# cases stage 8 cannot cover yet: participants without an MRI, reconstructions
-# whose stage 7-a verdict is still pending, or a first pass of the source
+# cases stage 12 cannot cover yet: participants without an MRI, reconstructions
+# whose stage 11 verdict is still pending, or a first pass of the source
 # stages before the coregistration session. Its transforms are marked
-# ``automatic`` everywhere downstream; a complete stage-8 transform always
+# ``automatic`` everywhere downstream; a complete stage-12 transform always
 # wins over them (``source.coregistration: stage8_then_auto``).
 #
 # What MNE does here (``mne.coreg.Coregistration``):
@@ -22,11 +22,11 @@
 #      (hair, cap edges, digitiser slips) are dropped and the ICP repeated;
 #   4. when the template was scaled, ``mne.scale_mri`` writes a scaled copy of
 #      fsaverage named ``sub-<label>`` (surfaces, BEM surfaces, fiducials,
-#      source spaces, T1) next to fsaverage, so stage 9 builds the forward
+#      source spaces, T1) next to fsaverage, so stage 14 builds the forward
 #      model on anatomy of the right size and the morph back to fsaverage
 #      is exact (same vertices).
 #
-# Outputs, under derivatives/8-a-kit_auto_coreg/:
+# Outputs, under derivatives/13-kit_auto_coreg/:
 #   sub-<label>/sub-<label>_trans.fif        head -> MRI transform (MNE format)
 #   sub-<label>/sub-<label>_trans.json       provenance: inputs, settings, scale, fit, QA
 #   sub-<label>/figures/*_desc-autocoregqa.png   head shape on the (scaled) scalp, coloured by distance
@@ -106,7 +106,7 @@ def _settings(cfg) -> dict:
 
 
 def _coreg_instance(bids_root, cfg, subject) -> tuple[Path | None, str]:
-    """The stage-2 FIF whose digitisation is fitted (same rule as stage 8)."""
+    """The stage-2 FIF whose digitisation is fitted (same rule as stage 12)."""
     selection = BidsSelection.from_config(cfg)
     step2_root = resolve_kit2fiff_derivative_root(bids_root, cfg)
     current = current_summary_output_paths(step2_root, "kit2fiff_summary.csv", "fif_out")
@@ -156,7 +156,7 @@ def _qa_figure(info, trans, mri_subject, subjects_dir, distances, path, *, scale
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Stage 8-a: automatic coregistration to fsaverage (MNE Coregistration API).")
+    parser = argparse.ArgumentParser(description="Stage 13: automatic coregistration to fsaverage (MNE Coregistration API).")
     parser.add_argument("--config", "-c", type=str,
                         default=str(Path(__file__).resolve().parent / "pipeline_config_files" / "config_template.yml"))
     parser.add_argument("--redo", action="store_true", help="Refit subjects whose transform is up to date.")
@@ -199,7 +199,7 @@ def main():
             reviewed = stage8_coreg(bids_root, cfg, subject)
             if reviewed:
                 row.update(status="skipped", action="stage8_complete",
-                           message=f"reviewed stage-8 transform exists ({reviewed['trans_fif'].name}); not refitted")
+                           message=f"reviewed stage-12 transform exists ({reviewed['trans_fif'].name}); not refitted")
                 print("  " + row["message"])
                 continue
 
@@ -290,7 +290,7 @@ def main():
                 "reviewed": False, "mne_version": mne.__version__,
             })
             row.update(status="complete", action="fitted", scale_x=scale[0], scale_y=scale[1], scale_z=scale[2],
-                       n_points_omitted=n_omitted, message="automatic fit (not reviewed); stage 8 replaces it when run")
+                       n_points_omitted=n_omitted, message="automatic fit (not reviewed); stage 12 replaces it when run")
             row.update({k: qa.get(k) for k in SUMMARY_COLUMNS if k in qa})
             print(f"  QA: all {qa['n_headshape_points']} points: median {qa['dist_median_mm']:.1f} mm, "
                   f"95th pct {qa['dist_p95_mm']:.1f} mm, max {qa['dist_max_mm']:.1f} mm; saved {trans_path.name}")

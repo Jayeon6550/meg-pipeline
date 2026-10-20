@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Stage 7: FreeSurfer recon-all and the scalp surface for BIDS subjects.
+"""Stage 10: FreeSurfer recon-all and the scalp surface for BIDS subjects.
 
 For every subject selected by the pipeline YAML with exactly one T1w image,
 run ``recon-all -all`` (resuming incomplete runs), verify completion, then
 create the dense scalp surface ``surf/lh.seghead`` with FreeSurfer's
 ``mkheadsurf`` (the call MNE's ``make_scalp_surfaces`` makes, thresholds
 ``freesurfer.scalp_threshold``, default 20). The MNE coregistration GUI
-(stage 8) needs that scalp surface; stage 7-a converts it to MNE's
+(stage 12) needs that scalp surface; stage 11 converts it to MNE's
 ``bem/<subject>-head-{dense,medium,sparse}.fif`` and puts every
-reconstruction in front of a reviewer before stage 8 may use it.
+reconstruction in front of a reviewer before stage 12 may use it.
 
 On Windows this entry point forwards the run into the configured WSL distro;
 the reconstruction itself and all FreeSurfer commands run inside Linux.
@@ -198,7 +198,7 @@ def _dispatch_windows_to_wsl(argv: list[str]) -> int:
             Path(args.bids_root).expanduser().resolve() if args.bids_root else None,
         )
     except Exception as exc:
-        print(f"WARNING: Could not refresh the stage 7 report: {exc}", file=sys.stderr)
+        print(f"WARNING: Could not refresh the stage 10 report: {exc}", file=sys.stderr)
         return reconstruction_rc
     return reconstruction_rc or report_rc
 
@@ -271,7 +271,7 @@ def _render_stage_report(config_path: Path, effective_bids_root: Path | None) ->
     temporary_path = None
     try:
         if effective_bids_root is not None:
-            # The report reads its BIDS root from the YAML itself. Stage 7 may
+            # The report reads its BIDS root from the YAML itself. Stage 10 may
             # have resolved a CLI override or translated a Windows path in WSL.
             import yaml
 
@@ -303,10 +303,10 @@ def _render_stage_report(config_path: Path, effective_bids_root: Path | None) ->
         spec.loader.exec_module(runner)
         report_rc = runner.render_pipeline_report(render_config, report_config_path, SCRIPT_NAME)
         if report_rc != 0:
-            print(f"WARNING: Stage 7 report render returned {report_rc}.", file=sys.stderr)
+            print(f"WARNING: Stage 10 report render returned {report_rc}.", file=sys.stderr)
         return 2 if report_rc != 0 and fail_on_error else 0
     except Exception as exc:
-        print(f"WARNING: Stage 7 report render failed: {exc}", file=sys.stderr)
+        print(f"WARNING: Stage 10 report render failed: {exc}", file=sys.stderr)
         return 2 if fail_on_error else 0
     finally:
         if temporary_path is not None:
@@ -654,7 +654,7 @@ def _load_settings(args: argparse.Namespace) -> tuple[RunSettings | None, bool]:
         bids_root,
     )
     if subjects_dir is None:
-        # derivatives/7-freesurfer_reconstruction/subjects, or the pre-renumbering
+        # derivatives/10-freesurfer_reconstruction/subjects, or the pre-renumbering
         # derivatives/8-freesurfer_reconstruction_script/subjects if only that exists.
         subjects_dir = FS_COMMON.default_subjects_dir(bids_root)
 
@@ -782,7 +782,7 @@ def _reconstruction_versions(recon_log: Path) -> str:
 
 
 def _completion_status(subject_dir: Path) -> tuple[bool, str]:
-    """Shared with stages 7-a and 8 (freesurfer_common.completion_status)."""
+    """Shared with stages 11 and 12 (freesurfer_common.completion_status)."""
     return FS_COMMON.completion_status(subject_dir)
 
 
@@ -1047,7 +1047,7 @@ def _ensure_scalp_surface(
 
     Same command as mne.bem.make_scalp_surfaces: ``mkheadsurf -subjid <subject>
     -srcvol T1.mgz -thresh1 <t> -thresh2 <t>``. MNE skips this call when
-    lh.seghead exists, so stage 7-a can build the MNE scalp files on Windows
+    lh.seghead exists, so stage 11 can build the MNE scalp files on Windows
     without FreeSurfer.
     """
     if not settings.scalp_surface:
@@ -1529,7 +1529,7 @@ def _run(args: argparse.Namespace, original_argv: list[str]) -> int:
 def _parser() -> argparse.ArgumentParser:
     default_config = Path(__file__).resolve().parent / "pipeline_config_files" / "config_template.yml"
     parser = argparse.ArgumentParser(
-        description="Stage 7: FreeSurfer recon-all and mkheadsurf scalp surface for subjects selected in the pipeline YAML config.",
+        description="Stage 10: FreeSurfer recon-all and mkheadsurf scalp surface for subjects selected in the pipeline YAML config.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument("-c", "--config", default=str(default_config), help="Pipeline YAML; subjects come from subjects.include/exclude.")

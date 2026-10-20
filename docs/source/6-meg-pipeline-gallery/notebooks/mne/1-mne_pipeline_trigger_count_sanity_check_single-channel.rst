@@ -20,8 +20,8 @@ equivalent check for **binary-coded (multi-channel) trigger mode**, where one
 event is encoded by several lines rising together.
 
 Datasets whose triggers are read from the digital ``STI 014`` channel (such as
-KidLang) do not go through this check; their events are extracted in stage 5
-with ``5-a-kit_compute_events_STI014.py``.
+KidLang) do not go through this check; their events are extracted in stage 8
+with ``8-kit_compute_events_STI014.py``.
 
 What you need to provide
 ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -64,7 +64,7 @@ both:
    ``dataset_description.json`` (applies to every subject)
 
 A level that provides only one of the two files is ignored. The same policy is
-used by the stage-5 event-extraction scripts.
+used by the stage-8 event-extraction scripts.
 
 Configuration file
 ^^^^^^^^^^^^^^^^^^
@@ -191,7 +191,7 @@ Interpretation:
 
 - Stable amplitude and width across pulses: reliable triggering.
 - Large width variance: noisy line or timing drift; inspect the stim plots
-  saved by stage 5.
+  saved by stage 8.
 - Count mismatch on one channel: an event was dropped or doubled on that line,
   or the events table is wrong.
 - Order mismatch with equal counts: the table and the acquisition disagree
@@ -203,7 +203,7 @@ Troubleshooting
 - **Run skipped, "no paired events"**: both ``.csv``/``.tsv`` and ``.json`` must
   exist at the same scope; check the fallback hierarchy above.
 - **Run skipped, wrong TriggerMode**: the JSON declares another mode. Use the
-  multi-channel script, or stage 5-a for ``STI 014`` datasets.
+  multi-channel script, or stage 8 for ``STI 014`` datasets.
 - **"Events table is missing the required channel column"**: the table needs
   a ``channel`` column with KIT channel numbers.
 - **Too many or too few pulses**: the pulses may not start within the first

@@ -1,7 +1,7 @@
-# 3-a-kit_detect_bad_channels.py
+# 5-kit_detect_bad_channels.py
 # Audit every KIT sensor of each stage-2 recording with the bad-channel checks
 # MNE-Python offers, and record the resulting bad-channel list so that later
-# stages (4-kit_apply_filters, ICA, epoching, the report) all use the same one.
+# stages (7-kit_apply_filters, ICA, epoching, the report) all use the same one.
 #
 # Channel conventions on the NYUAD KIT system (as read by MNE):
 #   - the 207 head sensors are KIT axial gradiometers; MNE types them 'mag'
@@ -45,14 +45,14 @@
 # The final list is the reviewer's decision plus the YAML `manual` channels.
 # With --no-gui the stage only computes and stores the candidates
 # (review_status "pending"): final_bads then holds human-provided channels
-# only, and stage 4 warns that proposals are waiting for review. Reviews are
+# only, and stage 7 warns that proposals are waiting for review. Reviews are
 # kept across reruns until --review-all (redo) or --reset-review (discard).
 # Everything is written per recording as
 #   <entities>_desc-badchannels.json          decision + review + settings + provenance
 #   <entities>_desc-badchannels_metrics.tsv   one row per channel, all metrics
 #   figures/<entities>_desc-badchannels_{psd,metrics,sensors,traces}.png
 #                                             example traces
-# and summarised in bad_channels_summary.csv. Stage 4 reads the JSON through
+# and summarised in bad_channels_summary.csv. Stage 7 reads the JSON through
 # utilities.final_bad_channels_for_recording and writes info['bads'] into the
 # filtered FIF, so every later stage inherits the list.
 

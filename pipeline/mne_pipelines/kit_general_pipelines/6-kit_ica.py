@@ -1,4 +1,4 @@
-# 3-b-kit_ica.py
+# 6-kit_ica.py
 # Independent component analysis (ICA) of each stage-2 KIT recording, the way
 # the COGNESTIC course (08_EEG_MEG/A_1_Artifact_Correction.ipynb, after the
 # MNE-Python ICA tutorial) does it:
@@ -18,24 +18,24 @@
 #      find_bads_muscle; plot_scores and the ECG-evoked sources show why;
 #   4. set ica.exclude and apply the solution to the *unfiltered* data.
 #
-# As in stage 3-a, NOTHING is excluded without a human: the automatic matches
+# As in stage 5, NOTHING is excluded without a human: the automatic matches
 # are proposals, pre-marked in MNE's source browser together with the score,
 # component, property and overlay figures. The reviewer keeps or drops them
 # (and can add others) and closes the browser; what is excluded at that moment
 # is the decision. --no-gui only fits and proposes (review_status "pending").
 #
 # Channels: the 207 KIT head gradiometers (MNE type 'mag'), minus the bad
-# channels decided by stage 3-a. The reference magnetometers (ref_meg,
+# channels decided by stage 5. The reference magnetometers (ref_meg,
 # including MEG 092) never enter the decomposition.
 #
-# Outputs, under derivatives/3-b-kit_ica/:
+# Outputs, under derivatives/6-kit_ica/:
 #   sub-*/<entities>_desc-ica_ica.fif          the ICA solution incl. exclude
 #   sub-*/<entities>_desc-ica.json             proposals, review, settings, provenance
 #   sub-*/<entities>_desc-ica_scores.tsv       one row per component
 #   sub-*/figures/<entities>_desc-ica_*.png    components, scores, properties, overlay, ECG sources
 #   sub-*/<entities>_desc-icaclean_raw.fif     only with --save-cleaned (large)
 #   ica_summary.csv                            one row per recording (merged across runs)
-# Stage 4 reads the record through utilities.final_ica_for_recording and
+# Stage 7 reads the record through utilities.final_ica_for_recording and
 # applies the reviewed exclusions before filtering, so every later stage
 # works on the cleaned data without a second copy of the raw recording.
 
@@ -125,7 +125,7 @@ SCORE_COLUMNS = (
 
 
 # -------------------------------
-# Small helpers (shared pattern with stage 3-a)
+# Small helpers (shared pattern with stage 5)
 # -------------------------------
 def _ts():
     return datetime.now().isoformat(timespec="seconds")
@@ -217,7 +217,7 @@ def _write_summary(summary_csv: Path, rows: list[dict], row: dict | None = None)
 
 
 class _ReportRefresher:
-    """Background report renders after each recording (see stage 3-a)."""
+    """Background report renders after each recording (see stage 5)."""
 
     def __init__(self, cfg, cfg_path: Path, script_name: str):
         self._args = (cfg, cfg_path, script_name)
@@ -373,7 +373,7 @@ MIN_FIT_S = 10.0  # the ICA needs at least this much data (COGNESTIC crops its d
 
 
 def _plan_cuts(raw, settings: dict) -> list[tuple[float, float]]:
-    """Review cuts (tmin, tmax), all within the recording (see stage 3-a's segment plan)."""
+    """Review cuts (tmin, tmax), all within the recording (see stage 5's segment plan)."""
     total = float(raw.times[-1])  # last valid time, so every tmax can be cropped
     rv = settings["review"]
     skip, duration, count = rv["skip_edges_s"], rv["cut_duration_s"], rv["n_cuts"]
@@ -1028,7 +1028,7 @@ def main():
                         help="Discard saved reviews; recordings become 'pending' again.")
     parser.add_argument("--save-cleaned", action="store_true",
                         help="Also write <entities>_desc-icaclean_raw.fif (the unfiltered recording with the "
-                             "reviewed components removed; large). Stage 4 does not need it.")
+                             "reviewed components removed; large). Stage 7 does not need it.")
     args = parser.parse_args()
     if not args.no_gui and not GUI_AVAILABLE:
         raise SystemExit(
@@ -1203,12 +1203,12 @@ def main():
             ent, bads, bads_status, bads_record, names, aux = _recording_inputs(index)
             identity = file_identity(fif_path)
             if bads_status == "pending_review":
-                print("  WARNING: stage 3-a has unconfirmed bad-channel candidates for this recording; "
+                print("  WARNING: stage 5 has unconfirmed bad-channel candidates for this recording; "
                       "only human-provided bad channels are excluded from the fit.")
             elif bads_status == "no_record":
-                print("  NOTE: no stage 3-a record; the FIF's own info['bads'] are used.")
+                print("  NOTE: no stage 5 record; the FIF's own info['bads'] are used.")
             elif bads_status == "stale_input":
-                print("  WARNING: the stage 3-a record was made on a different version of this FIF.")
+                print("  WARNING: the stage 5 record was made on a different version of this FIF.")
             print(f"  Fit channels: {len(names)} gradiometers (bad: {bads or 'none'}; "
                   f"EOG/proxy: {aux or 'none'})")
             row.update({"n_channels_fit": len(names), "bad_channels": ";".join(bads),
@@ -1419,7 +1419,7 @@ def main():
 if __name__ == "__main__":
     # Exit diagnostics (2026-10-12): interactive runs have ended silently with
     # exit code 1 while opening the next review. Every way the process can end
-    # is logged to %TEMP%/3-b-kit_ica_exit_diagnostic_<timestamp>.log (the path
+    # is logged to %TEMP%/6-kit_ica_exit_diagnostic_<timestamp>.log (the path
     # is printed first); send that file when a run stops without a message.
     if "--no-gui" not in sys.argv[1:] and "-h" not in sys.argv[1:] and "--help" not in sys.argv[1:]:
         try:

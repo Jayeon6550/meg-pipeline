@@ -1,12 +1,12 @@
-# 12-kit_cluster_stats.py
-# Stage 12: spatio-temporal cluster permutation tests of the group contrasts,
+# 17-kit_cluster_stats.py
+# Stage 17: spatio-temporal cluster permutation tests of the group contrasts,
 # at the sensor level (evoked fields) and at the source level (fsaverage
 # estimates), with MNE's ``spatio_temporal_cluster_1samp_test``.
 #
 # The question each test answers: where and when does condition set ``a``
 # differ from ``b`` across subjects? Per subject the difference ``a - b`` is
 # formed (sensor: nave-weighted evoked responses with bad channels
-# interpolated; source: the stage-11 subject estimates), giving an array
+# interpolated; source: the stage-16 subject estimates), giving an array
 # subjects x times x locations. A one-sample t-test against zero at every
 # (time, location) is thresholded (``p_threshold`` -> t value with
 # n_subjects - 1 degrees of freedom); neighbouring supra-threshold points
@@ -17,7 +17,7 @@
 # ``cluster_alpha`` of the permutations is significant, corrected for all
 # the comparisons made (Maris & Oostenveld, 2007).
 #
-# Outputs, under derivatives/12-kit_cluster_stats/group/<level>/contrast-<name>/:
+# Outputs, under derivatives/17-kit_cluster_stats/group/<level>/contrast-<name>/:
 #   clusters.json                 every cluster: p, extent in time and space, peak; per-subject effects
 #   tobs.npz                      the t map (times x locations) and the axes
 #   clusters_desc-summary_space-fsaverage-{lh,rh}.stc   (source) significant clusters' signed durations
@@ -284,7 +284,7 @@ def _subject_figure(times, courses, records, cluster, path, title, unit):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Stage 12: spatio-temporal cluster permutation tests (sensor and source).")
+    parser = argparse.ArgumentParser(description="Stage 17: spatio-temporal cluster permutation tests (sensor and source).")
     parser.add_argument("--config", "-c", type=str,
                         default=str(Path(__file__).resolve().parent / "pipeline_config_files" / "config_template.yml"))
     parser.add_argument("--no-plots", action="store_true")

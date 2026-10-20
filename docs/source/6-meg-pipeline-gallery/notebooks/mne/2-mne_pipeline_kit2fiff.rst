@@ -13,29 +13,17 @@ filename, pairing the **head-position marker** (``.mrk``) files
 deterministically, attaching the laser **head shape** and **digitizer points**,
 and recording the provenance of each conversion under BIDS ``derivatives/``.
 
-Two implementations share the same config and output schema:
-
-- ``2-kit_con_to_fif.py``: **automatic** mode. Reads KIT data with MNE,
-  optimises the marker-based coregistration in code and saves the FIF without
-  user interaction. Supports subject-level parallelism (``kit2fiff.n_jobs``).
-- ``2-kit_con_to_fif_manual.py``: **manual** mode. Opens the KIT-to-FIFF GUI
-  (``mne-kit-gui`` 2.x) once per recording, preloaded with the resolved
-  files, so you can inspect the alignment and press **Save FIFF...**.
-
-Which one runs is selected in the YAML:
-
-.. code-block:: yaml
-
-   kit2fiff:
-     coreg:
-       mode: manual      # or automatic
-
-``2-kit_con_to_fif.py`` dispatches to the manual script when the mode is
-``manual``, so the same command works in both cases. Manual mode is serial and
-ignores ``n_jobs``.
+``2-kit_con_to_fif.py`` opens the KIT-to-FIFF GUI (``mne-kit-gui`` 2.x) once
+per recording, preloaded with the resolved files, so that a person inspects
+the marker alignment and presses **Save FIFF...**. The conversion is always
+done this way: an operator checks every coregistration (an earlier automatic
+conversion was removed on 2026-10-20). Recordings are processed one after the
+other.
 
 Run this stage after BIDS-structuring the dataset (see :ref:`data_naming`) and
-before every other MEG stage; stages 2-a to 7 read the FIFs it produces.
+before every other MEG stage: stages 3 to 7 and the STI 014 variant of stage
+8 read the FIFs it produces, stages 12 and 13 their digitisation, and every
+later stage inherits from those.
 
 What you need to provide
 ------------------------
@@ -127,28 +115,12 @@ keys used by stage 2:
      slope: "+"                  # '+' peak (0 to 5 V), '-' trough (5 to 0 V)
      stimthresh: 1.0
      stim_code: "binary"         # or 'channel'
-     n_jobs: 1                   # automatic mode only; -1 = all CPUs, -2 = all but one
-     coreg:
-       mode: manual              # automatic | manual
-       min_improvement_abs_mm: 2.0
-       min_improvement_rel: 0.5
 
 The ``stim`` / ``slope`` / ``stimthresh`` / ``stim_code`` values are passed to
 ``mne.io.read_raw_kit``; set ``slope`` according to the polarity of the
 trigger pulses sent by the experiment-control software (``"+"`` for 0 to 5 V
 peaks, ``"-"`` for 5 to 0 V troughs; the KidLang config uses ``"+"``). Check
-the stim plots of stage 5 or the GUI's "Find Events" if unsure.
-
-Automatic coregistration drop policy
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-In automatic mode the five HPI coil positions from the MRK files are fitted to
-the digitised coil positions. The script also tries a fit with each single
-coil dropped. The drop-one fit replaces the all-coils fit **only when both**
-thresholds are exceeded: the RMS must improve by at least
-``min_improvement_abs_mm`` millimetres **and** by at least
-``min_improvement_rel`` as a fraction. This prevents discarding a good coil on
-an already clean fit, since removing a point always lowers the RMS.
+the stim plots of stage 8 or the GUI's "Find Events" if unsure.
 
 How to run
 ----------
@@ -163,12 +135,14 @@ the environment setup page):
 
 Options:
 
-- ``--overwrite``: reconvert recordings whose FIF already exists. Existing
-  outputs are otherwise skipped (automatic mode records them as skipped;
-  manual mode does not reopen the GUI for them).
+- ``--overwrite``: reopen the GUI for recordings whose FIF already exists.
+  Existing outputs are otherwise skipped.
+- ``--write-scans-draft``: write a draft ``scans.tsv`` (marker pairs) per
+  subject and session under the stage's derivatives, to review and copy next
+  to the data.
 
-Manual mode in practice
-^^^^^^^^^^^^^^^^^^^^^^^
+The GUI in practice
+^^^^^^^^^^^^^^^^^^^
 
 1. One GUI window opens per recording, preloaded with the CON, the paired MRKs,
    the head shape and the edited points. The output path is pre-filled.
@@ -184,7 +158,7 @@ All file dialogs of the GUI start where the pipeline expects them: each
 **Browse** button opens in the folder of the file currently loaded in that
 field (the subject's BIDS ``meg`` folder when the field is empty), and the
 marker **Save as** buttons (source markers and New Marker) start in the
-recording's folder under ``derivatives/2-kit_con_to_fif_manual/sub-<id>/``,
+recording's folder under ``derivatives/2-kit_con_to_fif/sub-<id>/``,
 next to the FIF, with a ``.txt`` name derived from the marker or the
 recording. Only ``Save FIFF...`` is recorded in the pipeline summary; marker
 files saved this way are side outputs for your own inspection.
@@ -212,8 +186,8 @@ What the script does
    ``marker_before``/``marker_after``, else the chronological chain.
 4. Resolve head shape and points per subject/session; write the edited points
    once per scope.
-5. Read the KIT data with the configured stim settings, fit the
-   coregistration (automatic) or open the GUI (manual), save the FIF.
+5. Read the KIT data with the configured stim settings, open the GUI, and
+   record the FIF the operator saves.
 6. Append one row per CON to ``kit2fiff_summary.csv`` and one block to the
    per-subject ``kit2fiff_log.txt``; save a timestamped copy of the config.
 7. Request a refresh of the Quarto report (``reports.enabled``).
@@ -243,17 +217,16 @@ Outputs
 
 .. code-block:: text
 
-   <bids_root>/derivatives/2-kit_con_to_fif/          # or 2-kit_con_to_fif_manual/
+   <bids_root>/derivatives/2-kit_con_to_fif/
      kit2fiff_summary.csv
      configs/config_<timestamp>.yml
-     coreg_rms_overview.csv, coreg_rms_recordings.csv,            # manual mode
+     coreg_rms_overview.csv, coreg_rms_recordings.csv,
      coreg_rms_group_stats.csv, coreg_rms_overview.png/.svg
      sub-<id>/
        kit2fiff_log.txt
        [ses-<id>/]
          sub-<id>..._desc-rawkit_raw.fif
-         sub-<id>..._desc-coreg.png          # automatic: chosen fit
-         sub-<id>..._desc-coregAll.png       # automatic: all-coils fit, only when a coil was dropped
+         sub-<id>..._desc-rawkit_raw_marker_selection.json   # GUI marker selection of that save
          sub-<id>[_ses-<id>]_acq-points_headshape_edited.txt
 
 ``kit2fiff_summary.csv`` has one row per CON with: ``timestamp``, ``subject``,
@@ -290,12 +263,20 @@ Troubleshooting
   parent of the dataset folder.
 - **Wrong head shape used**: confirm the session-level files exist if you expect
   per-session digitisation; otherwise the subject-level file is used.
-- **GUI does not open** (manual mode): run on a machine with a display and
+- **GUI does not open**: run on a machine with a display and
   select the ``neurowaves`` interpreter, which contains ``mne-kit-gui`` 2.x
   and PySide6.
-- **Automatic mode dropped a coil you trust**: raise
-  ``coreg.min_improvement_abs_mm`` / ``min_improvement_rel`` or switch to
-  manual mode for that dataset.
+
+Next stages
+-----------
+
+- :doc:`3-mne_pipeline_kit_sensor_alignment` saves a picture of the accepted
+  head-shape and sensor alignment of every FIF (the QC of this stage).
+- :doc:`4-mne_pipeline_kit_head_movement` turns the marker pairing recorded
+  in ``kit2fiff_summary.csv`` into a head movement timeline per session.
+- Stages 5 (bad channels), 6 (ICA) and 7 (filters) read the FIFs listed in
+  ``kit2fiff_summary.csv``; stage 12 takes the digitisation of the first FIF
+  of each subject for the MEG-MRI coregistration.
 
 Testing
 -------

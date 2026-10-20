@@ -32,7 +32,7 @@ double-click a cell for the rows behind it), the **Run a stage** panel runs the
 stage's script as a separate process with the chosen options and streams its
 output into the **Log** tab (the exact command is shown and can be copied), and
 the **Markers** tab previews the marker pairing of a subject and writes the
-`scans.tsv` draft. A stage that opens windows (2, 3-a, 3-b, 7-a, 8) runs in
+`scans.tsv` draft. A stage that opens windows (2, 5, 6, 11, 12) runs in
 its own process, so a GUI crash never takes the console down. The toolbar opens
 the config, the derivatives folder and the rendered report. The config path
 and the interpreter are remembered between sessions.
@@ -44,50 +44,51 @@ and the interpreter are remembered between sessions.
 | # | Script | Reads | Writes (under `<bids_root>/derivatives/`) |
 |---|---|---|---|
 | 1 | `1-kit_count_sanity_check_single_channel.py` | raw `.con`, `events.csv` | `1-kit_count_sanity_check_single_channel/sanity_check_overview.csv` |
-| 2 | `2-kit_con_to_fif.py` (automatic) or `2-kit_con_to_fif_manual.py` (GUI) | `.con`, `.mrk`, ELP, HSP | selected step-2 folder under `derivatives/`, containing `sub-*/*_desc-rawkit_raw.fif` |
-| 2-a | `2-a-kit_fif_plot_headshape_sensor_alignment.py` (QC of the conversion) | step-2 `.fif` with digitizer and device-to-head transform | `2-a-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png`, `alignment_summary.csv` |
-| 3-a | `3-a-kit_detect_bad_channels.py` (GUI: inspect, automatic candidates, confirm) | step-2 `.fif` | `3-a-kit_detect_bad_channels/sub-*/*_desc-badchannels.json` (human decision), `*_desc-badchannels_metrics.tsv`, `figures/*.png`, `bad_channels_summary.csv` |
-| 3-b | `3-b-kit_ica.py` (GUI: COGNESTIC ICA, proposals reviewed in MNE's source browser) | step-2 `.fif` + stage 3-a record | `3-b-kit_ica/sub-*/*_desc-ica_ica.fif` (solution incl. exclusions), `*_desc-ica.json`, `*_desc-ica_scores.tsv`, `figures/*.png`, `ica_summary.csv` |
-| 4 | `4-kit_apply_filters.py` | step-2 `.fif` + stage 3-a and 3-b records | `4-kit_apply_filters/sub-*/*_desc-filtered_raw.fif` with `info['bads']` set and the reviewed ICA applied (+ `.json` provenance) |
-| 5 | `5-kit_compute_events_single_channel.py`, `5-kit_compute_events_multi_channel.py`, or `5-a-kit_compute_events_STI014.py` | raw `.con` + events JSON (single/multi channel) or step-2 `.fif` (STI 014) | Branch-specific `.eve` files, detail tables, and optional plots |
-| 6 | `6-kit_evoked_response_single_channel.py` | stage-4 `.fif` (bad channels, ICA and filters already applied) + `.eve` | `6-kit_evoked_response_single_channel/sub-*/*_ev<code>_epo.fif`, `*_ave.fif` + `*_ave.json` (input, bad channels, ICA, kept/dropped epochs per condition), `epochs_evoked_summary.csv` |
-| 7 | `7-freesurfer_reconstruction.py` (Linux/WSL) | `sub-*/anat/*_T1w.nii[.gz]`, when present | `7-freesurfer_reconstruction/subjects/sub-*` (recon-all + `surf/lh.seghead` scalp from `mkheadsurf`), `freesurfer_summary.csv`; records template fallback when T1w is absent |
-| 7-a | `7-a-freesurfer_qc.py` (GUI: figures, metrics, flags, verdict) | stage-7 reconstructions | `bem/sub-*-head-{dense,medium,sparse}.fif` in the subject folder; `7-a-freesurfer_qc/sub-*/sub-*_desc-reconqc.json` (human verdict), `figures/*.png`, `freesurfer_qc_summary.csv`, `freesurfer_qc_metrics.tsv` |
-| 8 | `8-kit_mri_coreg.py` (GUI) | step-2 `.fif` + 7-a-approved reconstruction or `fsaverage` | `8-kit_mri_coreg/sub-*/sub-*-trans.fif` + provenance/QA `.json`, `figures/*_desc-coregqa.png`, `coreg_summary.csv` |
-| 8-a | `8-a-kit_auto_coreg.py` (no GUI) | step-2 `.fif` digitisation + `fsaverage` | automatic template coregistration for subjects without a complete stage-8 transform: `8-a-kit_auto_coreg/sub-*/sub-*_trans.fif` + `.json`, scaled template `subjects/sub-*`, `figures/*_desc-autocoregqa.png`, `auto_coreg_summary.csv` |
-| 9 | `9-kit_forward_model.py` | stage-8 (or 8-a) transform + its anatomy, stage-6 `*_ave.fif` (sensor info per recording) | `9-kit_forward_model/sub-*/sub-*_<spacing>_src.fif`, `sub-*_bem-sol.fif`, `*_desc-forward_fwd.fif` + `.json`, `figures/*_desc-forwardqa.png`, `forward_summary.csv` |
-| 10 | `10-kit_inverse_solution.py` | stage-6 `*_epo.fif` (noise covariance from the baselines) + `*_ave.fif`, stage-9 forward | `10-kit_inverse_solution/sub-*/*_desc-noise_cov.fif`, `*_inv.fif`, per condition `*_cond-<name>_desc-dSPM_space-fsaverage-{lh,rh}.stc` + ROI `*_labels.tsv`, `*_inverse.json`, `figures/*.png`, `inverse_summary.csv` |
-| 11 | `11-kit_group_source.py` | stage-10 estimates | `11-kit_group_source/subjects_manifest.json`, `group/cond-*` and `group/contrast-*` STCs + ROI TSVs, `group/subjects_desc-peaks.tsv`, `group/figures/*.png`, `group_source_summary.csv` |
-| 12 | `12-kit_cluster_stats.py` | stage-6 evoked (sensor level), stage-10/11 estimates (source level) | `12-kit_cluster_stats/group/<level>/contrast-*/clusters.json`, `tobs.npz`, `clusters_desc-summary_*.stc`, `cluster_subjects.tsv`, `figures/*.png`, `cluster_stats_summary.csv` |
-| 13 | `13-kit_rsa_decoding.py` | stage-10/11 estimates or stage-6 evoked (RSA), stage-6 `*_epo.fif` (decoding) | `13-kit_rsa_decoding/sub-*/*_desc-rdm.npz`, `*_desc-rsa.tsv`, `*_contrast-*_desc-decoding.tsv`, `group/*`, `figures/*.png`, `rsa_decoding_summary.csv` |
+| 2 | `2-kit_con_to_fif.py` (KIT-to-FIFF GUI, one window per recording) | `.con`, `.mrk`, ELP, HSP, optional `scans.tsv` marker pairs | `2-kit_con_to_fif/sub-*/*_desc-rawkit_raw.fif` (+ `_marker_selection.json`), `kit2fiff_summary.csv`, `coreg_rms_*.csv/png` |
+| 3 | `3-kit_fif_plot_headshape_sensor_alignment.py` (QC of the conversion) | step-2 `.fif` with digitizer and device-to-head transform | `3-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png`, `alignment_summary.csv` |
+| 4 | `4-kit_head_movement.py` (head movement between marker measurements) | stage-2 summary (marker pairs), `.mrk` files, `scans.tsv` or `.con` headers for the times | `4-kit_head_movement/sub-*/*_desc-headmovement.png`, `head_movement_summary.csv`, `head_movement_markers.csv` |
+| 5 | `5-kit_detect_bad_channels.py` (GUI: inspect, automatic candidates, confirm) | step-2 `.fif` | `5-kit_detect_bad_channels/sub-*/*_desc-badchannels.json` (human decision), `*_desc-badchannels_metrics.tsv`, `figures/*.png`, `bad_channels_summary.csv` |
+| 6 | `6-kit_ica.py` (GUI: COGNESTIC ICA, proposals reviewed in MNE's source browser) | step-2 `.fif` + stage 5 record | `6-kit_ica/sub-*/*_desc-ica_ica.fif` (solution incl. exclusions), `*_desc-ica.json`, `*_desc-ica_scores.tsv`, `figures/*.png`, `ica_summary.csv` |
+| 7 | `7-kit_apply_filters.py` | step-2 `.fif` + stage 5 and 6 records | `7-kit_apply_filters/sub-*/*_desc-filtered_raw.fif` with `info['bads']` set and the reviewed ICA applied (+ `.json` provenance) |
+| 8 | `8-kit_compute_events_single_channel.py`, `8-kit_compute_events_multi_channel.py`, or `8-kit_compute_events_STI014.py` | raw `.con` + events JSON (single/multi channel) or step-2 `.fif` (STI 014) | Branch-specific `.eve` files, detail tables, and optional plots |
+| 9 | `9-kit_evoked_response_single_channel.py` | stage-7 `.fif` (bad channels, ICA and filters already applied) + `.eve` | `9-kit_evoked_response_single_channel/sub-*/*_ev<code>_epo.fif`, `*_ave.fif` + `*_ave.json` (input, bad channels, ICA, kept/dropped epochs per condition), `epochs_evoked_summary.csv` |
+| 10 | `10-freesurfer_reconstruction.py` (Linux/WSL) | `sub-*/anat/*_T1w.nii[.gz]`, when present | `10-freesurfer_reconstruction/subjects/sub-*` (recon-all + `surf/lh.seghead` scalp from `mkheadsurf`), `freesurfer_summary.csv`; records template fallback when T1w is absent |
+| 11 | `11-freesurfer_qc.py` (GUI: figures, metrics, flags, verdict) | stage-10 reconstructions | `bem/sub-*-head-{dense,medium,sparse}.fif` in the subject folder; `11-freesurfer_qc/sub-*/sub-*_desc-reconqc.json` (human verdict), `figures/*.png`, `freesurfer_qc_summary.csv`, `freesurfer_qc_metrics.tsv` |
+| 12 | `12-kit_mri_coreg.py` (GUI) | step-2 `.fif` + stage-11-approved reconstruction or `fsaverage` | `12-kit_mri_coreg/sub-*/sub-*-trans.fif` + provenance/QA `.json`, `figures/*_desc-coregqa.png`, `coreg_summary.csv` |
+| 13 | `13-kit_auto_coreg.py` (no GUI) | step-2 `.fif` digitisation + `fsaverage` | automatic template coregistration for subjects without a complete stage-12 transform: `13-kit_auto_coreg/sub-*/sub-*_trans.fif` + `.json`, scaled template `subjects/sub-*`, `figures/*_desc-autocoregqa.png`, `auto_coreg_summary.csv` |
+| 14 | `14-kit_forward_model.py` | stage-12 (or 13) transform + its anatomy, stage-9 `*_ave.fif` (sensor info per recording) | `14-kit_forward_model/sub-*/sub-*_<spacing>_src.fif`, `sub-*_bem-sol.fif`, `*_desc-forward_fwd.fif` + `.json`, `figures/*_desc-forwardqa.png`, `forward_summary.csv` |
+| 15 | `15-kit_inverse_solution.py` | stage-9 `*_epo.fif` (noise covariance from the baselines) + `*_ave.fif`, stage-14 forward | `15-kit_inverse_solution/sub-*/*_desc-noise_cov.fif`, `*_inv.fif`, per condition `*_cond-<name>_desc-dSPM_space-fsaverage-{lh,rh}.stc` + ROI `*_labels.tsv`, `*_inverse.json`, `figures/*.png`, `inverse_summary.csv` |
+| 16 | `16-kit_group_source.py` | stage-15 estimates | `16-kit_group_source/subjects_manifest.json`, `group/cond-*` and `group/contrast-*` STCs + ROI TSVs, `group/subjects_desc-peaks.tsv`, `group/figures/*.png`, `group_source_summary.csv` |
+| 17 | `17-kit_cluster_stats.py` | stage-9 evoked (sensor level), stage-15/16 estimates (source level) | `17-kit_cluster_stats/group/<level>/contrast-*/clusters.json`, `tobs.npz`, `clusters_desc-summary_*.stc`, `cluster_subjects.tsv`, `figures/*.png`, `cluster_stats_summary.csv` |
+| 18 | `18-kit_rsa_decoding.py` | stage-15/16 estimates or stage-9 evoked (RSA), stage-9 `*_epo.fif` (decoding) | `18-kit_rsa_decoding/sub-*/*_desc-rdm.npz`, `*_desc-rsa.tsv`, `*_contrast-*_desc-decoding.tsv`, `group/*`, `figures/*.png`, `rsa_decoding_summary.csv` |
 
-Run stages 1–6 against the **same YAML config**. The anatomy comes before the
-coregistration: stage 7 reconstructs every T1w and builds the scalp surface,
-stage 7-a puts each reconstruction in front of a reviewer, and stage 8 opens
+Run stages 1–9 against the **same YAML config**. The anatomy comes before the
+coregistration: stage 10 reconstructs every T1w and builds the scalp surface,
+stage 11 puts each reconstruction in front of a reviewer, and stage 12 opens
 the MNE coregistration GUI only for subjects whose reconstruction got a `pass`
-or `pass_with_note` verdict (or `use_fsaverage`). Stage 8 uses `fsaverage` when
+or `pass_with_note` verdict (or `use_fsaverage`). Stage 12 uses `fsaverage` when
 there is no T1w and no verified individual reconstruction. This is the default
 missing-anatomy policy. A present T1w with an incomplete reconstruction needs
-stage 7 to finish.
+stage 10 to finish.
 
 Folders written before the 2026-10 renumbering (`8-freesurfer_reconstruction_script`,
 `7-kit_mri_coreg`) are still read when the new folder does not exist.
 
-Stage 4 records the input FIF, the filter settings, the stage 3-a bad channels
-and the stage 3-b ICA exclusions it applied beside each filtered output
+Stage 7 records the input FIF, the filter settings, the stage 5 bad channels
+and the stage 6 ICA exclusions it applied beside each filtered output
 (`<fif>.json`). An existing FIF is reused only when that provenance still
 matches; a new bad-channel or ICA review makes it `existing_output_unverified`
-until stage 4 is rerun with `--overwrite`. Stage 6 epochs only the filtered
+until stage 7 is rerun with `--overwrite`. Stage 9 epochs only the filtered
 FIFs that `filter_summary.csv` lists as valid: an outdated one is reported as
 `blocked_unverified_filter`, a missing one as `missing_filtered_input`, and it
 never falls back to the unfiltered stage-2 file by itself (`epoching.input: raw`
 asks for that explicitly: bad channels applied, no ICA, no filter). The applied
-bad channels and ICA components are copied into the stage-6 summary and the
+bad channels and ICA components are copied into the stage-9 summary and the
 `*_ave.json` record of every recording, together with the number of events,
 kept and dropped epochs per condition.
 
 Every stage keeps one summary CSV with a row per recording (per event code for
-stage 6). A run restricted to some subjects (`subjects.include`,
+stage 9). A run restricted to some subjects (`subjects.include`,
 `bids_selection`) replaces only the rows of the recordings it processed and
 keeps the others, so the cohort can be processed subject by subject; later
 stages and the report only accept the outputs listed in these tables.
@@ -113,26 +114,18 @@ markers `i` and `i + 1`; other counts are paired best effort with a warning).
 derivatives folder; review, then copy them next to the data. The summary's
 `mrk_pairing` column records which rule served each recording.
 
-Stage 2 is selected with `kit2fiff.coreg.mode`:
-
-```yaml
-kit2fiff:
-  coreg:
-    mode: manual  # or automatic
-```
-
-You can continue invoking `2-kit_con_to_fif.py` in both cases. When the mode is
-`manual`, it dispatches to `2-kit_con_to_fif_manual.py`, which opens one
-preloaded, otherwise unmodified KIT-to-FIFF GUI per recording. Adjust the
+Stage 2 (`2-kit_con_to_fif.py`) opens one preloaded, otherwise unmodified
+KIT-to-FIFF GUI per recording; a person checks every coregistration (the
+automatic conversion was removed on 2026-10-20). Adjust the
 alignment, press the GUI's existing **Save FIFF...** button, and accept its
 pre-filled pipeline output path. Every **Browse** button opens in the folder
 of the file loaded in that field (the subject's BIDS `meg` folder when empty),
 and the marker **Save as** buttons start in the recording's
-`derivatives/2-kit_con_to_fif_manual/sub-*/` folder with a `.txt` name derived
+`derivatives/2-kit_con_to_fif/sub-*/` folder with a `.txt` name derived
 from the marker file or the recording. Wait for the GUI to report the completed save,
 then close it. Closing the GUI without using **Save FIFF...** does not create a
-file. Outputs go under `derivatives/2-kit_con_to_fif_manual/`. Manual mode is
-serial and ignores `kit2fiff.n_jobs`. See
+file. Outputs go under `derivatives/2-kit_con_to_fif/`. Recordings are
+processed one after the other. See
 `pipeline_config_files/config_template.yml` for a complete example.
 
 You can change the marker selection and save to the same FIF again before
@@ -148,7 +141,7 @@ folder. Use the VS Code launch entry **KIT to FIF Manual Alignment (choose
 config)** and enter that YAML path, or run the manual script with `-c`. Select
 a Python interpreter with `mne-kit-gui` installed. The script creates
 `coreg_rms_overview.csv`, `coreg_rms_recordings.csv`, a 300 dpi PNG, and an SVG in the project's
-`derivatives/2-kit_con_to_fif_manual/` folder on its first run, even before any
+`derivatives/2-kit_con_to_fif/` folder on its first run, even before any
 FIF is saved. It rebuilds them from that project's verified saved FIF records
 after each GUI window closes and at the end of every run. This includes later
 resume runs, so the overview grows as recordings are saved. The report shows
@@ -179,9 +172,9 @@ the mean ± SD in a corner box, the console prints the same line after each
 overview refresh, and the report shows the full table under "Cohort
 statistics".
 
-### Bad channel detection (stage 3-a)
+### Bad channel detection (stage 5)
 
-`3-a-kit_detect_bad_channels.py` establishes the bad-channel list of each
+`5-kit_detect_bad_channels.py` establishes the bad-channel list of each
 stage-2 recording for the rest of the pipeline. **No channel is labelled bad
 by an algorithm**: the stage runs three passes per recording, in this order.
 
@@ -263,22 +256,22 @@ scaling, `review.cut_duration_s` / `review.resample_hz` / `review.whole_recordin
 what the browser shows. VS Code entries: **(Kidlang) Bad channels: inspect + confirm
 (GUI)**, **candidates only (no GUI)**, **redo all reviews (GUI)**.
 
-Stage 4 reads the record through `utilities.final_bad_channels_for_recording`,
+Stage 7 reads the record through `utilities.final_bad_channels_for_recording`,
 writes the list into `info['bads']` of the filtered FIF, stores it in the
 provenance sidecar and the `bad_channels` column of `filter_summary.csv`, and
 reports an existing filtered FIF as `existing_output_unverified` when the list
-changed (rerun stage 4 with `--overwrite`). For a recording whose candidates
-are still `pending`, stage 4 applies only the human-provided channels and
+changed (rerun stage 7 with `--overwrite`). For a recording whose candidates
+are still `pending`, stage 7 applies only the human-provided channels and
 warns. ICA and epoching inherit the bad channels from the FIF. The report
 explains every pass, every check and its parameters with the values used in
 the run, then shows the summary table and, per recording, the candidates'
 metrics, the review outcome and the figures in a collapsed block.
 
-### ICA artefact decomposition (stage 3-b)
+### ICA artefact decomposition (stage 6)
 
-`3-b-kit_ica.py` follows the COGNESTIC recipe
+`6-kit_ica.py` follows the COGNESTIC recipe
 (`08_EEG_MEG/A_1_Artifact_Correction.ipynb`, after the MNE ICA tutorial):
-the 207 gradiometers minus the stage 3-a bad channels are copied and
+the 207 gradiometers minus the stage 5 bad channels are copied and
 band-pass filtered between `ica.fit.l_freq` and `ica.fit.h_freq` (1 to
 40 Hz; COGNESTIC only high-passes because its sample data was already 0-40
 Hz, whereas broadband KIT data would need ~90 components and a fit of tens
@@ -306,24 +299,24 @@ process. Flags: `--no-gui` (fit and propose only, `review_status: pending`),
 VS Code entries: **(Kidlang) ICA: fit + review (GUI)**, **fit only (no
 GUI)**, **redo all reviews (GUI)**.
 
-Stage 4 reads the record through `utilities.final_ica_for_recording` and
+Stage 7 reads the record through `utilities.final_ica_for_recording` and
 applies the reviewed exclusions (`ica.apply`) after marking the bad channels
 and before filtering, so no second copy of the raw data is needed; the
 exclusions go into the provenance sidecar and the `ica_excluded` /
 `ica_source` columns of `filter_summary.csv`, and a filtered FIF whose
 exclusions changed is reported as `existing_output_unverified`. For a
 pending recording only the `manual_exclude` components are removed and
-stage 4 warns.
+stage 7 warns.
 
-### FreeSurfer reconstruction on WSL or Linux/HPC (stage 7)
+### FreeSurfer reconstruction on WSL or Linux/HPC (stage 10)
 
-Stage 7 is a Python job. On this Windows setup, the VS Code launch entry forwards
+Stage 10 is a Python job. On this Windows setup, the VS Code launch entry forwards
 the run into Ubuntu-22.04 on WSL, where FreeSurfer is installed. The Python
 runner also works directly on Linux/HPC. It uses one T1 image from the subject's
 `anat/` folder or a `ses-*/anat/` folder when present:
 
 ```bash
-python3 7-freesurfer_reconstruction.py \
+python3 10-freesurfer_reconstruction.py \
   -c pipeline_config_files/kidlang_config.yml
 ```
 
@@ -336,14 +329,14 @@ settings are also in the YAML:
 freesurfer:
   enabled: true
   missing_anat: fsaverage   # or error; template is used only if no T1w exists
-  subjects_dir: null       # default: derivatives/7-freesurfer_reconstruction/subjects
+  subjects_dir: null       # default: derivatives/10-freesurfer_reconstruction/subjects
   freesurfer_home: null    # use environment or auto-discover a Linux install
   license_file: null       # use FS_LICENSE when null
   jobs: null               # auto-plan from available CPU/RAM; number overrides
   threads_per_subject: null # auto-plan from available CPUs; 1 disables OpenMP
   force: false
   dry_run: false
-  auto_cw256: true         # retry FOV > 256 with -cw256 (7-a checks the crop)
+  auto_cw256: true         # retry FOV > 256 with -cw256 (11 checks the crop)
   scalp_surface: true      # mkheadsurf -> surf/lh.seghead after recon-all
   scalp_threshold: 20      # mkheadsurf -thresh1/-thresh2 (MNE's default)
 ```
@@ -377,10 +370,10 @@ verified subject without deleting it, or `--dry-run` to validate discovery and
 resource settings. Select subjects through `subjects.include` / `subjects.exclude`
 in the config. Every invocation writes a
 per-run summary, metadata, and per-subject logs under
-`derivatives/7-freesurfer_reconstruction/runs/`; the latest summary is
-also copied to `derivatives/7-freesurfer_reconstruction/freesurfer_summary.csv`.
+`derivatives/10-freesurfer_reconstruction/runs/`; the latest summary is
+also copied to `derivatives/10-freesurfer_reconstruction/freesurfer_summary.csv`.
 FreeSurfer reconstructions default to
-`derivatives/7-freesurfer_reconstruction/subjects`; override this with
+`derivatives/10-freesurfer_reconstruction/subjects`; override this with
 `--subjects-dir` or the config's `freesurfer.subjects_dir`. Each run also saves
 the resolved config as `runs/<run-id>/config.yml`. During reconstruction, live
 FreeSurfer output is printed with a subject prefix while the full output is
@@ -395,7 +388,7 @@ once when the error occurs during a fresh run). Before the retry, the script
 preserves a cached oversized `mri/orig.mgz` under the subject's
 `scripts/nw_cw256_backups/` directory so FreeSurfer recreates it with the crop.
 The source T1 and `mri/orig/001.mgz` remain in place. [FreeSurfer crops](https://surfer.nmr.mgh.harvard.edu/fswiki/Edits#cw256) the conformed
-image to a 256 field of view; stage 7-a measures whether the scalp touches
+image to a 256 field of view; stage 11 measures whether the scalp touches
 the cropped volume's faces and shows the full-FOV coverage to the reviewer. This option is off unless enabled
 in the config. A batch with any failed subjects writes its summary and exits with
 code 1; the console lists the failed subjects and reasons.
@@ -406,9 +399,9 @@ the stage creates the scalp surface `surf/lh.seghead` with
 MNE's `make_scalp_surfaces` makes, when it is missing or older than
 `mri/T1.mgz`. The MNE coregistration GUI fits the head shape to this surface.
 
-### Reconstruction QC (stage 7-a)
+### Reconstruction QC (stage 11)
 
-`7-a-freesurfer_qc.py` runs on Windows in the MNE environment. Per subject it
+`11-freesurfer_qc.py` runs on Windows in the MNE environment. Per subject it
 checks completion and the scalp surface, writes MNE's
 `bem/<subject>-head-{dense,medium,sparse}.fif` from `lh.seghead`
 (`mne.bem.make_scalp_surfaces`, no FreeSurfer needed), computes metrics
@@ -426,13 +419,13 @@ Flags never decide. A verdict is tied to `recon-all.done`, `T1.mgz`,
 reopens reviewed subjects; `--reset-review` discards GUI verdicts;
 `freesurfer_qc.override` records a verdict in the YAML.
 
-### MEG-MRI coregistration (stage 8)
+### MEG-MRI coregistration (stage 12)
 
-`8-kit_mri_coreg.py` opens the MNE coregistration GUI per subject with the
-7-a-approved reconstruction (`coregistration.require_mri_qc: true`). Set and
+`12-kit_mri_coreg.py` opens the MNE coregistration GUI per subject with the
+stage-11-approved reconstruction (`coregistration.require_mri_qc: true`). Set and
 save the MRI fiducials (`bem/<subject>-fiducials.fif`), fit, and save the
 transform to the printed path. A transform is reused without the GUI while its
-provenance (instance FIF, `T1.mgz`, `recon-all.done`, head surface, 7-a verdict)
+provenance (instance FIF, `T1.mgz`, `recon-all.done`, head surface, 11 verdict)
 matches; `--redo` reopens the GUI and `--qa-only` only recomputes the QA. After
 each transform the stage computes the head-shape-to-scalp distances
 (`mne.dig_mri_distances`), the digitised-vs-MRI fiducial distances and a 3-D QA
@@ -444,20 +437,20 @@ The default `freesurfer.missing_anat: fsaverage` uses the shared `fsaverage`
 MRI template only for subjects with no subject-level or session-level T1w image
 and no verified individual reconstruction. Set it to `error` to stop when
 neither an individual reconstruction nor a T1w image is available.
-Stage 7 records `template_fsaverage` for them and does not run `recon-all` or
-pretend a subject-specific reconstruction exists. Stage 8 opens the manual MNE
+Stage 10 records `template_fsaverage` for them and does not run `recon-all` or
+pretend a subject-specific reconstruction exists. Stage 12 opens the manual MNE
 coregistration GUI with `fsaverage` and the subject's MEG data. It uses a
 Windows-readable template, fetching one under
-`derivatives/8-kit_mri_coreg/subjects/fsaverage` if the FreeSurfer copy is
+`derivatives/12-kit_mri_coreg/subjects/fsaverage` if the FreeSurfer copy is
 inaccessible to the GUI. Save a distinct `sub-<label>-trans.fif` for each MEG
 subject; do not reuse a transform or overwrite the shared template fiducials.
-Use the template directory printed by stage 8 together with that transform in
+Use the template directory printed by stage 12 together with that transform in
 later source analysis. Inspect the head shape alignment in the GUI. An adult
 template may fit a child's head poorly and may need scaling. A subject with a
 present T1w and a failed FreeSurfer run is still treated as an incomplete
 individual reconstruction.
 
-### Source analysis, statistics and multivariate analyses (stages 8-a to 13)
+### Source analysis, statistics and multivariate analyses (stages 13 to 18)
 
 The source stages read the same YAML and follow the same conventions (merged
 summary tables, JSON provenance per output, report refresh). Their primary
@@ -467,16 +460,16 @@ levels such as `task` and `condition`; factor selectors like
 `{condition: phrase}` expand to every condition with that level in contrasts
 and condition lists).
 
-- **8-a** gives every subject a head-to-MRI transform without a GUI
+- **13** gives every subject a head-to-MRI transform without a GUI
   (`mne.coreg.Coregistration`: fiducial fit, ICP on the laser head shape,
   3-axis scaling of `fsaverage`, outliers beyond `omit_distance_mm` dropped and
   refitted; `mne.scale_mri` writes the scaled template as `sub-<label>`). It is
-  the fallback for subjects without an MRI or a 7-a verdict; a complete stage-8
+  the fallback for subjects without an MRI or a 11 verdict; a complete stage-12
   transform always wins (`source.coregistration: stage8_then_auto`).
 - **9** builds the source space (`ico4`), the single-layer BEM and one forward
   per recording (`make_forward_solution(..., ignore_ref=True)`: the KIT
   reference magnetometers stay out of the model).
-- **10** computes the noise covariance from the baselines of the stage-6 epochs
+- **10** computes the noise covariance from the baselines of the stage-9 epochs
   (best of `shrunk`, `diagonal_fixed`, `empirical`), the inverse operator
   (`loose 0.2`, `depth 0.8`), one dSPM estimate per condition (`snr 3`),
   morphs it to `fsaverage` and extracts `aparc` ROI time courses.
@@ -501,7 +494,7 @@ Every analysis stage reports both levels: the individual results (per
 recording or per subject, folded in collapsible blocks) and the group results
 (shown in full), with the individual values that enter each group figure
 beside it. The documentation page
-`docs/source/6-meg-pipeline-gallery/notebooks/mne/4-mne_pipeline_kit_source_analysis.rst`
+`docs/source/6-meg-pipeline-gallery/notebooks/mne/14-mne_pipeline_kit_source_analysis.rst`
 describes each stage, its settings and the KidLang choices.
 
 ---
@@ -513,15 +506,15 @@ One file controls every stage. The full schema and per-key documentation are in 
 - `project` — dataset name and where it lives (`root_override` or `root_env`).
 - `subjects` — `include` / `exclude` lists; empty `include` means "all subjects".
 - `bids_selection` — optional include and exclude filters for BIDS filename entities in the MEG stages (1–6 and 8).
-- `kit2fiff` — KIT→FIF stim-channel decoding (`stim`, `slope`, `stimthresh`, `stim_code`), coregistration selection (`coreg.mode`: `automatic` or `manual`), **subject-level parallelism** for automatic mode (`n_jobs`), and the automatic **conservative drop policy** (`coreg.min_improvement_abs_mm`, `coreg.min_improvement_rel`). Marker pairing has no config key: a session's `scans.tsv` with `marker_before`/`marker_after` columns declares the pairs, otherwise the chronological chain applies (`--write-scans-draft` produces the table to review).
-- `bad_channels` — stage 3-a detectors, thresholds, segment plan, per-subject `manual` and `ignore_detected` lists, decision rule.
-- `ica` — stage 3-b fit (`l_freq`, `n_components`, `method`, `random_state`, `decim`), proposers (`ecg`, `eog`, `muscle`), per-subject `manual_exclude`, review browser settings.
-- `filters` — notch + bandpass settings for stage 4.
-- `events` — event-detection parameters for stage 5 / 5-a.
-- `epoching` — global and per-event-type epoch windows for stage 6.
-- `freesurfer` — stage-7 enable switch, paths, subject-level jobs, per-subject threads, resume/force behavior, dry-run mode, `-cw256` retry and the `mkheadsurf` scalp surface.
-- `freesurfer_qc` — stage 7-a flag thresholds, figures, freeview button and YAML verdict overrides.
-- `coregistration` — stage 8: require a 7-a verdict for individual MRIs; QA figures.
+- `kit2fiff` — KIT→FIF stim-channel decoding (`stim`, `slope`, `stimthresh`, `stim_code`). The coregistration is always done by a person in the KIT-to-FIFF GUI (the automatic conversion was removed on 2026-10-20). Marker pairing has no config key: a session's `scans.tsv` with `marker_before`/`marker_after` columns declares the pairs, otherwise the chronological chain applies (`--write-scans-draft` produces the table to review).
+- `bad_channels` — stage 5 detectors, thresholds, segment plan, per-subject `manual` and `ignore_detected` lists, decision rule.
+- `ica` — stage 6 fit (`l_freq`, `n_components`, `method`, `random_state`, `decim`), proposers (`ecg`, `eog`, `muscle`), per-subject `manual_exclude`, review browser settings.
+- `filters` — notch + bandpass settings for stage 7.
+- `events` — event-detection parameters for stage 8 / 8.
+- `epoching` — global and per-event-type epoch windows for stage 9.
+- `freesurfer` — stage-10 enable switch, paths, subject-level jobs, per-subject threads, resume/force behavior, dry-run mode, `-cw256` retry and the `mkheadsurf` scalp surface.
+- `freesurfer_qc` — stage 11 flag thresholds, figures, freeview button and YAML verdict overrides.
+- `coregistration` — stage 12: require a 11 verdict for individual MRIs; QA figures.
 - `plots` — stim plot output settings.
 - `reports` — switch for the auto-rendered HTML + PDF report (`enabled`, `scripts.<name>`, `formats`, `output_dir`, `fail_on_error`).
 
@@ -539,8 +532,8 @@ bids_selection:
 An empty list (`[]`) selects every processing label, including files with no
 `proc` entity. Use `processings: [CALMnoisereduction]` for that label alone, or
 `processings: [null, CALMnoisereduction]` for both. These rules apply to MEG
-recordings in stages 1–6 and 8, including their derivative FIF files. Stages 7
-and 7-a use the anatomical T1 image and subject selection, so it does not use the MEG
+recordings in stages 1–9 and 8, including their derivative FIF files. Stages 10
+and 11 use the anatomical T1 image and subject selection, so it does not use the MEG
 processing selector. A scalar `processings: null` is unfiltered; use `[null]`
 to select the missing entity.
 
@@ -563,7 +556,7 @@ any field, even when it also matches an include value. For example,
 `proc` entity, whereas `exclude: {processings: [null]}` rejects those files.
 An empty or omitted exclusion list rejects nothing. The separate top-level
 `subjects.include` / `subjects.exclude` controls the subject loop in all
-stages, including anatomical stages 7 and 7-a; `bids_selection.subjects` applies only
+stages, including anatomical stages 10 and 11; `bids_selection.subjects` applies only
 to MEG files. Run and split labels match the filename exactly, so use quoted
 values such as `"01"` for `run-01`.
 
@@ -580,9 +573,9 @@ After every successful Python stage, the pipeline re-renders a Quarto report. By
 
 (Quarto cache, render logs, and the working copies of `report.qmd` / `_quarto.yml` all live under the same `pipeline_report/` folder — nothing is written back into the source tree.)
 
-The report includes a glossary, per-step explanations, the actual configuration that was used, summary tables, and visualizations (sensor-headshape alignment, automatic-mode before/after coregistration optimization, stim plots, etc.). It is **incremental** — each section appears only if its source data exists — so re-rendering after a new step simply adds that section.
+The report includes a glossary, per-step explanations, the actual configuration that was used, summary tables, and visualizations (sensor-headshape alignment, head movement between markers, stim plots, etc.). It is **incremental** — each section appears only if its source data exists — so re-rendering after a new step simply adds that section.
 
-Stage 7 also requests a report refresh after writing its summary. When Quarto
+Stage 10 also requests a report refresh after writing its summary. When Quarto
 is unavailable on a compute node, the CSV audit remains available; refresh
 the report later in an environment with Quarto. On Windows, the WSL worker
 writes the reconstruction summary and the Windows controller renders the report.
@@ -600,6 +593,6 @@ Things we'd like to add next (originally tracked in the previous version of this
 - Incremental filtering.
 - Allow event code from `trial_type` rather than channel number.
 - "Smart plots" that can be downloaded as variables.
-- Source space reconstruction: done (stages 8-a to 13); next are volume source spaces, beamformers (LCMV) and time-frequency analyses in source space.
+- Source space reconstruction: done (stages 13 to 18); next are volume source spaces, beamformers (LCMV) and time-frequency analyses in source space.
 
 The [GitHub repository](https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation) is private. Email `nyuad.meg@nyu.edu` to request access before opening a PR or issue.

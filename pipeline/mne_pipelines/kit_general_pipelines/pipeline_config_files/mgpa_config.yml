@@ -15,7 +15,7 @@ subjects:
 
 # Optional selection filters (empty => all)
 bids_selection:
-  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stages 7 and 7-a
+  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stages 10 and 11
   sessions: ["01"] # e.g., ["01", "02"]
   tasks: [] # e.g., ["language"]
   acquisitions: [] # e.g., ["highres"] (acq-...)
@@ -33,43 +33,32 @@ bids_selection:
   # e.g., {processings: [CALMnoisereduction], tasks: [rest]}
   exclude: {}
 
-# KIT to FIF conversion parameters (automatic or manual stage 2)
+# KIT to FIF conversion (stage 2, KIT-to-FIFF GUI). The marker pairing comes from the
+# session scans.tsv (marker_before / marker_after) when present, else the chain rule.
 kit2fiff:
   # Trigger channel selection: '>' = little-endian (default), '<' = big-endian
-  # Or specify explicit channel indices: [161, 162, 163, 164, 165, 166, 167, 168]
   stim: ">"
-  # Event onset detection: '-' = Trough (5 to 0v), '+' = Peak (0 to 5v)
+  # Event onset detection: '-' = Trough (5 to 0 V), '+' = Peak (0 to 5 V)
   slope: "-"
   # Voltage threshold for trigger detection
   stimthresh: 1.0
   # Value coding: 'binary' = decode as binary code, 'channel' = encode channel number
   stim_code: "binary"
-  # Number of parallel workers for automatic conversion (subjects in parallel):
-  #   1   = serial (default; current behavior)
-  #  -1   = all logical CPUs
-  #  -2   = all logical CPUs minus 1 (leave 1 free for OS/GUI)
-  #   N   = exactly N workers
-  # Use `python -c "import joblib; print(joblib.cpu_count())"` to see the available count.
-  n_jobs: 1 # Used only if mode = automatic
-  # Coregistration drop-policy thresholds (used by coreg_optimization).
-  # The 'drop-one coil' attempt is preferred over 'all coils' ONLY when
-  # BOTH thresholds are exceeded -- this prevents discarding good coils
-  # on already-clean fits (since dropping a point ALWAYS lowers RMS).
-  coreg:
-    # automatic = optimize in code; manual = preload and show KIT-to-FIFF GUI
-    mode: manual
-    # Minimum absolute RMS reduction required to drop a coil, in MILLIMETERS.
-    min_improvement_abs_mm: 2.0
-    # Minimum fractional RMS reduction required (0.5 = 50% better fit).
-    min_improvement_rel: 0.5
+# Head movement between the HPI marker measurements (stage 4). Uses the
+# stage-2 marker pairing; one figure per subject and session.
+head_movement:
+  enabled: true
+  warn_mm: 5.0 # recordings whose coil displacement (RMS over the coils) exceeds this are flagged
+  save_plots: true
+  save_svg: false # also write an SVG next to the PNG
 
-# FreeSurfer anatomical reconstruction and scalp surface (stage 7, Linux/WSL/HPC)
+# FreeSurfer anatomical reconstruction and scalp surface (stage 10, Linux/WSL/HPC)
 freesurfer:
   enabled: true
   # fsaverage = use template in manual coregistration; error = report missing T1w.
   # A failed reconstruction with an existing T1w never falls back automatically.
   missing_anat: fsaverage
-  # null -> <bids_root>/derivatives/7-freesurfer_reconstruction/subjects
+  # null -> <bids_root>/derivatives/10-freesurfer_reconstruction/subjects
   subjects_dir: null
   # Leave these null when FreeSurfer setup populated the environment.
   freesurfer_home: null
@@ -91,8 +80,8 @@ freesurfer:
   scalp_surface: true
   scalp_threshold: 20
 
-# Reconstruction QC (stage 7-a, Windows/MNE). Builds MNE's scalp surfaces from
-# stage 7's lh.seghead, computes metrics, flags candidates and shows every
+# Reconstruction QC (stage 11, Windows/MNE). Builds MNE's scalp surfaces from
+# stage 10's lh.seghead, computes metrics, flags candidates and shows every
 # reconstruction to a reviewer. Flags never decide; the reviewer's verdict does.
 freesurfer_qc:
   enabled: true
@@ -118,9 +107,9 @@ freesurfer_qc:
   # verdict: pass | pass_with_note | fail_needs_edit | use_fsaverage; note required unless pass.
   override: {} # e.g. {Y0312: {verdict: pass_with_note, note: "small dura inclusion, frontal"}}
 
-# MEG-MRI coregistration (stage 8, MNE GUI).
+# MEG-MRI coregistration (stage 12, MNE GUI).
 coregistration:
-  # Individual MRIs need a stage 7-a verdict of pass or pass_with_note.
+  # Individual MRIs need a stage 11 verdict of pass or pass_with_note.
   require_mri_qc: true
   # 3-D QA figure (scalp, head-shape points coloured by distance, sensors).
   save_plots: true
@@ -140,16 +129,16 @@ filters: # Used when executing kit_apply_filters.py
     #   phase: zero
     #   fir_window: hamming
 
-events: # Event extraction and the event files used by stage 6
-  desc: autopulses # stage 5 writes this desc; stage 6 reads matching .eve files
-  # Stage 6 event source: null searches the available stage-5 branches and
+events: # Event extraction and the event files used by stage 9
+  desc: autopulses # stage 8 writes this desc; stage 9 reads matching .eve files
+  # Stage 9 event source: null searches the available stage-8 branches and
   # skips recordings with ambiguous matches. Pin one branch when needed:
   # single_channel | multi_channel | sti014 | legacy.
   source: null
   multi_channel:
     # Maximum delay between the first and later channel rising edges of one
     # binary-coded event. A later onset starts another event, even if another
-    # channel stays high. Stages 1 and 5 use the same value. Set 0 to group
+    # channel stays high. Stages 1 and 8 use the same value. Set 0 to group
     # only same-sample onsets. Review ambiguous codes when channels overlap.
     max_onset_skew_ms: 2.0
 
@@ -210,16 +199,17 @@ reports:
     1-kit_count_sanity_check_single_channel: true
     1-kit_count_sanity_check_multi_channel: true
     2-kit_con_to_fif: true
-    2-kit_con_to_fif_manual: true
-    2-a-kit_fif_plot_headshape_sensor_alignment: true
-    4-kit_apply_filters: true
-    5-a-kit_compute_events_STI014: true
-    5-kit_compute_events_multi_channel: true
-    5-kit_compute_events_single_channel: true
-    6-kit_evoked_response_single_channel: true
-    7-freesurfer_reconstruction: true
-    7-a-freesurfer_qc: true
-    8-kit_mri_coreg: true
+    2-kit_con_to_fif: true
+    3-kit_fif_plot_headshape_sensor_alignment: true
+    4-kit_head_movement: true
+    7-kit_apply_filters: true
+    8-kit_compute_events_STI014: true
+    8-kit_compute_events_multi_channel: true
+    8-kit_compute_events_single_channel: true
+    9-kit_evoked_response_single_channel: true
+    10-freesurfer_reconstruction: true
+    11-freesurfer_qc: true
+    12-kit_mri_coreg: true
     report_template_refresh: true # refresh command/watch trigger
   formats: ["html", "pdf"] # any subset of ["html", "pdf"]
   fail_on_error: false # if true, a failing quarto raises in the pipeline script

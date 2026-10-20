@@ -45,9 +45,9 @@ FreeSurfer for source localisation
 
 Source localisation with MNE needs a FreeSurfer reconstruction of each
 participant's T1w MRI. FreeSurfer runs on Linux (on Windows, inside WSL2), and
-stage 7 of the KIT general pipeline runs it for a whole BIDS dataset, and
-stage 7-a has every reconstruction checked by a reviewer before the MEG-MRI
-coregistration (stage 8) uses it. Its
+stage 10 of the KIT general pipeline runs it for a whole BIDS dataset, and
+stage 11 has every reconstruction checked by a reviewer before the MEG-MRI
+coregistration (stage 12) uses it. Its
 installation is described on :ref:`kit_setup_freesurfer`.
 
 .. _kit_pipeline_project_config:
@@ -69,7 +69,7 @@ will be partly or entirely skipped. The layout it expects is:
            dataset_description.json
            participants.tsv
            sub-001/
-               anat/sub-001_T1w.nii.gz        # only needed for stage 7
+               anat/sub-001_T1w.nii.gz        # only needed for stage 10
                ses-01/                        # only if the subject has several sessions
                    meg/
                        sub-001_ses-01_task-<task>_run-01_meg.con
@@ -166,27 +166,28 @@ The settings that are specific to each processing step are described on the
 page of that step below, and you complete the same YAML as you progress:
 
 - ``kit2fiff`` (stage 2): trigger decoding (``stim``, ``slope``,
-  ``stimthresh``, ``stim_code``), ``coreg.mode: automatic | manual`` and
-  ``n_jobs`` for the automatic mode.
-- ``events.multi_channel.max_onset_skew_ms`` (stages 1 and 5): grouping of
+  ``stimthresh``, ``stim_code``). The conversion always goes through the
+  KIT-to-FIFF GUI; stage 3 has no settings of its own.
+- ``head_movement`` (stage 4): ``warn_mm`` and the figure switches.
+- ``events.multi_channel.max_onset_skew_ms`` (stages 1 and 8): grouping of
   binary-coded triggers.
-- ``bad_channels`` (stage 3-a): segment plan, detector thresholds (flat/peak,
+- ``bad_channels`` (stage 5): segment plan, detector thresholds (flat/peak,
   variance, PSD, line noise, LOF, Maxwell), decision rule
   (``decision.min_detectors``), per-subject ``manual`` and
   ``ignore_detected`` lists, and the review browser settings.
-- ``filters`` (stage 4): notch and band-pass. When the block is absent, stage 4
+- ``filters`` (stage 7): notch and band-pass. When the block is absent, stage 7
   applies a notch at the 50 Hz harmonics and a 1 to 40 Hz band-pass.
-- ``events`` and ``plots`` (stage 5): the ``desc`` label written by stage 5
-  and read by stage 6, the ``source`` branch used by stage 6, ``find_events``
+- ``events`` and ``plots`` (stage 8): the ``desc`` label written by stage 8
+  and read by stage 9, the ``source`` branch used by stage 9, ``find_events``
   kwargs for the STI 014 variant, and the stim-channel plots.
-- ``epoching`` (stage 6): global ``tmin``, ``tmax`` and ``baseline`` plus
+- ``epoching`` (stage 9): global ``tmin``, ``tmax`` and ``baseline`` plus
   per-event-code ``windows``.
-- ``freesurfer`` (stage 7): ``missing_anat: fsaverage | error``, resource
+- ``freesurfer`` (stage 10): ``missing_anat: fsaverage | error``, resource
   planning (``jobs``, ``threads_per_subject``), ``auto_cw256`` and the
   ``mkheadsurf`` scalp surface (``scalp_surface``, ``scalp_threshold``).
-- ``freesurfer_qc`` (stage 7-a): flag thresholds, figures, freeview button and
+- ``freesurfer_qc`` (stage 11): flag thresholds, figures, freeview button and
   YAML verdict overrides.
-- ``coregistration`` (stage 8): ``require_mri_qc`` and the QA figures.
+- ``coregistration`` (stage 12): ``require_mri_qc`` and the QA figures.
 - ``reports`` (all stages): per-script switches, ``quarto_env`` and
   ``output_dir``.
 
@@ -196,42 +197,66 @@ The commented ``config_template.yml`` remains the reference for every key, and
 Order of pages for the general MNE-KIT pipeline
 """""""""""""""""""""""""""""""""""""""""""""""
 
-Read the pages in this order:
+Read the setup page first, then the stage pages in the order of the
+stages. Every stage has its own page; the page number is the stage number.
 
 - **Environment setup and running**: create the ``neurowaves`` environment,
   run the stages, find the outputs and the auto-generated report.
-- **Stage 2, KIT to FIFF**: convert the raw ``.con`` files (with and without
-  CALM noise reduction) to ``.fif`` with head shape and markers, automatically
-  or through the GUI.
 - **Stage 1, trigger count sanity check** (single-channel and binary-coded
   trigger modes): verify that no triggers were lost and that they are detected
   in the right order. Recommended before any analysis of analog-trigger
   datasets.
-- **Stage 3-a, bad channel detection**: human-in-the-loop audit of the 207
+- **Stage 2, KIT to FIFF**: convert the raw ``.con`` files (with and without
+  CALM noise reduction) to ``.fif`` with head shape and markers, through the
+  KIT-to-FIFF GUI, one window per recording. The GUI walkthrough page shows
+  the controls of this GUI and of the coregistration GUI of stage 12.
+- **Stage 3, head shape and sensor alignment plots**: a picture of the
+  alignment accepted in stage 2 for every FIF, the QC of the conversion.
+- **Stage 4, head movement between marker measurements**: a timeline per
+  session of the HPI coil positions and of the displacement attributed to
+  each recording, from the marker files only.
+- **Stage 5, bad channel detection**: human-in-the-loop audit of the 207
   KIT gradiometers (inspection in MNE's browser, automatic candidates,
-  confirmation); the resulting list is applied by stage 4 and inherited by
+  confirmation); the resulting list is applied by stage 7 and inherited by
   every later stage.
-- **Stage 3-b, ICA**: COGNESTIC-style ICA (fit on a 1 Hz high-passed copy,
-  ECG/EOG proposals, review in MNE's source browser); stage 4 applies the
+- **Stage 6, ICA**: COGNESTIC-style ICA (fit on a 1 Hz high-passed copy,
+  ECG/EOG proposals, review in MNE's source browser); stage 7 applies the
   reviewed exclusions to the unfiltered data before filtering.
-- **Stage 5, compute events**: write the ``.eve`` files from the analog
-  trigger lines or from the ``STI 014`` channel; stage 6 epochs from them.
-
-Stages 2-a (sensor and head-shape alignment plots, a QC of the conversion), 4 (filtering), 6 (epochs and
-evoked responses), 7 (manual MEG-MRI coregistration) and 8 (FreeSurfer) are
-covered on the setup page and in the pipeline's ``README.md``.
+- **Stage 7, apply filters**: write the cleaned continuous recording (bad
+  channels marked, ICA applied, notch and band-pass) with its provenance.
+- **Stage 8, compute events**: write the ``.eve`` files from the analog
+  trigger lines or from the ``STI 014`` channel; stage 9 epochs from them.
+- **Stage 9, epochs and evoked responses**: one epochs file and one evoked
+  response per event code, from the stage-7 FIF and the stage-8 events.
+- **Stage 10, FreeSurfer reconstruction**: ``recon-all`` and the scalp
+  surface for every subject with a T1w (Linux, HPC or WSL).
+- **Stage 11, FreeSurfer QC**: metrics, flags, figures and a reviewer's
+  verdict on every reconstruction before it is used.
+- **Stage 12, manual MEG-MRI coregistration**: the MNE coregistration GUI
+  per subject, on the approved reconstruction or on ``fsaverage``, with QA
+  distances.
+- **Stages 13 to 18, source analysis, statistics and multivariate**:
+  automatic template coregistration, forward model, inverse solution, group
+  averages and contrasts, cluster permutation tests, RSA and decoding.
 
 .. nbgallery::
     :glob:
 
     notebooks/mne/0-mne_pipeline_kit_general_setup
-    notebooks/mne/1-mne_pipeline_kit2fiff
-    notebooks/mne/1-a-mne_pipeline_kit_detect_bad_channels
-    notebooks/mne/1-b-mne_pipeline_kit_ica
-    notebooks/mne/4-mne_pipeline_kit_source_analysis
-    notebooks/mne/2-mne_pipeline_trigger_count_sanity_check_single-channel
-    notebooks/mne/3-mne_pipeline_compute-events_single-channel
+    notebooks/mne/1-mne_pipeline_trigger_count_sanity_check_single-channel
+    notebooks/mne/2-mne_pipeline_kit2fiff
     notebooks/mne/mne_manual-usage_kit2fiff
+    notebooks/mne/3-mne_pipeline_kit_sensor_alignment
+    notebooks/mne/4-mne_pipeline_kit_head_movement
+    notebooks/mne/5-mne_pipeline_kit_detect_bad_channels
+    notebooks/mne/6-mne_pipeline_kit_ica
+    notebooks/mne/7-mne_pipeline_kit_apply_filters
+    notebooks/mne/8-mne_pipeline_compute-events_single-channel
+    notebooks/mne/9-mne_pipeline_kit_evoked_responses
+    notebooks/mne/10-mne_pipeline_freesurfer_reconstruction
+    notebooks/mne/11-mne_pipeline_freesurfer_qc
+    notebooks/mne/12-mne_pipeline_kit_mri_coreg
+    notebooks/mne/14-mne_pipeline_kit_source_analysis
 
 
 

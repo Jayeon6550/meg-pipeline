@@ -122,7 +122,7 @@ def _local_artifact_path(path):
 
 
 def _saved_file_identity_matches(record, *, check_hash=False):
-    """Check a saved file identity (stage 7-a/8 provenance) on the rendering machine."""
+    """Check a saved file identity (stage 11/12 provenance) on the rendering machine."""
     if not isinstance(record, dict) or not record.get("path"):
         return False
     path = _local_artifact_path(record["path"])
@@ -144,7 +144,7 @@ def _saved_file_identity_matches(record, *, check_hash=False):
 
 
 def _coreg_provenance_matches(row):
-    """Recheck the saved input and transform identities from the stage-8 sidecar."""
+    """Recheck the saved input and transform identities from the stage-12 sidecar."""
     try:
         sidecar = _local_artifact_path(row.get("trans_provenance", ""))
         with open(sidecar, "r", encoding="utf-8") as handle:
@@ -785,6 +785,14 @@ def display_summary_stage(deriv_root, script_name, title, csv_name,
 
 if bids_root and os.path.exists(bids_root):
     deriv_root = os.path.join(bids_root, "derivatives")
+
+    def _stage_dir(*names):
+        """First existing stage folder among the current name and the names of earlier versions."""
+        for name in names:
+            candidate = os.path.join(deriv_root, name)
+            if os.path.isdir(candidate):
+                return candidate
+        return os.path.join(deriv_root, names[0])
     
     # ---------------------------------------------------------
     # Stage 1: single-channel sanity check
@@ -818,7 +826,7 @@ if bids_root and os.path.exists(bids_root):
             "\n\n## Trigger-encoding conventions\n\n"
             "There are two ways an experiment can encode events on the 8 trigger lines:\n\n"
             "- **Single-channel mode** (this script): each event type uses **one dedicated channel**. A pulse on `MISC 001` means \"event of type 1\", a pulse on `MISC 002` means \"event of type 2\", etc. Up to 8 distinct event types can be encoded.\n"
-            "- **Binary-coded mode** (handled separately by `5-a-kit_compute_events_STI014.py`): each event is encoded as a *bit pattern* across the 8 channels, so `00000101` is event 5, `00010000` is event 16, etc. Up to 255 event types.\n\n"
+            "- **Binary-coded mode** (handled separately by `8-kit_compute_events_STI014.py`): each event is encoded as a *bit pattern* across the 8 channels, so `00000101` is event 5, `00010000` is event 16, etc. Up to 255 event types.\n\n"
             "Use whichever encoding your experiment was programmed for."
         ))
         display(Markdown(""))
@@ -870,20 +878,11 @@ if bids_root and os.path.exists(bids_root):
     # ---------------------------------------------------------
     # Stage 2: KIT conversion and device-to-head coregistration
     # ---------------------------------------------------------
-    # Folder selected by kit2fiff.coreg.mode. Manual mode must never silently
-    # consume automatic derivatives; the historical fallback is auto-only.
-    coreg_mode = str(
-        config.get("kit2fiff", {}).get("coreg", {}).get("mode", "automatic")
-    ).strip().lower()
-    if coreg_mode in ("manual", "gui"):
-        coreg_mode = "manual"
-        kit2fiff_step = "2-kit_con_to_fif_manual"
-    else:
-        coreg_mode = "automatic"
-        kit2fiff_step = "2-kit_con_to_fif"
-    kit2fiff_dir = os.path.join(deriv_root, kit2fiff_step)
-    if coreg_mode == "automatic" and not os.path.exists(kit2fiff_dir):
-        kit2fiff_dir = os.path.join(deriv_root, "kit2fiff")
+    # The KIT-to-FIFF GUI conversion is the only stage 2. Earlier versions wrote
+    # under 2-kit_con_to_fif_manual (before the 2026-10-20 renumbering) or kit2fiff.
+    coreg_mode = "manual"
+    kit2fiff_step = "2-kit_con_to_fif"
+    kit2fiff_dir = _stage_dir("2-kit_con_to_fif", "2-kit_con_to_fif_manual", "kit2fiff")
         
     summary_csv = os.path.join(kit2fiff_dir, "kit2fiff_summary.csv")
     
@@ -922,7 +921,7 @@ if bids_root and os.path.exists(bids_root):
         if coreg_mode == "manual":
             display(Markdown(
                 "\n\n## Manual GUI coregistration\n\n"
-                "This run used `kit2fiff.coreg.mode: manual`. For every `.con` "
+                "For every `.con` "
                 "recording, the pipeline opened the MNE KIT-to-FIFF GUI with "
                 "the CON, paired marker file(s), cleaned ELP file, and HSP file "
                 "already loaded. On the left, the marker-source controls "
@@ -949,18 +948,6 @@ if bids_root and os.path.exists(bids_root):
                 "For these rows, `coreg_decision` is **MANUAL** and "
                 "`coreg_chosen_rms_mm` is the residual RMS of the accepted fit."
             ))
-        else:
-            display(Markdown(
-                "\n\n## Why some subjects have a 'dropped coil'\n\n"
-                "Occasionally one of the 5 HPI coils misbehaves: it shifts on the skin, falls off and is re-stuck, or is digitized in the wrong location. Including that coil in the fit drags the whole transform toward the wrong place. To detect and recover from this, the optimizer tries **6 separate fits** per recording:\n\n"
-                "- one using all 5 coils (the \"all\" attempt), and\n"
-                "- five \"leave-one-out\" attempts (drop coil 0, drop coil 1, …, drop coil 4).\n\n"
-                "Each attempt yields its own RMS residual. We then apply a **conservative drop policy**: a drop-one fit is preferred over the all-coils fit *only when the improvement is meaningfully large*. Specifically, two thresholds must both pass:\n\n"
-                "1. **Absolute improvement** ≥ `min_improvement_abs_mm` (default **2.0 mm**). The dropped coil must contribute at least this many millimetres of residual.\n"
-                "2. **Relative improvement** ≥ `min_improvement_rel` (default **0.5**, i.e. 50%). The drop-fit must be at most half the RMS of the all-coils fit.\n\n"
-                "Why both gates? Removing any point from a least-squares fit **always** reduces (or leaves unchanged) the residual. Picking the lowest-RMS attempt without a threshold would discard a coil even on perfectly clean recordings. The two-threshold gate carves out the real \"bad coil\" regime (one coil clearly contributing ≥ 2 mm of error AND ≥ 50% of the total) while leaving good fits intact.\n\n"
-                "In the summary table below, the `coreg_decision` column tells you whether the optimizer chose **KEEP-ALL** (used all 5 coils) or **DROP** (excluded one); `coreg_dropped` shows which coil index (0..4) was excluded; `coreg_all_rms_mm` and `coreg_chosen_rms_mm` are the two competing residuals; `coreg_improvement_mm` and `coreg_improvement_rel` show the magnitude of the improvement the drop would have produced."
-            ))
         display(Markdown(""))
 
         # ---------- How to read RMS ----------
@@ -980,18 +967,6 @@ if bids_root and os.path.exists(bids_root):
         ))
         display(Markdown(""))
 
-        # ---------- How to read the stage-2 coregistration PNGs ----------
-        if coreg_mode != "manual":
-            display(Markdown(
-                "\n\n## How to read the coregistration plots\n\n"
-                "Each `.png` saved below visualizes the result of the coregistration optimizer in the **head frame**:\n\n"
-                "- **White dots**: the headshape (HSP), the Polhemus surface scan of the scalp/face.\n"
-                "- **Blue spheres**: the 5 HPI coil positions as measured by the *digitizer* (ELP points 4 to 8). These are the targets.\n"
-                "- **Green spheres**: the 5 HPI coil positions as measured by the *MEG sensors* (MRK), transformed by the chosen coregistration. These are what the kept coils landed on after the fit.\n"
-                "- **Red spheres**: any HPI coils that the optimizer **dropped** under the conservative policy. When the decision was KEEP-ALL there are no red spheres.\n\n"
-                "A good fit looks like blue and green spheres overlapping closely, sitting on the white headshape where you'd expect HPI coils to be (forehead/cheeks). Red spheres far from blue mean *\"this particular coil really did move\"* and dropping it improved the fit substantially."
-            ))
-        display(Markdown(""))
 
         # ---------- Summary-CSV column glossary ----------
         display(Markdown(
@@ -1002,10 +977,10 @@ if bids_root and os.path.exists(bids_root):
             "| `con_path` | The raw KIT `.con` file that was converted |\n"
             "| `mrk_paths` | The marker file(s) paired with this `.con` (`;`-separated). One or two files; see the MRK-pairing policy below. |\n"
             "| `mrk_pairing` | Where `mrk_paths` came from: `scans.tsv (n MRK)` when the session's BIDS `scans.tsv` declares the pair, `chain (n CON, m MRK)` when the chronological chain rule was applied, `scans.tsv (error)` / `scans.tsv (not listed)` for rows the table could not serve. |\n"
-            "| `source_marker_1_file` / `source_marker_2_file` | Marker file loaded into each left-side GUI source slot (manual mode) |\n"
-            "| `source_marker_1_checked` / `source_marker_2_checked` | Coil indices checked in each left-side marker source; these control combination behavior (manual mode) |\n"
+            "| `source_marker_1_file` / `source_marker_2_file` | Marker file loaded into each left-side GUI source slot |\n"
+            "| `source_marker_1_checked` / `source_marker_2_checked` | Coil indices checked in each left-side marker source; these control combination behavior |\n"
             "| `source_marker_1_unchecked` / `source_marker_2_unchecked` | Coil indices unchecked in each left-side marker source; they may still be present in the derived marker set and final fit. With one enabled source, the GUI copies all five points regardless of these checkboxes (manual mode). |\n"
-            "| `marker_combination_method` | How the selected left-side marker sources were combined into the marker positions supplied to the fit (manual mode) |\n"
+            "| `marker_combination_method` | How the selected left-side marker sources were combined into the marker positions supplied to the fit |\n"
             "| `hsp_path` | The Polhemus headshape file |\n"
             "| `elp_points_edited` | The cleaned ELP file produced from the Polhemus points file |\n"
             "| `fif_out` | The output `.fif` file written for downstream steps |\n"
@@ -1013,13 +988,13 @@ if bids_root and os.path.exists(bids_root):
             "| `error` | Reason for non-success (empty when `status=success`) |\n"
             "| `warning` | Non-fatal data-quality warning (e.g. unusual MRK count vs CON count) |\n"
             "| `coreg_decision` | `MANUAL`, `KEEP-ALL`, `DROP`, `FAILED`, or empty (when skipped before coreg ran) |\n"
-            "| `coreg_used` | Coil indices enabled in the right-side **Use mrk** controls for the final fit (manual mode) |\n"
-            "| `coreg_dropped` | Coil indices excluded from the final fit, e.g. `[]` or `[2]`; in manual mode this reflects the right-side **Use mrk** controls, not either left-side source selection |\n"
+            "| `coreg_used` | Coil indices enabled in the right-side **Use mrk** controls for the final fit |\n"
+            "| `coreg_dropped` | Coil indices excluded from the final fit, e.g. `[]` or `[2]`; this reflects the right-side **Use mrk** controls, not either left-side source selection |\n"
             "| `selection_captured_at` | Time the manual GUI marker-source and final-fit selections were captured |\n"
-            "| `prepost_marker_displacement_mm` | RMS shift of before/after HPI coil positions in MEG device space, using indices checked in both GUI marker sources; 0 when there is only one marker source (manual mode) |\n"
-            "| `prepost_marker_coils` | Shared checked coil indices used for that before/after displacement (manual mode) |\n"
-            "| `prepost_marker_displacement_reason` | Why the before/after displacement is 0 for a single marker or unavailable for an invalid pair or older record (manual mode) |\n"
-            "| `recording_duration_s` | Saved recording sample count divided by sampling frequency; weight used in the subject overview (manual mode) |\n"
+            "| `prepost_marker_displacement_mm` | RMS shift of before/after HPI coil positions in MEG device space, using indices checked in both GUI marker sources; 0 when there is only one marker source |\n"
+            "| `prepost_marker_coils` | Shared checked coil indices used for that before/after displacement |\n"
+            "| `prepost_marker_displacement_reason` | Why the before/after displacement is 0 for a single marker or unavailable for an invalid pair or older record |\n"
+            "| `recording_duration_s` | Saved recording sample count divided by sampling frequency; weight used in the subject overview |\n"
             "| `coreg_all_rms_mm` | RMS in mm using all 5 coils |\n"
             "| `coreg_chosen_rms_mm` | RMS in mm of the attempt actually chosen |\n"
             "| `coreg_improvement_mm` | `all − chosen` in mm; 0 when KEEP-ALL |\n"
@@ -1042,8 +1017,8 @@ if bids_root and os.path.exists(bids_root):
             "plus a final one after the last): CON *i* is paired with markers `[i, i+1]`. When *m* differs, the policy pairs "
             "what is available and records a `warning` in the summary (`no_mrk`, `single_mrk_for_N_cons`, "
             "`non_ideal_mrk_count`, `non_ideal_mrk_count_trailing_con`: that recording uses only the last marker).\n\n"
-            "Automatic mode averages the paired marker files; manual mode loads them into separate GUI source slots for the "
-            "operator to select and combine. The `mrk_pairing` column states which rule served each recording."
+            "The paired marker files are loaded into separate GUI source slots for the operator to select and "
+            "combine. The `mrk_pairing` column states which rule served each recording."
         ))
         display(Markdown(""))
         # Display Config Info for conversion
@@ -1357,11 +1332,11 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             display(Markdown(f"Error reading logs or plots: {e}"))
 
     # ---------------------------------------------------------
-    # Stage 2-a: sensor and headshape alignment plots (QC of the conversion)
+    # Stage 3: sensor and headshape alignment plots (QC of the conversion)
     # ---------------------------------------------------------
-    plot_dir = os.path.join(deriv_root, "2-a-kit_fif_plot_headshape_sensor_alignment")
+    plot_dir = _stage_dir("3-kit_fif_plot_headshape_sensor_alignment", "2-a-kit_fif_plot_headshape_sensor_alignment")
     if not os.path.isdir(plot_dir):  # stage name before 2026-10-07
-        plot_dir = os.path.join(deriv_root, "3-kit_fif_plot_headshape_sensor_alignment")
+        plot_dir = _stage_dir("3-kit_fif_plot_headshape_sensor_alignment", "2-a-kit_fif_plot_headshape_sensor_alignment")
     if not os.path.isdir(plot_dir):
         plot_dir = os.path.join(deriv_root, "sensor_digitization_coregistration")
     alignment_summary = os.path.join(plot_dir, "alignment_summary.csv")
@@ -1404,9 +1379,9 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 for name in names if name.lower().endswith(".png")
             )
     if os.path.isfile(alignment_summary) or plot_files:
-        display(Markdown("\n\n# 2-a. Sensor and headshape alignment\n\n"))
+        display(Markdown("\n\n# 3. Sensor and headshape alignment\n\n"))
         display(Markdown(
-            "*Generated by script: `2-a-kit_fif_plot_headshape_sensor_alignment.py`*"
+            "*Generated by script: `3-kit_fif_plot_headshape_sensor_alignment.py`*"
         ))
         if os.path.isfile(alignment_summary):
             display_processing_mne_version(alignment_summary, "Stage 3")
@@ -1455,14 +1430,169 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             ))
 
     # ---------------------------------------------------------
-    # Stage 3-a: bad channel detection
+    # Stage 4: head movement between the HPI marker measurements
     # ---------------------------------------------------------
-    badch_dir = os.path.join(deriv_root, "3-a-kit_detect_bad_channels")
+    hm_dir = _stage_dir("4-kit_head_movement", "2-b-kit_head_movement")
+    hm_summary = os.path.join(hm_dir, "head_movement_summary.csv")
+    hm_markers = os.path.join(hm_dir, "head_movement_markers.csv")
+    if os.path.isfile(hm_summary):
+        display(Markdown("\n\n# 4. Head movement between marker measurements\n\n"))
+        display(Markdown("*Generated by script: `4-kit_head_movement.py`*"))
+        display_processing_mne_version(hm_summary, "Stage 4")
+        _fname_hm, _cfg_hm = get_latest_config(hm_dir)
+        _hm = ((_cfg_hm or {}).get("head_movement") or {}) if isinstance(_cfg_hm, dict) else {}
+        try:
+            _hm_warn = float(_hm.get("warn_mm", 5.0))
+        except (TypeError, ValueError):
+            _hm_warn = 5.0
+        display(Markdown(
+            "\n\n## What this step does\n\n"
+            "The KIT system has no continuous head localisation. The head position is known only at the "
+            "marker-coil measurements (`*_markers.mrk`): the positions of the five HPI coils in MEG device "
+            "space. This stage reads every marker file of a session and the stage-2 pairing (which two "
+            "markers bound each converted recording), and reports two things per session:\n\n"
+            "1. **Head position over the session**: the distance of each coil, and the mean over the coils, "
+            "from its position at the first marker measurement of the session, at every later measurement "
+            "(a drift of the head inside the helmet accumulates here).\n"
+            "2. **Movement attributed to each recording**: the displacement of the coils between the marker "
+            "measured before and the marker measured after the recording, as the RMS over the coils "
+            "(the same quantity as the pre/post displacement of the manual stage-2 overview), with the "
+            "rigid-body translation of the coil centroid and the rotation angle.\n\n"
+            "What it does **not** show: movement inside a recording, or when it happened. When one marker "
+            "measurement bounds several recordings (for example marker, task A, task B, marker), the "
+            "displacement between those markers is reported for each of these recordings; a recording "
+            "bounded by a single marker has no value (hatched bar). Coil displacement also includes marker "
+            "measurement error and a coil that slipped on the skin, so a large value is a reason to look at "
+            "the recording, not a measurement of brain-to-sensor movement on its own. Recordings whose "
+            f"displacement exceeds **{_hm_warn:g} mm** (`head_movement.warn_mm`) are flagged.\n\n"
+            "Source tables: `head_movement_summary.csv` (one row per recording) and "
+            "`head_movement_markers.csv` (one row per marker measurement). Recording and marker times come "
+            "from the session `scans.tsv` when present, otherwise from the KIT file headers and the marker "
+            "file times."
+        ))
+        if _cfg_hm:
+            display(Markdown("\n\n## Configuration Used\n\n"))
+            display_config_info(_fname_hm, _cfg_hm, relevant_keys=["head_movement", "kit2fiff"], config_dir=hm_dir)
+        try:
+            df_hm = pd.read_csv(hm_summary, dtype=str).fillna("")
+        except Exception as exc:
+            df_hm = None
+            display(Markdown(f"\n\nCould not read `head_movement_summary.csv`: `{type(exc).__name__}: {exc}`\n\n"))
+        if df_hm is not None and df_hm.empty:
+            display(Markdown("\n\nThe latest run selected no recordings.\n\n"))
+        elif df_hm is not None:
+            for col in df_hm.columns:
+                df_hm[col] = df_hm[col].astype(str).str.replace("\\", "/")
+            df_hm["session"] = df_hm["session"].replace({"nan": ""})
+
+            def _hm_float(value):
+                try:
+                    return float(value)
+                except (TypeError, ValueError):
+                    return float("nan")
+
+            # Overview over sessions
+            overview_rows = []
+            for (subj, sess), part in df_hm.groupby(["subject", "session"], sort=True):
+                measured = part[part["status"] == "success"]
+                disp = measured["displacement_rms_mm"].map(_hm_float)
+                pos = part["position_after_vs_first_marker_mm"].map(_hm_float)
+                overview_rows.append({
+                    "subject": subj, "session": sess or "n/a",
+                    "recordings": str(len(part)),
+                    "measured": str(len(measured)),
+                    "single marker": str(int((part["status"] == "single_marker").sum())),
+                    "errors": str(int((part["status"] == "error").sum())),
+                    "max displacement (mm)": f"{disp.max():.2f}" if disp.notna().any() else "n/a",
+                    "max position vs first marker (mm)": f"{pos.max():.2f}" if pos.notna().any() else "n/a",
+                    f"flagged (> {_hm_warn:g} mm)": str(int(part["warning"].str.contains("movement_above").sum())),
+                })
+            display(Markdown("\n\n## Sessions\n\n" + _md_table(pd.DataFrame(overview_rows))))
+
+            # Per session: figure and the recordings table
+            try:
+                df_mk = pd.read_csv(hm_markers, dtype=str).fillna("") if os.path.isfile(hm_markers) else None
+                if df_mk is not None:
+                    df_mk["session"] = df_mk["session"].replace({"nan": ""})
+            except Exception:
+                df_mk = None
+            show_cols = ["task", "run", "split", "recording_start", "duration_s", "marker_before", "marker_after",
+                         "displacement_rms_mm", "displacement_max_coil_mm", "translation_mm", "rotation_deg",
+                         "position_after_vs_first_marker_mm", "status", "warning", "error"]
+            for (subj, sess), part in df_hm.groupby(["subject", "session"], sort=True):
+                label = f"sub-{subj}" + (f" ses-{sess}" if sess else "")
+                display(Markdown(f"\n\n## {label}\n\n"))
+                plots = [p for p in part["plot"].unique() if p]
+                shown = False
+                for plot in plots:
+                    local_plot = _local_artifact_path(plot)
+                    if os.path.isfile(local_plot):
+                        plot_url = _report_image_path(local_plot)
+                        display(Markdown(
+                            f"\n\n![Head movement between marker measurements, {label}](<{plot_url}>)\n\n"
+                        ))
+                        shown = True
+                if not shown:
+                    display(Markdown("\n\nNo figure is available for this session (run the stage with figures enabled).\n\n"))
+                table = part[[c for c in show_cols if c in part.columns]].copy()
+                for col in ("marker_before", "marker_after"):
+                    if col in table.columns:
+                        table[col] = table[col].map(lambda v: os.path.basename(v) if v else "n/a")
+                table = table.rename(columns={
+                    "recording_start": "start", "duration_s": "duration (s)",
+                    "displacement_rms_mm": "displacement RMS (mm)", "displacement_max_coil_mm": "max coil (mm)",
+                    "translation_mm": "translation (mm)", "rotation_deg": "rotation (deg)",
+                    "position_after_vs_first_marker_mm": "position after vs first marker (mm)",
+                })
+                display(Markdown(
+                    "\n\n**Recordings.** Displacement between the markers bounding the recording; "
+                    "*position after vs first marker* is the mean coil distance of the marker measured "
+                    "after the recording from the first marker of the session.\n\n" + _md_table(table)
+                ))
+                if df_mk is not None:
+                    mk = df_mk[(df_mk["subject"] == subj) & (df_mk["session"] == sess)]
+                    if not mk.empty:
+                        mk_table = mk[["acq", "time", "minutes_from_session_start", "mean_from_first_marker_mm",
+                                       "max_from_first_marker_mm", "translation_from_first_marker_mm",
+                                       "rotation_from_first_marker_deg", "mean_from_previous_marker_mm",
+                                       "translation_from_previous_marker_mm", "rotation_from_previous_marker_deg"]]
+                        mk_table = mk_table.rename(columns={
+                            "acq": "mrk", "minutes_from_session_start": "minutes",
+                            "mean_from_first_marker_mm": "mean vs first (mm)", "max_from_first_marker_mm": "max vs first (mm)",
+                            "translation_from_first_marker_mm": "translation vs first (mm)",
+                            "rotation_from_first_marker_deg": "rotation vs first (deg)",
+                            "mean_from_previous_marker_mm": "mean vs previous (mm)",
+                            "translation_from_previous_marker_mm": "translation vs previous (mm)",
+                            "rotation_from_previous_marker_deg": "rotation vs previous (deg)",
+                        })
+                        display(Markdown(_collapsible_block(
+                            _md_table(mk_table), f"Marker measurements of {label} ({len(mk)} files)"
+                        )))
+            display(Markdown(r"""
+
+#### How the values are calculated
+
+For two marker measurements with coil positions $\mathbf{b}_i$ (before) and $\mathbf{a}_i$ (after) in MEG device space, over the coils $i \in C$ with a valid position in both ($|C| \ge 3$):
+
+$$
+d_{\mathrm{RMS}} = 1000\sqrt{\frac{1}{|C|}\sum_{i\in C}\left\|\mathbf{a}_i-\mathbf{b}_i\right\|_2^2}\ \mathrm{mm},
+\qquad
+d_{\max} = 1000\max_{i\in C}\left\|\mathbf{a}_i-\mathbf{b}_i\right\|_2\ \mathrm{mm}.
+$$
+
+The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{a}}-\bar{\mathbf{b}}\|_2$ mm, and the rotation is the angle of the rotation matrix $R$ of the least-squares rigid fit $\mathbf{a}_i \approx R\,\mathbf{b}_i + \mathbf{t}$ (Kabsch), $\theta = \arccos\!\left(\tfrac{\operatorname{tr}R-1}{2}\right)$. The *position vs first marker* values use the first marker measurement of the session as $\mathbf{b}$.
+
+"""))
+
+    # ---------------------------------------------------------
+    # Stage 5: bad channel detection
+    # ---------------------------------------------------------
+    badch_dir = _stage_dir("5-kit_detect_bad_channels", "3-a-kit_detect_bad_channels")
     badch_summary = os.path.join(badch_dir, "bad_channels_summary.csv")
     if os.path.isfile(badch_summary):
-        display(Markdown("\n\n# 3-a. Bad channel detection\n\n"))
-        display(Markdown("*Generated by script: `3-a-kit_detect_bad_channels.py`*"))
-        display_processing_mne_version(badch_summary, "Stage 3-a")
+        display(Markdown("\n\n# 5. Bad channel detection\n\n"))
+        display(Markdown("*Generated by script: `5-kit_detect_bad_channels.py`*"))
+        display_processing_mne_version(badch_summary, "Stage 5")
         # Parameters actually used (from the stage's latest saved config copy)
         _fname_bc, _cfg_bc = get_latest_config(badch_dir)
         _bc = ((_cfg_bc or {}).get("bad_channels") or {}) if isinstance(_cfg_bc, dict) else {}
@@ -1508,7 +1638,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
 
         display(Markdown(
             "\n\n## What this step does\n\n"
-            "`3-a-kit_detect_bad_channels.py` establishes, for every recording, which MEG "
+            "`5-kit_detect_bad_channels.py` establishes, for every recording, which MEG "
             "sensors must not be used by the later stages (filtering, ICA, epoching, "
             "source analysis). **No channel is labelled bad by an algorithm.** For each "
             "recording the stage runs three passes in a fixed order: (1) a reviewer inspects "
@@ -1516,9 +1646,9 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "what they see; (2) the automatic checks described below compute *candidates* "
             "with the evidence behind each one; (3) the reviewer sees that evidence and "
             "confirms or rejects every candidate in the browser. The decision is recorded "
-            "next to the data so that stage 4 writes it into `info['bads']` of the filtered "
+            "next to the data so that stage 7 writes it into `info['bads']` of the filtered "
             "FIF and every later stage inherits the same list. A recording whose candidates "
-            "have not been reviewed stays `pending`: stage 4 then applies only "
+            "have not been reviewed stays `pending`: stage 7 then applies only "
             "human-provided channels and warns.\n\n"
             "### Which channels are examined\n\n"
             "On the NYUAD KIT system MNE types the 207 head sensors (KIT axial gradiometers, "
@@ -1732,7 +1862,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "identity (size, modification time) of the input FIF; "
             "`<entities>_desc-badchannels_metrics.tsv` holds every metric for every channel; "
             "`figures/` holds the PSD, the metric scatter, the sensor map and example traces. "
-            "`bad_channels_summary.csv` has one row per recording. Stage 4 reads the JSON "
+            "`bad_channels_summary.csv` has one row per recording. Stage 7 reads the JSON "
             "(`utilities.final_bad_channels_for_recording`), writes the list into "
             "`info['bads']` of the filtered FIF, stores it in its provenance sidecar and "
             "summary, and refuses to reuse a filtered FIF whose bad-channel list has changed. "
@@ -1903,14 +2033,14 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                     )))
 
     # ---------------------------------------------------------
-    # Stage 3-b: ICA (COGNESTIC recipe, human review)
+    # Stage 6: ICA (COGNESTIC recipe, human review)
     # ---------------------------------------------------------
-    ica_dir = os.path.join(deriv_root, "3-b-kit_ica")
+    ica_dir = _stage_dir("6-kit_ica", "3-b-kit_ica")
     ica_summary = os.path.join(ica_dir, "ica_summary.csv")
     if os.path.isfile(ica_summary):
-        display(Markdown("\n\n# 3-b. ICA artefact decomposition\n\n"))
-        display(Markdown("*Generated by script: `3-b-kit_ica.py`*"))
-        display_processing_mne_version(ica_summary, "Stage 3-b")
+        display(Markdown("\n\n# 6. ICA artefact decomposition\n\n"))
+        display(Markdown("*Generated by script: `6-kit_ica.py`*"))
+        display_processing_mne_version(ica_summary, "Stage 6")
         _fname_ica, _cfg_ica = get_latest_config(ica_dir)
         _ic = ((_cfg_ica or {}).get("ica") or {}) if isinstance(_cfg_ica, dict) else {}
         def _icv(*keys, default=""):
@@ -1943,7 +2073,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "course (`08_EEG_MEG/A_1_Artifact_Correction.ipynb`, itself based on the "
             "MNE-Python ICA tutorial). **No component is removed without a human**: the "
             "automatic matches are proposals that a reviewer confirms, rejects or extends "
-            "in MNE's source browser; stage 4 then applies the reviewed solution to the "
+            "in MNE's source browser; stage 7 then applies the reviewed solution to the "
             "unfiltered recording before filtering, so no second copy of the data is kept.\n\n"
             "### What the ICA computes\n\n"
             "In words: the recording is modelled as a fixed linear mixture of a few sources. "
@@ -1951,7 +2081,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "rotates those directions until the resulting time courses are as independent "
             "(as non-Gaussian) as possible. Each component is a sensor map (its *topography*) "
             "plus a time course; the reviewer marks the components that are artefacts, and "
-            "stage 4 subtracts exactly their contribution from the unfiltered data, leaving "
+            "stage 7 subtracts exactly their contribution from the unfiltered data, leaving "
             "everything else untouched.\n\n"
             "::: {.callout-note collapse=\"true\" appearance=\"minimal\" title=\"The mathematics, step by step (click to expand)\"}\n\n"
             "Notation: the fit copy is $X \\in \\mathbb{R}^{n \\times T}$, $n$ channels (207 gradiometers minus "
@@ -1991,7 +2121,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "is fixed by the whitening), which is what the seed pins down. Assumptions: mutually independent "
             "sources, at most one Gaussian, a mixing that does not change during the recording (sensor and "
             "source geometry), $n \\ge k$.\n"
-            "5. **Cleaning** (stage 4, `ica.apply`, all $n$ PCA components kept). For the unfiltered recording "
+            "5. **Cleaning** (stage 7, `ica.apply`, all $n$ PCA components kept). For the unfiltered recording "
             "$X' \\in \\mathbb{R}^{n \\times T'}$ (same channels), $S' = W P_k (X'/\\sigma - m\\,\\mathbf{1}^{\\top})$ "
             "with the *same* $\\sigma, m, P_k, W$, nothing is refitted. With $E$ the excluded set,\n\n"
             "   $$\\tilde X' = X' - \\sum_{i \\in E} a_i\\, s_i'^{\\top} "
@@ -2004,7 +2134,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "unfiltered data.\n\n"
             ":::\n\n"
             "### Step 1: fit the ICA on a filtered copy\n\n"
-            "The 207 KIT head gradiometers minus the stage 3-a bad channels "
+            "The 207 KIT head gradiometers minus the stage 5 bad channels "
             f"(the reference magnetometers never take part) are copied and "
             + (f"band-pass filtered between `ica.fit.l_freq` = {_i_l} Hz and `ica.fit.h_freq` = {_i_h} Hz "
                "in one zero-phase FIR pass (`raw.filter(l_freq, h_freq)`, equivalent to a "
@@ -2050,7 +2180,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                "**Muscle.** `find_bads_muscle` is off (rarely needed for MEG). ")
             + "Components listed in `ica.manual_exclude` for a subject are always removed"
             + (f" ({_manual_ica})" if _manual_ica else "") + ".\n\n"
-            "### Step 4: human review and decision\n\n"
+            "### Step 7: human review and decision\n\n"
             "**What the reviewer decides.** Which components are *artefacts* (heartbeat, eye blinks "
             "and movements, muscle, a jumping sensor) rather than brain activity. Every excluded "
             "component is subtracted from the recording for all later stages, so the rule is: "
@@ -2104,17 +2234,17 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "plus `manual_exclude`, are the decision (`review_status: reviewed`); the stage prints "
             "`Decision: excluded [...]`, saves the solution with `ica.save` including `exclude`, "
             "draws a final before/after overlay, closes the figures and opens the next recording. "
-            "With `--no-gui` the stage only fits and proposes (`review_status: pending`): stage 4 "
+            "With `--no-gui` the stage only fits and proposes (`review_status: pending`): stage 7 "
             "then removes only the manual components and warns. Reviews are kept across reruns; "
             "`--review-all` redoes them from the previous decision, `--reset-review` discards them, "
             "`--overwrite` refits. Proposals that appear after a review (changed proposer settings) "
             "are put to the reviewer on the next interactive run.\n\n"
             "### Outputs and how they are used\n\n"
-            "`derivatives/3-b-kit_ica/sub-*/` holds `<entities>_desc-ica_ica.fif` (the solution, "
+            "`derivatives/6-kit_ica/sub-*/` holds `<entities>_desc-ica_ica.fif` (the solution, "
             "`mne.preprocessing.read_ica`), `<entities>_desc-ica.json` (proposals, scores, review, "
             "settings, input identity), `<entities>_desc-ica_scores.tsv` (one row per component) and "
             "`figures/`. `ica_summary.csv` has one row per recording, rewritten after every recording. "
-            "Stage 4 reads the record through `utilities.final_ica_for_recording`, applies "
+            "Stage 7 reads the record through `utilities.final_ica_for_recording`, applies "
             "`ica.apply` with the reviewed exclusions after marking the bad channels and before "
             "filtering, and records the exclusions in its provenance and `filter_summary.csv`.\n\n"
         ))
@@ -2222,17 +2352,17 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             display(Markdown(f"Error reading the ICA summary: {e}"))
 
     # ---------------------------------------------------------
-    # Folder: 4-kit_apply_filters (fallback to filtered_data)
-    filt_dir = os.path.join(deriv_root, "4-kit_apply_filters")
+    # Folder: 7-kit_apply_filters (fallback to filtered_data)
+    filt_dir = _stage_dir("7-kit_apply_filters", "4-kit_apply_filters")
     if not os.path.exists(filt_dir):
         filt_dir = os.path.join(deriv_root, "filtered_data")
         
     filter_summary_csv = os.path.join(filt_dir, "filter_summary.csv")
     
     if os.path.exists(filter_summary_csv):
-        display(Markdown("\n\n# 4. Filtering\n\n"))
-        display(Markdown("*Generated by script: `4-kit_apply_filters.py`*"))
-        display_processing_mne_version(filter_summary_csv, "Stage 4")
+        display(Markdown("\n\n# 7. Filtering\n\n"))
+        display(Markdown("*Generated by script: `7-kit_apply_filters.py`*"))
+        display_processing_mne_version(filter_summary_csv, "Stage 7")
         display(Markdown(""))
 
         # ---------- Filtering background ----------
@@ -2241,10 +2371,10 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "MEG recordings always contain unwanted signals on top of the brain activity we care about. The two big nuisance sources are:\n\n"
             "1. **Powerline interference**: the building's electrical system radiates a strong magnetic field at the mains frequency (50 Hz in the UAE/Europe, 60 Hz in the US). It also leaks at harmonics (100 Hz, 150 Hz, …) because the waveform isn't a perfect sinusoid. We remove this with a **notch filter** that surgically zeroes out narrow bands around each line-frequency harmonic.\n"
             "2. **Out-of-band noise**: slow drifts below ~0.5 Hz (sweat, head movement, sensor instability) and high-frequency noise above the band where brain activity lives. We remove these with a **band-pass filter** that keeps only the frequencies of interest.\n\n"
-            "Together: each selected `.fif` produced in step 2 is read, the reviewed decisions of the two human-first stages are applied first, then the optional notch and the configured band-pass, and the cleaned `.fif` is written to `derivatives/4-kit_apply_filters/`:\n\n"
-            "- **Bad channels (stage 3-a)**: the final list of the reviewed record is written into `info['bads']` of the output. The channels stay in the file, marked bad, so later steps (epoch rejection, averaging, source analysis) know to ignore or interpolate them. While a recording is still *pending review*, only the human-provided channels are applied.\n"
-            "- **ICA (stage 3-b)**: the components the reviewer excluded are removed from the **unfiltered** data before the filters, as the COGNESTIC recipe prescribes (fit on a filtered copy, apply to the original). A pending review applies nothing automatic.\n\n"
-            "Each output has a `.json` sidecar with the input identity, the filter settings, the bad channels and the ICA components applied. Stage 4 reuses an existing filtered FIF only while that sidecar still matches; when the bad-channel list or the exclusions change after a new review, the row is reported as `existing_output_unverified` and stage 6 refuses that FIF until stage 4 is rerun with `--overwrite`. Stage 6 only epochs filtered files listed here."
+            "Together: each selected `.fif` produced in step 2 is read, the reviewed decisions of the two human-first stages are applied first, then the optional notch and the configured band-pass, and the cleaned `.fif` is written to `derivatives/7-kit_apply_filters/`:\n\n"
+            "- **Bad channels (stage 5)**: the final list of the reviewed record is written into `info['bads']` of the output. The channels stay in the file, marked bad, so later steps (epoch rejection, averaging, source analysis) know to ignore or interpolate them. While a recording is still *pending review*, only the human-provided channels are applied.\n"
+            "- **ICA (stage 6)**: the components the reviewer excluded are removed from the **unfiltered** data before the filters, as the COGNESTIC recipe prescribes (fit on a filtered copy, apply to the original). A pending review applies nothing automatic.\n\n"
+            "Each output has a `.json` sidecar with the input identity, the filter settings, the bad channels and the ICA components applied. Stage 7 reuses an existing filtered FIF only while that sidecar still matches; when the bad-channel list or the exclusions change after a new review, the row is reported as `existing_output_unverified` and stage 9 refuses that FIF until stage 7 is rerun with `--overwrite`. Stage 9 only epochs filtered files listed here."
         ))
         display(Markdown(""))
         display(Markdown(
@@ -2253,7 +2383,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "- **Band-pass filter**: a filter that keeps frequencies between `l_freq` (lower cutoff) and `h_freq` (upper cutoff). The script defaults to 1.0 to 40.0 Hz; the template sets 1.0 to 100.0 Hz.\n"
             "- **`sfreq`**: *sampling frequency* in Hz: how many samples per second were recorded. The KIT system at NYUAD records at 1000 Hz.\n"
             "- **Harmonics**: integer multiples of a base frequency. 50 Hz has harmonics at 100, 150, 200 Hz, … all the way up to the Nyquist limit (half of `sfreq`).\n\n"
-            "**How to read the table below:** each row is one `.fif` file (the table keeps every recording filtered so far, a subject-by-subject run replaces only its own rows). `notch_enabled` states whether a notch was applied and `line_freq` records the nominal mains frequency. `bandpass_l_freq` / `bandpass_h_freq` give the band-pass cutoffs. `bad_channels` and `bad_channel_source` (`ok`, `pending_review`, `stale_input`, `no_record`) show what stage 3-a contributed, `ica_excluded` and `ica_source` what stage 3-b contributed. `status` should be `success` (or `skipped`: an earlier output still valid) for every row; `error` with `existing_output_unverified` means the reviewed decisions changed after the FIF was made."
+            "**How to read the table below:** each row is one `.fif` file (the table keeps every recording filtered so far, a subject-by-subject run replaces only its own rows). `notch_enabled` states whether a notch was applied and `line_freq` records the nominal mains frequency. `bandpass_l_freq` / `bandpass_h_freq` give the band-pass cutoffs. `bad_channels` and `bad_channel_source` (`ok`, `pending_review`, `stale_input`, `no_record`) show what stage 5 contributed, `ica_excluded` and `ica_source` what stage 6 contributed. `status` should be `success` (or `skipped`: an earlier output still valid) for every row; `error` with `existing_output_unverified` means the reviewed decisions changed after the FIF was made."
         ))
         display(Markdown(""))
 
@@ -2277,11 +2407,11 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             display(Markdown(f"Error reading filter logs: {e}"))
 
     # ---------------------------------------------------------
-    # Stage 5: event extraction variants, in script-name order
+    # Stage 8: event extraction variants, in script-name order
     # ---------------------------------------------------------
     display_summary_stage(
         deriv_root,
-        "5-a-kit_compute_events_STI014",
+        "8-kit_compute_events_STI014",
         "STI 014 events",
         "events_summary.csv",
         "This script finds event onsets on the configured stimulus channel "
@@ -2291,7 +2421,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
     )
     display_summary_stage(
         deriv_root,
-        "5-kit_compute_events_multi_channel",
+        "8-kit_compute_events_multi_channel",
         "Multi-channel events",
         "auto_events_index.csv",
         "This script derives event onsets from multiple KIT trigger channels. "
@@ -2300,21 +2430,21 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
         "all-channel idle gap. Review warnings for held channels, noncoactive "
         "codes, or late falling-only changes, which can leave the intended "
         "code uncertain. Rows with these conditions have a review-required "
-        "status; this does not stop stage 6 from reading their event files.",
+        "status; this does not stop stage 9 from reading their event files.",
         relevant_keys=["events", "plots"],
     )
 
-    # Folder: 5-kit_compute_events_single_channel (fallback to triggers_to_events)
-    eve_dir = os.path.join(deriv_root, "5-kit_compute_events_single_channel")
+    # Folder: 8-kit_compute_events_single_channel (fallback to triggers_to_events)
+    eve_dir = _stage_dir("8-kit_compute_events_single_channel", "5-kit_compute_events_single_channel")
     if not os.path.exists(eve_dir):
         eve_dir = os.path.join(deriv_root, "triggers_to_events")
         
     events_csv = os.path.join(eve_dir, "auto_events_index.csv")
     
     if os.path.exists(events_csv):
-        display(Markdown("\n\n# 5. Single-channel events\n\n"))
-        display(Markdown("*Generated by script: `5-kit_compute_events_single_channel.py`*"))
-        display_processing_mne_version(events_csv, "Stage 5")
+        display(Markdown("\n\n# 8. Single-channel events\n\n"))
+        display(Markdown("*Generated by script: `8-kit_compute_events_single_channel.py`*"))
+        display_processing_mne_version(events_csv, "Stage 8")
         display(Markdown(""))
 
         # ---------- Events background ----------
@@ -2379,29 +2509,29 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
     # ---------------------------------------------------------
     # Epochs & Evoked Section
     # ---------------------------------------------------------
-    # Folder: 6-kit_evoked_response_single_channel (fallback to epochs_evoked)
-    epo_dir = os.path.join(deriv_root, "6-kit_evoked_response_single_channel")
+    # Folder: 9-kit_evoked_response_single_channel (fallback to epochs_evoked)
+    epo_dir = _stage_dir("9-kit_evoked_response_single_channel", "6-kit_evoked_response_single_channel")
     if not os.path.exists(epo_dir):
         epo_dir = os.path.join(deriv_root, "epochs_evoked")
         
     epo_csv = os.path.join(epo_dir, "epochs_evoked_summary.csv")
     
     if os.path.exists(epo_csv):
-        display(Markdown("\n\n# 6. Epochs and evoked responses (single channel)\n\n"))
-        display(Markdown("*Generated by script: `6-kit_evoked_response_single_channel.py`*"))
-        display_processing_mne_version(epo_csv, "Stage 6")
+        display(Markdown("\n\n# 9. Epochs and evoked responses (single channel)\n\n"))
+        display(Markdown("*Generated by script: `9-kit_evoked_response_single_channel.py`*"))
+        display_processing_mne_version(epo_csv, "Stage 9")
         display(Markdown(""))
 
         # ---------- Epoching / evoked background ----------
         display(Markdown(
             "\n\n## What this step does\n\n"
             "Up to this point the data has been continuous: one long time series per channel, covering minutes of recording. To analyze responses to a *particular* event type, we need to slice the continuous recording into short fixed-length windows time-locked to each event. Those windows are called **epochs**. Averaging epochs of the same condition cancels out random brain background activity and reveals the **evoked response**: the consistent neural reaction to that stimulus.\n\n"
-            "The input is the **stage-4 filtered FIF** of each recording and its `.eve` file from step 5. That FIF already carries the reviewed decisions of the pipeline: the stage 3-a bad channels in `info['bads']`, the stage 3-b ICA components removed, the notch and band-pass applied. This stage never recomputes any of it; it records what the input carried (`bad_channels`, `ica_excluded` in the table) and refuses a filtered FIF that stage 4 flags as outdated (`blocked_unverified_filter`: rerun stage 4 with `--overwrite`) or that does not exist yet (`missing_filtered_input`: run stage 4). `epoching.input: raw` is the explicit way to epoch the unfiltered step-2 file instead (bad channels still applied, no ICA, no filter). It then:\n\n"
+            "The input is the **stage-7 filtered FIF** of each recording and its `.eve` file from step 8. That FIF already carries the reviewed decisions of the pipeline: the stage 5 bad channels in `info['bads']`, the stage 6 ICA components removed, the notch and band-pass applied. This stage never recomputes any of it; it records what the input carried (`bad_channels`, `ica_excluded` in the table) and refuses a filtered FIF that stage 7 flags as outdated (`blocked_unverified_filter`: rerun stage 7 with `--overwrite`) or that does not exist yet (`missing_filtered_input`: run stage 7). `epoching.input: raw` is the explicit way to epoch the unfiltered step-2 file instead (bad channels still applied, no ICA, no filter). It then:\n\n"
             "1. **Epochs the data**: cuts a window from `tmin` seconds before each event to `tmax` seconds after.\n"
             "2. **Applies baseline correction**: subtracts the mean of the data in the baseline period (typically `[-0.2, 0]` s) from every sample in each epoch. This removes any slow drift that survived filtering and gives all epochs a common zero.\n"
             "3. **Rejects bad epochs**: any epoch where the signal exceeds the `reject` thresholds (e.g. > 4 pT for magnetometers, typically indicating an eyeblink or muscle artifact) is dropped. Channels marked bad are kept in the epochs but ignored by this test, so one dead sensor cannot reject every epoch.\n"
             "4. **Averages**: the remaining epochs of each condition are averaged together to produce the **evoked response** (one waveform per channel per condition).\n\n"
-            "Outputs: an `.fif` file containing the epochs (saved per recording, per event type), an `.fif` containing the evoked and a `.json` record next to it (input identity, bad channels, ICA, filter settings, windows, and per condition the number of events, kept epochs and dropped epochs with their reasons). All are written under `derivatives/6-kit_evoked_response_single_channel/`."
+            "Outputs: an `.fif` file containing the epochs (saved per recording, per event type), an `.fif` containing the evoked and a `.json` record next to it (input identity, bad channels, ICA, filter settings, windows, and per condition the number of events, kept epochs and dropped epochs with their reasons). All are written under `derivatives/9-kit_evoked_response_single_channel/`."
         ))
         display(Markdown(""))
         display(Markdown(
@@ -2445,7 +2575,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             display(Markdown(f"Error reading epochs logs: {e}"))
 
     # ---------------------------------------------------------
-    # Stage 7: FreeSurfer reconstruction and scalp surface
+    # Stage 10: FreeSurfer reconstruction and scalp surface
     # ---------------------------------------------------------
     def _first_stage_dir(*names):
         """Current derivative folder, or the pre-renumbering one if only it exists."""
@@ -2472,19 +2602,19 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             f"{values.median():{f}} {unit} | {values.min():{f}} to {values.max():{f}} {unit} |"
         )
 
-    fs_stage_dir = _first_stage_dir("7-freesurfer_reconstruction", "8-freesurfer_reconstruction_script")
+    fs_stage_dir = _first_stage_dir("10-freesurfer_reconstruction", "7-freesurfer_reconstruction", "8-freesurfer_reconstruction_script")
     fs_summary_csv = os.path.join(fs_stage_dir, "freesurfer_summary.csv")
 
     if os.path.exists(fs_summary_csv):
         fs_script = (
-            "7-freesurfer_reconstruction.py"
+            "10-freesurfer_reconstruction.py"
             if os.path.basename(fs_stage_dir).startswith("7-")
             else "8-freesurfer_reconstruction_script.py (before the stage renumbering)"
         )
-        display(Markdown("\n\n# 7. FreeSurfer anatomical reconstruction\n\n"))
+        display(Markdown("\n\n# 10. FreeSurfer anatomical reconstruction\n\n"))
         display(Markdown(f"*Generated by script: `{fs_script}`*"))
         display(Markdown(
-            "\n\n**Stage 7 MNE-Python version:** Not used by this FreeSurfer "
+            "\n\n**Stage 10 MNE-Python version:** Not used by this FreeSurfer "
             "reconstruction stage.\n\n"
         ))
         display(Markdown(
@@ -2499,7 +2629,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "individual reconstruction. When FreeSurfer stops because the image "
             "field of view exceeds 256 mm and `freesurfer.auto_cw256` is true, "
             "the subject is resumed once with `-cw256`, which crops the conformed "
-            "volume to 256 mm; stage 7-a checks that the crop kept the whole head.\n\n"
+            "volume to 256 mm; stage 11 checks that the crop kept the whole head.\n\n"
             "Completed subjects are skipped only after checking the done marker, "
             "the final recon-all success line, absence of an error marker, and "
             "the required MRI, surface, annotation, and statistics outputs. "
@@ -2510,13 +2640,13 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "`surf/lh.seghead` with FreeSurfer `mkheadsurf -subjid <subject> -srcvol T1.mgz "
             "-thresh1 <t> -thresh2 <t>` (`freesurfer.scalp_threshold`, default 20), the "
             "same call MNE's `make_scalp_surfaces` makes. It is rebuilt when it is "
-            "missing or older than `mri/T1.mgz`. The MNE coregistration GUI in stage 8 "
+            "missing or older than `mri/T1.mgz`. The MNE coregistration GUI in stage 12 "
             "fits the digitised head shape to this surface.\n\n"
             "With `freesurfer.missing_anat: fsaverage`, "
             "subjects with neither a T1w image nor a completed individual "
             "reconstruction are marked as template users without "
             "running `recon-all`; each still needs its own manual MEG-to-template "
-            "coregistration transform in stage 8. A present T1w with a failed "
+            "coregistration transform in stage 12. A present T1w with a failed "
             "reconstruction is never replaced by the template automatically."
         ))
         display(Markdown(""))
@@ -2599,7 +2729,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                     "more than one build; `unknown` means no build stamp was found. "
                     "`action` is what the latest run did (`skip` for a verified "
                     "reconstruction); whether a subject was ever cropped with `-cw256` "
-                    "is shown in stage 7-a.\n\n"
+                    "is shown in stage 11.\n\n"
                 ))
             audit_table = df_fs[report_columns].rename(columns={
                 "freesurfer_version": "run_freesurfer_version",
@@ -2618,24 +2748,24 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             ))
 
     # ---------------------------------------------------------
-    # Stage 7-a: reconstruction quality control
+    # Stage 11: reconstruction quality control
     # ---------------------------------------------------------
-    qc_dir = os.path.join(deriv_root, "7-a-freesurfer_qc")
+    qc_dir = _stage_dir("11-freesurfer_qc", "7-a-freesurfer_qc")
     qc_summary_csv = os.path.join(qc_dir, "freesurfer_qc_summary.csv")
     if os.path.isfile(qc_summary_csv):
-        display(Markdown("\n\n# 7-a. Reconstruction quality control\n\n"))
-        display(Markdown("*Generated by script: `7-a-freesurfer_qc.py`*"))
-        display_processing_mne_version(qc_summary_csv, "Stage 7-a")
+        display(Markdown("\n\n# 11. Reconstruction quality control\n\n"))
+        display(Markdown("*Generated by script: `11-freesurfer_qc.py`*"))
+        display_processing_mne_version(qc_summary_csv, "Stage 11")
         display(Markdown(
             "\n\n## What this step does\n\n"
             "Every FreeSurfer reconstruction is put in front of a reviewer before "
-            "stage 8 may use it. No algorithm accepts or rejects a reconstruction: "
+            "stage 12 may use it. No algorithm accepts or rejects a reconstruction: "
             "the automatic checks only flag *candidates* for a closer look, and the "
             "verdict is the reviewer's.\n\n"
             "**Steps per subject.**\n\n"
-            "1. Completion: the same recon-all evidence as stage 7 (done marker, "
+            "1. Completion: the same recon-all evidence as stage 10 (done marker, "
             "successful last log line, no error marker, required outputs).\n"
-            "2. Scalp: `surf/lh.seghead` from stage 7 must exist and be newer than "
+            "2. Scalp: `surf/lh.seghead` from stage 10 must exist and be newer than "
             "`mri/T1.mgz`. `mne.bem.make_scalp_surfaces(force=True)` then writes "
             "`bem/<subject>-head-dense.fif` and the decimated `-head-medium.fif` "
             "(30 000 triangles) and `-head-sparse.fif` (2 500 triangles); MNE reuses "
@@ -2660,7 +2790,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "    - head coverage: the fraction of `lh.seghead` vertices lying within "
             "`fov_clip_tolerance_mm` of each face of the conformed volume. A clipped "
             "nose, vertex or side flattens the scalp and biases the head-shape fit "
-            "in stage 8; the inferior face (neck) is reported but not flagged. "
+            "in stage 12; the inferior face (neck) is reported but not flagged. "
             "Subjects cropped with `recon-all -cw256` are marked;\n"
             "    - minimum and 1st-percentile distance from the pial surface to the "
             "scalp; scalp mesh open edges (flagged) and Euler characteristic (reported: "
@@ -2683,7 +2813,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "also be given in `freesurfer_qc.override` (a human decision in the YAML).\n\n"
             "A verdict is tied to `recon-all.done`, `T1.mgz`, `lh.seghead` and the "
             "dense head surface; if any changes, the subject is reviewed again. "
-            "Stage 8 coregisters a subject to its own MRI only after `pass` or "
+            "Stage 12 coregisters a subject to its own MRI only after `pass` or "
             "`pass_with_note`; `use_fsaverage` sends it to the template.\n\n"
         ))
         qc_config_name, qc_config = get_latest_config(qc_dir)
@@ -2761,7 +2891,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 display(Markdown("\n\n## Evidence per subject\n\n"))
                 # Three key figures are embedded (the HTML embeds images, so all
                 # seven per subject would make the report very large); the others
-                # are listed and are shown in the stage 7-a review window.
+                # are listed and are shown in the stage 11 review window.
                 captions = {
                     "coverage": "Head coverage over the full field of view (red edge = scalp clipped)",
                     "surfaces_coronal": "White (blue), pial (red) and scalp (yellow) on T1, coronal",
@@ -2782,7 +2912,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                             + (f": {record.get('verdict_note', '')}" if record.get("verdict_note") else ".")
                         )
                     elif record.get("status") == "ok":
-                        body.append("**Pending review**: stage 8 will not use this reconstruction yet.")
+                        body.append("**Pending review**: stage 12 will not use this reconstruction yet.")
                     for note in record.get("scalp_notes") or []:
                         body.append(f"Decimated scalp note: {note}")
                     flags = record.get("flags") or []
@@ -2814,25 +2944,25 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             ))
 
     # ---------------------------------------------------------
-    # Stage 8: manual MRI-to-head coregistration
+    # Stage 12: manual MRI-to-head coregistration
     # ---------------------------------------------------------
-    mri_coreg_dir = _first_stage_dir("8-kit_mri_coreg", "7-kit_mri_coreg")
+    mri_coreg_dir = _first_stage_dir("12-kit_mri_coreg", "8-kit_mri_coreg", "7-kit_mri_coreg")
     mri_coreg_summary = os.path.join(mri_coreg_dir, "coreg_summary.csv")
     if os.path.isfile(mri_coreg_summary):
-        display(Markdown("\n\n# 8. MRI and MEG coregistration\n\n"))
+        display(Markdown("\n\n# 12. MRI and MEG coregistration\n\n"))
         display(Markdown(
-            f"\n\n*Generated by script: `{'8-kit_mri_coreg.py' if os.path.basename(mri_coreg_dir).startswith('8-') else '7-kit_mri_coreg.py (before the stage renumbering)'}`*\n\n"
+            f"\n\n*Generated by script: `{'12-kit_mri_coreg.py' if os.path.basename(mri_coreg_dir).startswith('8-') else '7-kit_mri_coreg.py (before the stage renumbering)'}`*\n\n"
         ))
-        display_processing_mne_version(mri_coreg_summary, "Stage 8")
+        display_processing_mne_version(mri_coreg_summary, "Stage 12")
         display(Markdown(
             "\n\n## What this step does\n\n"
             "An operator aligns one selected coregistration instance per subject "
             "(its digitised head shape and fiducials) to the subject's MRI in the "
             "MNE coregistration GUI and saves the head-to-MRI transform. The MRI is "
-            "the individual stage 7 reconstruction when stage 7-a recorded `pass` "
+            "the individual stage 10 reconstruction when stage 11 recorded `pass` "
             "or `pass_with_note` for the current files "
             "(`coregistration.require_mri_qc`), or `fsaverage` when the subject has "
-            "no T1w (`freesurfer.missing_anat: fsaverage`) or the 7-a verdict is "
+            "no T1w (`freesurfer.missing_anat: fsaverage`) or the 11 verdict is "
             "`use_fsaverage`. Other subjects are skipped with the reason.\n\n"
             "In the GUI the operator checks or places LPA, nasion and RPA on the MRI "
             "and saves them (`bem/<subject>-fiducials.fif`; without them MNE "
@@ -2840,7 +2970,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             "fiducials and then the head shape (ICP), inspects the fit and saves "
             "the transform. A saved transform is reused without the GUI while its "
             "provenance matches: the instance FIF, `T1.mgz`, `recon-all.done`, the "
-            "dense scalp surface and the 7-a verdict; `--redo` reopens the GUI.\n\n"
+            "dense scalp surface and the 11 verdict; `--redo` reopens the GUI.\n\n"
             "**Quality assurance** (information only, no decision): "
             "`mne.dig_mri_distances` gives the distance from every digitised "
             "head-shape point to the scalp surface (MNE notes about 2-3 mm on "
@@ -2946,7 +3076,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             ))
 
     # ---------------------------------------------------------
-    # Stages 8-a to 13: source analysis (shared helpers)
+    # Stages 13 to 18: source analysis (shared helpers)
     # ---------------------------------------------------------
     import glob as _glob
 
@@ -3027,16 +3157,16 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
         return records
 
     # ---------------------------------------------------------
-    # Stage 8-a: automatic template coregistration
+    # Stage 13: automatic template coregistration
     # ---------------------------------------------------------
     df_auto, auto_dir = _analysis_stage(
-        "8-a-kit_auto_coreg", "8-a", "Automatic template coregistration", "8-a-kit_auto_coreg.py",
+        "13-kit_auto_coreg", "13", "Automatic template coregistration", "13-kit_auto_coreg.py",
         "auto_coreg_summary.csv",
-        "Stage 8 is the reviewed coregistration: a person fits the digitised head shape to the subject's MRI (or to "
-        "fsaverage) in the MNE GUI. This stage produces a transform **without a reviewer**, for the subjects stage 8 has "
-        "not coregistered yet: participants without an MRI, reconstructions whose stage 7-a verdict is still pending, or a "
+        "Stage 12 is the reviewed coregistration: a person fits the digitised head shape to the subject's MRI (or to "
+        "fsaverage) in the MNE GUI. This stage produces a transform **without a reviewer**, for the subjects stage 12 has "
+        "not coregistered yet: participants without an MRI, reconstructions whose stage 11 verdict is still pending, or a "
         "first pass of the source analysis before the GUI session. Every transform made here is labelled *automatic* in "
-        "the stages that use it, and a complete stage-8 transform replaces it as soon as it exists "
+        "the stages that use it, and a complete stage-12 transform replaces it as soon as it exists "
         "(`source.coregistration: stage8_then_auto`).\n\n"
         "What MNE's `Coregistration` does per subject:\n\n"
         "1. **Fiducial fit**: the three digitised landmarks (nasion, LPA, RPA) are matched to the template's landmarks "
@@ -3047,12 +3177,12 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
         "3. **Outlier removal**: points farther than `omit_distance_mm` from the scalp after that fit (hair, cap edge, "
         "digitiser slips) are dropped and the ICP repeated.\n"
         "4. **Scaled template**: with scaling, `mne.scale_mri` writes a copy of fsaverage named `sub-<label>` (surfaces, "
-        "BEM surfaces, fiducials, source spaces, T1) in the stage's `subjects` folder, so stage 9 builds the forward "
+        "BEM surfaces, fiducials, source spaces, T1) in the stage's `subjects` folder, so stage 14 builds the forward "
         "model on anatomy of the right size and the morph back to fsaverage is exact (same vertices).\n\n"
         "**How to read the table:** `scale_x/y/z` are the template scaling factors (1 = unscaled); the distances are from "
         "every digitised head-shape point to the (scaled) scalp after the fit (MNE quotes 2-3 mm as a good median); "
         "`n_points_omitted` counts the outliers excluded from the fit. A large 95th percentile or a scale far from 1 is a "
-        "reason to coregister that subject in stage 8.",
+        "reason to coregister that subject in stage 12.",
         ["coregistration"],
         "- **ICP (iterative closest point)**: alternately pair each point with its nearest surface point and refit the "
         "rigid (or scaled) transform until it stops changing.\n"
@@ -3091,25 +3221,25 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 for _, row in df_auto.iterrows()
             ])
         except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 8-a results: `{type(exc).__name__}: {exc}`\n\n"))
+            display(Markdown(f"\n\nCould not display the stage 13 results: `{type(exc).__name__}: {exc}`\n\n"))
 
     # ---------------------------------------------------------
-    # Stage 9: forward model
+    # Stage 14: forward model
     # ---------------------------------------------------------
     df_fwd, fwd_dir = _analysis_stage(
-        "9-kit_forward_model", 9, "Forward model (source space, BEM, lead field)", "9-kit_forward_model.py",
+        "14-kit_forward_model", 9, "Forward model (source space, BEM, lead field)", "14-kit_forward_model.py",
         "forward_summary.csv",
         "The forward model answers: *if a small patch of cortex were active, what would each sensor measure?* It is "
         "built once per recording, because the device-to-head transform (the position of the head in the helmet, from "
         "the marker coils) belongs to the recording while the head-to-MRI transform belongs to the subject.\n\n"
         "1. **Source space** (`mne.setup_source_space`): candidate dipole positions on the white-matter surface of the "
-        "subject's anatomy (the FreeSurfer reconstruction, fsaverage, or the scaled fsaverage copy of stage 8-a), "
+        "subject's anatomy (the FreeSurfer reconstruction, fsaverage, or the scaled fsaverage copy of stage 13), "
         "`spacing` ico4 = 2562 positions per hemisphere, each with a patch of surrounding cortex.\n"
         "2. **BEM** (`mne.make_bem_model` + `make_bem_solution`): a one-layer boundary element model on the inner skull "
         "surface. One layer is enough for MEG because the skull and scalp barely affect magnetic fields.\n"
         "3. **Lead field** (`mne.make_forward_solution`): for every source and every sensor, the field produced by a unit "
         "current in each of three orientations. `ignore_ref=True` keeps the KIT reference magnetometers out of the model.\n\n"
-        "**How to read the table:** `coreg_source` says which transform was used (`stage8` = reviewed, `auto` = stage 8-a, "
+        "**How to read the table:** `coreg_source` says which transform was used (`stage8` = reviewed, `auto` = stage 13, "
         "not reviewed) and `mri_subject` which anatomy; `n_sources` is after the `mindist` exclusion of sources too close "
         "to the inner skull; `bad_channels` are kept in the model but excluded by the inverse; `sensitivity_median` is "
         "the median over sources of MNE's normalised sensitivity map (how well the sensors see each source; deep and "
@@ -3137,25 +3267,25 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 items.append((f"sub-{subject}: forward model geometry", pairs))
             _subject_gallery("Geometry figures per subject", items)
         except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 9 results: `{type(exc).__name__}: {exc}`\n\n"))
+            display(Markdown(f"\n\nCould not display the stage 14 results: `{type(exc).__name__}: {exc}`\n\n"))
 
     # ---------------------------------------------------------
-    # Stage 10: inverse solution
+    # Stage 15: inverse solution
     # ---------------------------------------------------------
     df_inv, inv_dir = _analysis_stage(
-        "10-kit_inverse_solution", 10, "Source estimates (noise covariance, inverse operator, STCs)",
-        "10-kit_inverse_solution.py", "inverse_summary.csv",
+        "15-kit_inverse_solution", 10, "Source estimates (noise covariance, inverse operator, STCs)",
+        "15-kit_inverse_solution.py", "inverse_summary.csv",
         "The inverse problem (*which cortical activity produced these fields?*) has no unique solution; minimum-norm "
         "estimation picks, among all source patterns that reproduce the measured fields, the one with the smallest "
         "overall current, after accounting for the sensor noise. Per recording:\n\n"
         "1. **Noise covariance** (`mne.compute_covariance`): how the sensors co-vary when nothing is evoked, estimated "
-        "from the baseline period of every stage-6 epoch (all conditions pooled). Several estimators are fitted "
+        "from the baseline period of every stage-9 epoch (all conditions pooled). Several estimators are fitted "
         "(`shrunk`, `diagonal_fixed`, `empirical`) and the one with the best cross-validated log-likelihood is kept "
-        "(`cov_method`); its rank (`cov_rank`) is reduced by the ICA components removed in stage 3-b.\n"
-        "2. **Inverse operator** (`mne.minimum_norm.make_inverse_operator`): the stage-9 lead field, the covariance, the "
+        "(`cov_method`); its rank (`cov_rank`) is reduced by the ICA components removed in stage 6.\n"
+        "2. **Inverse operator** (`mne.minimum_norm.make_inverse_operator`): the stage-14 lead field, the covariance, the "
         "orientation constraint `loose` (0.2 = currents mostly normal to the cortex) and the depth weighting `depth` "
         "(0.8 = counters the bias towards superficial sources).\n"
-        "3. **Source estimate per condition** (`apply_inverse` on the stage-6 evoked response, regularised with "
+        "3. **Source estimate per condition** (`apply_inverse` on the stage-9 evoked response, regularised with "
         "`lambda2 = 1 / snr²`). `dSPM` and `sLORETA` divide each source by its noise level, giving unitless "
         "statistical maps; `MNE` gives current in Am.\n"
         "4. **Morph to fsaverage** (`mne.compute_source_morph`), so every subject's estimate lives on the same 2 x 2562 "
@@ -3198,13 +3328,13 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 items.append((f"{label}: covariance, estimates and ROI time courses", pairs))
             _subject_gallery("Figures per recording", items)
         except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 10 results: `{type(exc).__name__}: {exc}`\n\n"))
+            display(Markdown(f"\n\nCould not display the stage 15 results: `{type(exc).__name__}: {exc}`\n\n"))
 
     # ---------------------------------------------------------
-    # Stage 11: group source averages
+    # Stage 16: group source averages
     # ---------------------------------------------------------
     df_grp, grp_dir = _analysis_stage(
-        "11-kit_group_source", 11, "Group source averages and contrasts", "11-kit_group_source.py",
+        "16-kit_group_source", 11, "Group source averages and contrasts", "16-kit_group_source.py",
         "group_source_summary.csv",
         "Every subject contributes one estimate per condition (the nave-weighted average of its recordings, so a "
         "subject with two splits of the same task still counts once). Across subjects the stage computes:\n\n"
@@ -3213,14 +3343,14 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
         "`b` conditions, then the mean over subjects (a positive value = stronger in `a`);\n"
         "- the **ROI time courses**: per label the mean over subjects and the standard error of the mean (SEM), for "
         "conditions and contrasts.\n\n"
-        "These are descriptive; stage 12 tests where the contrasts are reliable across subjects. **How to read the "
+        "These are descriptive; stage 17 tests where the contrasts are reliable across subjects. **How to read the "
         "table:** `n_subjects` lists who contributed (a condition needs `min_subjects`), `peak_*` locate the largest "
         "absolute value of the group map in the peak window.\n\n"
         "**Individual level.** Every group figure is backed by the individual values it summarises: the per-subject "
         "peaks table lists each subject's own peak (time, hemisphere, value) for every condition and contrast, and for "
         "each contrast a figure shows every subject's ROI time course (thin coloured lines) under the group mean (black) "
         "in the labels where the group effect is largest. A group peak that only one subject shares is visible there. "
-        "The full per-recording estimates are in stage 10.",
+        "The full per-recording estimates are in stage 15.",
         ["source"],
         "- **Grand average**: the mean over subjects of their (already averaged) estimates; every subject has the same "
         "weight.\n"
@@ -3268,13 +3398,13 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                                           "the shaded span is the peak window"))
             _group_figures("Per-subject ROI time courses of the contrasts", subject_pairs)
         except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 11 results: `{type(exc).__name__}: {exc}`\n\n"))
+            display(Markdown(f"\n\nCould not display the stage 16 results: `{type(exc).__name__}: {exc}`\n\n"))
 
     # ---------------------------------------------------------
-    # Stage 12: cluster statistics
+    # Stage 17: cluster statistics
     # ---------------------------------------------------------
     df_cl, cl_dir = _analysis_stage(
-        "12-kit_cluster_stats", 12, "Spatio-temporal cluster permutation tests", "12-kit_cluster_stats.py",
+        "17-kit_cluster_stats", 12, "Spatio-temporal cluster permutation tests", "17-kit_cluster_stats.py",
         "cluster_stats_summary.csv",
         "For each contrast and level (sensor: evoked fields with bad channels interpolated; source: the fsaverage "
         "estimates) the subjects' differences `a - b` form an array subjects x times x locations, tested with "
@@ -3359,13 +3489,13 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                         body += f"\n\nCould not read `cluster_subjects.tsv`: `{type(exc).__name__}: {exc}`\n\n"
                 display(Markdown(f"\n\n## {row['level']} level: {row['contrast']}\n\n" + body))
         except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 12 results: `{type(exc).__name__}: {exc}`\n\n"))
+            display(Markdown(f"\n\nCould not display the stage 17 results: `{type(exc).__name__}: {exc}`\n\n"))
 
     # ---------------------------------------------------------
-    # Stage 13: RSA and decoding
+    # Stage 18: RSA and decoding
     # ---------------------------------------------------------
     df_rsa, rsa_dir = _analysis_stage(
-        "13-kit_rsa_decoding", 13, "Representational similarity and time-resolved decoding", "13-kit_rsa_decoding.py",
+        "18-kit_rsa_decoding", 13, "Representational similarity and time-resolved decoding", "18-kit_rsa_decoding.py",
         "rsa_decoding_summary.csv",
         "Two multivariate views of the conditions, complementary to the averages and contrasts above.\n\n"
         "**Representational dissimilarity matrices and RSA** (mne-rsa). For each subject the condition patterns "
@@ -3435,7 +3565,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 items.append((f"{subject}: RDM, RSA and decoding", pairs))
             _subject_gallery("Figures per subject", items)
         except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 13 results: `{type(exc).__name__}: {exc}`\n\n"))
+            display(Markdown(f"\n\nCould not display the stage 18 results: `{type(exc).__name__}: {exc}`\n\n"))
 
 else:
     display(Markdown("**BIDS Root not found, cannot display logs or plots.**"))
@@ -3451,11 +3581,11 @@ This pipeline takes the raw recordings from the **KIT** (Kanazawa Institute of T
 
 1. **Sanity check**: verify that the number of triggers detected in the raw data matches what the experiment was supposed to deliver.
 2. **KIT→FIF conversion**: translate the KIT-native file format into the MNE-Python-compatible **FIF** format, and compute the **coregistration** (alignment of MEG sensors to the subject's head).
-2-a. **Headshape/sensor alignment** (QC of the conversion): visual sanity check that the digitized headshape and the sensors overlap correctly.
+3. **Headshape/sensor alignment** (QC of the conversion): visual sanity check that the digitized headshape and the sensors overlap correctly.
 4. **Filtering**: remove powerline noise and limit the data to the frequency band of interest.
 5. **Events**: extract the event timing markers from the trigger channels.
 6. **Epochs and evoked**: cut the continuous data into time windows around each event, average across trials.
-7. **Anatomy**: reconstruct each subject's structural MRI with FreeSurfer and build the scalp surface (7), then have a reviewer check every reconstruction (7-a).
+7. **Anatomy**: reconstruct each subject's structural MRI with FreeSurfer and build the scalp surface (7), then have a reviewer check every reconstruction (11).
 8. **MRI coregistration**: align the subject's structural MRI to the MEG head frame in the MNE GUI (manual), with distance-based quality checks.
 
 # Glossary of terms and abbreviations {#glossary}
@@ -3533,7 +3663,7 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 
 ## BIDS file selection
 
-`bids_selection` filters MEG recordings and derivatives within the selected subjects. It applies to the MEG stages, including MRI coregistration, while the FreeSurfer stages 7 and 7-a use the top-level `subjects.include` and `subjects.exclude` fields. Each entity list accepts exact BIDS labels without the entity prefix. An empty or omitted list means any value. `[null]` selects files without that entity. For example, `processings: [null]` selects files without `proc-`, and `processings: [null, CALMnoisereduction]` selects those files plus the named processing variant. Entries under `bids_selection.exclude` remove matching files after the inclusion rules; `[null]` there excludes files without that entity. The `descriptions` filter applies to each stage's input filenames. Stage 2, filtering, and event extraction write new `desc-` labels, so one description value does not necessarily select the same recording throughout the pipeline.
+`bids_selection` filters MEG recordings and derivatives within the selected subjects. It applies to the MEG stages, including MRI coregistration, while the FreeSurfer stages 10 and 11 use the top-level `subjects.include` and `subjects.exclude` fields. Each entity list accepts exact BIDS labels without the entity prefix. An empty or omitted list means any value. `[null]` selects files without that entity. For example, `processings: [null]` selects files without `proc-`, and `processings: [null, CALMnoisereduction]` selects those files plus the named processing variant. Entries under `bids_selection.exclude` remove matching files after the inclusion rules; `[null]` there excludes files without that entity. The `descriptions` filter applies to each stage's input filenames. Stage 2, filtering, and event extraction write new `desc-` labels, so one description value does not necessarily select the same recording throughout the pipeline.
 
 | Field | BIDS entity selected |
 |:--|:--|
@@ -3557,29 +3687,25 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `kit2fiff.slope` | Trigger edge to detect: `-` for falling or `+` for rising. |
 | `kit2fiff.stimthresh` | Voltage threshold for detecting trigger changes. |
 | `kit2fiff.stim_code` | How simultaneous trigger channels encode a value: `binary` or `channel`. |
-| `kit2fiff.n_jobs` | Automatic stage 2 worker count: `1` for serial, `-1` for all available logical CPUs, `-2` to leave one CPU free, or a positive count. Manual stage 2 runs one interactive conversion at a time. |
-| `kit2fiff.coreg.mode` | `automatic` fits KIT head coils in code; `manual` opens the KIT-to-FIFF interface for user alignment. This also selects which stage 2 derivative tree later stages read. |
-| `kit2fiff.coreg.min_improvement_abs_mm` | Minimum absolute reduction in coil fit RMS, in millimeters, before automatic alignment prefers dropping one coil. |
-| `kit2fiff.coreg.min_improvement_rel` | Minimum fractional RMS reduction for the same choice. Both improvement thresholds must be met. |
 
 ## FreeSurfer reconstruction
 
 | Field | Meaning |
 |:--|:--|
-| `freesurfer.enabled` | Whether stage 7 reconstructs subjects with a T1w MRI. |
-| `freesurfer.missing_anat` | `fsaverage` allows manual MRI coregistration (stage 8) to use the template when a subject has no T1w MRI and no completed reconstruction. `error` records the missing T1w instead. A subject with a T1w whose reconstruction failed does not switch to `fsaverage` automatically. |
-| `freesurfer.subjects_dir` | Optional FreeSurfer subjects folder. `null` uses `FREESURFER_SUBJECTS_DIR` if set, otherwise `<bids_root>/derivatives/7-freesurfer_reconstruction/subjects` (or the pre-renumbering `8-freesurfer_reconstruction_script/subjects` if only that exists). A relative configured path is resolved from the BIDS root. |
+| `freesurfer.enabled` | Whether stage 10 reconstructs subjects with a T1w MRI. |
+| `freesurfer.missing_anat` | `fsaverage` allows manual MRI coregistration (stage 12) to use the template when a subject has no T1w MRI and no completed reconstruction. `error` records the missing T1w instead. A subject with a T1w whose reconstruction failed does not switch to `fsaverage` automatically. |
+| `freesurfer.subjects_dir` | Optional FreeSurfer subjects folder. `null` uses `FREESURFER_SUBJECTS_DIR` if set, otherwise `<bids_root>/derivatives/10-freesurfer_reconstruction/subjects` (or the pre-renumbering `8-freesurfer_reconstruction_script/subjects` if only that exists). A relative configured path is resolved from the BIDS root. |
 | `freesurfer.freesurfer_home` | Optional FreeSurfer installation folder. `null` uses the FreeSurfer environment or an installation found on the system. |
 | `freesurfer.license_file` | Optional path to the FreeSurfer license file. `null` checks `FS_LICENSE` and standard locations. |
 | `freesurfer.jobs` | Number of subjects to reconstruct concurrently. `null` lets the script plan from the machine's available CPU and RAM. |
 | `freesurfer.threads_per_subject` | OpenMP threads per reconstruction. `null` lets the script plan automatically; `1` disables multithreaded OpenMP work for each subject. |
 | `freesurfer.force` | If true, explicitly rerun subjects already marked complete. Otherwise complete subjects are skipped and incomplete ones can resume. |
 | `freesurfer.dry_run` | Check inputs and write an audit without starting `recon-all` or `mkheadsurf`. |
-| `freesurfer.auto_cw256` | When true, retry a field-of-view failure over 256 with FreeSurfer's `-cw256` option. Stage 7-a checks that the crop retains the full head. |
-| `freesurfer.scalp_surface` | Create the scalp surface `surf/lh.seghead` with `mkheadsurf` after a verified reconstruction (needed by stage 8). |
+| `freesurfer.auto_cw256` | When true, retry a field-of-view failure over 256 with FreeSurfer's `-cw256` option. Stage 11 checks that the crop retains the full head. |
+| `freesurfer.scalp_surface` | Create the scalp surface `surf/lh.seghead` with `mkheadsurf` after a verified reconstruction (needed by stage 12). |
 | `freesurfer.scalp_threshold` | `mkheadsurf -thresh1/-thresh2` intensity threshold (MNE's default 20). Lower it if the scalp surface misses skin; raise it if it includes noise outside the head. |
 
-## Reconstruction quality control (stage 7-a)
+## Reconstruction quality control (stage 11)
 
 | Field | Meaning |
 |---|---|
@@ -3596,11 +3722,11 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `freesurfer_qc.wsl_distro` | WSL distribution for freeview; `null` uses `FREESURFER_WSL_DISTRO` or `Ubuntu-22.04`. |
 | `freesurfer_qc.override` | Per-subject verdicts given in the YAML (`verdict` and `note`); they count as human decisions. |
 
-## MRI coregistration (stage 8)
+## MRI coregistration (stage 12)
 
 | Field | Meaning |
 |---|---|
-| `coregistration.require_mri_qc` | An individual MRI is used only after a stage 7-a verdict of `pass` or `pass_with_note` for its current files. |
+| `coregistration.require_mri_qc` | An individual MRI is used only after a stage 11 verdict of `pass` or `pass_with_note` for its current files. |
 | `coregistration.save_plots` | Save the 3-D QA figure per subject. |
 
 ## Filtering, events, epochs, and plots
@@ -3613,9 +3739,9 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `filters.bandpass.l_freq` | Lower bandpass cutoff in hertz. |
 | `filters.bandpass.h_freq` | Upper bandpass cutoff in hertz. |
 | `filters.bandpass.kwargs` | Optional keyword arguments passed to MNE's `raw.filter`. |
-| `events.desc` | `desc-` label written by stage 5 and expected by stage 6. All stage-5 variants use this YAML value unless their `--desc` CLI option overrides it. Without a YAML value, the STI 014 variant defaults to `sti014` and the others to `autopulses`. Set this field to match a CLI override before running stage 6. |
-| `events.source` | Stage 6 event branch: `single_channel`, `multi_channel`, `sti014`, or `legacy`. `null` searches them all and skips a recording when more than one branch matches. |
-| `events.multi_channel.max_onset_skew_ms` | Maximum delay in milliseconds from the first channel rising edge to later rising edges grouped into the same binary-coded event. Default `2.0`; `0` groups only edges in the same sample. Used by stages 1 and 5. A later rise starts a new event even if another channel remains high. Review overlap warnings and rerun stage 5 with `--overwrite` after changing this value. |
+| `events.desc` | `desc-` label written by stage 8 and expected by stage 9. All stage-8 variants use this YAML value unless their `--desc` CLI option overrides it. Without a YAML value, the STI 014 variant defaults to `sti014` and the others to `autopulses`. Set this field to match a CLI override before running stage 9. |
+| `events.source` | Stage 9 event branch: `single_channel`, `multi_channel`, `sti014`, or `legacy`. `null` searches them all and skips a recording when more than one branch matches. |
+| `events.multi_channel.max_onset_skew_ms` | Maximum delay in milliseconds from the first channel rising edge to later rising edges grouped into the same binary-coded event. Default `2.0`; `0` groups only edges in the same sample. Used by stages 1 and 8. A later rise starts a new event even if another channel remains high. Review overlap warnings and rerun stage 8 with `--overwrite` after changing this value. |
 | `events.find_events.stim_channel` | Channel used for detection by the STI 014 event script, for example `STI 014`. |
 | `events.find_events.shortest_event` | Minimum event length in samples passed to `mne.find_events` by the STI 014 event script. |
 | `events.find_events.min_duration` | Minimum event duration in seconds passed to `mne.find_events` by the STI 014 event script. |
@@ -3634,24 +3760,24 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `plots.channels_mne` | MNE channel names to display. If omitted, the pipeline's configured trigger channels are used. |
 | `plots.subdir` | Subfolder under the event derivative where plots are written, normally `figures`. |
 
-## Automatic coregistration (stage 8-a)
+## Automatic coregistration (stage 13)
 
 | Field | Meaning |
 |---|---|
 | `coregistration.automatic.enabled` | Run the automatic template coregistration. |
-| `coregistration.automatic.apply_to` | `missing` fits only subjects without a complete stage-8 transform; `all` fits every selected subject (stage 8 still wins downstream). |
+| `coregistration.automatic.apply_to` | `missing` fits only subjects without a complete stage-12 transform; `all` fits every selected subject (stage 12 still wins downstream). |
 | `coregistration.automatic.scale_mode` | `none`, `uniform` (one factor) or `3-axis` (one factor per axis) scaling of fsaverage during the ICP fit; a scaled copy named `sub-<label>` is written next to fsaverage. |
 | `coregistration.automatic.icp_iterations` | ICP iterations of each fit. |
 | `coregistration.automatic.omit_distance_mm` | After the first fit, head-shape points farther than this from the scalp are dropped and the fit repeated; `0` keeps all points. |
-| `coregistration.automatic.subjects_dir` | Folder holding fsaverage and the scaled copies; `null` uses `derivatives/8-a-kit_auto_coreg/subjects` and fetches fsaverage there when missing. |
+| `coregistration.automatic.subjects_dir` | Folder holding fsaverage and the scaled copies; `null` uses `derivatives/13-kit_auto_coreg/subjects` and fetches fsaverage there when missing. |
 | `coregistration.automatic.save_plots` | Save the fit figure per subject. |
 
-## Source analysis (stages 9 to 11)
+## Source analysis (stages 14 to 16)
 
 | Field | Meaning |
 |---|---|
-| `source.coregistration` | Transform used by stage 9: `stage8_then_auto` (reviewed stage-8 transform when complete, else stage 8-a), `stage8` or `auto`. |
-| `source.template_subjects_dir` | SUBJECTS_DIR with a complete fsaverage for morphing and labels; `null` looks in stage 8-a, the FreeSurfer directory and stage 8, then fetches it. |
+| `source.coregistration` | Transform used by stage 14: `stage8_then_auto` (reviewed stage-12 transform when complete, else stage 13), `stage8` or `auto`. |
+| `source.template_subjects_dir` | SUBJECTS_DIR with a complete fsaverage for morphing and labels; `null` looks in stage 13, the FreeSurfer directory and stage 12, then fetches it. |
 | `source.forward.spacing` | `mne.setup_source_space` spacing (`ico4`: 2562 sources per hemisphere, `oct6`: 4098). |
 | `source.forward.bem_ico` | Triangle downsampling of the BEM surface (`4` = 5120 triangles). |
 | `source.forward.conductivity` | BEM layer conductivities; one value (inner skull) suffices for MEG. |
@@ -3667,12 +3793,12 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `source.inverse.noise_cov.rank` | `null` estimates the rank from the data; or a mapping such as `{mag: 190}`. |
 | `source.inverse.morph.subject_to`, `source.inverse.morph.spacing` | Morph target (fsaverage) and its ico grade (4 = 2562 vertices per hemisphere). |
 | `source.inverse.labels.parc`, `.names`, `.mode` | Parcellation of the morph target for the ROI time courses, the labels kept (`[]` = all) and the `extract_label_time_course` mode. |
-| `source.group.conditions` | Conditions averaged in stage 11 (names, codes or factor selectors); `[]` = every condition. |
-| `source.group.contrasts` | `{name, a, b}` entries; `a` and `b` list condition names, codes or factor selectors such as `{condition: phrase}`. Stages 12 and 13 test these unless they list their own. |
+| `source.group.conditions` | Conditions averaged in stage 16 (names, codes or factor selectors); `[]` = every condition. |
+| `source.group.contrasts` | `{name, a, b}` entries; `a` and `b` list condition names, codes or factor selectors such as `{condition: phrase}`. Stages 17 and 18 test these unless they list their own. |
 | `source.group.min_subjects` | Subjects needed before a condition or contrast is averaged or tested. |
 | `source.group.peak_window` | Window (s) in which the peaks reported in the tables are searched. |
 
-## Cluster statistics (stage 12)
+## Cluster statistics (stage 17)
 
 | Field | Meaning |
 |---|---|
@@ -3685,7 +3811,7 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `stats.cluster.sensor.interpolate_bads` | Sensor level: interpolate bad channels so every subject has the same channels. |
 | `stats.cluster.n_jobs`, `stats.cluster.seed` | Parallel jobs and the random seed of the permutations. |
 
-## RSA and decoding (stage 13)
+## RSA and decoding (stage 18)
 
 | Field | Meaning |
 |---|---|

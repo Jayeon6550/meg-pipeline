@@ -1,9 +1,9 @@
-# 10-kit_inverse_solution.py
-# Stage 10: from the stage-6 evoked responses to cortical source estimates.
+# 15-kit_inverse_solution.py
+# Stage 15: from the stage-9 evoked responses to cortical source estimates.
 #
-# Per recording (the stage-9 forward belongs to that recording):
+# Per recording (the stage-14 forward belongs to that recording):
 #   1. Noise covariance (``mne.compute_covariance``) from the baseline period
-#      of every stage-6 epoch of the recording, all conditions pooled. The
+#      of every stage-9 epoch of the recording, all conditions pooled. The
 #      window is each condition's baseline (``source.inverse.noise_cov.window``
 #      pins one window instead). Several estimators are fitted and the one
 #      with the best cross-validated log-likelihood is kept (``method``:
@@ -22,7 +22,7 @@
 #   5. ROI time courses (``mne.extract_label_time_course``, ``labels.mode``)
 #      on the fsaverage parcellation ``labels.parc`` (aparc = Desikan-Killiany).
 #
-# Outputs, under derivatives/10-kit_inverse_solution/sub-<label>/:
+# Outputs, under derivatives/15-kit_inverse_solution/sub-<label>/:
 #   <recording>_desc-noise_cov.fif, <recording>_desc-<method>_inv.fif
 #   <recording>_cond-<name>_desc-<method>_space-fsaverage-{lh,rh}.stc   (per condition)
 #   <recording>_cond-<name>_desc-<method>_labels.tsv                     (ROI time courses)
@@ -121,7 +121,7 @@ def _forwards_for_subject(bids_root, subject) -> dict[tuple, Path]:
 
 
 def _noise_covariance(rec, settings) -> tuple[mne.Covariance, dict]:
-    """Baseline-window covariance pooled over the recording's conditions (stage-6 epochs)."""
+    """Baseline-window covariance pooled over the recording's conditions (stage-9 epochs)."""
     pieces, used = [], []
     for code, cond in sorted(rec["conditions"].items(), key=lambda kv: natural_key(kv[0])):
         epochs_fif = cond.get("epochs_fif")
@@ -145,7 +145,7 @@ def _noise_covariance(rec, settings) -> tuple[mne.Covariance, dict]:
         pieces.append(epochs.crop(lo, hi, include_tmax=True))
         used.append({"code": code, "window": [lo, hi], "n_epochs": len(epochs), "epochs_fif": str(epochs_fif)})
     if not pieces:
-        raise RuntimeError("no stage-6 epochs with a baseline window are available for the noise covariance")
+        raise RuntimeError("no stage-9 epochs with a baseline window are available for the noise covariance")
     rank = settings["cov_rank"]
     if isinstance(rank, dict):
         rank = {k: int(v) for k, v in rank.items()}
@@ -213,7 +213,7 @@ def _labels_figure(courses: dict, label_names, path, title, unit):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Stage 10: noise covariance, inverse operator and source estimates.")
+    parser = argparse.ArgumentParser(description="Stage 15: noise covariance, inverse operator and source estimates.")
     parser.add_argument("--config", "-c", type=str,
                         default=str(Path(__file__).resolve().parent / "pipeline_config_files" / "config_template.yml"))
     parser.add_argument("--overwrite", action="store_true", help="Recompute recordings whose inputs are unchanged.")
@@ -271,7 +271,7 @@ def main():
             fwd_path = forwards.get(rec["key"])
             if fwd_path is None or coreg is None:
                 rows.append({**base, "status": "missing_forward",
-                             "message": "no stage-9 forward for this recording; run 9-kit_forward_model.py"})
+                             "message": "no stage-14 forward for this recording; run 14-kit_forward_model.py"})
                 print(f"  {rec['stem']}: no forward")
                 continue
             record_path = sub_dir / f"{rec['stem']}_desc-{settings['method']}_inverse.json"

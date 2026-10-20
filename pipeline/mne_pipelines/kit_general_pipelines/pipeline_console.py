@@ -322,13 +322,12 @@ class ConsoleWindow(QMainWindow):
     def _board_ready(self, board: cs.Board):
         self.board = board
         project = (board.cfg.get("project") or {}).get("name", "?")
-        mode = str(((board.cfg.get("kit2fiff") or {}).get("coreg") or {}).get("mode", "automatic"))
         counts = {stage.key: cs.board_counts(board, stage) for stage in cs.RECORDING_STAGES}
         pending = sum(c[cs.PENDING] for c in counts.values()) + sum(
             cs.board_counts(board, s)[cs.PENDING] for s in cs.SUBJECT_STAGES)
         lines = [f"<b>{project}</b>  |  {board.bids_root}  |  {len(board.subjects)} subjects, "
                  f"{len(board.recordings)} recordings  |  stage 2 mode: {mode}  |  human reviews pending "
-                 f"(3-a, 3-b, 7-a, 8): {pending}"]
+                 f"(5, 6, 11, 12): {pending}"]
         if board.report_html.is_file():
             stamp = datetime.fromtimestamp(board.report_html.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
             lines.append(f"Report rendered {stamp}.")
