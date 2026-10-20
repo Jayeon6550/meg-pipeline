@@ -1,0 +1,367 @@
+# Pipeline configuration for the epilepsy project (KIT general pipeline).
+#
+# Dataset: <MEG_DATA>/epilepsy-project (NYU Box, BIDS). One session per
+# participant: twotones, artifacts, buttonlr, housesvsfaces, flippedsquares
+# and sleep run-01 to run-04, with marker-coil (mrk) measurements between
+# blocks (see the dataset README and sub-<id>_ses-<id>_scans.tsv).
+#
+# Run stage 2 from the repository root in the `neurowaves` environment:
+#   python -m pipeline.mne_pipelines.kit_general_pipelines.2-kit_con_to_fif \
+#       -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/epilepsy_project_config.yml
+
+project:
+  # Dataset folder name under the root path
+  name: "epilepsy-project"
+
+  # Where the dataset root comes from:
+  # - If root_override is null, read from this env var.
+  root_env: "MEG_DATA" # parent of dataset (C:\Users\hz3752\Box\MEG\Data on the lab laptop)
+  root_override: null # e.g., "D:/MEG_Data"; relative paths start at this YAML's directory
+
+subjects:
+  # If empty (or missing), process ALL subjects found in the BIDS root
+  include: []
+  # Always skip these (useful to omit pilot/bad subs)
+  exclude: []
+
+# Optional selection filters (empty => all)
+bids_selection:
+  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stages 7 and 7-a
+  sessions: [] # e.g., ["01"]
+  # Stage 2 converts every recording, including artifacts and sleep.
+  # Stages 1 and 5 need events files, which only the four stimulus tasks have;
+  # restrict them with:
+  #   tasks: [twotones, buttonlr, housesvsfaces, flippedsquares]
+  tasks: []
+  acquisitions: []
+  runs: [] # e.g., ["01"]; labels must match the filename exactly
+  recordings: []
+  spaces: []
+  splits: [] # no split files in this dataset: the sleep block is run-01..run-04
+  # [] = all; [null] = files without proc; [CALMnoisereduction] = CALM only.
+  processings: []
+  descriptions: [] # e.g., ["rawkit"] for a derivative stage
+  # Exclude any matching value. [null] excludes files missing that entity.
+  exclude: {}
+
+# KIT to FIF conversion parameters (automatic or manual stage 2)
+kit2fiff:
+  # Trigger channel selection: '>' = little-endian (default), '<' = big-endian
+  stim: ">"
+  # The Psychtoolbox tasks send 0 to 5 V pulses through DataPixx pixel mode
+  # (one video frame per pulse) on KIT channels 224-229 (MISC 001-006), so
+  # onsets are rising edges: '+' = Peak (0 to 5 V), as in the KidLang config.
+  slope: "+"
+  # Voltage threshold for trigger detection
+  stimthresh: 1.0
+  # Value coding: 'binary' = decode as binary code, 'channel' = encode channel number
+  stim_code: "binary"
+  # Parallel workers, automatic mode only (1 = serial)
+  n_jobs: 1
+  coreg:
+    # MANUAL IS REQUIRED FOR THIS PROTOCOL. The automatic pairing assumes one
+    # mrk before and one after every recording, ordered by run; this session
+    # has 9 recordings and 8 mrk files measured at the block boundaries only,
+    # so the automatic pairing is wrong for most recordings. In the GUI, load
+    # the marker files listed in the `hpi_markers` column of
+    # sub-<id>/ses-<id>/sub-<id>_ses-<id>_scans.tsv for each recording
+    # (sleep run-04: the final mrk only, acq-8, because of the head movement
+    # at about 230 s).
+    mode: manual
+    # Drop-one-coil thresholds (automatic mode only)
+    min_improvement_abs_mm: 2.0
+    min_improvement_rel: 0.5
+
+# FreeSurfer anatomical reconstruction and scalp surface (stage 7, Linux/WSL/HPC)
+freesurfer:
+  enabled: true
+  # Every participant of this project has a T1w (anat/ in the MEG session);
+  # report a missing image instead of silently using the template.
+  missing_anat: error
+  subjects_dir: null # null -> <bids_root>/derivatives/7-freesurfer_reconstruction/subjects
+  freesurfer_home: null
+  license_file: null
+  jobs: null
+  threads_per_subject: null
+  force: false
+  dry_run: false
+  auto_cw256: false
+  scalp_surface: true
+  scalp_threshold: 20
+
+# Reconstruction QC (stage 7-a, Windows/MNE)
+freesurfer_qc:
+  enabled: true
+  save_plots: true
+  outlier_z: 3.0
+  min_cohort: 5
+  talairach_z_min: -9.0
+  fov_clip_fraction: 0.002
+  fov_clip_tolerance_mm: 3.0
+  min_scalp_brain_mm: 3.0
+  mosaic_slices: 12
+  freeview: true
+  wsl_distro: null
+  override: {}
+
+# MEG-MRI coregistration (stage 8, MNE GUI)
+coregistration:
+  require_mri_qc: true
+  save_plots: true
+  automatic:
+    enabled: true
+    apply_to: missing
+    scale_mode: 3-axis
+    icp_iterations: 20
+    omit_distance_mm: 10.0
+    subjects_dir: null
+    save_plots: true
+
+# Bad channel detection (stage 3-a)
+bad_channels:
+  enabled: true
+  manual: {} # e.g. {"0989": ["MEG 045"]}
+  ignore_detected: {}
+  segments:
+    count: 8
+    duration_s: 60
+    skip_edges_s: 5
+  bandpass: [1.0, 40.0]
+  resample_hz: 200
+  flat:
+    threshold_t: 1.0e-16
+    bad_percent: 5.0
+    min_segment_fraction: 0.5
+  peak:
+    threshold_t: 5.0e-12
+    bad_percent: 5.0
+    min_segment_fraction: 0.5
+  variance: {z_threshold: 5.0}
+  psd: {fmin: 1.0, fmax: 40.0, z_threshold: 5.0}
+  line_noise: {enabled: true, z_threshold: 5.0, min_db: 10.0}
+  lof: {enabled: true, n_neighbors: 20, threshold: 1.5}
+  maxwell: {enabled: false, limit: 7.0, duration: 5.0, min_count: 5, min_segment_fraction: 0.5}
+  decision:
+    min_detectors: 2
+  save_plots: true
+  review:
+    scaling_t: 2.0e-12
+    cut_duration_s: 20
+    resample_hz: 150
+    window_s: 10
+    n_channels: 40
+    antialiasing: false
+    use_opengl: false
+    whole_recording: false
+
+# Stage 3-b: ICA artefact decomposition, reviewed by a human.
+# The `artifacts` recording (tongue/swallow, eye movements, blinks) is the
+# reference for what these components look like in this participant.
+ica:
+  enabled: true
+  fit:
+    l_freq: 1.0
+    h_freq: 40
+    n_components: 0.9
+    method: fastica
+    max_iter: auto
+    random_state: 97
+    decim: 5
+    max_duration_s: 0
+    reject_t: null
+  ecg:
+    enabled: true
+    method: correlation
+    threshold: auto
+    ch_name: null
+  eog:
+    enabled: false # no EOG channel was recorded
+    channels: []
+    threshold: 3.0
+  muscle:
+    enabled: false
+    threshold: 0.5
+  manual_exclude: {}
+  review:
+    n_cuts: 8
+    cut_duration_s: 30
+    skip_edges_s: 5
+    resample_hz: 150
+    window_s: 10
+    antialiasing: false
+    use_opengl: false
+    whole_recording: false
+    max_properties: 8
+  save_plots: true
+  save_cleaned: false
+
+# Stage 4 filters (evoked analyses of the stimulus tasks; the sleep
+# recordings need their own filtering outside this stage)
+filters:
+  notch:
+    enabled: true
+    freqs: [50, 100, 150] # 50 Hz mains in Abu Dhabi
+  bandpass:
+    l_freq: 1.0
+    h_freq: 40.0
+
+# Event extraction (stage 5) and the event files used by stage 6.
+# All four stimulus tasks are single-channel protocols: one KIT channel per
+# event type (224-229, MISC 001-006); the integer event value equals the KIT
+# channel number and only has a meaning together with the run's events.json.
+events:
+  desc: autopulses # stage 5 (single channel) writes this desc; stage 6 reads matching .eve files
+  source: single_channel
+  multi_channel:
+    max_onset_skew_ms: 2.0
+  # The condition catalogue is keyed by event code and the tasks reuse the
+  # same codes for different events (224 = tone_low in twotones, cue_left in
+  # buttonlr, ...), so one catalogue cannot name them all. Leave it empty and
+  # read the condition names from each run's events.json, or fill it in when
+  # running the pipeline on a single task (bids_selection.tasks).
+  conditions: {}
+
+# Stage 6 epoching (stimulus tasks)
+epoching:
+  input: filtered
+  tmin: -0.2
+  tmax: 0.8
+  baseline: [-0.2, 0.0]
+  preload: true
+  picks: []
+  decim:
+  reject:
+  flat:
+  windows:
+    # run_start (228) and run_end (229) pulses are not experimental events
+    "228": {tmin: -0.1, tmax: 0.1}
+    "229": {tmin: -0.1, tmax: 0.1}
+
+plots:
+  save_stim_plots: true
+  format: pdf
+  duration_s: 10.0
+  misc_scaling: 1.0
+  subdir: figures
+
+# Source analysis (stages 9-11): single-subject for now; group stages need
+# at least source.group.min_subjects participants.
+source:
+  coregistration: stage8_then_auto
+  template_subjects_dir: null
+  forward:
+    spacing: ico4
+    bem_ico: 4
+    conductivity: [0.3]
+    mindist_mm: 5.0
+    n_jobs: 1
+    save_plots: true
+  inverse:
+    method: dSPM
+    snr: 3.0
+    loose: 0.2
+    depth: 0.8
+    fixed: false
+    pick_ori: null
+    resample_hz: 100
+    noise_cov:
+      window: null
+      method: [shrunk, diagonal_fixed, empirical]
+      rank: null
+    morph:
+      subject_to: fsaverage
+      spacing: 4
+    labels:
+      parc: aparc
+      names: []
+      mode: mean_flip
+    save_plots: true
+  group:
+    conditions: []
+    contrasts: [] # no group contrasts defined yet for this project
+    min_subjects: 3
+    peak_window: [0.0, 1.0]
+    save_plots: true
+
+# Group statistics and multivariate stages: off until there are enough
+# participants and contrasts are defined.
+stats:
+  cluster:
+    enabled: false
+    levels: [sensor, source]
+    contrasts: []
+    tmin: null
+    tmax: null
+    resample_hz: 100
+    p_threshold: 0.05
+    n_permutations: 1024
+    tail: 0
+    cluster_alpha: 0.05
+    hemi: both
+    exclude_medial_wall: true
+    sensor:
+      interpolate_bads: true
+    n_jobs: 1
+    seed: 97
+
+rsa:
+  enabled: false
+  space: source
+  conditions: []
+  window: null
+  resample_hz: 100
+  metric: correlation
+  temporal_radius_s: 0.05
+  models: []
+  rsa_metric: spearman
+  rdm_windows: [[0.1, 0.3], [0.3, 0.6]]
+  cluster: { p_threshold: 0.05, n_permutations: 1024 }
+  save_plots: true
+
+decoding:
+  enabled: false
+  contrasts: []
+  window: null
+  resample_hz: 100
+  scoring: roc_auc
+  cv: 5
+  classifier: logistic
+  generalization: false
+  n_jobs: 1
+  max_trials_per_class: 0
+  cluster: { p_threshold: 0.05, n_permutations: 1024 }
+  save_plots: true
+
+# Report generation (Quarto, re-rendered after each stage)
+reports:
+  enabled: true
+  quarto_env: neurowaves
+  quarto_path: null
+  scripts:
+    1-kit_count_sanity_check_single_channel: true
+    1-kit_count_sanity_check_multi_channel: true
+    2-kit_con_to_fif: true
+    2-kit_con_to_fif_manual: true
+    2-a-kit_fif_plot_headshape_sensor_alignment: true
+    3-a-kit_detect_bad_channels: true
+    3-b-kit_ica: true
+    4-kit_apply_filters: true
+    5-a-kit_compute_events_STI014: true
+    5-kit_compute_events_multi_channel: true
+    5-kit_compute_events_single_channel: true
+    6-kit_evoked_response_single_channel: true
+    7-freesurfer_reconstruction: true
+    7-a-freesurfer_qc: true
+    8-kit_mri_coreg: true
+    8-a-kit_auto_coreg: true
+    9-kit_forward_model: true
+    10-kit_inverse_solution: true
+    11-kit_group_source: true
+    12-kit_cluster_stats: true
+    13-kit_rsa_decoding: true
+    report_template_refresh: true
+  formats: ["html", "pdf"]
+  fail_on_error: false
+  lock_wait_s: 30
+  render_timeout_s: 600
+  output_dir: null
