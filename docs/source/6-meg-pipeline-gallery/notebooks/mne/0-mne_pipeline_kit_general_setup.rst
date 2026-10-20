@@ -43,9 +43,15 @@ The stages were renumbered on 2026-10-20: the lettered scripts (``2-a``,
 ``2-b``, ``3-a``, ``3-b``, ``5-a``, ``7-a``, ``8-a``) became plain numbers,
 the automatic CON-to-FIF conversion was removed (stage 2 is the manual GUI
 only), and the stages after it shifted accordingly. Derivatives folders
-written with the old names are still read; rename them in one go with
-``python -m pipeline.mne_pipelines.kit_general_pipelines.rename_legacy_derivatives
--c <config.yml> --apply``.
+written with the old names are still read. Migrate a dataset in one go with
+``python pipeline/mne_pipelines/kit_general_pipelines/rename_legacy_derivatives.py
+-c <config.yml>`` (dry run, prints the plan) then ``--apply``: it renames the
+folders and rewrites the old folder names inside the summary tables,
+provenance sidecars, logs and config snapshots, which store absolute paths
+(stage 7 compares them before reusing a filtered FIF, stage 9 and the source
+stages open them). A folder that Box Drive or a running process refuses to
+rename is left in place and reported; rerun later. Stop the report watcher
+before migrating.
 
 .. list-table::
    :header-rows: 1
@@ -180,7 +186,7 @@ and decoding (18). They are described in
 
 Page per stage:
 
-- :doc:`1-mne_pipeline_trigger_count_sanity_check_single-channel` (stage 1)
+- :doc:`1-mne_pipeline_trigger_count_sanity_check` (stage 1, single and multi channel)
 - :doc:`2-mne_pipeline_kit2fiff` (stage 2) and the GUI walkthrough
   :doc:`mne_manual-usage_kit2fiff`
 - :doc:`3-mne_pipeline_kit_sensor_alignment` (stage 3)
@@ -188,7 +194,7 @@ Page per stage:
 - :doc:`5-mne_pipeline_kit_detect_bad_channels` (stage 5)
 - :doc:`6-mne_pipeline_kit_ica` (stage 6)
 - :doc:`7-mne_pipeline_kit_apply_filters` (stage 7)
-- :doc:`8-mne_pipeline_compute-events_single-channel` (stage 8, three variants)
+- :doc:`8-mne_pipeline_compute-events` (stage 8, three variants)
 - :doc:`9-mne_pipeline_kit_evoked_responses` (stage 9)
 - :doc:`10-mne_pipeline_freesurfer_reconstruction` (stage 10)
 - :doc:`11-mne_pipeline_freesurfer_qc` (stage 11)
@@ -311,6 +317,12 @@ Let Quarto install a small one, once per machine:
 .. code-block:: bash
 
    quarto install tinytex
+
+Each requested format is rendered by its own ``quarto render --to <format>``
+command. When the PDF fails (LaTeX missing, an image or table LaTeX cannot
+set) or exceeds ``reports.render_timeout_s``, the HTML that rendered is
+published anyway and the stage prints a warning naming the render log, so a
+PDF problem never hides the HTML report.
 
 .. _kit_setup_freesurfer:
 
@@ -580,9 +592,11 @@ Troubleshooting
      - Not on PATH and not in the configured Conda env
      - ``conda run -n neurowaves quarto --version``; set ``reports.quarto_env``
        or ``reports.quarto_path``
-   * - ``tlmgr: command not found`` while rendering PDF
-     - No LaTeX
-     - ``quarto install tinytex`` or set ``reports.formats: ["html"]``
+   * - ``tlmgr: command not found`` while rendering PDF, or
+       ``warning: pdf not produced``
+     - No LaTeX, or LaTeX failed on the content
+     - The HTML is published regardless; ``quarto install tinytex`` or set
+       ``reports.formats: ["html"]``; the LaTeX error is in the render log
    * - GUI cannot initialise Qt / OpenGL
      - No desktop session or wrong interpreter
      - Select the ``neurowaves`` interpreter and run on a machine with a display

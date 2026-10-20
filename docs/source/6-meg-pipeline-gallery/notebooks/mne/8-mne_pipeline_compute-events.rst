@@ -74,14 +74,10 @@ Shared YAML, given with ``-c`` / ``--config``:
      runs: []
      processings: []
 
-   kit2fiff:
-     coreg:
-       mode: manual            # tells 8 which stage-2 folder to read
-
    events:
-     desc: sti014              # label written by stage 8; defaults: sti014 (8), autopulses (others)
+     desc: sti014              # label written by stage 8; defaults: sti014 (STI 014 variant), autopulses (analog variants)
      source: sti014            # branch read by stage 9: single_channel | multi_channel | sti014 | legacy | null
-     find_events:              # 8 only: keyword arguments of mne.find_events
+     find_events:              # STI 014 variant only: keyword arguments of mne.find_events
        stim_channel: "STI 014"
        shortest_event: 1
        min_duration: 0.002
@@ -124,8 +120,8 @@ Options (all variants):
   ``incomplete_existing_output`` when one of the two files is missing or
   empty).
 
-The VS Code entries **(Kidlang) Find events** and **Compute events single
-channel** run the STI 014 and single-channel variants.
+The VS Code entries ``<project> 8 Compute events (...)`` run the variant of
+each project (STI 014 for KidLang, single channel for the epilepsy project).
 
 What the scripts do
 -------------------
@@ -145,14 +141,50 @@ Single-channel variant
 6. Write ``<base>.eve`` and ``<base>_detail.tsv``; append to
    ``auto_events_index.csv``.
 
-Multi-channel variant
-^^^^^^^^^^^^^^^^^^^^^
+Multi-channel (binary-coded) variant
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Same discovery and detection, then rising edges across lines that occur within
-``max_onset_skew_ms`` of each other are combined into one binary code. A later
-rise starts a new event even if another line is still high. Overlaps,
-non-coactive codes and falling-edge-only changes are flagged in the detail TSV
-and the index as needing review; stage 9 can still read the file.
+Same discovery as the single-channel variant (events JSON with a
+multi-channel ``TriggerMode``, accepted spellings as on the stage-1 page),
+then:
+
+1. Detect the high intervals of every trigger line ``MISC 001`` to
+   ``MISC 008`` with the same robust threshold as the stage-1 multi-channel
+   check (baseline from the first 10 s, median + MAD, hysteresis, minimum
+   width 3 ms). A recording missing a trigger line is skipped
+   (``skipped_missing_trigger_channels``): with one bit absent no code can be
+   trusted. Non-finite samples are interpolated for the detection and
+   reported.
+2. Build the code at every sample from the lines that are high (bit weights:
+   ``MISC 001`` = KIT 224 = 1, ``MISC 002`` = 2, ... ``MISC 008`` = 128) and
+   split the occupied stretches into events with the rule shared with
+   stage 1 (``multi_channel_events.combine_binary_channel_intervals``):
+   rising edges within ``events.multi_channel.max_onset_skew_ms`` of the
+   first rising edge belong to the same event; a later rising edge **starts
+   a new event** even if other lines are still high; a falling edge never
+   starts one; a gap of up to 2 ms where every line is low is tolerated
+   inside an event. The code of an event is built from the lines that rose
+   within its onset group.
+3. Give each event the **event id = its binary code** (1 to 255) and write
+   the events array with the sample of the first rising edge (including the
+   recording's ``first_samp``, like MNE's own events).
+4. Flag what needs a look, per event in the detail TSV and summed in the
+   index: an earlier line still high at the onset
+   (``held_channels_at_onset``), grouped lines that were never high together
+   (``grouped_bits_never_coactive``), and a code change without a new rising
+   edge (``late_falling_code_transitions``). Any of these makes the index
+   status ``created_review_required`` instead of ``created``; the ``.eve``
+   is still written and stage 9 can read it, but the flagged events should
+   be checked against the raw lines (stim-channel plot) first. A recording
+   whose events all have a single active line is warned as a possible
+   single-channel dataset labelled as multi-channel.
+5. Print the ``event_id`` mapping (``binary_00000011`` -> 3, ...), save the
+   optional stim-channel plot, write ``<base>.eve`` and ``<base>_detail.tsv``
+   atomically, and append to ``auto_events_index.csv``.
+
+Changing ``max_onset_skew_ms`` after a run does not rebuild existing outputs:
+rerun with ``--overwrite`` (the index records both the configured and the
+applied value).
 
 STI 014 variant
 ^^^^^^^^^^^^^^^
@@ -201,15 +233,33 @@ Outputs
 
 Index columns:
 
-- ``auto_events_index.csv`` (analog variants): ``subject``, ``file``,
+- ``auto_events_index.csv`` (single channel): ``subject``, ``file``,
   ``status``, ``events_eve``, ``detail_tsv``, ``n_events``, ``stim_plot``,
   ``comments``, ``mne_version``.
+- ``auto_events_index.csv`` (multi channel): the same plus
+  ``applied_max_onset_skew_ms``, ``configured_max_onset_skew_ms``,
+  ``held_onset_events``, ``noncoactive_event_codes``,
+  ``late_falling_code_transitions``, ``event_id_mapping`` (JSON) and
+  ``warnings``. Statuses: ``created``, ``created_review_required``,
+  ``skipped_existing_output``, ``incomplete_existing_output``,
+  ``skipped_missing_events_json``, ``skipped_wrong_trigger_mode``,
+  ``skipped_missing_trigger_channels``, ``skipped_invalid_trigger_data``,
+  ``no_triggers_detected``, ``failed``.
 - ``events_summary.csv`` (STI 014): ``subject``, ``input_file``,
   ``events_found``, ``output_eve``, ``status``, ``mne_version``.
 
-Detail TSV columns (analog variants): ``sample``, ``onset_s``,
-``channel_mne``, ``channel_kit``, ``event_id``, ``width_ms``, ``amp_max``,
-``amp_mean``.
+Detail TSV columns:
+
+- single channel: ``sample``, ``onset_s``, ``channel_mne``, ``channel_kit``,
+  ``event_id``, ``width_ms``, ``amp_max``, ``amp_mean``;
+- multi channel: ``max_onset_skew_ms``, ``sfreq``, ``sample``,
+  ``end_sample``, ``onset_s``, ``width_ms``, ``code``, ``event_id``,
+  ``trigger_channels`` (the lines that formed the code),
+  ``trigger_code_binary`` (eight bits, ``MISC 001`` least significant),
+  ``active_channels``, ``n_codes_during_event``, ``held_channels_at_onset``,
+  ``observed_code_at_last_onset``, ``grouped_bits_never_coactive``,
+  ``late_falling_code_transitions``, ``amp_max``, ``amp_mean``;
+- STI 014: ``sample``, ``prev``, ``event_id``, ``onset``.
 
 Edge cases & safeguards
 -----------------------
@@ -240,6 +290,15 @@ Troubleshooting
   ``min_duration`` in ``events.find_events``.
 - **Stage 9 finds no events**: ``events.desc`` in the YAML must equal the label
   used when stage 8 ran (including any ``--desc`` override).
+- **``created_review_required`` (multi channel)**: open the detail TSV,
+  filter the flagged events and compare with the stim-channel plot. Pulses
+  of one code that fall at different times produce
+  ``late_falling_code_transitions``; a stimulus presented while the previous
+  code was still high produces ``held_channels_at_onset``. Fix the stimulus
+  script's pulse timing for the next session; for the existing recording,
+  decide per event whether the code is right and document it.
+- **``skipped_missing_trigger_channels`` (multi channel)**: a MISC line is
+  absent from the ``.con``; the recording cannot be decoded.
 
 Summary
 -------

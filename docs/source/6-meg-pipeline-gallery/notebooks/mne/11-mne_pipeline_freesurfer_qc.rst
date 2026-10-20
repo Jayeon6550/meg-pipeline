@@ -24,8 +24,11 @@ verdict. Flags never decide; the verdict does. A verdict is tied to the
 files it was given on and is asked again when they change.
 
 It runs on the Windows workstation in the ``neurowaves`` environment:
-FreeSurfer is not needed, the scalp tessellations are made by MNE from the
-``lh.seghead`` that stage 10 built.
+FreeSurfer is not needed, the scalp tessellations are made with MNE's
+surface tools from the ``lh.seghead`` that stage 10 built (the steps of
+``mne.bem.make_scalp_surfaces`` after its ``mkheadsurf`` call;
+``make_scalp_surfaces`` itself refuses to run without ``FREESURFER_HOME``
+even when it reuses an existing ``lh.seghead``).
 
 What you need to provide
 ------------------------
@@ -100,10 +103,14 @@ Per subject with an individual reconstruction:
    presence of ``surf/lh.seghead``; a subject failing either is reported
    (``recon_incomplete``, ``no_scalp_surface``) and not reviewed.
 2. **MNE scalp tessellations**: write
-   ``bem/<subject>-head-{dense,medium,sparse}.fif`` with
-   ``mne.bem.make_scalp_surfaces`` from ``lh.seghead``, into the subject's
-   FreeSurfer folder. The coregistration GUI of stage 12 and
-   ``mne.dig_mri_distances`` read these files.
+   ``bem/<subject>-head-{dense,medium,sparse}.fif`` from ``lh.seghead``
+   into the subject's FreeSurfer folder: the dense surface is the
+   ``lh.seghead`` mesh in metres, the medium and sparse ones its decimation
+   to 30000 and 2500 triangles (``mne.surface.decimate_surface``). The
+   decimated meshes usually have a few dozen vertices with fewer than three
+   triangles; they are written anyway, as MNE does, and the coregistration
+   GUI of stage 12 and ``mne.dig_mri_distances`` read them with
+   ``on_defects="warn"``.
 3. **Metrics** from the FreeSurfer outputs: surface holes before topology
    fixing and the Euler number (``aseg.stats``), Talairach QA and
    FreeSurfer's z against buckner40 (``talairach_avi_QA.log``), eTIV, brain
@@ -217,8 +224,9 @@ Troubleshooting
 - **freeview button does nothing**: WSLg not available or FreeSurfer not in
   the distribution named by ``wsl_distro``; open freeview from a WSL
   terminal instead.
-- **``make_scalp_surfaces`` fails**: ``lh.seghead`` is missing or empty;
-  rerun stage 10 (it rebuilds the scalp surface for complete subjects).
+- **Scalp surfaces fail** (``no_scalp_surface``): ``lh.seghead`` is missing
+  or empty; rerun stage 10 (it rebuilds the scalp surface for complete
+  subjects).
 - **No figures in the window**: the stage ran with ``--no-plots``; rerun
   with figures.
 - **A subject is missing from the table**: it is not in ``subjects.include``
