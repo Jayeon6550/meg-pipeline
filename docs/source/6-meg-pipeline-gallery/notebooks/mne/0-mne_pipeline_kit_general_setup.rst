@@ -14,7 +14,9 @@ The config file is an input to run a number of scripts found under
 
 This page explains how to create the
 Python environment, how to run each stage, and where the outputs land. The
-following pages describe individual stages in more detail.
+following pages describe the individual stages in detail, one page per
+stage, in the order they run (the source analysis stages 13 to 18 share one
+page).
 
 Preparing the BIDS dataset and its YAML config is described in
 :ref:`kit_pipeline_project_config`. The **KidLang** study is the worked
@@ -29,10 +31,21 @@ example used throughout (``pipeline_config_files/kidlang_config.yml``).
 What the pipeline does
 ----------------------
 
-Each numbered script is one stage. Stages 1 to 9 operate on the MEG recordings,
-stage 10 reconstructs the anatomy with FreeSurfer and builds the scalp surface,
-stage 11 puts every reconstruction in front of a reviewer, and stage 12
-performs the manual MEG-MRI coregistration.
+Each numbered script is one stage; the number is the order in which the
+stages run and the prefix of the folder they write under ``derivatives/``.
+Stages 1 to 9 operate on the MEG recordings, stage 10 reconstructs the
+anatomy with FreeSurfer and builds the scalp surface, stage 11 puts every
+reconstruction in front of a reviewer, stage 12 performs the manual MEG-MRI
+coregistration, and stages 13 to 18 take the analysis into source space and
+to the group level.
+
+The stages were renumbered on 2026-10-20: the lettered scripts (``2-a``,
+``2-b``, ``3-a``, ``3-b``, ``5-a``, ``7-a``, ``8-a``) became plain numbers,
+the automatic CON-to-FIF conversion was removed (stage 2 is the manual GUI
+only), and the stages after it shifted accordingly. Derivatives folders
+written with the old names are still read; rename them in one go with
+``python -m pipeline.mne_pipelines.kit_general_pipelines.rename_legacy_derivatives
+-c <config.yml> --apply``.
 
 .. list-table::
    :header-rows: 1
@@ -87,8 +100,8 @@ performs the manual MEG-MRI coregistration.
        ``8-kit_compute_events_multi_channel.py`` or
        ``8-kit_compute_events_STI014.py``
      - raw ``.con`` (single/multi channel) or stage-2 ``.fif`` (STI 014)
-     - ``5-.../sub-*/*_desc-<desc>_events.eve`` + ``*_detail.tsv``,
-       ``auto_events_index.csv`` or ``events_summary.csv``
+     - ``8-kit_compute_events_<mode>/sub-*/*_desc-<desc>_events.eve`` +
+       ``*_detail.tsv``, ``auto_events_index.csv`` or ``events_summary.csv``
    * - 9
      - ``9-kit_evoked_response_single_channel.py``
      - stage-7 ``.fif`` (bad channels, ICA and filters already applied; a
@@ -111,7 +124,7 @@ performs the manual MEG-MRI coregistration.
        verdict), figures, ``freesurfer_qc_summary.csv``
    * - 12
      - ``12-kit_mri_coreg.py``
-     - stage-2 ``.fif`` + 7-a-approved reconstruction or ``fsaverage``
+     - stage-2 ``.fif`` + stage-11-approved reconstruction or ``fsaverage``
      - manual GUI; ``12-kit_mri_coreg/sub-*/sub-*-trans.fif`` with
        provenance and QA, ``coreg_summary.csv``
    * - 13
@@ -147,19 +160,40 @@ performs the manual MEG-MRI coregistration.
      - ``18-kit_rsa_decoding/sub-*/`` RDM, RSA and decoding results and
        figures, ``group/``, ``rsa_decoding_summary.csv``
 
-Run stages 1 to 9 in order against the same YAML. For the anatomy run 7, then
-11, then 8: coregistration needs the reconstruction and its scalp surface, and
-stage 12 uses an individual MRI only after a ``pass`` or ``pass_with_note``
-verdict in 11. Stage 12 falls back to the ``fsaverage`` template for subjects
-without a T1w image (or with a ``use_fsaverage`` verdict). After every successful stage the pipeline
-re-renders an incremental Quarto report under
+Run stages 1 to 9 in order against the same YAML. For the anatomy run 10,
+then 11, then 12: coregistration needs the reconstruction and its scalp
+surface, and stage 12 uses an individual MRI only after a ``pass`` or
+``pass_with_note`` verdict in 11. Stage 12 falls back to the ``fsaverage``
+template for subjects without a T1w image (or with a ``use_fsaverage``
+verdict). The anatomy stages only depend on stage 2 (the digitisation in the
+FIF), so stage 10 can run on a compute node while stages 3 to 9 run on the
+workstation. After every successful stage the pipeline re-renders an
+incremental Quarto report under
 ``<bids_root>/derivatives/pipeline_report/_output/report.html``.
 
 Stages 13 to 18 take the analysis into source space and to the group level:
-automatic template coregistration (13), forward model (9), inverse solution
-and source estimates (10), group averages and contrasts (11), spatio-temporal
-cluster permutation tests (12), representational similarity and decoding
-(13). They are described in :doc:`14-mne_pipeline_kit_source_analysis`.
+automatic template coregistration (13), forward model (14), inverse solution
+and source estimates (15), group averages and contrasts (16),
+spatio-temporal cluster permutation tests (17), representational similarity
+and decoding (18). They are described in
+:doc:`14-mne_pipeline_kit_source_analysis`.
+
+Page per stage:
+
+- :doc:`1-mne_pipeline_trigger_count_sanity_check_single-channel` (stage 1)
+- :doc:`2-mne_pipeline_kit2fiff` (stage 2) and the GUI walkthrough
+  :doc:`mne_manual-usage_kit2fiff`
+- :doc:`3-mne_pipeline_kit_sensor_alignment` (stage 3)
+- :doc:`4-mne_pipeline_kit_head_movement` (stage 4)
+- :doc:`5-mne_pipeline_kit_detect_bad_channels` (stage 5)
+- :doc:`6-mne_pipeline_kit_ica` (stage 6)
+- :doc:`7-mne_pipeline_kit_apply_filters` (stage 7)
+- :doc:`8-mne_pipeline_compute-events_single-channel` (stage 8, three variants)
+- :doc:`9-mne_pipeline_kit_evoked_responses` (stage 9)
+- :doc:`10-mne_pipeline_freesurfer_reconstruction` (stage 10)
+- :doc:`11-mne_pipeline_freesurfer_qc` (stage 11)
+- :doc:`12-mne_pipeline_kit_mri_coreg` (stage 12)
+- :doc:`14-mne_pipeline_kit_source_analysis` (stages 13 to 18)
 
 Two conventions hold across the stages:
 
@@ -281,7 +315,7 @@ Let Quarto install a small one, once per machine:
 .. _kit_setup_freesurfer:
 
 Optional: FreeSurfer for stage 10
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 FreeSurfer is not installed by Conda. Install it on the Linux host that will run
 ``recon-all`` (Linux workstation, HPC node, or **WSL Ubuntu-22.04** on Windows),
@@ -323,9 +357,10 @@ The pipeline console
 ``pipeline_console.py`` (launch entry "(Kidlang) Pipeline console (GUI)", or
 ``python pipeline/mne_pipelines/kit_general_pipelines/pipeline_console.py -c
 <config.yml>``) is one window for the whole pipeline. It reads the summary
-tables the stages write and shows, per recording (stages 2 to 15), per subject
-(7, 11, 8, 13) and for the group stages, what is done, what a person still
-has to review, what carries a warning and what failed; double-clicking a cell
+tables the stages write and shows, per recording (stages 1 to 9, 14 and
+15), per subject (10 to 13) and for the group stages (16 to 18), what is
+done, what a person still has to review, what carries a warning and what
+failed; double-clicking a cell
 opens the summary rows behind it. The **Run a stage** panel runs the chosen
 stage with its options as a separate process (the command line is shown and
 can be copied) and streams the output into the **Log** tab; a stage that opens
@@ -374,8 +409,14 @@ entries do).
 
 Common options:
 
-- ``--overwrite`` (stages 2, 4, 5, 6): rebuild outputs that already exist.
-  Without it, existing outputs are skipped and reported as such.
+- ``--overwrite`` (stages 2, 5, 6, 7, 9): rebuild outputs that already
+  exist. Without it, existing outputs are skipped and reported as such.
+  Stage 3 redraws a picture by itself when its FIF changed; stage 4 rebuilds
+  its tables on every run.
+- ``--write-scans-draft`` (stage 2): write a draft ``scans.tsv`` with the
+  marker pairing per subject and session, to review and copy next to the
+  data.
+- ``--no-plots`` (stage 4): tables only.
 - ``--desc <label>`` (stage 8 variants): override ``events.desc``.
 - ``--show`` (stage 3): open the interactive 3-D alignment plots instead of
   only saving PNGs.
@@ -407,9 +448,9 @@ The KidLang configuration
 
 ``kidlang_config.yml`` differs from the template in a few deliberate ways:
 
-- ``kit2fiff.slope: "+"`` (triggers are 0 to 5 V peaks) and
-  ``kit2fiff.coreg.mode: manual``: stage 2 opens the KIT-to-FIFF GUI once per
-  recording so the head-shape alignment can be checked by eye.
+- ``kit2fiff.slope: "+"`` (triggers are 0 to 5 V peaks). Stage 2 opens the
+  KIT-to-FIFF GUI once per recording so the head-shape alignment is checked
+  by eye; there is no automatic mode.
 - Events come from the **STI 014** channel, so the stage-8 variant is
   ``8-kit_compute_events_STI014.py`` with ``events.desc: sti014``,
   ``events.source: sti014`` and ``events.find_events`` kwargs

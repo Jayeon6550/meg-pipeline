@@ -45,7 +45,7 @@ which returns exactly the 207 gradiometers.
 What you need to provide
 ------------------------
 
-- The stage-2 outputs: ``<bids_root>/derivatives/2-kit_con_to_fif[_manual]/``
+- The stage-2 outputs: ``<bids_root>/derivatives/2-kit_con_to_fif/``
   with ``kit2fiff_summary.csv`` and the ``*_desc-rawkit_raw.fif`` files. Only
   FIFs listed in the summary are processed; split parts (``*_raw-1.fif``) are
   read through their base file.

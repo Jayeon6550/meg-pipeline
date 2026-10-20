@@ -6,9 +6,9 @@ This page shows what the two MNE graphical tools used by the KIT general
 pipeline look like and how to operate them by hand. In the pipeline they are
 opened for you:
 
-- the **KIT-to-FIFF GUI** by ``2-kit_con_to_fif.py`` (stage 2 with
-  ``kit2fiff.coreg.mode: manual``), preloaded with the CON, MRK, head-shape
-  and digitizer-point files of each recording and a pre-filled output path;
+- the **KIT-to-FIFF GUI** by ``2-kit_con_to_fif.py`` (stage 2), preloaded
+  with the CON, MRK, head-shape and digitizer-point files of each recording
+  and a pre-filled output path;
 - the **coregistration GUI** (``mne.gui.coregistration``) by
   ``12-kit_mri_coreg.py`` (stage 12), preloaded with the subject's FreeSurfer
   reconstruction (stage 10, approved in the stage 11 review) or the

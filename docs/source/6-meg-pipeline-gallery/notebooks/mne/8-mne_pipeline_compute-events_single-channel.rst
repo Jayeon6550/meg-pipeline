@@ -157,9 +157,9 @@ and the index as needing review; stage 9 can still read the file.
 STI 014 variant
 ^^^^^^^^^^^^^^^
 
-1. Resolve the stage-2 folder from ``kit2fiff.coreg.mode``
-   (``2-kit_con_to_fif``) and keep only the
-   FIFs listed as current in ``kit2fiff_summary.csv``.
+1. Resolve the stage-2 folder (``2-kit_con_to_fif``, or its
+   pre-renumbering name when only that exists) and keep only the FIFs listed
+   as current in ``kit2fiff_summary.csv``.
 2. For each FIF, call ``mne.find_events(raw, **events.find_events)``.
 3. Replace the ``desc-rawkit`` label and ``_raw`` suffix of the FIF name with
    ``desc-<label>_events``; write the ``.eve`` and a detail TSV with
@@ -231,8 +231,8 @@ Troubleshooting
 
 - **No outputs (analog)**: check that the events JSON exists at a valid scope
   and that ``TriggerMode`` matches the script you chose.
-- **No outputs (STI 014)**: stage 2 must have run with the same
-  ``kit2fiff.coreg.mode``; the FIFs must appear in ``kit2fiff_summary.csv``.
+- **No outputs (STI 014)**: stage 2 must have run for these recordings; the
+  FIFs must appear in ``kit2fiff_summary.csv``.
   Check that ``kit2fiff.stim`` / ``slope`` / ``stimthresh`` produced a
   non-empty ``STI 014`` channel.
 - **Unexpected counts**: compare with the stage-1 sanity check and open the

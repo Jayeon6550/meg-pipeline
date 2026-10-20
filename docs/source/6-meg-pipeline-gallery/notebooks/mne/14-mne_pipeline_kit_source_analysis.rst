@@ -5,7 +5,8 @@ KIT general pipeline: source analysis, statistics and multivariate
 Author: Hadi Zaatiti <hadi.zaatiti@nyu.edu>
 
 This page covers the stages after the epochs and evoked responses of stage 9:
-the forward and inverse models (stages 13, 9, 10), the group averages
+the automatic template coregistration, the forward and inverse models
+(stages 13, 14 and 15), the group averages
 (stage 16), the cluster permutation tests (stage 17) and the representational
 similarity and decoding analyses (stage 18). Like every other stage they read
 one YAML config (``-c``) and write under ``<bids_root>/derivatives/<stage>/``
@@ -144,7 +145,7 @@ around 2 to 3 mm is what MNE quotes for a good fit. A large 95th percentile or
 a scale far from 1 is the signal to coregister that subject in stage 12.
 
 Stage 14: forward model
-----------------------
+-----------------------
 
 ``14-kit_forward_model.py`` builds, per subject, the source space and the BEM,
 and, per recording, the forward solution. The recording matters because the

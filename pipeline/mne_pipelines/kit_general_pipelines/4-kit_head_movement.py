@@ -1,9 +1,9 @@
 """
 Stage 4: head movement between the HPI marker measurements of a session.
 
-Reads the stage-2 summary (automatic or manual, following
-``kit2fiff.coreg.mode``) to know which marker files bound each converted
-recording, measures the HPI coil positions of every marker file of the
+Reads the stage-2 summary (``kit2fiff_summary.csv``, ``mrk_paths`` column)
+to know which marker files bound each converted recording, measures the HPI
+coil positions of every marker file of the
 session, and draws one figure per subject and session:
 
 1. the distance of every coil (and their mean) from its position at the first

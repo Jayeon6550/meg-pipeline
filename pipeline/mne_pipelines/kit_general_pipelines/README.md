@@ -54,7 +54,7 @@ and the interpreter are remembered between sessions.
 | 9 | `9-kit_evoked_response_single_channel.py` | stage-7 `.fif` (bad channels, ICA and filters already applied) + `.eve` | `9-kit_evoked_response_single_channel/sub-*/*_ev<code>_epo.fif`, `*_ave.fif` + `*_ave.json` (input, bad channels, ICA, kept/dropped epochs per condition), `epochs_evoked_summary.csv` |
 | 10 | `10-freesurfer_reconstruction.py` (Linux/WSL) | `sub-*/anat/*_T1w.nii[.gz]`, when present | `10-freesurfer_reconstruction/subjects/sub-*` (recon-all + `surf/lh.seghead` scalp from `mkheadsurf`), `freesurfer_summary.csv`; records template fallback when T1w is absent |
 | 11 | `11-freesurfer_qc.py` (GUI: figures, metrics, flags, verdict) | stage-10 reconstructions | `bem/sub-*-head-{dense,medium,sparse}.fif` in the subject folder; `11-freesurfer_qc/sub-*/sub-*_desc-reconqc.json` (human verdict), `figures/*.png`, `freesurfer_qc_summary.csv`, `freesurfer_qc_metrics.tsv` |
-| 12 | `12-kit_mri_coreg.py` (GUI) | step-2 `.fif` + 7-a-approved reconstruction or `fsaverage` | `12-kit_mri_coreg/sub-*/sub-*-trans.fif` + provenance/QA `.json`, `figures/*_desc-coregqa.png`, `coreg_summary.csv` |
+| 12 | `12-kit_mri_coreg.py` (GUI) | step-2 `.fif` + stage-11-approved reconstruction or `fsaverage` | `12-kit_mri_coreg/sub-*/sub-*-trans.fif` + provenance/QA `.json`, `figures/*_desc-coregqa.png`, `coreg_summary.csv` |
 | 13 | `13-kit_auto_coreg.py` (no GUI) | step-2 `.fif` digitisation + `fsaverage` | automatic template coregistration for subjects without a complete stage-12 transform: `13-kit_auto_coreg/sub-*/sub-*_trans.fif` + `.json`, scaled template `subjects/sub-*`, `figures/*_desc-autocoregqa.png`, `auto_coreg_summary.csv` |
 | 14 | `14-kit_forward_model.py` | stage-12 (or 13) transform + its anatomy, stage-9 `*_ave.fif` (sensor info per recording) | `14-kit_forward_model/sub-*/sub-*_<spacing>_src.fif`, `sub-*_bem-sol.fif`, `*_desc-forward_fwd.fif` + `.json`, `figures/*_desc-forwardqa.png`, `forward_summary.csv` |
 | 15 | `15-kit_inverse_solution.py` | stage-9 `*_epo.fif` (noise covariance from the baselines) + `*_ave.fif`, stage-14 forward | `15-kit_inverse_solution/sub-*/*_desc-noise_cov.fif`, `*_inv.fif`, per condition `*_cond-<name>_desc-dSPM_space-fsaverage-{lh,rh}.stc` + ROI `*_labels.tsv`, `*_inverse.json`, `figures/*.png`, `inverse_summary.csv` |
@@ -422,7 +422,7 @@ reopens reviewed subjects; `--reset-review` discards GUI verdicts;
 ### MEG-MRI coregistration (stage 12)
 
 `12-kit_mri_coreg.py` opens the MNE coregistration GUI per subject with the
-7-a-approved reconstruction (`coregistration.require_mri_qc: true`). Set and
+stage-11-approved reconstruction (`coregistration.require_mri_qc: true`). Set and
 save the MRI fiducials (`bem/<subject>-fiducials.fif`), fit, and save the
 transform to the printed path. A transform is reused without the GUI while its
 provenance (instance FIF, `T1.mgz`, `recon-all.done`, head surface, 11 verdict)
