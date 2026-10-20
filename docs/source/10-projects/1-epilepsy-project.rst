@@ -12,9 +12,8 @@ Overview
 ========
 
 MEG protocol for participants with epilepsy on the KIT system. One session
-records an auditory task, a short artifact block, three visual/motor task
-runs, and a 60 min sleep recording, with marker-coil (``mrk``) measurements
-for head position between blocks.
+records four short task runs that map motor, auditory, high-level visual and
+early visual responses, followed by a 60 min sleep recording.
 
 All four tasks are existing lab experiments; this page gives the order, the
 settings to use for this project and the session checklist. Details of each
@@ -22,84 +21,49 @@ task (stimuli, triggers, saved files) are on its experiment page.
 
 .. list-table:: Session protocol
    :header-rows: 1
-   :widths: 6 24 30 18 22
+   :widths: 6 22 32 20 20
 
    * - #
      - Block
      - Experiment page
      - Default length
      - Recording
-   * -
-     - **mrk-1**
-     - Marker-coil measurement
-     -
-     - Before the first block
    * - 1
-     - Auditory: two tones
-     - :doc:`Auditory two tones </4-meg-experiments-gallery/experiments/psychtoolbox/auditory-two-tones>`
-     - 2 min 50 s
-     - Run 1, task ``twotones``
-   * - 2
-     - Artifacts: tongue / swallow, eye movements, rapid eye blinks
-     - No stimulus (see `Artifact block`_)
-     - about 2 min
-     - Task ``artifacts``
-   * -
-     - **mrk-2**
-     - Marker-coil measurement
-     -
-     -
-   * - 3
      - Motor: cued left/right button presses
      - :doc:`Cued left/right button press </4-meg-experiments-gallery/experiments/psychtoolbox/button-press-lr>`
      - 4 min 42 s
      - Run 1, task ``buttonlr``
-   * - 4
+   * - 2
+     - Auditory: two tones
+     - :doc:`Auditory two tones </4-meg-experiments-gallery/experiments/psychtoolbox/auditory-two-tones>`
+     - 2 min 50 s
+     - Run 1, task ``twotones``
+   * - 3
      - Visual categories: houses vs faces
      - :doc:`Houses vs faces localizer </4-meg-experiments-gallery/experiments/psychtoolbox/houses-vs-faces>`
      - 2 min 42 s
      - Run 1, task ``housesvsfaces``
-   * - 5
+   * - 4
      - Early visual: checkerboard pattern reversal
      - :doc:`Flipped squares </4-meg-experiments-gallery/experiments/psychtoolbox/flipped-squares>`
      - 2 min 07 s
      - Run 1, task ``flippedsquares``
-   * -
-     - **mrk-3**, **mrk-4**
-     - Marker-coil measurements
-     -
-     - Before the sleep block
-   * - 6
-     - Sleep, 60 min in four 15 min recordings
+   * - 5
+     - Sleep
      - No stimulus (see `Sleep recording`_)
-     - 4 x 15 min
-     - Task ``sleep``, runs 1-4, one mrk per 15 min
+     - 60 min
+     - Separate recording
 
-The task blocks take about **15 min** of recording in total, plus the pauses
-between runs (each run is started separately). With the 60 min sleep
-recording, plan for about 1 h 30 min in the shielded room, plus participant
-preparation. The first session ran from mrk-1 to the start of sleep in
-27 min (see `Session log`_).
+The four task runs take about **12 min 20 s** of recording in total, plus the
+pauses between runs (each run is started separately). With the 60 min sleep
+recording, plan for well over 1 h 15 min in the shielded room, plus
+participant preparation.
 
 .. note::
 
    Record each block as its **own MEG file**. The tasks reuse the same KIT
    trigger channels (224-229) for different events, so a trigger value only
    has a meaning together with the ``events.tsv`` of that run.
-
-Head position (marker coils)
-============================
-
-Measure the marker coils (``mrk``) at these points:
-
-- **mrk-1** before the first block;
-- **mrk-2** after the artifact block, before the motor task;
-- **mrk-3** and **mrk-4** after the checkerboard, before sleep;
-- **one mrk every 15 min during sleep**, i.e. one per sleep recording.
-
-For co-registration, use the mrk measured closest to each recording. If the
-participant moved during a recording, use the mrk measured **after** the
-movement (see the note on ``sleep_4`` in the `Session log`_).
 
 Photosensitivity
 ================
@@ -165,37 +129,7 @@ Start each task from its folder with ``main``. In every launcher:
   button and confirm that the KIT recording is running;
 - press **SPACE** to start once the participant is ready and fixating.
 
-1. Auditory: two tones
-^^^^^^^^^^^^^^^^^^^^^^
-
-:doc:`Auditory two tones </4-meg-experiments-gallery/experiments/psychtoolbox/auditory-two-tones>`
-(``experiments/psychtoolbox/auditory_two_tones``).
-
-- Passive listening to two short tones (500 Hz and 1000 Hz, 0.1 s, one every
-  1.2-1.6 s) while the screen stays static.
-- Defaults: 120 tones (60 of each): **2 min 50 s**.
-- Instruct the participant to keep the eyes on the fixation point and simply
-  listen; no response.
-
-.. _Artifact block:
-
-2. Artifact block
-^^^^^^^^^^^^^^^^^
-
-No stimulus script; the operator gives the instructions over the intercom and
-notes the clock time of each part. Record it as its own file (task
-``artifacts``). These recordings give clean examples of common artifacts for
-later artifact rejection and ICA.
-
-#. **Tongue movements and swallowing**: move the tongue around the mouth for
-   a few seconds, then swallow a few times.
-#. **Eye movements**: look left, right, up and down a few times, keeping the
-   head still.
-#. **Rapid eye blinks**: blink quickly several times.
-
-Then measure **mrk-2**.
-
-3. Motor: button presses
+1. Motor: button presses
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
 :doc:`Cued left/right button press </4-meg-experiments-gallery/experiments/psychtoolbox/button-press-lr>`
@@ -208,7 +142,19 @@ Then measure **mrk-2**.
 - Instruct the participant to keep both hands resting on the boxes, look at
   the centre and press quickly with the indicated hand.
 
-4. Visual categories: houses vs faces
+2. Auditory: two tones
+^^^^^^^^^^^^^^^^^^^^^^
+
+:doc:`Auditory two tones </4-meg-experiments-gallery/experiments/psychtoolbox/auditory-two-tones>`
+(``experiments/psychtoolbox/auditory_two_tones``).
+
+- Passive listening to two short tones (500 Hz and 1000 Hz, 0.1 s, one every
+  1.2-1.6 s) while the screen stays static.
+- Defaults: 120 tones (60 of each): **2 min 50 s**.
+- Instruct the participant to keep the eyes on the fixation point and simply
+  listen; no response.
+
+3. Visual categories: houses vs faces
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 :doc:`Houses vs faces localizer </4-meg-experiments-gallery/experiments/psychtoolbox/houses-vs-faces>`
@@ -219,7 +165,7 @@ Then measure **mrk-2**.
 - Defaults: 2 passes, 80 images (40 faces, 40 houses): **2 min 42 s**.
 - Instruct the participant to look at the centre of the screen; no response.
 
-5. Early visual: checkerboard
+4. Early visual: checkerboard
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 :doc:`Flipped squares </4-meg-experiments-gallery/experiments/psychtoolbox/flipped-squares>`
@@ -235,23 +181,21 @@ Then measure **mrk-2**.
 Sleep recording
 ===============
 
-Block 6: 60 min without stimulation, after mrk-3 and mrk-4, recorded as
-**four 15 min recordings** (``sleep_1`` to ``sleep_4``) with one marker-coil
-measurement every 15 min.
+Block 5: a 60 min recording without stimulation, started after the four
+task runs.
 
 #. Close all experiment windows; leave the projector screen black (or turn
    the projector off) so no light reaches the participant.
 #. Dim the lights in the shielded room and make the participant comfortable
    for sleep. Tell them that they may fall asleep and that no task follows.
-#. Start ``sleep_1`` and note the start time on the session sheet.
-#. Every 15 min: stop the recording, measure the marker coils, start the next
-   sleep recording, and note the times.
-#. Monitor the participant on the camera and intercom throughout, and note
-   any event (movement, waking, talking, staff entering) with its clock time
-   and the time into the recording.
+#. Start a **new KIT recording** and note the start time on the session
+   sheet.
+#. Monitor the participant on the camera and intercom throughout.
+#. After 60 min, note the end time and stop the recording.
 
-No triggers are sent during sleep, so the session sheet is the only record of
-these events.
+No triggers are sent during this block, so record the start and end times and
+any events (movement, waking, talking, staff entering) on the session sheet
+with clock times.
 
 Data
 ====
@@ -274,9 +218,7 @@ with ``<task>`` = ``buttonlr``, ``twotones``, ``housesvsfaces`` or
   it in the BIDS ``meg/`` folder.
 - The stimulus PC leaves ``onset`` and ``sample`` empty: fill them from the
   recorded triggers as described on each experiment page.
-- Name the artifact recording ``task-artifacts`` and the four sleep
-  recordings ``task-sleep_run-01`` to ``run-04`` in the BIDS dataset, and
-  keep each with the mrk file used for its co-registration.
+- Name the sleep recording ``task-sleep`` in the BIDS dataset.
 - Store the data following the lab's
   :doc:`data storage conventions </5-meg-data-gallery/2-datastorage>`.
 
@@ -287,57 +229,10 @@ Record on the session sheet:
 
 - subject and session labels, date, staff present;
 - clinician approval reference and who was on call;
-- clock time of every mrk measurement;
 - for each block: KIT file name, start and end clock times, run number,
   anything unusual (ESC pressed, participant moved, sound level changed);
 - sound level setting used for the two-tones block;
-- for each sleep recording: start/end times, observed events with their time
-  into the recording, and which mrk to use for co-registration.
-
-Session log
-===========
-
-First session (fill in subject, session and date):
-
-.. list-table::
-   :header-rows: 1
-   :widths: 15 40 45
-
-   * - Time
-     - Block
-     - Notes
-   * - 4:58
-     - **mrk-1**
-     -
-   * - 5:02
-     - Auditory: two tones
-     -
-   * - 5:04
-     - Artifacts: tongue / swallow, then eye movements, then rapid eye
-       blinks
-     - Time noted at the rapid eye blinks.
-   * - 5:06
-     - **mrk-2**
-     -
-   * - 5:11
-     - Motor: button presses
-     -
-   * - 5:18
-     - Houses vs faces
-     -
-   * - 5:21
-     - Checkerboard
-     -
-   * - 5:22
-     - **mrk-3**
-     -
-   * - 5:25
-     - **mrk-4**
-     -
-   * - after 5:25
-     - Sleep, 60 min (``sleep_1`` to ``sleep_4``)
-     - One mrk every 15 min. ``sleep_4``: sudden movement at about 230 s;
-       co-register ``sleep_4`` with the **final mrk** (measured after it).
+- for the sleep block: start/end times and observed events.
 
 .. warning::
 
