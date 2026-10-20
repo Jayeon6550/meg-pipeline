@@ -60,7 +60,8 @@ Configuration file
      mosaic_slices: 12
      freeview: true            # visual check in freeview (step 5 of the review); false removes the step
      freeview_auto_open: true  # open freeview when step 5 is reached; false waits for the button
-     wsl_distro: null          # null -> FREESURFER_WSL_DISTRO or Ubuntu-22.04
+     freeview_executable: null # a freeview binary to run as is (no FreeSurfer setup), any OS
+     wsl_distro: null          # Windows only: null -> FREESURFER_WSL_DISTRO or Ubuntu-22.04
      override: {}              # verdicts given in the YAML, e.g. {0989: {verdict: pass_with_note, note: "..."}}
 
 Cohort z-scores are computed within this dataset only, with the median and
@@ -182,11 +183,20 @@ where they matter. The header line shows which steps have been confirmed.
    ``fail_needs_edit`` and copies the comment into the note. The time each
    step was confirmed is saved with the review (``checks``).
 
-**freeview on Windows** runs in the WSL distribution named by ``wsl_distro``
-through WSLg; the stage finds FreeSurfer through ``freesurfer.freesurfer_home``,
-``FREESURFER_HOME`` or ``/usr/local/freesurfer/<version>``, and writes
-freeview's output to ``11-freesurfer_qc/sub-<id>/freeview_log.txt``. A start
-failure is shown in the window with the last lines of that log.
+**How freeview is started.** On Linux and macOS the stage runs it in the
+local ``bash``; on Windows in the WSL distribution named by ``wsl_distro``
+through WSLg (the subject folder is addressed as ``/mnt/<drive>/...``). In
+both cases freeview is found in this order: ``freesurfer_qc.freeview_executable``
+when set (run as is); ``freeview`` already on ``PATH`` (a shell whose profile
+sources ``SetUpFreeSurfer.sh``); ``freesurfer.freesurfer_home``;
+``FREESURFER_HOME``; then the usual install folders
+(``/usr/local/freesurfer[/<version>]``, ``/opt/freesurfer[/<version>]``,
+``/Applications/freesurfer[/<version>]``, ``~/freesurfer[/<version>]``), whose
+``SetUpFreeSurfer.sh`` is sourced first. freeview's output goes to
+``11-freesurfer_qc/sub-<id>/freeview_log.txt``; a start failure is shown in
+the window with the last lines of that log. On Windows a WSL session that the
+service refuses for a moment (``Wsl/Service/E_UNEXPECTED``, typically right
+after another WSL process ended) is retried up to three times.
 
 What the verdicts mean downstream
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -273,11 +283,15 @@ Troubleshooting
 
 - **freeview does not open**: the window shows the error and
   ``sub-<id>/freeview_log.txt`` has freeview's output. ``FreeSurfer not
-  found``: set ``freesurfer.freesurfer_home`` (the WSL path, for example
-  ``/usr/local/freesurfer/7.4.1``) or ``FREESURFER_HOME`` inside the
-  distribution; no window although the log is clean: WSLg is not available
-  (``wsl --update``, then restart WSL); wrong distribution: set
-  ``freesurfer_qc.wsl_distro`` or ``FREESURFER_WSL_DISTRO``.
+  found``: set ``freesurfer.freesurfer_home`` (on Windows the WSL path, for
+  example ``/usr/local/freesurfer/7.4.1``), ``FREESURFER_HOME``, or
+  ``freesurfer_qc.freeview_executable``; ``There is no distribution with the
+  supplied name``: set ``freesurfer_qc.wsl_distro`` or
+  ``FREESURFER_WSL_DISTRO``; ``Wsl/Service/E_UNEXPECTED`` after the retries:
+  run ``wsl --shutdown`` in a terminal and press *Open freeview* again; no
+  window although the log is clean: WSLg is not available (``wsl --update``,
+  then ``wsl --shutdown``). On macOS freeview needs XQuartz only for old
+  FreeSurfer versions; 7.x runs natively.
 - **Scalp surfaces fail** (``no_scalp_surface``): ``lh.seghead`` is missing
   or empty; rerun stage 10 (it rebuilds the scalp surface for complete
   subjects).

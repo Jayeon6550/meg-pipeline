@@ -62,6 +62,7 @@ import os
 import re
 import shlex
 import subprocess
+import time
 import sys
 import threading
 import warnings
@@ -330,6 +331,7 @@ def _qc_settings(cfg: dict) -> dict:
         "mosaic_slices": int(_as_float(qc.get("mosaic_slices"), 12)),
         "freeview": _truthy(qc.get("freeview"), True),
         "visual_check_auto": _truthy(qc.get("freeview_auto_open"), True),
+        "freeview_executable": str(qc.get("freeview_executable") or ""),
         "wsl_distro": str(qc.get("wsl_distro") or os.environ.get("FREESURFER_WSL_DISTRO") or "Ubuntu-22.04"),
         "freesurfer_home": str(fs.get("freesurfer_home") or ""),
         "missing_anat": str(fs.get("missing_anat") or "fsaverage").strip().lower(),
@@ -886,59 +888,108 @@ def _open_3d_view(subject: str, subject_dir: Path) -> None:
         plotter.show()
 
 
-def _freeview_script(subject_dir: Path, settings: dict) -> str:
+FREEVIEW_VOLUMES = ("mri/T1.mgz mri/brainmask.mgz:colormap=heat:opacity=0.25:visible=0 "
+                    "mri/aseg.mgz:colormap=lut:opacity=0.25:visible=0")
+FREEVIEW_SURFACES = ("surf/lh.white:edgecolor=blue surf/rh.white:edgecolor=blue "
+                     "surf/lh.pial:edgecolor=red surf/rh.pial:edgecolor=red surf/lh.seghead:edgecolor=yellow")
+FREEVIEW_ARGS = f"-v {FREEVIEW_VOLUMES} -f {FREEVIEW_SURFACES} -viewport coronal"
+# Where a native FreeSurfer usually lives (Linux, macOS); the newest version wins.
+FREESURFER_SEARCH_GLOBS = ("/usr/local/freesurfer/*/", "/usr/local/freesurfer/", "/opt/freesurfer/*/",
+                           "/opt/freesurfer/", "/Applications/freesurfer/*/", "/Applications/freesurfer/",
+                           "$HOME/freesurfer/*/", "$HOME/freesurfer/")
+
+
+def _freeview_script(subject_dir: Path, settings: dict, *, in_wsl: bool) -> str:
     """
     Bash script that opens freeview on the subject: T1 with the white (blue)
     and pial (red) surfaces, the scalp (yellow), and the brain mask and aseg as
-    hidden layers to toggle. FreeSurfer is found through freesurfer.freesurfer_home,
-    FREESURFER_HOME, or the newest /usr/local/freesurfer/<version>.
+    hidden layers to toggle.
+
+    FreeSurfer is found, in this order: ``freesurfer_qc.freeview_executable``
+    (used as is, nothing sourced), ``freeview`` already on PATH (a shell whose
+    profile sourced SetUpFreeSurfer.sh), ``freesurfer.freesurfer_home``,
+    ``FREESURFER_HOME``, then the usual install folders (FREESURFER_SEARCH_GLOBS).
+    The script holds no ``%`` or other characters the Windows command line
+    rewrites: it is fed to bash through stdin (see _launch_freeview).
     """
-    volumes = ("mri/T1.mgz mri/brainmask.mgz:colormap=heat:opacity=0.25:visible=0 "
-               "mri/aseg.mgz:colormap=lut:opacity=0.25:visible=0")
-    surfaces = ("surf/lh.white:edgecolor=blue surf/rh.white:edgecolor=blue "
-                "surf/lh.pial:edgecolor=red surf/rh.pial:edgecolor=red surf/lh.seghead:edgecolor=yellow")
+    subject_path = _wsl_path(subject_dir) if in_wsl else str(subject_dir)
+    executable = settings.get("freeview_executable") or ""
+    lines = [f"cd {shlex.quote(subject_path)} || exit 3"]
+    if executable:
+        lines.append(f"exec {shlex.quote(executable)} {FREEVIEW_ARGS}")
+        return "\n".join(lines)
     fs_home = shlex.quote(settings["freesurfer_home"]) if settings["freesurfer_home"] else '""'
-    # No `%` or other characters that the Windows command line may rewrite:
-    # the script is fed to bash through stdin (see _launch_freeview).
-    return "\n".join([
+    lines += [
+        'if command -v freeview >/dev/null 2>&1; then',
+        '  echo "freeview on PATH: $(command -v freeview)"',
+        f"  exec freeview {FREEVIEW_ARGS}",
+        'fi',
         f"FS={fs_home}",
         'if [ -z "$FS" ]; then FS="$FREESURFER_HOME"; fi',
-        'if [ -z "$FS" ]; then for d in /usr/local/freesurfer/*/; do',
-        '  if [ -f "$d/SetUpFreeSurfer.sh" ]; then FS=$(dirname "$d/SetUpFreeSurfer.sh"); fi',
+        'if [ -z "$FS" ]; then for d in ' + " ".join(FREESURFER_SEARCH_GLOBS) + '; do',
+        '  if [ -f "$d/SetUpFreeSurfer.sh" ]; then FS=$(cd "$d" && pwd); fi',
         'done; fi',
         'if [ -z "$FS" ] || [ ! -f "$FS/SetUpFreeSurfer.sh" ]; then',
-        '  echo "FreeSurfer not found: set freesurfer.freesurfer_home in the YAML or FREESURFER_HOME in the shell" >&2; exit 2',
+        '  echo "FreeSurfer not found: put freeview on PATH, or set freesurfer.freesurfer_home in the YAML'
+        ' or FREESURFER_HOME in the environment" >&2; exit 2',
         'fi',
         'export FREESURFER_HOME="$FS"',
         'source "$FS/SetUpFreeSurfer.sh" >/dev/null',
         'echo "FREESURFER_HOME=$FREESURFER_HOME DISPLAY=$DISPLAY WAYLAND_DISPLAY=$WAYLAND_DISPLAY"',
-        f"cd {shlex.quote(_wsl_path(subject_dir))} || exit 3",
-        f"exec freeview -v {volumes} -f {surfaces} -viewport coronal",
-    ])
+        f"exec freeview {FREEVIEW_ARGS}",
+    ]
+    return "\n".join(lines)
 
 
 def _freeview_command(settings: dict) -> list[str]:
+    """The shell that runs the script: bash in WSL on Windows, the local bash elsewhere."""
     if os.name == "nt":
         return ["wsl.exe", "-d", settings["wsl_distro"], "--", "bash", "-s"]
     return ["bash", "-s"]
 
 
-def _launch_freeview(subject_dir: Path, settings: dict, log_path: Path):
+# wsl.exe errors worth a retry (the service was busy or shutting down); a
+# missing distribution or a FreeSurfer problem is not.
+_WSL_TRANSIENT = ("Wsl/Service/E_UNEXPECTED", "Catastrophic failure", "Wsl/Service/CreateInstance",
+                  "WSL_E_VM_MODE", "HCS_E_")
+
+
+def _launch_freeview(subject_dir: Path, settings: dict, log_path: Path, attempts: int = 3):
     """
-    Start freeview (WSL on Windows) and return the process. Its output goes
-    to ``log_path`` so a failure can be read; ``_freeview_failure`` reads it.
+    Start freeview and return the process. Its output goes to ``log_path`` so
+    a failure can be read (``_freeview_failure``). On Windows the WSL service
+    occasionally refuses a new session for a second or two (``Wsl/Service/
+    E_UNEXPECTED``, typically right after another WSL process ended); such a
+    start is retried up to ``attempts`` times.
     """
     command = _freeview_command(settings)
-    script = _freeview_script(subject_dir, settings)
+    script = _freeview_script(subject_dir, settings, in_wsl=os.name == "nt")
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    log = log_path.open("w", encoding="utf-8")
-    log.write(f"$ {' '.join(command)}\n--- script ---\n{script}\n--- output ---\n")
-    log.flush()
-    process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT)
-    process.stdin.write(script.encode("utf-8"))
-    process.stdin.close()
-    process._nw_log = log  # closed by _freeview_failure / _stop_freeview
-    print(f"  freeview: {' '.join(command)} (log: {log_path})")
+    env = dict(os.environ)
+    env["WSL_UTF8"] = "1"  # wsl.exe otherwise writes UTF-16 into a redirected stdout
+    for attempt in range(1, attempts + 1):
+        log = log_path.open("w", encoding="utf-8")
+        log.write(f"$ {' '.join(command)}  (attempt {attempt})\n--- script ---\n{script}\n--- output ---\n")
+        log.flush()
+        process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT,
+                                   env=env, cwd=str(log_path.parent))
+        process._nw_log = log  # closed by _freeview_failure / _stop_freeview
+        try:
+            process.stdin.write(script.encode("utf-8"))
+            process.stdin.close()
+        except OSError:
+            pass
+        print(f"  freeview: {' '.join(command)} (attempt {attempt}, log: {log_path})")
+        # Give wsl.exe a moment: a session that is refused dies within a second.
+        try:
+            process.wait(timeout=2.0)
+        except subprocess.TimeoutExpired:
+            return process
+        error = _freeview_failure(process, log_path)
+        if process.returncode == 0 or not any(marker in error for marker in _WSL_TRANSIENT) or attempt == attempts:
+            return process
+        print(f"  freeview: {error}; retrying in 3 s")
+        time.sleep(3.0)
     return process
 
 
@@ -955,14 +1006,24 @@ def _freeview_failure(process, log_path: Path) -> str:
     if process.returncode == 0:
         return ""
     try:
-        lines = [line for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines()
-                 if line.strip() and not line.startswith(("$ ", "--- ", "FS=", "if ", "  if", "done", "fi", "export ", "source ", "echo ", "cd ", "exec "))]
+        text = log_path.read_bytes()
+        try:
+            decoded = text.decode("utf-8")
+        except UnicodeDecodeError:
+            decoded = text.decode("utf-8", errors="replace")
+        if "\x00" in decoded:  # UTF-16 output of wsl.exe mixed into a UTF-8 log
+            head, _, tail = text.partition(b"--- output ---")
+            decoded = head.decode("utf-8", errors="replace") + "--- output ---" + tail.decode("utf-16-le", errors="replace")
+        output = decoded.split("--- output ---", 1)[-1]
+        lines = [line.strip() for line in output.splitlines() if line.strip()]
     except OSError:
         lines = []
-    return f"freeview exited with code {process.returncode}: " + (" | ".join(lines[-4:]) or f"see {log_path}")
+    code = process.returncode if process.returncode < 2 ** 31 else process.returncode - 2 ** 32
+    return f"freeview exited with code {code}: " + (" | ".join(lines[-4:]) or f"see {log_path}")
 
 
 def _stop_freeview(process, settings: dict) -> None:
+    """End a freeview started by this stage (when the window closes or is relaunched)."""
     if process is None or process.poll() is not None:
         return
     try:
@@ -971,10 +1032,15 @@ def _stop_freeview(process, settings: dict) -> None:
         pass
     if os.name == "nt":
         try:  # terminating wsl.exe does not always end the Linux process
-            subprocess.run(["wsl.exe", "-d", settings["wsl_distro"], "--", "pkill", "-f", "freeview"],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+            subprocess.run(["wsl.exe", "-d", settings["wsl_distro"], "--", "pkill", "-x", "freeview"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15,
+                           env={**os.environ, "WSL_UTF8": "1"})
         except (OSError, subprocess.TimeoutExpired):
             pass
+    try:
+        process._nw_log.close()
+    except Exception:
+        pass
 
 
 # Review steps: (key, title, which figures, instructions). The reviewer goes
@@ -1075,7 +1141,12 @@ def _review_dialog(subject: str, subject_dir: Path, entry: dict, settings: dict,
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
     dialog = QtWidgets.QDialog()
     dialog.setWindowTitle(f"Stage 11 reconstruction QC: {subject}")
-    dialog.resize(1700, 1000)
+    screen = app.primaryScreen().availableGeometry() if app.primaryScreen() else None
+    if screen is not None:
+        dialog.resize(int(screen.width() * 0.92), int(screen.height() * 0.9))
+        dialog.move(screen.x() + int(screen.width() * 0.04), screen.y() + int(screen.height() * 0.04))
+    else:
+        dialog.resize(1400, 900)
     dialog.setModal(False)
     outer = QtWidgets.QVBoxLayout(dialog)
 
@@ -1173,6 +1244,7 @@ def _review_dialog(subject: str, subject_dir: Path, entry: dict, settings: dict,
             comment.setPlaceholderText("Comment on the visual check (required for 'Not good'): what, where.")
             comment.setMaximumHeight(90)
             box_layout.addWidget(comment)
+            box_layout.addStretch(1)
             previous_visual = state["visual"] or {}
             if previous_visual.get("result") == "pass":
                 good.setChecked(True)
@@ -1201,7 +1273,10 @@ def _review_dialog(subject: str, subject_dir: Path, entry: dict, settings: dict,
             timer.timeout.connect(poll)
 
             def launch():
-                _stop_freeview(state["freeview"], settings)
+                process = state["freeview"]
+                if process is not None and process.poll() is None:
+                    status.setText("freeview is already running (look for its window).")
+                    return
                 try:
                     state["freeview"] = _launch_freeview(subject_dir, settings, freeview_log)
                 except OSError as exc:
@@ -1233,6 +1308,7 @@ def _review_dialog(subject: str, subject_dir: Path, entry: dict, settings: dict,
             note.setPlaceholderText("Note (required except for pass): what you checked, what is wrong, where.")
             note.setMaximumHeight(90)
             box_layout.addWidget(note)
+            box_layout.addStretch(1)
             if previous:
                 if previous.get("verdict") in buttons:
                     buttons[previous["verdict"]].setChecked(True)
@@ -1240,7 +1316,12 @@ def _review_dialog(subject: str, subject_dir: Path, entry: dict, settings: dict,
             layout.addWidget(box, 3)
             pages["_verdict_widgets"] = (summary, buttons, note)
 
-        layout.addLayout(side, 2)
+        side.addStretch(1)
+        side_widget = QtWidgets.QWidget()
+        side_widget.setLayout(side)
+        side_widget.setMinimumWidth(380)
+        side_widget.setMaximumWidth(520)
+        layout.addWidget(side_widget, 0)
         pages[key] = page
         stack.addWidget(page)
 

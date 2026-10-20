@@ -105,6 +105,11 @@ freesurfer_qc:
   # false keeps the step but waits for the "Open freeview" button.
   freeview: true
   freeview_auto_open: true
+  # A freeview binary to run as is on any OS (nothing sourced); null = find
+  # freeview on PATH, then FreeSurfer through freesurfer.freesurfer_home,
+  # FREESURFER_HOME or the usual install folders. On Windows freeview runs in
+  # the WSL distribution below.
+  freeview_executable: null
   wsl_distro: null # null -> FREESURFER_WSL_DISTRO or Ubuntu-22.04
   # Verdicts given in the YAML instead of the GUI (count as human decisions).
   # verdict: pass | pass_with_note | fail_needs_edit | use_fsaverage; note required unless pass.
