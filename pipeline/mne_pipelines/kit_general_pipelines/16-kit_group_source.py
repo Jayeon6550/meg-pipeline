@@ -1,9 +1,9 @@
-# 11-kit_group_source.py
-# Stage 11: group-level source estimates: one estimate per subject and
+# 16-kit_group_source.py
+# Stage 16: group-level source estimates: one estimate per subject and
 # condition, grand averages, contrasts and ROI time courses with their
 # between-subject spread.
 #
-# Input: the stage-10 source estimates on fsaverage (one per recording and
+# Input: the stage-15 source estimates on fsaverage (one per recording and
 # condition) and their ROI time courses. A subject whose condition was
 # recorded more than once (two splits of the same task) contributes the
 # nave-weighted average of its recordings' estimates, so every subject
@@ -11,9 +11,9 @@
 # and ``source.group.contrasts`` (names, codes or factor selectors such as
 # ``{condition: phrase}``, which selects every condition with that level).
 #
-# Outputs, under derivatives/11-kit_group_source/:
+# Outputs, under derivatives/16-kit_group_source/:
 #   subjects_manifest.json          per subject and condition: the recordings,
-#                                   their nave and STC files (stages 12-13 read it)
+#                                   their nave and STC files (stages 17-18 read it)
 #   group/cond-<name>_desc-<method>_space-fsaverage-{lh,rh}.stc   grand averages
 #   group/contrast-<name>_desc-<method>_space-fsaverage-{lh,rh}.stc
 #   group/cond-<name>_desc-labels_mean.tsv (+ _sem.tsv)     ROI time courses
@@ -26,7 +26,7 @@
 # individual values that went into it (the per-subject peaks table and, for
 # each contrast, the subjects' own ROI time courses in the labels where the
 # group effect is largest), so a group average can be read against the
-# subjects it summarises. The full individual estimates are stage 10's.
+# subjects it summarises. The full individual estimates are stage 15's.
 
 from __future__ import annotations
 
@@ -164,7 +164,7 @@ def _write_subject_peaks(records, path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Stage 11: group averages, contrasts and ROI time courses in source space.")
+    parser = argparse.ArgumentParser(description="Stage 16: group averages, contrasts and ROI time courses in source space.")
     parser.add_argument("--config", "-c", type=str,
                         default=str(Path(__file__).resolve().parent / "pipeline_config_files" / "config_template.yml"))
     parser.add_argument("--no-plots", action="store_true")
@@ -186,7 +186,7 @@ def main():
     per_subject = stage10_subject_conditions(bids_root, cfg)
     subjects = select_subjects(cfg, list(per_subject))
     per_subject = {sub: per_subject[sub] for sub in subjects}
-    print(f"Subjects with stage-10 estimates ({len(subjects)}): {subjects}")
+    print(f"Subjects with stage-15 estimates ({len(subjects)}): {subjects}")
     manifest = {"stage": STAGE_GROUP, "timestamp": now_iso(), "method": method, "subjects": per_subject,
                 "conditions": catalog.entries, "mne_version": mne.__version__}
     write_json(out_root / "subjects_manifest.json", manifest)
@@ -282,7 +282,7 @@ def main():
         subs = [sub for sub in subjects if all(c in per_subject[sub] for c in contrast["a"] + contrast["b"])]
         row.update(n_subjects=len(subs), subjects=";".join(subs))
         if not contrast["a"] or not contrast["b"]:
-            row.update(status="undefined", message="a or b selects no condition stage 10 produced")
+            row.update(status="undefined", message="a or b selects no condition stage 15 produced")
             print(f"  contrast {name}: {row['message']}")
             continue
         if len(subs) < settings["min_subjects"]:
@@ -379,7 +379,7 @@ def _align_times(stcs: list) -> list:
         return stcs
     sfreqs = {round(float(stc.sfreq), 6) for stc in stcs}
     if len(sfreqs) > 1:
-        raise ValueError(f"source estimates have different sampling rates {sorted(sfreqs)}; rerun stage 10 with one resample_hz")
+        raise ValueError(f"source estimates have different sampling rates {sorted(sfreqs)}; rerun stage 15 with one resample_hz")
     tmin = max(float(stc.tmin) for stc in stcs)
     tmax = min(float(stc.times[-1]) for stc in stcs)
     out = []

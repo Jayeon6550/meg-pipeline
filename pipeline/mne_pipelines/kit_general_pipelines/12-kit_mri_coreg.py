@@ -1,13 +1,13 @@
-# 8-kit_mri_coreg.py
-# Stage 8: manual MEG-MRI coregistration in the MNE GUI, one subject at a time,
-# on the anatomy prepared and reviewed by stages 7 and 7-a.
+# 12-kit_mri_coreg.py
+# Stage 12: manual MEG-MRI coregistration in the MNE GUI, one subject at a time,
+# on the anatomy prepared and reviewed by stages 10 and 11.
 #
 # MRI used per subject:
-#   - individual reconstruction (stage 7) when stage 7-a recorded a verdict of
+#   - individual reconstruction (stage 10) when stage 11 recorded a verdict of
 #     pass or pass_with_note for the current reconstruction and scalp files
 #     (coregistration.require_mri_qc, default true);
 #   - fsaverage when the subject has no T1w and freesurfer.missing_anat is
-#     fsaverage, or when the 7-a verdict is use_fsaverage;
+#     fsaverage, or when the 11 verdict is use_fsaverage;
 #   - otherwise the subject is skipped with the reason (recon incomplete,
 #     verdict pending/stale, fail_needs_edit).
 #
@@ -16,7 +16,7 @@
 # (Fit Fid., then ICP), then "Save" the transform to the path printed below.
 # A transform is reused (no GUI) while its provenance matches: the coreg
 # instance FIF, the MRI (T1.mgz), recon-all.done, the scalp surface and the
-# 7-a verdict. --redo opens the GUI anyway.
+# 11 verdict. --redo opens the GUI anyway.
 #
 # Quality assurance after each saved or reused transform (no decision is made
 # by it): distances from every digitised head-shape point to the scalp
@@ -208,7 +208,7 @@ def _ensure_fsaverage(fs_subjects_dir, template_subjects_dir):
     try:
         print(
             "No complete fsaverage is accessible to MNE on this machine "
-            f"(FreeSurfer copy: {fs_issues}; stage 8 copy: {template_issues}). "
+            f"(FreeSurfer copy: {fs_issues}; stage 12 copy: {template_issues}). "
             f"Fetching a separate copy under {template_subjects_dir}..."
         )
         with _temporary_subjects_dir_env(staging_dir):
@@ -218,7 +218,7 @@ def _ensure_fsaverage(fs_subjects_dir, template_subjects_dir):
         if not staged_ready:
             raise RuntimeError(f"Downloaded fsaverage is incomplete: {staged_issues}")
 
-        # Preserve any incomplete stage 8 copy. Leave the FreeSurfer subjects
+        # Preserve any incomplete stage 12 copy. Leave the FreeSurfer subjects
         # directory, including a WSL-only fsaverage link, untouched.
         if os.path.lexists(template_dir):
             suffix = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -358,7 +358,7 @@ def _write_summary(path, rows):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Stage 8: manual MEG-MRI coregistration (MNE GUI) on the stage 7/7-a anatomy."
+        description="Stage 12: manual MEG-MRI coregistration (MNE GUI) on the stage 10/11 anatomy."
     )
     parser.add_argument(
         "--config", "-c",
@@ -402,7 +402,7 @@ def main():
     bids_root = root / project_name
     print(f"Resolved BIDS root: {bids_root}")
 
-    # Same FreeSurfer directory as stages 7 and 7-a.
+    # Same FreeSurfer directory as stages 10 and 11.
     fs_cfg = CFG.get("freesurfer", {}) or {}
     missing_anat_policy = str(fs_cfg.get("missing_anat") or "fsaverage").strip().lower()
     if missing_anat_policy not in {"error", "fsaverage"}:
@@ -422,7 +422,7 @@ def main():
     stage_root = bids_root / "derivatives" / COREG_STAGE
     template_subjects_dir = stage_root / "subjects"
     print(f"Using SUBJECTS_DIR: {subjects_dir}")
-    print(f"Stage 7-a verdict required for individual MRIs: {require_mri_qc}")
+    print(f"Stage 11 verdict required for individual MRIs: {require_mri_qc}")
 
     # Subjects: empty include => ALL
     sub_cfg = CFG.get("subjects", {}) or {}
@@ -499,22 +499,22 @@ def main():
         if t1_files or reconstruction_complete:
             if not reconstruction_complete:
                 skip(f"sub-{sub}: FreeSurfer reconstruction is incomplete or unverified "
-                     f"({completion_message}). Complete stage 7 first.")
+                     f"({completion_message}). Complete stage 10 first.")
                 continue
             if require_mri_qc:
                 qc = read_mri_qc(bids_root, subjects_dir, f"sub-{sub}")
                 row["mri_qc_status"], row["mri_qc_verdict"] = qc["status"], qc["verdict"]
                 if qc["status"] != "reviewed":
                     reason = {
-                        "no_record": "stage 7-a has not checked this reconstruction",
-                        "pending": "the stage 7-a verdict is still pending",
-                        "stale": "the stage 7-a verdict was given on different reconstruction or scalp files",
+                        "no_record": "stage 11 has not checked this reconstruction",
+                        "pending": "the stage 11 verdict is still pending",
+                        "stale": "the stage 11 verdict was given on different reconstruction or scalp files",
                     }.get(qc["status"], qc["status"])
-                    skip(f"sub-{sub}: {reason}. Run 7-a-freesurfer_qc.py and record a verdict.")
+                    skip(f"sub-{sub}: {reason}. Run 11-freesurfer_qc.py and record a verdict.")
                     continue
                 if qc["verdict"] == "fail_needs_edit":
-                    skip(f"sub-{sub}: stage 7-a verdict is fail_needs_edit ({qc['note']}). Fix the "
-                         "reconstruction (stage 7), review it again in 7-a, then coregister.", status="blocked")
+                    skip(f"sub-{sub}: stage 11 verdict is fail_needs_edit ({qc['note']}). Fix the "
+                         "reconstruction (stage 10), review it again in 11, then coregister.", status="blocked")
                     continue
             use_fsaverage = qc["verdict"] == "use_fsaverage"
         elif missing_anat_policy == "fsaverage":
@@ -530,7 +530,7 @@ def main():
                 skip(f"sub-{sub}: {scalp_message}")
                 continue
             if not dense.is_file():
-                skip(f"sub-{sub}: {dense.name} is missing; run 7-a-freesurfer_qc.py to build the MNE scalp surfaces.")
+                skip(f"sub-{sub}: {dense.name} is missing; run 11-freesurfer_qc.py to build the MNE scalp surfaces.")
                 continue
 
         # Find a converted FIF to use as ``inst`` in the selected derivative.
@@ -605,7 +605,7 @@ def main():
             if open_gui:
                 if use_fsaverage:
                     print(
-                        f"sub-{sub} uses fsaverage ({'stage 7-a verdict' if qc['verdict'] == 'use_fsaverage' else 'no T1w MRI'}). "
+                        f"sub-{sub} uses fsaverage ({'stage 11 verdict' if qc['verdict'] == 'use_fsaverage' else 'no T1w MRI'}). "
                         "Fit this participant's digitised head to the template (scaling allowed); "
                         "keep the template fiducials and do not overwrite fsaverage files."
                     )

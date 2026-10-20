@@ -1,12 +1,12 @@
-# 13-kit_rsa_decoding.py
-# Stage 13: multivariate analyses of the conditions: representational
+# 18-kit_rsa_decoding.py
+# Stage 18: multivariate analyses of the conditions: representational
 # dissimilarity matrices (RDMs), representational similarity analysis (RSA)
 # and time-resolved decoding.
 #
 # RSA (mne-rsa, Marijn van Vliet; sections ``rsa``)
 #   For every subject the condition patterns form an array
 #   conditions x locations x times (locations: fsaverage vertices of the
-#   stage-11 subject estimates, or the KIT channels of the evoked responses;
+#   stage-16 subject estimates, or the KIT channels of the evoked responses;
 #   ``rsa.space``). A sliding window of ``temporal_radius_s`` moves along
 #   time; in each window the pairwise distance between the condition
 #   patterns (``rsa.metric``, a scipy ``pdist`` metric; ``correlation`` =
@@ -27,7 +27,7 @@
 # Decoding (MNE's decoding module; section ``decoding``)
 #   For each contrast a classifier (scikit-learn logistic regression after
 #   standard scaling) is trained at every time point on the single trials of
-#   the two condition sets (the stage-6 epochs; ``SlidingEstimator``) and
+#   the two condition sets (the stage-9 epochs; ``SlidingEstimator``) and
 #   scored by stratified cross-validation (``cross_val_multiscore``, ROC AUC:
 #   0.5 = chance). ``generalization: true`` adds the temporal generalisation
 #   matrix (``GeneralizingEstimator``: trained at one time, tested at every
@@ -37,7 +37,7 @@
 #   were recorded in different splits) is flagged ``cross_recording``: the
 #   head position differs between recordings and can be decoded by itself.
 #
-# Outputs, under derivatives/13-kit_rsa_decoding/:
+# Outputs, under derivatives/18-kit_rsa_decoding/:
 #   sub-<label>/sub-<label>_desc-rdm.npz, _desc-rsa.tsv, figures/     per subject
 #   sub-<label>/sub-<label>_contrast-<name>_desc-decoding.tsv (+ _generalization.npz)
 #   group/rsa_group.tsv, group/rdm_group.npz, group/decoding_<contrast>.tsv, group/figures/
@@ -649,7 +649,7 @@ def _group_subjects_figure(times, stack, subs, path, *, title, ylabel, hline, sp
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Stage 13: RDMs, RSA and time-resolved decoding.")
+    parser = argparse.ArgumentParser(description="Stage 18: RDMs, RSA and time-resolved decoding.")
     parser.add_argument("--config", "-c", type=str,
                         default=str(Path(__file__).resolve().parent / "pipeline_config_files" / "config_template.yml"))
     parser.add_argument("--no-plots", action="store_true")

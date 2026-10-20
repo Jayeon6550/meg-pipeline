@@ -1,16 +1,16 @@
-# 6-kit_evoked_response_single_channel.py
-# Build epochs and evoked responses from the stage-4 filtered FIF and the
-# stage-5 .eve of each recording, configurable via YAML (per-event-type epoch
+# 9-kit_evoked_response_single_channel.py
+# Build epochs and evoked responses from the stage-7 filtered FIF and the
+# stage-8 .eve of each recording, configurable via YAML (per-event-type epoch
 # windows via epoching.windows).
 #
 # What the input already carries (and this stage records, never recomputes):
-#   * bad channels: the human decision of stage 3-a, written by stage 4 into
+#   * bad channels: the human decision of stage 5, written by stage 7 into
 #     info['bads'] of the filtered FIF. MNE keeps those channels in the epochs
 #     (marked bad) and ignores them for the peak-to-peak rejection;
-#   * ICA: the reviewed components of stage 3-b, removed by stage 4 before
+#   * ICA: the reviewed components of stage 6, removed by stage 7 before
 #     filtering;
-#   * notch + band-pass of stage 4.
-# Stage 6 therefore only accepts filtered FIFs that stage 4 lists as valid in
+#   * notch + band-pass of stage 7.
+# Stage 9 therefore only accepts filtered FIFs that stage 7 lists as valid in
 # filter_summary.csv (a FIF whose bad-channel list or ICA changed since it was
 # filtered is reported, not epoched). epoching.input: raw epochs the stage-2
 # FIF instead (bad channels still applied, no ICA, no filter) for explicit
@@ -150,7 +150,7 @@ def _base_row(ent: dict, sub: str, input_kind: str, fif_path, eve_path="", prove
 # ------------------------------- main -------------------------------
 def main():
     parser = argparse.ArgumentParser(
-        description="Compute epochs and evoked from the stage-4 filtered FIF + stage-5 .eve; supports per-event windows."
+        description="Compute epochs and evoked from the stage-7 filtered FIF + stage-8 .eve; supports per-event windows."
     )
     parser.add_argument(
         "--config", "-c",
@@ -232,14 +232,14 @@ def main():
     windows_cfg = _normalize_windows_dict(ep_cfg.get("windows", {}))
 
     # Input roots
-    SRC_FILTERED = Path(bids_root) / "derivatives" / "4-kit_apply_filters"
+    SRC_FILTERED = Path(bids_root) / "derivatives" / "7-kit_apply_filters"
     if not SRC_FILTERED.exists():
         SRC_FILTERED = Path(bids_root) / "derivatives" / "filtered_data"
     SRC_KIT2FIFF = resolve_kit2fiff_derivative_root(bids_root, CFG)
     current_step2_outputs = current_summary_output_paths(
         SRC_KIT2FIFF, "kit2fiff_summary.csv", "fif_out"
     )
-    # Stage 4's own view of its outputs: one row per recording, status
+    # Stage 7's own view of its outputs: one row per recording, status
     # "success"/"skipped" (valid), or "error" (failed, or an existing FIF whose
     # bad channels / ICA / settings no longer match: existing_output_unverified).
     filter_summary_path = SRC_FILTERED / "filter_summary.csv"
@@ -254,22 +254,22 @@ def main():
         SRC_FILTERED, "filter_summary.csv", "out_fif"
     )
     if input_kind == "filtered":
-        print(f"Input: stage-4 filtered FIFs from {SRC_FILTERED}")
+        print(f"Input: stage-7 filtered FIFs from {SRC_FILTERED}")
         if not SRC_FILTERED.exists():
             raise FileNotFoundError(
-                f"No stage-4 output at {SRC_FILTERED}; run 4-kit_apply_filters.py first "
+                f"No stage-7 output at {SRC_FILTERED}; run 7-kit_apply_filters.py first "
                 "(or set epoching.input: raw for an explicit unfiltered analysis)."
             )
     else:
         print(f"Input: UNFILTERED stage-2 FIFs from {SRC_KIT2FIFF} (epoching.input: raw): "
-              "stage 3-a bad channels are applied, the stage 3-b ICA and the stage 4 filters are NOT.")
+              "stage 5 bad channels are applied, the stage 6 ICA and the stage 7 filters are NOT.")
 
     # The single-channel, multi-channel, and STI014 branches each write their
     # own event tree. Resolve the matching recording, and reject ambiguity.
     event_sources = {
-        "single_channel": "5-kit_compute_events_single_channel",
-        "multi_channel": "5-kit_compute_events_multi_channel",
-        "sti014": "5-a-kit_compute_events_STI014",
+        "single_channel": "8-kit_compute_events_single_channel",
+        "multi_channel": "8-kit_compute_events_multi_channel",
+        "sti014": "8-kit_compute_events_STI014",
         "legacy": "triggers_to_events",
     }
     requested_source = events_cfg.get("source")
@@ -341,15 +341,15 @@ def main():
                     seen.add(_recording_key(ent))
                     if row.get("status") == "error" or not out_fif.is_file():
                         message = (
-                            f"stage 4 reports: {row.get('error') or row.get('status')}"
+                            f"stage 7 reports: {row.get('error') or row.get('status')}"
                             if row.get("status") == "error"
-                            else "stage 4 lists this FIF but it is missing on disk"
+                            else "stage 7 lists this FIF but it is missing on disk"
                         )
-                        print(f"  {out_fif.name}: {message}; rerun stage 4 with --overwrite.")
+                        print(f"  {out_fif.name}: {message}; rerun stage 7 with --overwrite.")
                         summary_rows.append({
                             **_base_row(ent, sub, input_kind, out_fif),
                             "status": "blocked_unverified_filter",
-                            "message": message + "; rerun 4-kit_apply_filters.py with --overwrite",
+                            "message": message + "; rerun 7-kit_apply_filters.py with --overwrite",
                         })
                         continue
                     if current_filtered_outputs is not None and out_fif.resolve() not in current_filtered_outputs:
@@ -366,11 +366,11 @@ def main():
             for key, path in step2.items():
                 if key not in seen:
                     ent = parse_bids_entities_from_name(path)
-                    print(f"  {path.name}: no stage-4 filtered output; run 4-kit_apply_filters.py.")
+                    print(f"  {path.name}: no stage-7 filtered output; run 7-kit_apply_filters.py.")
                     summary_rows.append({
                         **_base_row(ent, sub, input_kind, path),
                         "status": "missing_filtered_input",
-                        "message": "no stage-4 filtered FIF for this recording; run 4-kit_apply_filters.py",
+                        "message": "no stage-7 filtered FIF for this recording; run 7-kit_apply_filters.py",
                     })
         else:
             for key, path in step2.items():
@@ -389,8 +389,8 @@ def main():
                 out_dir = out_dir / f"ses-{ent['session']}"
             out_dir.mkdir(parents=True, exist_ok=True)
 
-            # ---- What the input carries: bad channels and ICA (from stage 4's
-            #      sidecar), or the stage 3-a decision for an unfiltered input.
+            # ---- What the input carries: bad channels and ICA (from stage 7's
+            #      sidecar), or the stage 5 decision for an unfiltered input.
             provenance = {"bad_channels": [], "ica_excluded": [], "bad_channel_source": "",
                           "ica_source": "", "filter_settings": None, "stage4_sidecar": ""}
             stage_bads = []
@@ -406,13 +406,13 @@ def main():
                         "stage4_sidecar": str(Path(str(fif_path) + ".json")),
                     })
                 else:
-                    print("  NOTE: no stage-4 provenance sidecar; bad channels taken from the FIF itself.")
+                    print("  NOTE: no stage-7 provenance sidecar; bad channels taken from the FIF itself.")
             else:
                 stage_bads, bads_status, bads_record = final_bad_channels_for_recording(bids_root, ent, fif_path)
                 provenance.update({"bad_channels": sorted(stage_bads), "bad_channel_source": bads_status,
                                    "ica_source": "not_applied_raw_input"})
                 if bads_status == "pending_review":
-                    print("  WARNING: stage 3-a has unconfirmed candidates for this recording; only "
+                    print("  WARNING: stage 5 has unconfirmed candidates for this recording; only "
                           "human-provided bad channels are applied.")
 
             event_candidates = []

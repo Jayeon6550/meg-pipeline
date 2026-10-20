@@ -1,10 +1,10 @@
-# 7-a-freesurfer_qc.py
-# Quality control of the FreeSurfer reconstructions made by stage 7, before
-# stage 8 (MEG-MRI coregistration) may use them.
+# 11-freesurfer_qc.py
+# Quality control of the FreeSurfer reconstructions made by stage 10, before
+# stage 12 (MEG-MRI coregistration) may use them.
 #
 # Nothing is accepted by an algorithm. Per subject the stage
-#   1. checks recon-all completion (same evidence as stage 7) and the scalp
-#      surface surf/lh.seghead (FreeSurfer mkheadsurf, made by stage 7);
+#   1. checks recon-all completion (same evidence as stage 10) and the scalp
+#      surface surf/lh.seghead (FreeSurfer mkheadsurf, made by stage 10);
 #   2. builds MNE's scalp tessellations bem/<subject>-head-{dense,medium,sparse}.fif
 #      with mne.bem.make_scalp_surfaces (it reuses lh.seghead, so FreeSurfer is
 #      not needed on Windows); the coregistration GUI and
@@ -19,7 +19,7 @@
 #        white-matter SNR (norm.mgz inside the eroded aseg WM),
 #        scalp field-of-view clipping (fraction of lh.seghead vertices on each
 #        face of the conformed volume; recon-all -cw256 crops to 256 mm and
-#        a clipped nose or vertex biases the head-shape fit in stage 8),
+#        a clipped nose or vertex biases the head-shape fit in stage 12),
 #        minimum scalp-to-pial distance and scalp mesh topology;
 #   4. flags *candidates* for a closer look: robust z-scores (median/MAD)
 #      within this cohort only (children: adult norms do not apply), plus the
@@ -38,10 +38,10 @@
 # T1.mgz, lh.seghead and the dense head surface. If any of them changes the
 # verdict becomes stale and the subject is reviewed again. A verdict can also
 # be given in the YAML (freesurfer_qc.override), which counts as a human
-# decision. Stage 8 coregisters a subject with an individual MRI only when its
+# decision. Stage 12 coregisters a subject with an individual MRI only when its
 # verdict is pass or pass_with_note; use_fsaverage sends it to the template.
 #
-# Outputs (derivatives/7-a-freesurfer_qc):
+# Outputs (derivatives/11-freesurfer_qc):
 #   sub-X/sub-X_desc-reconqc.json        metrics, flags, verdict, provenance
 #   sub-X/figures/sub-X_desc-reconqc_<view>.png
 #   freesurfer_qc_summary.csv            one row per subject (merged across runs)
@@ -256,7 +256,7 @@ def _fmt(value, digits=3) -> str:
 
 
 class _ReportRefresher:
-    """Re-render the report in the background after each verdict (as stage 3-a)."""
+    """Re-render the report in the background after each verdict (as stage 5)."""
 
     def __init__(self, cfg, cfg_path: Path, script_name: str):
         self._args = (cfg, cfg_path, script_name)
@@ -895,7 +895,7 @@ def _review_dialog(subject: str, subject_dir: Path, entry: dict, settings: dict,
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
     dialog = QtWidgets.QDialog()
-    dialog.setWindowTitle(f"Stage 7-a reconstruction QC: {subject}")
+    dialog.setWindowTitle(f"Stage 11 reconstruction QC: {subject}")
     dialog.resize(1600, 980)
     dialog.setModal(False)
     layout = QtWidgets.QHBoxLayout(dialog)
@@ -1107,7 +1107,7 @@ def _summary_row(subject: str, entry: dict, record_path: Path) -> dict:
 # -------------------------------
 def main():
     parser = argparse.ArgumentParser(
-        description="Stage 7-a: quality control of FreeSurfer reconstructions, with a human verdict per subject."
+        description="Stage 11: quality control of FreeSurfer reconstructions, with a human verdict per subject."
     )
     parser.add_argument(
         "--config", "-c",
@@ -1200,10 +1200,10 @@ def main():
         if not complete:
             if not t1_files and settings["missing_anat"] == "fsaverage":
                 entry.update(status="template_fsaverage", mri_source="fsaverage",
-                             status_message="No T1w image; stage 8 coregisters to fsaverage.")
+                             status_message="No T1w image; stage 12 coregisters to fsaverage.")
             else:
                 entry.update(status="recon_incomplete",
-                             status_message=f"Reconstruction not verified: {completion_message}. Run stage 7.")
+                             status_message=f"Reconstruction not verified: {completion_message}. Run stage 10.")
             print(f"  {entry['status_message']}")
             continue
         scalp_ok, scalp_message = scalp_surface_status(subject_dir)

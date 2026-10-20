@@ -1,4 +1,4 @@
-"""Head movement between HPI marker measurements of a KIT session (stage 2-b).
+"""Head movement between HPI marker measurements of a KIT session (stage 4).
 
 The KIT system has no continuous head localisation. The only information on
 head movement is the position of the five HPI coils measured in MEG device
@@ -7,8 +7,8 @@ therefore gives the movement *between* two measurements, attributed to the
 recordings they bound, never the movement inside a recording or when it
 happened.
 
-This module holds the geometry and the figure of stage 2-b
-(``2-b-kit_head_movement.py``), kept free of pipeline I/O so the tests can
+This module holds the geometry and the figure of stage 4
+(``4-kit_head_movement.py``), kept free of pipeline I/O so the tests can
 exercise them with synthetic coil positions.
 """
 from __future__ import annotations

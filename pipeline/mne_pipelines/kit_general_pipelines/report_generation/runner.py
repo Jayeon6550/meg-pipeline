@@ -59,7 +59,6 @@ Configuration (in any pipeline YAML)
       scripts:                        # per-script flags; default = render
         1-kit_count_sanity_check_single_channel: true
         2-kit_con_to_fif: true
-        2-kit_con_to_fif_manual: true
         ...
       formats: ["html", "pdf"]        # which formats to render
       fail_on_error: false            # if true, a failing quarto raises

@@ -1,13 +1,13 @@
-"""Shared FreeSurfer conventions for stages 7, 7-a and 8.
+"""Shared FreeSurfer conventions for stages 10, 11 and 8.
 
-Standard library only. Stage 7 runs inside WSL/Linux where neither MNE nor
-the pipeline package is installed, so it loads this file by path; stages 7-a
-and 8 import it normally.
+Standard library only. Stage 10 runs inside WSL/Linux where neither MNE nor
+the pipeline package is installed, so it loads this file by path; stages 11
+and 12 import it normally.
 
 Stage order (anatomy first, coregistration last):
-    7    7-freesurfer_reconstruction.py  recon-all + mkheadsurf scalp (Linux/WSL)
-    7-a  7-a-freesurfer_qc.py            reconstruction QC, human verdict (Windows/MNE)
-    8    8-kit_mri_coreg.py              manual MEG-MRI coregistration (Windows/MNE)
+    7    10-freesurfer_reconstruction.py  recon-all + mkheadsurf scalp (Linux/WSL)
+    11  11-freesurfer_qc.py            reconstruction QC, human verdict (Windows/MNE)
+    8    12-kit_mri_coreg.py              manual MEG-MRI coregistration (Windows/MNE)
 """
 
 from __future__ import annotations
@@ -16,18 +16,18 @@ import json
 import re
 from pathlib import Path
 
-RECON_STAGE = "7-freesurfer_reconstruction"
-MRI_QC_STAGE = "7-a-freesurfer_qc"
+RECON_STAGE = "10-freesurfer_reconstruction"
+MRI_QC_STAGE = "11-freesurfer_qc"
 MRI_QC_DESC = "reconqc"
-COREG_STAGE = "8-kit_mri_coreg"
-# Folder names used before the 2026-10 renumbering (read-only fallbacks).
-LEGACY_RECON_STAGES = ("8-freesurfer_reconstruction_script",)
-LEGACY_COREG_STAGES = ("7-kit_mri_coreg",)
+COREG_STAGE = "12-kit_mri_coreg"
+# Folder names used before the 2026-10-07 and 2026-10-20 renumberings (read-only fallbacks).
+LEGACY_RECON_STAGES = ("7-freesurfer_reconstruction", "8-freesurfer_reconstruction_script")
+LEGACY_COREG_STAGES = ("8-kit_mri_coreg", "7-kit_mri_coreg")
 
 # mkheadsurf intensity threshold; 20 is MNE's make_scalp_surfaces default.
 SCALP_THRESHOLD_DEFAULT = 20
 
-# QC verdicts a reviewer can give in stage 7-a.
+# QC verdicts a reviewer can give in stage 11.
 QC_VERDICTS = ("pass", "pass_with_note", "fail_needs_edit", "use_fsaverage")
 QC_ACCEPTED = ("pass", "pass_with_note")
 
@@ -53,7 +53,7 @@ REQUIRED_OUTPUTS = (
 def default_subjects_dir(bids_root: str | Path) -> Path:
     """FreeSurfer SUBJECTS_DIR when the config leaves it null.
 
-    Uses ``derivatives/7-freesurfer_reconstruction/subjects``; a dataset
+    Uses ``derivatives/10-freesurfer_reconstruction/subjects``; a dataset
     reconstructed before the renumbering keeps working from the legacy folder
     as long as the new one does not exist yet.
     """
@@ -112,17 +112,17 @@ def scalp_surface_status(subject_dir: str | Path) -> tuple[bool, str]:
     seghead = seghead_path(subject_dir)
     t1 = subject_dir / "mri" / "T1.mgz"
     if not _nonempty_file(seghead):
-        return False, "surf/lh.seghead missing (run stage 7 to create the scalp surface)"
+        return False, "surf/lh.seghead missing (run stage 10 to create the scalp surface)"
     try:
         if t1.is_file() and seghead.stat().st_mtime < t1.stat().st_mtime:
-            return False, "surf/lh.seghead is older than mri/T1.mgz (rerun stage 7)"
+            return False, "surf/lh.seghead is older than mri/T1.mgz (rerun stage 10)"
     except OSError as exc:
         return False, f"cannot stat scalp surface: {exc}"
     return True, "surf/lh.seghead present and newer than mri/T1.mgz"
 
 
 def head_surface_paths(subjects_dir: str | Path, subject: str) -> dict[str, Path]:
-    """MNE scalp tessellations written by make_scalp_surfaces (stage 7-a)."""
+    """MNE scalp tessellations written by make_scalp_surfaces (stage 11)."""
     bem = Path(subjects_dir) / subject / "bem"
     return {level: bem / f"{subject}-head-{level}.fif" for level in ("dense", "medium", "sparse")}
 
@@ -151,7 +151,7 @@ def same_identity(saved: dict | None, current: dict | None) -> bool:
 
 
 def qc_inputs(subjects_dir: str | Path, subject: str) -> dict:
-    """Files a stage 7-a verdict is valid for; any change makes it stale."""
+    """Files a stage 11 verdict is valid for; any change makes it stale."""
     subject_dir = Path(subjects_dir) / subject
     return {
         "recon_done": file_identity(subject_dir / "scripts" / "recon-all.done"),
@@ -167,13 +167,13 @@ def qc_inputs_match(saved: dict | None, current: dict) -> bool:
 
 
 def mri_qc_record_path(bids_root: str | Path, subject: str) -> Path:
-    """``derivatives/7-a-freesurfer_qc/sub-X/sub-X_desc-reconqc.json``."""
+    """``derivatives/11-freesurfer_qc/sub-X/sub-X_desc-reconqc.json``."""
     subject = subject if subject.startswith("sub-") else f"sub-{subject}"
     return Path(bids_root) / "derivatives" / MRI_QC_STAGE / subject / f"{subject}_desc-{MRI_QC_DESC}.json"
 
 
 def read_mri_qc(bids_root: str | Path, subjects_dir: str | Path, subject: str) -> dict:
-    """The stage 7-a decision for one subject, checked against the current files.
+    """The stage 11 decision for one subject, checked against the current files.
 
     Returns a dict with ``status`` one of ``no_record``, ``pending`` (no human
     verdict yet), ``stale`` (verdict given on different reconstruction or scalp

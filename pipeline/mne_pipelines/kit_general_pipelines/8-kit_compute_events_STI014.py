@@ -257,7 +257,7 @@ def main():
                     raw.close()
 
     # Saving summary: rows of the recordings processed now replace their
-    # previous rows, the other recordings keep theirs (stage 6 only epochs
+    # previous rows, the other recordings keep theirs (stage 9 only epochs
     # events listed here).
     for row in summary_rows:
         row["mne_version"] = mne.__version__

@@ -1,16 +1,16 @@
 # kit_filter_from_config.py
 # Load FIFF from derivatives/kit2fiff, apply line-notch (C.LINE_FREQUENCY and harmonics) and band-pass,
-# save to <BIDS_ROOT>/derivatives/4-kit_apply_filters with desc-filtered.
+# save to <BIDS_ROOT>/derivatives/7-kit_apply_filters with desc-filtered.
 #
-# Bad channels: when stage 3-a (3-a-kit_detect_bad_channels.py) has audited the
+# Bad channels: when stage 5 (5-kit_detect_bad_channels.py) has audited the
 # recording, its final bad-channel list is written into info['bads'] of the
 # filtered FIF and recorded in the provenance sidecar and the summary, so
-# epoching and the report inherit one list. Without a stage 3-a record the
+# epoching and the report inherit one list. Without a stage 5 record the
 # FIF keeps whatever info['bads'] the stage-2 file carried.
-# ICA: when stage 3-b (3-b-kit_ica.py) has a reviewed solution, the excluded
+# ICA: when stage 6 (6-kit_ica.py) has a reviewed solution, the excluded
 # components are removed from the unfiltered data before the notch and
 # band-pass (COGNESTIC: fit on filtered, apply to original), and the
-# exclusions are recorded in the same sidecar and summary. Stage 6 only
+# exclusions are recorded in the same sidecar and summary. Stage 9 only
 # epochs FIFs listed as success/skipped in filter_summary.csv.
 
 import argparse
@@ -226,27 +226,27 @@ def main():
             out_path = out_dir / fname_out
             provenance_path = out_path.with_suffix(out_path.suffix + ".json")
 
-            # Bad channels decided by stage 3-a for this recording (if any).
+            # Bad channels decided by stage 5 for this recording (if any).
             stage_bads, bads_status, bads_record = final_bad_channels_for_recording(
                 bids_root, ent, fif_path
             )
             if bads_status == "stale_input":
                 print(
                     f"  WARNING: bad-channel record {bads_record} was computed from a "
-                    "different version of this FIF; rerun 3-a-kit_detect_bad_channels. "
+                    "different version of this FIF; rerun 5-kit_detect_bad_channels. "
                     "Applying its list anyway."
                 )
             elif bads_status == "pending_review":
                 print(
-                    "  WARNING: stage 3-a has not been reviewed for this recording (review_status "
+                    "  WARNING: stage 5 has not been reviewed for this recording (review_status "
                     "'pending'); only human-provided bad channels are applied, automatic candidates "
-                    "(if any) are not. Run 3-a-kit_detect_bad_channels with the GUI, then rerun "
-                    "stage 4 with --overwrite."
+                    "(if any) are not. Run 5-kit_detect_bad_channels with the GUI, then rerun "
+                    "stage 7 with --overwrite."
                 )
             elif bads_status == "no_record":
-                print("  No stage 3-a bad-channel record; keeping the FIF's own info['bads'].")
+                print("  No stage 5 bad-channel record; keeping the FIF's own info['bads'].")
 
-            # ICA decided by stage 3-b for this recording (if any): applied to
+            # ICA decided by stage 6 for this recording (if any): applied to
             # the unfiltered data before filtering, as the COGNESTIC recipe does.
             ica_fif, ica_exclude, ica_status, ica_record = final_ica_for_recording(
                 bids_root, ent, fif_path
@@ -254,19 +254,19 @@ def main():
             if ica_status == "stale_input":
                 print(
                     f"  WARNING: ICA record {ica_record} was computed from a different version "
-                    "of this FIF; rerun 3-b-kit_ica. Applying its exclusions anyway."
+                    "of this FIF; rerun 6-kit_ica. Applying its exclusions anyway."
                 )
             elif ica_status == "pending_review":
                 print(
-                    "  WARNING: stage 3-b has not been reviewed for this recording (review_status "
+                    "  WARNING: stage 6 has not been reviewed for this recording (review_status "
                     "'pending'); only the YAML manual_exclude components are removed, automatic "
-                    "proposals (if any) are not. Run 3-b-kit_ica with the GUI, then rerun stage 4 "
+                    "proposals (if any) are not. Run 6-kit_ica with the GUI, then rerun stage 7 "
                     "with --overwrite."
                 )
             elif ica_status == "missing_solution":
                 print(f"  WARNING: ICA record {ica_record} has no _ica.fif next to it; no ICA applied.")
             elif ica_status == "no_record":
-                print("  No stage 3-b ICA record; no ICA applied.")
+                print("  No stage 6 ICA record; no ICA applied.")
             if ica_fif is not None and not ica_exclude:
                 print("  ICA record found but nothing is excluded; no ICA applied.")
             apply_ica = ica_fif is not None and bool(ica_exclude)
@@ -429,7 +429,7 @@ def main():
             _append_subject_log(sub_log, log_lines)
 
     # Root summary: rows of the recordings processed now replace their previous
-    # rows, every other recording keeps its row (stages 5-a and 6 only use
+    # rows, every other recording keeps its row (stages 8 and 9 only use
     # filtered FIFs listed here, so a subject-by-subject run must not drop them).
     summary_csv = OUT_ROOT / "filter_summary.csv"
     for row in summary_rows:

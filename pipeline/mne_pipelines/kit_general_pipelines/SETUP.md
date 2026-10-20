@@ -24,7 +24,7 @@ The dependencies are grouped by the work they support:
 
 The recipe uses conda-forge only and selects OpenBLAS. `mne-base` supplies MNE
 without installing every optional MNE application. The GUI dependencies are
-listed explicitly, including the PyVista Qt backend used by stages 7-a and 8.
+listed explicitly, including the PyVista Qt backend used by stages 11 and 12.
 
 New environments use KIT GUI 2.x with Qt. The manual conversion script
 already supports this GUI; Mayavi/Traits are needed only by its older 1.x
@@ -115,7 +115,7 @@ reports:
   formats: ["html"]   # drop "pdf"
 ```
 
-### 4b. FreeSurfer and WSL for stage 7
+### 4b. FreeSurfer and WSL for stage 10
 
 The environment does not install FreeSurfer or its license. Install FreeSurfer
 separately on the Linux reconstruction host and provide `FREESURFER_HOME` and
@@ -189,21 +189,21 @@ CONFIG=pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlan
 
 python -m $MODULE.1-kit_count_sanity_check_single_channel -c $CONFIG
 python -m $MODULE.2-kit_con_to_fif -c $CONFIG
-python -m $MODULE.2-a-kit_fif_plot_headshape_sensor_alignment -c $CONFIG
-python -m $MODULE.3-a-kit_detect_bad_channels -c $CONFIG            # GUI: inspect, candidates, confirm
-# (python -m $MODULE.3-a-kit_detect_bad_channels -c $CONFIG --no-gui  # candidates only, labels nothing)
-python -m $MODULE.3-b-kit_ica -c $CONFIG                            # GUI: COGNESTIC ICA, review the proposals
-# (python -m $MODULE.3-b-kit_ica -c $CONFIG --no-gui                 # fit and propose only, excludes nothing)
-python -m $MODULE.4-kit_apply_filters -c $CONFIG
-python -m $MODULE.5-a-kit_compute_events_STI014 -c $CONFIG
-python -m $MODULE.6-kit_evoked_response_single_channel -c $CONFIG
+python -m $MODULE.3-kit_fif_plot_headshape_sensor_alignment -c $CONFIG
+python -m $MODULE.5-kit_detect_bad_channels -c $CONFIG            # GUI: inspect, candidates, confirm
+# (python -m $MODULE.5-kit_detect_bad_channels -c $CONFIG --no-gui  # candidates only, labels nothing)
+python -m $MODULE.6-kit_ica -c $CONFIG                            # GUI: COGNESTIC ICA, review the proposals
+# (python -m $MODULE.6-kit_ica -c $CONFIG --no-gui                 # fit and propose only, excludes nothing)
+python -m $MODULE.7-kit_apply_filters -c $CONFIG
+python -m $MODULE.8-kit_compute_events_STI014 -c $CONFIG
+python -m $MODULE.9-kit_evoked_response_single_channel -c $CONFIG
 
-# Stage 7 runs recon-all + mkheadsurf in Linux/WSL and plans jobs/threads from current resources.
-python -m $MODULE.7-freesurfer_reconstruction -c $CONFIG
-# Stage 7-a: reconstruction QC, one review window per subject (--no-gui = compute only).
-python -m $MODULE.7-a-freesurfer_qc -c $CONFIG
-# Stage 8: MNE coregistration GUI for 7-a-approved subjects.
-python -m $MODULE.8-kit_mri_coreg -c $CONFIG
+# Stage 10 runs recon-all + mkheadsurf in Linux/WSL and plans jobs/threads from current resources.
+python -m $MODULE.10-freesurfer_reconstruction -c $CONFIG
+# Stage 11: reconstruction QC, one review window per subject (--no-gui = compute only).
+python -m $MODULE.11-freesurfer_qc -c $CONFIG
+# Stage 12: MNE coregistration GUI for 7-a-approved subjects.
+python -m $MODULE.12-kit_mri_coreg -c $CONFIG
 ```
 
 These variable assignments use Bash syntax. In PowerShell, use the full module
@@ -212,7 +212,7 @@ from the repository root makes the local `pipeline` package importable without
 installing the repository as a Python distribution.
 
 With `reports.enabled: true`, the scripts request a report refresh after writing
-their summaries. Stage 7 also writes a standalone CSV audit on the FreeSurfer
+their summaries. Stage 10 also writes a standalone CSV audit on the FreeSurfer
 host. If Quarto is unavailable there, refresh the report later on a computer
 with Quarto:
 
@@ -231,46 +231,46 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
     1-kit_count_sanity_check_single_channel/
         sanity_check_overview.csv
         configs/config_<timestamp>.yml          ← every stage keeps the YAML of each run here
-    2-kit_con_to_fif/            # or 2-kit_con_to_fif_manual/
+    2-kit_con_to_fif/
         sub-Y0312/
             sub-Y0312_..._desc-rawkit_raw.fif
             sub-Y0312_..._desc-coreg.png          ← coreg plot (chosen fit)
             sub-Y0312_..._desc-coregAll.png       ← coreg plot (before-drop view, only on DROP)
             kit2fiff_log.txt
         kit2fiff_summary.csv
-    2-a-kit_fif_plot_headshape_sensor_alignment/
+    3-kit_fif_plot_headshape_sensor_alignment/
         alignment_summary.csv
         sub-*/ ... .png
-    3-a-kit_detect_bad_channels/
+    5-kit_detect_bad_channels/
         bad_channels_summary.csv
         sub-*/*_desc-badchannels.json, *_desc-badchannels_metrics.tsv
         sub-*/figures/*.png
-    3-b-kit_ica/
+    6-kit_ica/
         ica_summary.csv
         sub-*/*_desc-ica_ica.fif, *_desc-ica.json, *_desc-ica_scores.tsv
         sub-*/figures/*.png
-    4-kit_apply_filters/
+    7-kit_apply_filters/
         filter_summary.csv                      ← bad_channels, ica_excluded columns
-        sub-*/*_desc-filtered_raw.fif           ← info['bads'] from stage 3-a, ICA from 3-b applied
-    5-kit_compute_events_single_channel/
+        sub-*/*_desc-filtered_raw.fif           ← info['bads'] from stage 5, ICA from 6 applied
+    8-kit_compute_events_single_channel/
         auto_events_index.csv
         sub-*/ ... .eve  *.tsv
-    6-kit_evoked_response_single_channel/
+    9-kit_evoked_response_single_channel/
         epochs_evoked_summary.csv
-    7-freesurfer_reconstruction/
+    10-freesurfer_reconstruction/
         subjects/sub-*/                         ← recon-all outputs (SUBJECTS_DIR)
-            surf/lh.seghead                     ← scalp (mkheadsurf, stage 7)
-            bem/sub-*-head-{dense,medium,sparse}.fif  ← MNE scalp (stage 7-a)
-            bem/sub-*-fiducials.fif             ← MRI fiducials saved in the GUI (stage 8)
+            surf/lh.seghead                     ← scalp (mkheadsurf, stage 10)
+            bem/sub-*-head-{dense,medium,sparse}.fif  ← MNE scalp (stage 11)
+            bem/sub-*-fiducials.fif             ← MRI fiducials saved in the GUI (stage 12)
         freesurfer_summary.csv                  ← latest per-subject audit
         runs/<run-id>/
             freesurfer_summary.csv
-    7-a-freesurfer_qc/
+    11-freesurfer_qc/
         freesurfer_qc_summary.csv               ← verdict + key metrics per subject
         freesurfer_qc_metrics.tsv               ← all metrics with cohort z-scores
         sub-*/sub-*_desc-reconqc.json           ← metrics, flags, verdict, provenance
         sub-*/figures/*.png
-    8-kit_mri_coreg/
+    12-kit_mri_coreg/
         coreg_summary.csv                       ← one row per subject, with QA distances
         sub-*/sub-*-trans.fif                   ← save from the GUI
         sub-*/sub-*-trans.json                  ← provenance + QA
@@ -298,10 +298,10 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
 | `ScannerError: while scanning a double-quoted scalar` on YAML load | Backslash in a double-quoted Windows path | See the Windows path note in §6. Use forward slashes or single quotes. |
 | GUI cannot initialize Qt/OpenGL | No desktop/display, incompatible driver, or wrong interpreter | Select the `neurowaves` interpreter and run on a machine with a working graphical session. |
 | `No module named 'pipeline'` | The script was launched without the repository on Python's import path | Run `python -m pipeline.mne_pipelines.kit_general_pipelines.<script-name>` from the repository root. |
-| Stage 7 cannot import `yaml` in WSL | PyYAML was installed only on Windows | Install `python3-yaml` inside the selected WSL distribution. |
+| Stage 10 cannot import `yaml` in WSL | PyYAML was installed only on Windows | Install `python3-yaml` inside the selected WSL distribution. |
 | `tlmgr: command not found` during PDF render | LaTeX not installed | `quarto install tinytex` |
 | FreeSurfer uses too much CPU or RAM | The automatic plan is too large for this workload | Set `freesurfer.jobs` and `freesurfer.threads_per_subject` explicitly in the YAML, or use the matching CLI options. |
-| Stage 4 reports `existing_output_unverified` | The source, filter settings, or output changed, the stage 3-a bad-channel list or the stage 3-b ICA exclusions changed, or an older output has no provenance file | Rerun stage 4 with `--overwrite` after checking the configured filters. |
+| Stage 7 reports `existing_output_unverified` | The source, filter settings, or output changed, the stage 5 bad-channel list or the stage 6 ICA exclusions changed, or an older output has no provenance file | Rerun stage 7 with `--overwrite` after checking the configured filters. |
 | Reports show old data after a rerun | The report was not refreshed after the source files changed | Run the `report_generation.refresh` command in §6. |
 | A stage prints `another render is in progress ... Not waiting.` | The VS Code watcher task or another stage is rendering the same report | Nothing to do: that render re-checks the inputs when it finishes and includes this stage's outputs. |
 | A stage prints `quarto render ... exceeded N s and was killed` | Quarto or its Jupyter kernel hung (often while reading from a slow or syncing drive such as Box) | The last report is kept. Check the latest `logs/render_log_*.txt`, then run the `report_generation.refresh` command in §6; raise `reports.render_timeout_s` only if renders legitimately take longer. |

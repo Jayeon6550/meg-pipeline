@@ -77,11 +77,11 @@
             }
         },
         {
-            "name": "(Epilepsy) 2-a Plot headshape / sensor alignment",
+            "name": "(Epilepsy) 3 Plot headshape / sensor alignment",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-a-kit_fif_plot_headshape_sensor_alignment.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-kit_fif_plot_headshape_sensor_alignment.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -95,11 +95,11 @@
         },
         // Coil displacement between the markers bounding each recording; one figure per session.
         {
-            "name": "(Epilepsy) 2-b Head movement between marker measurements",
+            "name": "(Epilepsy) 4 Head movement between marker measurements",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-b-kit_head_movement.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/4-kit_head_movement.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -112,12 +112,12 @@
             }
         },
         {
-            "name": "(Epilepsy) 3-a Bad channels: inspect + confirm (GUI)",
+            "name": "(Epilepsy) 5 Bad channels: inspect + confirm (GUI)",
             "type": "debugpy",
             "request": "launch",
             "noDebug": true,
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-a-kit_detect_bad_channels.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-kit_detect_bad_channels.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -129,11 +129,11 @@
             }
         },
         {
-            "name": "(Epilepsy) 3-a Bad channels: candidates only (no GUI)",
+            "name": "(Epilepsy) 5 Bad channels: candidates only (no GUI)",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-a-kit_detect_bad_channels.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-kit_detect_bad_channels.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -147,12 +147,12 @@
             }
         },
         {
-            "name": "(Epilepsy) 3-a Bad channels: redo all reviews (GUI)",
+            "name": "(Epilepsy) 5 Bad channels: redo all reviews (GUI)",
             "type": "debugpy",
             "request": "launch",
             "noDebug": true,
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-a-kit_detect_bad_channels.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-kit_detect_bad_channels.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -166,12 +166,12 @@
         },
         // The artifacts recording (tongue/swallow, eye movements, blinks) shows what these components look like in this participant.
         {
-            "name": "(Epilepsy) 3-b ICA: fit + review (GUI)",
+            "name": "(Epilepsy) 6 ICA: fit + review (GUI)",
             "type": "debugpy",
             "request": "launch",
             "noDebug": true,
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-b-kit_ica.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/6-kit_ica.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -183,11 +183,11 @@
             }
         },
         {
-            "name": "(Epilepsy) 3-b ICA: fit only (no GUI)",
+            "name": "(Epilepsy) 6 ICA: fit only (no GUI)",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-b-kit_ica.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/6-kit_ica.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -201,12 +201,12 @@
             }
         },
         {
-            "name": "(Epilepsy) 3-b ICA: redo all reviews (GUI)",
+            "name": "(Epilepsy) 6 ICA: redo all reviews (GUI)",
             "type": "debugpy",
             "request": "launch",
             "noDebug": true,
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-b-kit_ica.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/6-kit_ica.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -219,11 +219,11 @@
             }
         },
         {
-            "name": "(Epilepsy) 4 Apply filters (notch + 1-40 Hz)",
+            "name": "(Epilepsy) 7 Apply filters (notch + 1-40 Hz)",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/4-kit_apply_filters.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/7-kit_apply_filters.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -236,11 +236,11 @@
             }
         },
         {
-            "name": "(Epilepsy) 5 Compute events (single channel, autopulses)",
+            "name": "(Epilepsy) 8 Compute events (single channel, autopulses)",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-kit_compute_events_single_channel.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-kit_compute_events_single_channel.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -254,11 +254,11 @@
         },
         // One _ave.fif per recording with all event codes; the code meanings are in that run's events.json.
         {
-            "name": "(Epilepsy) 6 Epochs + evoked per task (ERP: tones, button press, faces/houses, checkerboard)",
+            "name": "(Epilepsy) 9 Epochs + evoked per task (ERP: tones, button press, faces/houses, checkerboard)",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/6-kit_evoked_response_single_channel.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/9-kit_evoked_response_single_channel.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -272,11 +272,11 @@
         },
         // Runs the Python controller on Windows, which forwards recon-all into the configured WSL distro. T1w: sub-0989/ses-01/anat/.
         {
-            "name": "(Epilepsy) 7 FreeSurfer reconstruction (T1w, runs in WSL)",
+            "name": "(Epilepsy) 10 FreeSurfer reconstruction (T1w, runs in WSL)",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/7-freesurfer_reconstruction.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/10-freesurfer_reconstruction.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -290,11 +290,11 @@
             }
         },
         {
-            "name": "(Epilepsy) 7 FreeSurfer reconstruction - dry run (check inputs only)",
+            "name": "(Epilepsy) 10 FreeSurfer reconstruction - dry run (check inputs only)",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/7-freesurfer_reconstruction.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/10-freesurfer_reconstruction.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -309,11 +309,11 @@
             }
         },
         {
-            "name": "(Epilepsy) 7 FreeSurfer reconstruction - FORCE rerun",
+            "name": "(Epilepsy) 10 FreeSurfer reconstruction - FORCE rerun",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/7-freesurfer_reconstruction.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/10-freesurfer_reconstruction.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -328,12 +328,12 @@
             }
         },
         {
-            "name": "(Epilepsy) 7-a FreeSurfer QC (review GUI)",
+            "name": "(Epilepsy) 11 FreeSurfer QC (review GUI)",
             "type": "debugpy",
             "request": "launch",
             "noDebug": true,
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/7-a-freesurfer_qc.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/11-freesurfer_qc.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -345,11 +345,11 @@
             }
         },
         {
-            "name": "(Epilepsy) 7-a FreeSurfer QC: metrics only (no GUI)",
+            "name": "(Epilepsy) 11 FreeSurfer QC: metrics only (no GUI)",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/7-a-freesurfer_qc.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/11-freesurfer_qc.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -363,12 +363,12 @@
             }
         },
         {
-            "name": "(Epilepsy) 8 MRI coregistration (MNE GUI)",
+            "name": "(Epilepsy) 12 MRI coregistration (MNE GUI)",
             "type": "debugpy",
             "request": "launch",
             "noDebug": true,
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-kit_mri_coreg.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/12-kit_mri_coreg.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -380,11 +380,11 @@
             }
         },
         {
-            "name": "(Epilepsy) 8 MRI coregistration: QA figures only",
+            "name": "(Epilepsy) 12 MRI coregistration: QA figures only",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-kit_mri_coreg.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/12-kit_mri_coreg.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -398,11 +398,11 @@
             }
         },
         {
-            "name": "(Epilepsy) 8-a Automatic coregistration (no GUI)",
+            "name": "(Epilepsy) 13 Automatic coregistration (no GUI)",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-a-kit_auto_coreg.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/13-kit_auto_coreg.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -415,11 +415,11 @@
             }
         },
         {
-            "name": "(Epilepsy) 9 Forward model (BEM + source space)",
+            "name": "(Epilepsy) 14 Forward model (BEM + source space)",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/9-kit_forward_model.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/14-kit_forward_model.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -432,11 +432,11 @@
             }
         },
         {
-            "name": "(Epilepsy) 10 Inverse solution + source estimates",
+            "name": "(Epilepsy) 15 Inverse solution + source estimates",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/10-kit_inverse_solution.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/15-kit_inverse_solution.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -502,10 +502,10 @@
             }
         },
         {
-            "name": "(Kidlang) CON TO FIF Manual Alignment",
+            "name": "(Kidlang) 2 CON to FIF (manual alignment GUI)",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif_manual.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py",
             "console": "integratedTerminal",
             "args": [
                 "-c",
@@ -517,10 +517,10 @@
             }
         },
         {
-            "name": "(Kidlang) CON TO FIF Manual Alignment Overwrite",
+            "name": "(Kidlang) 2 CON to FIF (manual, overwrite existing FIFs)",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif_manual.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py",
             "console": "integratedTerminal",
             "args": [
                 "-c",
@@ -533,10 +533,10 @@
             }
         },
         {
-            "name": "(MGPA) CON TO FIF Manual Alignment",
+            "name": "(MGPA) 2 CON to FIF (manual alignment GUI)",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif_manual.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py",
             "console": "integratedTerminal",
             "args": [
                 "-c",
@@ -552,7 +552,7 @@
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif_manual.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -568,7 +568,7 @@
             "name": "(Kidlang) Plot headshape sensor alignment",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-a-kit_fif_plot_headshape_sensor_alignment.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-kit_fif_plot_headshape_sensor_alignment.py",
             "console": "integratedTerminal",
             "args": [
                 "-c",
@@ -585,7 +585,7 @@
             "request": "launch",
             "noDebug": true,
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-a-kit_detect_bad_channels.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-kit_detect_bad_channels.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -602,7 +602,7 @@
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-a-kit_detect_bad_channels.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-kit_detect_bad_channels.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -622,7 +622,7 @@
             "request": "launch",
             "noDebug": true,
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-a-kit_detect_bad_channels.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-kit_detect_bad_channels.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -640,7 +640,7 @@
             "request": "launch",
             "noDebug": true,
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-b-kit_ica.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/6-kit_ica.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -661,7 +661,7 @@
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
-            "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-b-kit_ica.py",
+            "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/6-kit_ica.py",
                 "-c",
                 "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
             ],
@@ -674,7 +674,7 @@
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-b-kit_ica.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/6-kit_ica.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -693,7 +693,7 @@
             "request": "launch",
             "noDebug": true,
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-b-kit_ica.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/6-kit_ica.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -710,7 +710,7 @@
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/4-kit_apply_filters.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/7-kit_apply_filters.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -722,11 +722,11 @@
             }
         },
         {
-            "name": "(Kidlang) Epochs + evoked (stage 6)",
+            "name": "(Kidlang) Epochs + evoked (stage 9)",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/6-kit_evoked_response_single_channel.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/9-kit_evoked_response_single_channel.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -738,11 +738,11 @@
             }
         },
         {
-            "name": "(Kidlang) 8-a Automatic coregistration (fsaverage, no GUI)",
+            "name": "(Kidlang) 13 Automatic coregistration (fsaverage, no GUI)",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-a-kit_auto_coreg.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/13-kit_auto_coreg.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -754,11 +754,11 @@
             }
         },
         {
-            "name": "(Kidlang) 9 Forward model",
+            "name": "(Kidlang) 14 Forward model",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/9-kit_forward_model.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/14-kit_forward_model.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -770,11 +770,11 @@
             }
         },
         {
-            "name": "(Kidlang) 10 Inverse solution + source estimates",
+            "name": "(Kidlang) 15 Inverse solution + source estimates",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/10-kit_inverse_solution.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/15-kit_inverse_solution.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -786,11 +786,11 @@
             }
         },
         {
-            "name": "(Kidlang) 11 Group source averages + contrasts",
+            "name": "(Kidlang) 16 Group source averages + contrasts",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/11-kit_group_source.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/16-kit_group_source.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -802,11 +802,11 @@
             }
         },
         {
-            "name": "(Kidlang) 12 Cluster permutation tests (sensor + source)",
+            "name": "(Kidlang) 17 Cluster permutation tests (sensor + source)",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/12-kit_cluster_stats.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/17-kit_cluster_stats.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -818,11 +818,11 @@
             }
         },
         {
-            "name": "(Kidlang) 13 RSA + decoding",
+            "name": "(Kidlang) 18 RSA + decoding",
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/13-kit_rsa_decoding.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/18-kit_rsa_decoding.py",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "args": [
@@ -848,38 +848,10 @@
             }
         },
         {
-            "name": "CON to FIF",
-            "type": "debugpy",
-            "request": "launch",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py",
-            "console": "integratedTerminal",
-            "args": [
-                "-c",
-                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/config_template.yml"
-            ],
-            "env": {
-                "PYTHONPATH": "${workspaceFolder}"
-            }
-        },
-        {
-            "name": "(Kidlang) CON to FIF",
-            "type": "debugpy",
-            "request": "launch",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py",
-            "console": "integratedTerminal",
-            "args": [
-                "-c",
-                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
-            ],
-            "env": {
-                "PYTHONPATH": "${workspaceFolder}"
-            }
-        },
-        {
             "name": "(Kidlang) Find events",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-a-kit_compute_events_STI014.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-kit_compute_events_STI014.py",
             "console": "integratedTerminal",
             "args": [
                 "-c",
@@ -893,7 +865,7 @@
             "name": "PLOT coreg sensor-laserhead",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-a-kit_fif_plot_headshape_sensor_alignment.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-kit_fif_plot_headshape_sensor_alignment.py",
             "console": "integratedTerminal",
             "args": [
                 "-c",
@@ -907,7 +879,7 @@
             "name": "Apply filters",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/4-kit_apply_filters.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/7-kit_apply_filters.py",
             "console": "integratedTerminal",
             "args": [
                 "-c",
@@ -921,7 +893,7 @@
             "name": "Compute events single channel",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-kit_compute_events_single_channel.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-kit_compute_events_single_channel.py",
             "console": "integratedTerminal",
             "args": [
                 "-c",
@@ -935,7 +907,7 @@
             "name": "Compute evoked response",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/6-kit_evoked_response_single_channel.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/9-kit_evoked_response_single_channel.py",
             "console": "integratedTerminal",
             "args": [
                 "-c",
@@ -993,7 +965,7 @@
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-freesurfer_reconstruction_script.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/10-freesurfer_reconstruction.py",
             "console": "integratedTerminal",
             "args": [
                 "-c",
@@ -1009,7 +981,7 @@
             "type": "debugpy",
             "request": "launch",
             "python": "${command:python.interpreterPath}",
-            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-freesurfer_reconstruction_script.py",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/10-freesurfer_reconstruction.py",
             "console": "integratedTerminal",
             "args": [
                 "-c",

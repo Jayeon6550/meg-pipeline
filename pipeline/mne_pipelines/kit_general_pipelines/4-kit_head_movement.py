@@ -1,5 +1,5 @@
 """
-Stage 2-b: head movement between the HPI marker measurements of a session.
+Stage 4: head movement between the HPI marker measurements of a session.
 
 Reads the stage-2 summary (automatic or manual, following
 ``kit2fiff.coreg.mode``) to know which marker files bound each converted
@@ -16,7 +16,7 @@ attributed to the recordings they bound (the KIT has no continuous head
 localisation). What it does not measure: movement inside a recording, or when
 it happened; a recording bounded by a single marker gets no value.
 
-Outputs under ``<bids_root>/derivatives/2-b-kit_head_movement/``:
+Outputs under ``<bids_root>/derivatives/4-kit_head_movement/``:
 
 - ``head_movement_summary.csv``: one row per recording (displacement between
   its markers, rigid translation and rotation, position after the recording
@@ -27,7 +27,7 @@ Outputs under ``<bids_root>/derivatives/2-b-kit_head_movement/``:
 - ``configs/config_<timestamp>.yml``.
 
 Usage:
-    python 2-b-kit_head_movement.py -c pipeline_config_files/<project>_config.yml [--no-plots]
+    python 4-kit_head_movement.py -c pipeline_config_files/<project>_config.yml [--no-plots]
 """
 from __future__ import annotations
 
@@ -167,7 +167,7 @@ def _fmt(value, digits=2):
 # ---------------------------------------------------------------------------
 def main():
     parser = argparse.ArgumentParser(
-        description="Stage 2-b: head movement between the HPI marker measurements of each session."
+        description="Stage 4: head movement between the HPI marker measurements of each session."
     )
     parser.add_argument("--config", "-c", type=str, default="pipeline_config_files/config_template.yml",
                         help="Path to YAML config (default: pipeline_config_files/config_template.yml)")

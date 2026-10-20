@@ -26,7 +26,7 @@ subjects:
 
 # Optional selection filters (empty => all)
 bids_selection:
-  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stages 7 and 7-a
+  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stages 10 and 11
   sessions: [] # e.g., ["01"]
   # All recordings. Stages 1, 5 and 6 need events files, which only the four
   # stimulus tasks have; they skip artifacts and sleep by themselves. To run a
@@ -43,34 +43,18 @@ bids_selection:
   # Exclude any matching value. [null] excludes files missing that entity.
   exclude: {}
 
-# KIT to FIF conversion parameters (automatic or manual stage 2)
+# KIT to FIF conversion (stage 2, KIT-to-FIFF GUI). The marker pairing comes from the
+# session scans.tsv (marker_before / marker_after) when present, else the chain rule.
 kit2fiff:
   # Trigger channel selection: '>' = little-endian (default), '<' = big-endian
   stim: ">"
-  # The Psychtoolbox tasks send 0 to 5 V pulses through DataPixx pixel mode
-  # (one video frame per pulse) on KIT channels 224-229 (MISC 001-006), so
-  # onsets are rising edges: '+' = Peak (0 to 5 V), as in the KidLang config.
+  # Event onset detection: '-' = Trough (5 to 0 V), '+' = Peak (0 to 5 V)
   slope: "+"
   # Voltage threshold for trigger detection
   stimthresh: 1.0
   # Value coding: 'binary' = decode as binary code, 'channel' = encode channel number
   stim_code: "binary"
-  # Parallel workers, automatic mode only (1 = serial)
-  n_jobs: 1
-  coreg:
-    # Marker pairing: markers were measured at block boundaries only (9
-    # recordings, 8 mrk files), so the chronological chain rule does not hold.
-    # Stage 2 reads the pairs from the two extra columns marker_before and
-    # marker_after of sub-<id>/ses-<id>/sub-<id>_ses-<id>_scans.tsv instead
-    # (sleep run-04: the final mrk only, acq-8, because of the head movement
-    # at about 230 s). With the pairs declared, automatic mode works too;
-    # manual keeps the lab's usual GUI check of every alignment.
-    mode: manual
-    # Drop-one-coil thresholds (automatic mode only)
-    min_improvement_abs_mm: 2.0
-    min_improvement_rel: 0.5
-
-# Head movement between the HPI marker measurements (stage 2-b). Uses the
+# Head movement between the HPI marker measurements (stage 4). Uses the
 # stage-2 marker pairing; one figure per subject and session.
 head_movement:
   enabled: true
@@ -78,13 +62,13 @@ head_movement:
   save_plots: true
   save_svg: false # also write an SVG next to the PNG
 
-# FreeSurfer anatomical reconstruction and scalp surface (stage 7, Linux/WSL/HPC)
+# FreeSurfer anatomical reconstruction and scalp surface (stage 10, Linux/WSL/HPC)
 freesurfer:
   enabled: true
   # Every participant of this project has a T1w (anat/ in the MEG session);
   # report a missing image instead of silently using the template.
   missing_anat: error
-  subjects_dir: null # null -> <bids_root>/derivatives/7-freesurfer_reconstruction/subjects
+  subjects_dir: null # null -> <bids_root>/derivatives/10-freesurfer_reconstruction/subjects
   freesurfer_home: null
   license_file: null
   jobs: null
@@ -95,7 +79,7 @@ freesurfer:
   scalp_surface: true
   scalp_threshold: 20
 
-# Reconstruction QC (stage 7-a, Windows/MNE)
+# Reconstruction QC (stage 11, Windows/MNE)
 freesurfer_qc:
   enabled: true
   save_plots: true
@@ -110,7 +94,7 @@ freesurfer_qc:
   wsl_distro: null
   override: {}
 
-# MEG-MRI coregistration (stage 8, MNE GUI)
+# MEG-MRI coregistration (stage 12, MNE GUI)
 coregistration:
   require_mri_qc: true
   save_plots: true
@@ -123,7 +107,7 @@ coregistration:
     subjects_dir: null
     save_plots: true
 
-# Bad channel detection (stage 3-a)
+# Bad channel detection (stage 5)
 bad_channels:
   enabled: true
   manual: {} # e.g. {"0989": ["MEG 045"]}
@@ -160,7 +144,7 @@ bad_channels:
     use_opengl: false
     whole_recording: false
 
-# Stage 3-b: ICA artefact decomposition, reviewed by a human.
+# Stage 6: ICA artefact decomposition, reviewed by a human.
 # The `artifacts` recording (tongue/swallow, eye movements, blinks) is the
 # reference for what these components look like in this participant.
 ica:
@@ -201,7 +185,7 @@ ica:
   save_plots: true
   save_cleaned: false
 
-# Stage 4 filters (evoked analyses of the stimulus tasks; the sleep
+# Stage 7 filters (evoked analyses of the stimulus tasks; the sleep
 # recordings need their own filtering outside this stage)
 filters:
   notch:
@@ -211,12 +195,12 @@ filters:
     l_freq: 1.0
     h_freq: 40.0
 
-# Event extraction (stage 5) and the event files used by stage 6.
+# Event extraction (stage 8) and the event files used by stage 9.
 # All four stimulus tasks are single-channel protocols: one KIT channel per
 # event type (224-229, MISC 001-006); the integer event value equals the KIT
 # channel number and only has a meaning together with the run's events.json.
 events:
-  desc: autopulses # stage 5 (single channel) writes this desc; stage 6 reads matching .eve files
+  desc: autopulses # stage 8 (single channel) writes this desc; stage 9 reads matching .eve files
   source: single_channel
   multi_channel:
     max_onset_skew_ms: 2.0
@@ -227,7 +211,7 @@ events:
   # running the pipeline on a single task (bids_selection.tasks).
   conditions: {}
 
-# Stage 6 epoching (stimulus tasks)
+# Stage 9 epoching (stimulus tasks)
 epoching:
   input: filtered
   tmin: -0.2
@@ -250,7 +234,7 @@ plots:
   misc_scaling: 1.0
   subdir: figures
 
-# Source analysis (stages 9-11): single-subject for now; group stages need
+# Source analysis (stages 14-16): single-subject for now; group stages need
 # at least source.group.min_subjects participants.
 source:
   coregistration: stage8_then_auto
@@ -347,25 +331,25 @@ reports:
     1-kit_count_sanity_check_single_channel: true
     1-kit_count_sanity_check_multi_channel: true
     2-kit_con_to_fif: true
-    2-kit_con_to_fif_manual: true
-    2-a-kit_fif_plot_headshape_sensor_alignment: true
-    2-b-kit_head_movement: true
-    3-a-kit_detect_bad_channels: true
-    3-b-kit_ica: true
-    4-kit_apply_filters: true
-    5-a-kit_compute_events_STI014: true
-    5-kit_compute_events_multi_channel: true
-    5-kit_compute_events_single_channel: true
-    6-kit_evoked_response_single_channel: true
-    7-freesurfer_reconstruction: true
-    7-a-freesurfer_qc: true
-    8-kit_mri_coreg: true
-    8-a-kit_auto_coreg: true
-    9-kit_forward_model: true
-    10-kit_inverse_solution: true
-    11-kit_group_source: true
-    12-kit_cluster_stats: true
-    13-kit_rsa_decoding: true
+    2-kit_con_to_fif: true
+    3-kit_fif_plot_headshape_sensor_alignment: true
+    4-kit_head_movement: true
+    5-kit_detect_bad_channels: true
+    6-kit_ica: true
+    7-kit_apply_filters: true
+    8-kit_compute_events_STI014: true
+    8-kit_compute_events_multi_channel: true
+    8-kit_compute_events_single_channel: true
+    9-kit_evoked_response_single_channel: true
+    10-freesurfer_reconstruction: true
+    11-freesurfer_qc: true
+    12-kit_mri_coreg: true
+    13-kit_auto_coreg: true
+    14-kit_forward_model: true
+    15-kit_inverse_solution: true
+    16-kit_group_source: true
+    17-kit_cluster_stats: true
+    18-kit_rsa_decoding: true
     report_template_refresh: true
   formats: ["html", "pdf"]
   fail_on_error: false

@@ -1,4 +1,4 @@
-"""Shared grouping of binary KIT trigger pulses for stages 1 and 5."""
+"""Shared grouping of binary KIT trigger pulses for stages 1 and 8."""
 
 from __future__ import annotations
 
