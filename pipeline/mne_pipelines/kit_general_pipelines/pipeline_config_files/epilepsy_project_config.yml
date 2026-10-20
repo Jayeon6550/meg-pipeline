@@ -28,10 +28,9 @@ subjects:
 bids_selection:
   subjects: [] # optional MEG-only subject filter; top-level subjects also controls stages 7 and 7-a
   sessions: [] # e.g., ["01"]
-  # Stage 2 converts every recording, including artifacts and sleep.
-  # Stages 1 and 5 need events files, which only the four stimulus tasks have;
-  # restrict them with:
-  #   tasks: [twotones, buttonlr, housesvsfaces, flippedsquares]
+  # All recordings. Stages 1, 5 and 6 need events files, which only the four
+  # stimulus tasks have; they skip artifacts and sleep by themselves. To run a
+  # single task, e.g. for a dipole fit: tasks: [twotones]
   tasks: []
   acquisitions: []
   runs: [] # e.g., ["01"]; labels must match the filename exactly
