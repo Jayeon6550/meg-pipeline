@@ -58,14 +58,13 @@ kit2fiff:
   # Parallel workers, automatic mode only (1 = serial)
   n_jobs: 1
   coreg:
-    # MANUAL IS REQUIRED FOR THIS PROTOCOL. The automatic pairing assumes one
-    # mrk before and one after every recording, ordered by run; this session
-    # has 9 recordings and 8 mrk files measured at the block boundaries only,
-    # so the automatic pairing is wrong for most recordings. In the GUI, load
-    # the marker files listed in the `hpi_markers` column of
-    # sub-<id>/ses-<id>/sub-<id>_ses-<id>_scans.tsv for each recording
+    # Marker pairing: markers were measured at block boundaries only (9
+    # recordings, 8 mrk files), so the chronological chain rule does not hold.
+    # Stage 2 reads the pairs from the two extra columns marker_before and
+    # marker_after of sub-<id>/ses-<id>/sub-<id>_ses-<id>_scans.tsv instead
     # (sleep run-04: the final mrk only, acq-8, because of the head movement
-    # at about 230 s).
+    # at about 230 s). With the pairs declared, automatic mode works too;
+    # manual keeps the lab's usual GUI check of every alignment.
     mode: manual
     # Drop-one-coil thresholds (automatic mode only)
     min_improvement_abs_mm: 2.0
