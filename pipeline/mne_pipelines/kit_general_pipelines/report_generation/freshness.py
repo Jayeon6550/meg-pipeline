@@ -47,7 +47,6 @@ REPORT_STAGE_DIRS = (
     "2-kit_con_to_fif_manual",  # name before the 2026-10-20 renumbering
     "kit2fiff",
     "3-kit_fif_plot_headshape_sensor_alignment",
-    "3-kit_fif_plot_headshape_sensor_alignment",  # name before 2026-10-07
     "sensor_digitization_coregistration",
     "4-kit_head_movement",
     "5-kit_detect_bad_channels",
@@ -109,7 +108,6 @@ REPORT_LARGE_SUFFIXES = REPORT_FIGURE_SUFFIXES | {".fif", ".mgz", ".nii", ".gz"}
 _FIGURE_STAGE_DIRS = frozenset({
     "2-kit_con_to_fif", "2-kit_con_to_fif_manual", "kit2fiff",
     "3-kit_fif_plot_headshape_sensor_alignment",
-    "3-kit_fif_plot_headshape_sensor_alignment",  # name before 2026-10-07
     "5-kit_detect_bad_channels",
     "6-kit_ica",
     "sensor_digitization_coregistration",
@@ -192,7 +190,7 @@ def report_inputs(bids_root: Path, config_path: Path) -> list[Path]:
             paths.extend(stage_dir.rglob("*_desc-ica.json"))
             paths.extend(stage_dir.rglob("*_desc-ica_scores.tsv"))
         if stage_name in ("3-kit_fif_plot_headshape_sensor_alignment",
-                          "3-kit_fif_plot_headshape_sensor_alignment"):
+                          "2-a-kit_fif_plot_headshape_sensor_alignment"):
             audit = stage_dir / "alignment_summary.csv"
             if audit.is_file():
                 with audit.open("r", encoding="utf-8-sig", newline="") as handle:

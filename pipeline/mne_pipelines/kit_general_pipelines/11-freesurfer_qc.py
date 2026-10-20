@@ -6,9 +6,10 @@
 #   1. checks recon-all completion (same evidence as stage 10) and the scalp
 #      surface surf/lh.seghead (FreeSurfer mkheadsurf, made by stage 10);
 #   2. builds MNE's scalp tessellations bem/<subject>-head-{dense,medium,sparse}.fif
-#      with mne.bem.make_scalp_surfaces (it reuses lh.seghead, so FreeSurfer is
-#      not needed on Windows); the coregistration GUI and
-#      mne.dig_mri_distances read these files;
+#      from lh.seghead with MNE's surface tools (the steps of
+#      mne.bem.make_scalp_surfaces after mkheadsurf, without its FREESURFER_HOME
+#      check, so FreeSurfer is not needed on Windows); the coregistration GUI
+#      and mne.dig_mri_distances read these files;
 #   3. computes QC metrics from the FreeSurfer outputs:
 #        surface holes before topology fixing (aseg.stats; Euler = 2 - 2*holes),
 #        Talairach QA (talairach_avi_QA.log; FreeSurfer's own z-score against
@@ -83,7 +84,8 @@ from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.patches import Rectangle  # noqa: E402
 import mne  # noqa: E402
 import nibabel as nib  # noqa: E402
-from mne.bem import make_scalp_surfaces  # noqa: E402
+from mne.bem import write_bem_surfaces  # noqa: E402
+from mne.surface import decimate_surface  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import yaml  # noqa: E402
@@ -559,8 +561,40 @@ def _scalp_notes(metrics: dict, scalp_warnings: list[str]) -> list[str]:
 # -------------------------------
 # Scalp files for MNE
 # -------------------------------
+# Triangle counts of MNE's medium and sparse scalp tessellations (mne.bem._tri_levels).
+_SCALP_LEVELS = (("medium", 30000), ("sparse", 2500))
+
+
+def _write_scalp_surfaces(subjects_dir: Path, subject: str) -> None:
+    """
+    Write bem/<subject>-head-{dense,medium,sparse}.fif from the existing
+    surf/lh.seghead, the same steps as ``mne.bem.make_scalp_surfaces`` after
+    its ``mkheadsurf`` call (dense surface from lh.seghead, then decimation to
+    30000 and 2500 triangles). ``make_scalp_surfaces`` itself insists on
+    ``FREESURFER_HOME`` even when it reuses lh.seghead, which stage 10 already
+    made with mkheadsurf; this version needs no FreeSurfer, so it runs on the
+    Windows workstation.
+    """
+    from mne.bem import _surfaces_to_bem
+    try:
+        from mne._fiff.constants import FIFF
+    except ImportError:  # MNE < 1.6
+        from mne.io.constants import FIFF
+    paths = head_surface_paths(subjects_dir, subject)
+    paths["dense"].parent.mkdir(exist_ok=True)
+    seghead = mne.read_surface(str(seghead_path(subjects_dir / subject)), return_dict=True)[-1]
+    dense = _surfaces_to_bem([seghead], [FIFF.FIFFV_BEM_SURF_ID_HEAD], [1], incomplete="warn")[0]
+    write_bem_surfaces(str(paths["dense"]), dense, overwrite=True)
+    for level, n_tri in _SCALP_LEVELS:
+        points, tris = decimate_surface(points=dense["rr"], triangles=dense["tris"], n_triangles=n_tri)
+        surf = _surfaces_to_bem(
+            [dict(rr=points, tris=tris)], [FIFF.FIFFV_BEM_SURF_ID_HEAD], [1], rescale=False, incomplete="warn",
+        )
+        write_bem_surfaces(str(paths[level]), surf, overwrite=True)
+
+
 def _ensure_mne_scalp(subjects_dir: Path, subject: str) -> tuple[str, list[str]]:
-    """make_scalp_surfaces from the existing lh.seghead when the .fif files are missing/older."""
+    """Scalp tessellations from the existing lh.seghead when the .fif files are missing/older."""
     paths = head_surface_paths(subjects_dir, subject)
     seghead_mtime = seghead_path(subjects_dir / subject).stat().st_mtime
     stale = [level for level, path in paths.items() if not path.is_file() or path.stat().st_mtime < seghead_mtime]
@@ -569,9 +603,8 @@ def _ensure_mne_scalp(subjects_dir: Path, subject: str) -> tuple[str, list[str]]
     print(f"  Building MNE scalp surfaces ({', '.join(stale)} missing or older than lh.seghead)...")
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        make_scalp_surfaces(
-            subject, subjects_dir=str(subjects_dir), force=True, overwrite=True, verbose="warning",
-        )
+        with mne.use_log_level("warning"):
+            _write_scalp_surfaces(subjects_dir, subject)
     messages = sorted({str(item.message).strip() for item in caught if str(item.message).strip()})
     return "created", messages
 
@@ -1214,7 +1247,7 @@ def main():
         try:
             entry["scalp_files_status"], entry["scalp_warnings"] = _ensure_mne_scalp(subjects_dir, subject)
             for message in entry["scalp_warnings"]:
-                print(f"  make_scalp_surfaces warning: {message}")
+                print(f"  scalp surface warning: {message}")
             entry["inputs"] = qc_inputs(subjects_dir, subject)
             reusable = (
                 not args.overwrite and saved.get("metrics")

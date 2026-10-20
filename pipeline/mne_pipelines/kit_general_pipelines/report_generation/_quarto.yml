@@ -34,3 +34,10 @@ format:
             .wide-table col { width: auto !important; }
             .wide-table th, .wide-table td { white-space: nowrap; }
           </style>
+  pdf:
+    toc: true
+    toc-depth: 3
+    pdf-engine: xelatex
+    geometry:
+      - margin=2cm
+    fig-pos: "H"

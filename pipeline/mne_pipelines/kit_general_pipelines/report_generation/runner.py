@@ -351,8 +351,11 @@ def _render_once(
             return RENDER_UNAVAILABLE
 
         base_cmd = [*quarto_cmd, "render", "report.qmd"]
-        cmds = ([base_cmd] if formats == set(ALL_FORMATS) else
-                [base_cmd + ["--to", fmt] for fmt in sorted(formats)])
+        # One quarto command per format, HTML first. A plain `quarto render`
+        # writes only the first format declared in _quarto.yml, so a config
+        # asking for html and pdf never got its PDF, and the missing PDF then
+        # blocked the publication of the HTML that had rendered fine.
+        cmds = [base_cmd + ["--to", fmt] for fmt in sorted(formats)]
         env = dict(os.environ)
         env[CONFIG_PATH_ENV] = str(config_abs)
         # The report has no fixed Jupyter kernelspec. Quarto can use the same
@@ -417,11 +420,21 @@ def _render_once(
                         )
 
             staged_output = staging / "_output"
-            if overall_rc == 0:
-                missing = [fmt for fmt in formats if not (staged_output / f"report.{fmt}").is_file()]
-                if missing:
-                    overall_rc = 1
-                    log_f.write(f"# missing rendered format(s): {missing}\n")
+            rendered = [fmt for fmt in sorted(formats) if (staged_output / f"report.{fmt}").is_file()]
+            missing = [fmt for fmt in sorted(formats) if fmt not in rendered]
+            if missing:
+                log_f.write(f"# missing rendered format(s): {missing}\n")
+            if "html" in rendered and missing:
+                # The HTML report is what the lab reads; a PDF that failed to
+                # build (LaTeX, a wide table, an image) or hit the timeout is
+                # reported, not allowed to hide a good HTML. The log above holds
+                # quarto's error.
+                print(f"[reports] warning: {', '.join(missing)} not produced (see {log_path}); "
+                      f"publishing {', '.join(rendered)}")
+                log_f.write(f"# publishing {rendered} without {missing}\n")
+                overall_rc = 0
+            elif overall_rc == 0 and missing:
+                overall_rc = 1
             if overall_rc == 0:
                 try:
                     _publish_output(staged_output, workspace)
@@ -447,7 +460,8 @@ def _render_once(
         if overall_rc == 0:
             print(f"[reports] render complete; log: {log_path}")
             for fmt in sorted(formats):
-                print(f"[reports]   wrote: {output_dir / f'report.{fmt}'}")
+                if (output_dir / f"report.{fmt}").is_file():
+                    print(f"[reports]   wrote: {output_dir / f'report.{fmt}'}")
         elif overall_rc != RENDER_TIMED_OUT:
             print(f"[reports] render finished with errors (rc={overall_rc}); "
                   f"last published report preserved; log: {log_path}")
