@@ -2,7 +2,7 @@
 
 Run from this folder:  python make_figures.py
 Writes trial-timeline.png and cues.png (default parameters: 0.5 s cue,
-1.5 s response window, SOA 3-4 s, 1 deg arrow at contrast 0.4).
+1.5 s response window, SOA 3-4 s, 3 deg arrow at contrast 0.4).
 launcher.png is a screenshot.
 """
 import numpy as np
@@ -45,7 +45,7 @@ def fig_cues():
         ax.set_axis_off()
         ax.set_title(f"{CH[ch][1]}  (KIT {ch})", color=INK, fontsize=11)
     fig.text(0.5, 0.04, "Arrow grey 77 on background 128 (contrast 0.4); "
-             "magnified - actual size 1 deg", ha="center", color=INK, fontsize=9)
+             "magnified - actual size 3 deg", ha="center", color=INK, fontsize=9)
     fig.savefig("cues.png", dpi=150, facecolor=fig.get_facecolor())
     plt.close(fig)
 

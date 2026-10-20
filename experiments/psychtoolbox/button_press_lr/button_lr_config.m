@@ -33,7 +33,7 @@ d.cueSeconds = 0.5;             % arrow visible
 d.responseWindowSeconds = 1.5;  % from cue onset; later presses = outside
 d.soaMinSeconds = 3.0;          % cue onset to next cue onset, jittered
 d.soaMaxSeconds = 4.0;          % uniformly (exact run length)
-d.cueSizeDeg = 1.0;             % arrow width
+d.cueSizeDeg = 3.0;             % arrow width (height 0.6 x width)
 d.cueContrast = 0.4;            % arrow darker than the grey background
 cfg.defaults = d;
 
@@ -49,7 +49,7 @@ s.minResponseWindowSeconds = 0.5;
 s.minSoaSeconds = 1.5;          % <= 0.67 cues/s (2 transitions per cue)
 s.maxSoaSeconds = 10.0;
 s.minPostWindowSeconds = 0.5;   % gap from window end to the next cue
-s.maxCueSizeDeg = 3.0;          % small central cue (< 1 % of the screen)
+s.maxCueSizeDeg = 6.0;          % central cue (< 1 % of the screen)
 s.minCueSizeDeg = 0.4;
 s.maxCueContrast = 0.6;
 s.minCueContrast = 0.1;
@@ -88,6 +88,10 @@ cfg.textColor = [30 30 30];
 cfg.textSize = 30;
 
 cfg.triggerPulseFrames = 1;
+% Trigger-free flips between the operator's SPACE and the run-start
+% trigger (30 = 0.25 s at 120 Hz). They absorb the bad first-flip
+% timestamps seen on the stimulus PC, so no trigger frame is affected.
+cfg.warmupFrames = 30;
 cfg.timingToleranceFrames = 1;
 cfg.triggerRectSizePx = 1;
 cfg.fullScreen = true;
@@ -96,7 +100,6 @@ cfg.skipSyncTests = false;
 cfg.expectedRefreshHz = 120;
 cfg.refreshToleranceHz = 0.5;
 cfg.requireExpectedRefresh = true;
-cfg.abortOnTimingViolation = true;
 cfg.useDataPixx = true;
 cfg.outputRootName = 'data';
 
@@ -110,7 +113,6 @@ switch mode
         cfg.fullScreen = false;
         cfg.skipSyncTests = true;
         cfg.requireExpectedRefresh = false;
-        cfg.abortOnTimingViolation = false;
         cfg.triggerRectSizePx = 50;
         cfg.endScreenSeconds = 1.0;
         cfg.outputRootName = 'data_rehearsal';

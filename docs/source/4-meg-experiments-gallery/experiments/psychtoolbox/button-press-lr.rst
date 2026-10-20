@@ -11,7 +11,7 @@ Experiment example (Psychtoolbox): Cued left/right button press
 Description
 ===========
 
-A motor experiment for the KIT MEG system. A small, low-contrast arrow appears
+A motor experiment for the KIT MEG system. A low-contrast arrow appears
 at the fixation dot and the participant presses a button with the hand it
 points to: **left box = left hand, right box = right hand** (any button on the
 box). It gives lateralized movement-related fields, cue-evoked responses,
@@ -27,7 +27,7 @@ Code:
    :width: 60%
    :alt: Left and right arrow cues with the red fixation dot
 
-   The two cues (magnified). Default: 1 deg arrow, grey 77 on background 128.
+   The two cues (magnified). Default: 3 deg arrow, grey 77 on background 128.
 
 Left and right cues are equally frequent, in a constrained random order (never
 more than three of the same hand in a row). Cue onsets are jittered uniformly
@@ -121,6 +121,19 @@ Single-channel DataPixx pixel mode, same RGB codes as
      - ``[0 16 0]``
      - End of the last SOA (completed runs only)
 
+.. rubric:: Timing robustness on the stimulus PC
+
+- 30 trigger-free warm-up frames (0.25 s, ``cfg.warmupFrames``) follow SPACE
+  before the run-start pulse. The first flips after the start screen can
+  return a bad timestamp on the stimulus PC (PTB "beamposition timestamping
+  computed an impossible stimulus onset"); the warm-up keeps that away from
+  every trigger frame.
+- Every timing check outside tolerance is logged in the ``*_ok`` columns and
+  printed as a warning. Timing never stops a run.
+- A pulse whose flip timestamps give less than half a frame (impossible for a
+  1-frame pulse) is a timestamp error, not a trigger error: it is counted in
+  ``RunInfo.n_timestamp_anomalies`` in ``beh.json`` and never stops the run.
+
 The run is a continuous frame loop at 120 Hz. Each trigger lasts one frame, and
 **two trigger frames are never adjacent**, so pulses on the same channel can
 never merge. A press trigger therefore goes on the first frame that:
@@ -152,8 +165,8 @@ enforced in the launcher and at the start of every run:
      - 0.4 / 0.1-0.6
      - Low contrast; mean grey background never changes.
    * - Arrow size
-     - 1 deg / 0.4-3 deg
-     - Small central cue (well under 1 % of the screen).
+     - 3 deg / 0.4-6 deg
+     - Central cue (under 1 % of the screen at the 6 deg limit).
    * - Cue duration
      - 0.5 s / 0.2-2.0 s
      -
@@ -173,6 +186,12 @@ projector desktop background to black.
 
 Running the experiment
 ======================
+
+The console prints a progress line after each trial (``Trial 17/80 done, 63
+left, about 3 min 41 s to go``). A run stopped early keeps the standard file
+names with ``RunStatus`` ``aborted`` in ``beh.json``; ``events.tsv`` has
+exactly one row per trigger actually sent, so its onsets can be filled from the
+MEG recording and the completed trials analysed.
 
 .. code-block:: matlab
 
@@ -198,7 +217,7 @@ Running the experiment
      - Output folder
    * - Production
      - Response boxes (DIN log)
-     - DataPixx triggers, full screen, 120 Hz, stops on timing faults
+     - DataPixx triggers, full screen, 120 Hz, timing logged, never fatal
      - ``data/``
    * - Full rehearsal
      - Keyboard F / J
@@ -260,7 +279,7 @@ Saved data (BIDS)
      dataset_description.json, README
      sub-P01/ses-01/meg/sub-P01_ses-01_task-buttonlr_run-01_events.tsv / .json
      sub-P01/ses-01/beh/sub-P01_ses-01_task-buttonlr_run-01_beh.tsv / .json
-     stimuli/task-buttonlr/cue-left_size-100deg_contrast-040_h-<hash>.png (and right)
+     stimuli/task-buttonlr/cue-left_size-300deg_contrast-040_h-<hash>.png (and right)
      sourcedata/sub-P01/ses-01/beh/..._desc-presses_beh.tsv        (every press)
      sourcedata/sub-P01/ses-01/beh/..._desc-snapshot_beh.mat, ..._desc-matlabconsole_log.txt
 

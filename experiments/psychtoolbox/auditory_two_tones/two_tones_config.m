@@ -39,7 +39,8 @@ d.lowFreqHz = 500;         % pure tone, condition tone_low
 d.highFreqHz = 1000;       % pure tone, condition tone_high
 d.toneSeconds = 0.1;       % tone duration including ramps
 d.rampSeconds = 0.01;      % raised-cosine on/off ramp (no clicks)
-d.levelDbfs = -20;         % peak level re digital full scale
+d.levelDbfs = -2;          % peak level re digital full scale (0.79):
+                           % same as the lab's other KIT tone tasks (0.8)
 d.soaMinSeconds = 1.2;     % onset-to-onset interval, jittered uniformly
 d.soaMaxSeconds = 1.6;     % between min and max (exact run length)
 cfg.defaults = d;
@@ -50,14 +51,16 @@ cfg.defaults = d;
 % Loudness: dBFS is a DIGITAL level; the sound pressure at the ear depends
 % on the PC volume, amplifier and earphones.  Calibrate the chain once
 % (sound level meter / ear simulator) so the default is comfortable
-% (about 60-70 dB SPL) and keep the Windows volume fixed.  The cap
-% prevents a typo from producing a much louder sound than calibrated.
+% (about 60-70 dB SPL) and keep the Windows volume fixed.  The lab's KIT
+% sound chain is set up for tones at ~0.8 of full scale (-2 dBFS), so the
+% default matches that; -20 dBFS was inaudible through the earphone tubes.
+% The cap stops a value above digital full scale (clipping).
 % Sudden loud sounds can startle and, rarely, trigger reflex seizures, so
 % every tone has on/off ramps and the level is capped.  The screen shows
 % only a static fixation dot (no visual flashes at all).
 % ---------------------------------------------------------------------
 s = struct();
-s.maxLevelDbfs = -6;
+s.maxLevelDbfs = -1;
 s.minLevelDbfs = -60;
 s.minFreqHz = 250;
 s.maxFreqHz = 4000;
@@ -87,9 +90,11 @@ cfg.audioChannels = 2;             % same tone in both ears (diotic)
 cfg.audioDevice = [];              % [] = default output device
 cfg.audioLatencyClass = 1;         % low latency (as other lab tasks)
 cfg.audioScheduleLeadSeconds = 0.10;   % Start() is called this early
-% |PsychPortAudio start time - trigger frame| above this stops a
-% production run (the sound would not be locked to its trigger).
-cfg.audioSyncToleranceSeconds = 0.002;
+% |PsychPortAudio start time - trigger frame| above this prints a warning.
+% It is never fatal: the exact per-tone delay is logged in events.tsv
+% (trigger_delay) and corrected when onsets are filled.  The stimulus PC
+% shows a steady ~3 ms, so 5 ms only flags real outliers.
+cfg.audioSyncToleranceSeconds = 0.005;
 
 cfg.backgroundGrey = 128;
 cfg.viewingDistanceCm = 60;
@@ -101,6 +106,10 @@ cfg.textColor = [30 30 30];
 cfg.textSize = 30;
 
 cfg.triggerPulseFrames = 1;
+% Trigger-free flips between the operator's SPACE and the run-start
+% trigger (30 = 0.25 s at 120 Hz). They absorb the bad first-flip
+% timestamps seen on the stimulus PC, so no trigger frame is affected.
+cfg.warmupFrames = 30;
 cfg.timingToleranceFrames = 1;
 cfg.triggerRectSizePx = 1;
 
@@ -110,7 +119,6 @@ cfg.skipSyncTests = false;
 cfg.expectedRefreshHz = 120;
 cfg.refreshToleranceHz = 0.5;
 cfg.requireExpectedRefresh = true;
-cfg.abortOnTimingViolation = true;
 cfg.useDataPixx = true;
 cfg.outputRootName = 'data';
 
@@ -124,7 +132,6 @@ switch mode
         cfg.fullScreen = false;
         cfg.skipSyncTests = true;
         cfg.requireExpectedRefresh = false;
-        cfg.abortOnTimingViolation = false;
         cfg.triggerRectSizePx = 50;
         cfg.endScreenSeconds = 1.0;
         cfg.outputRootName = 'data_rehearsal';

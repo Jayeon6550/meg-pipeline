@@ -104,6 +104,7 @@ runInfo.run_end_vbl = NaN;
 runInfo.run_end_pulse_duration = NaN;
 runInfo.run_end_pulse_ok = false;
 runInfo.actual_total_seconds = NaN;
+runInfo.n_timestamp_anomalies = 0;   % impossible flip timestamps (logged, not fatal)
 
 schedule = two_tones_init_results(emptySchedule(), cfg);
 displayInfo = struct();
@@ -188,6 +189,16 @@ try
         WaitSecs(0.1);
     end
 
+    % ---- Warm-up flips (no trigger) ---------------------------------------
+    % The first flips after the start screen can return a bad timestamp on
+    % the stimulus PC (PTB "beamposition timestamping computed an impossible
+    % stimulus onset"). Absorb that on frames that carry no trigger.
+    for warm = 1:cfg.warmupFrames
+        drawFrame(window, bgColor, fixRect, cfg.fixationColor, trigRect, ...
+            triggerMap.offRgb);
+        flipAt(window, 0, ifi);
+    end
+
     % ---- Run start (KIT 228) ---------------------------------------------
     drawFrame(window, bgColor, fixRect, cfg.fixationColor, trigRect, ...
         triggerMap.runStart.rgb);
@@ -198,10 +209,8 @@ try
     drawFrame(window, bgColor, fixRect, cfg.fixationColor, trigRect, ...
         triggerMap.offRgb);
     runInfo.run_start_pulse_duration = flipAt(window, t0 + ifi, ifi) - t0;
-    runInfo.run_start_pulse_ok = withinFrames( ...
-        runInfo.run_start_pulse_duration, ifi, ifi, 0.5);
-    enforceTiming(cfg, runInfo.run_start_pulse_ok, 'run-start pulse', 0, ...
-        runInfo.run_start_pulse_duration, ifi, 0.5 * ifi);
+    runInfo.run_start_pulse_ok = checkPulse('run-start pulse', 0, ...
+        runInfo.run_start_pulse_duration, ifi);
 
     % Onsets on the video-frame grid (the sound is scheduled for a frame).
     relFrames = round(schedule.planned_onset_from_run_start / ifi);
@@ -252,10 +261,8 @@ try
         nMissed = nMissed + double(missed > 0);
         schedule.trigger_off_vbl(trial) = offVbl;
         schedule.actual_trigger_pulse_duration(trial) = offVbl - onsetVbl;
-        schedule.trigger_pulse_timing_ok(trial) = withinFrames( ...
-            offVbl - onsetVbl, ifi, ifi, 0.5);
-        enforceTiming(cfg, schedule.trigger_pulse_timing_ok(trial), ...
-            'onset trigger pulse', trial, offVbl - onsetVbl, ifi, 0.5 * ifi);
+        schedule.trigger_pulse_timing_ok(trial) = checkPulse( ...
+            'onset trigger pulse', trial, offVbl - onsetVbl, ifi);
         if trial > 1
             checkSoa(trial - 1, onsetVbl, true);
         end
@@ -278,11 +285,8 @@ try
             (onsetVbl + params.toneSeconds);
         schedule.actual_offset_trigger_pulse_duration(trial) = ...
             offTrigOffVbl - offTrigVbl;
-        schedule.offset_trigger_pulse_timing_ok(trial) = withinFrames( ...
-            offTrigOffVbl - offTrigVbl, ifi, ifi, 0.5);
-        enforceTiming(cfg, schedule.offset_trigger_pulse_timing_ok(trial), ...
-            'offset trigger pulse', trial, offTrigOffVbl - offTrigVbl, ifi, ...
-            0.5 * ifi);
+        schedule.offset_trigger_pulse_timing_ok(trial) = checkPulse( ...
+            'offset trigger pulse', trial, offTrigOffVbl - offTrigVbl, ifi);
 
         % Sound finished: read PsychPortAudio's own timing.
         waitUntilWithAbort(onsetVbl + params.toneSeconds + 0.02);
@@ -300,9 +304,14 @@ try
             cfg.audioSyncToleranceSeconds && xruns == 0;
         schedule.n_missed_flips(trial) = nMissed;
         schedule.status{trial} = 'completed';
-        enforceTiming(cfg, schedule.audio_sync_ok(trial), ...
+        warnTiming(schedule.audio_sync_ok(trial), ...
             'audio start vs trigger', trial, audioStart - onsetVbl, 0, ...
             cfg.audioSyncToleranceSeconds);
+
+        % Progress for the operator (printed in the silence after the tone).
+        fprintf('  Tone %d/%d done, %d left, about %s to go\n', trial, ...
+            nTrials, nTrials - trial, two_tones_format_duration( ...
+            max(0, round(t0 + derived.totalSeconds - GetSecs()))));
 
         if mod(trial, cfg.autosaveEveryTrials) == 0 && trial < nTrials && ...
                 schedule.planned_onset_vbl(trial + 1) - GetSecs() > ...
@@ -355,6 +364,8 @@ try
         median(schedule.audio_start_minus_trigger_ms), ...
         max(abs(schedule.audio_start_minus_trigger_ms)));
     fprintf('  Timing checks outside tolerance: %d\n', nBad);
+    fprintf('  Timestamp anomalies (logged, not fatal): %d\n', ...
+        runInfo.n_timestamp_anomalies);
     fprintf('  Events: %s\n  Beh:    %s\n\n', paths.events, paths.beh);
     diary('off');
 catch ME
@@ -397,13 +408,32 @@ catch ME
     rethrow(ME)
 end
 
+    function pulseOkOut = checkPulse(pulseName, pulseRef, pulseDuration, pulseExpected)
+        % A pulse can't really measure half a frame shorter than drawn: that
+        % value is a broken flip timestamp (e.g. a beamposition glitch on the
+        % stimulus PC), not a broken pulse. It is counted separately in
+        % runInfo.n_timestamp_anomalies. Nothing here stops the run.
+        if ~(isfinite(pulseDuration) && pulseDuration > pulseExpected - 0.5 * ifi)
+            runInfo.n_timestamp_anomalies = runInfo.n_timestamp_anomalies + 1;
+            fprintf(2, ['WARNING: %s %d: flip timestamps give %.6f s for a ' ...
+                '%.6f s pulse (impossible; timestamp anomaly, logged). ' ...
+                'Run continues.\n'], pulseName, pulseRef, pulseDuration, ...
+                pulseExpected);
+            pulseOkOut = false;
+            return;
+        end
+        pulseOkOut = pulseDuration < pulseExpected + 0.5 * ifi;
+        warnTiming(pulseOkOut, pulseName, pulseRef, pulseDuration, ...
+            pulseExpected, 0.5 * ifi);
+    end
+
     function checkSoa(k, nextVbl, enforce)
         schedule.actual_soa(k) = nextVbl - schedule.actual_onset_vbl(k);
         expected = (plannedFrameRel(k + 1) - plannedFrameRel(k)) * ifi;
         schedule.soa_timing_ok(k) = withinFrames(schedule.actual_soa(k), ...
             expected, ifi, cfg.timingToleranceFrames);
         if enforce
-            enforceTiming(cfg, schedule.soa_timing_ok(k), 'SOA', k, ...
+            warnTiming(schedule.soa_timing_ok(k), 'SOA', k, ...
                 schedule.actual_soa(k), expected, cfg.timingToleranceFrames * ifi);
         end
     end
@@ -464,8 +494,9 @@ if abs(status.SampleRate - cfg.audioSampleRate) > 0.5
         'Audio device runs at %.1f Hz, expected %.1f Hz.', ...
         status.SampleRate, cfg.audioSampleRate);
 end
-fprintf('Audio: %s, predicted latency %.2f ms.\n', ...
+fprintf('Audio output: %s (%s), %.0f Hz, predicted latency %.2f ms.\n', ...
     getOr(audioInfo, 'device_name', 'default device'), ...
+    getOr(audioInfo, 'host_api', 'unknown API'), audioInfo.sample_rate, ...
     1000 * audioInfo.predicted_latency_s);
 end
 
@@ -536,12 +567,13 @@ function okay = withinFrames(measured, expected, ifi, toleranceFrames)
 okay = isfinite(measured) && abs(measured - expected) <= toleranceFrames * ifi + 1e-9;
 end
 
-function enforceTiming(cfg, okay, name, trial, measured, expected, tolerance)
-if cfg.abortOnTimingViolation && ~okay
-    error('TwoTones:TimingViolation', ...
-        ['Tone %d %s: %.6f s; expected %.6f s (+/- %.6f s). The run was ' ...
-        'stopped to protect data quality.'], trial, name, measured, ...
-        expected, tolerance);
+function warnTiming(okay, name, trial, measured, expected, tolerance)
+% Timing is measured and logged (the *_ok columns, beh.json), never enforced:
+% a run is never stopped for timing. Out-of-tolerance intervals are printed
+% so the operator sees them.
+if ~okay
+    fprintf(2, ['WARNING: timing outside tolerance (logged, run continues): ' ...
+        'Tone %d %s: %.6f s; expected %.6f s (+/- %.6f s).\n'], trial, name, measured, expected, tolerance);
 end
 end
 

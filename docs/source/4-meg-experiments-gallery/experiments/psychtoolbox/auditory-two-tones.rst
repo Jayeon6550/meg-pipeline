@@ -136,6 +136,19 @@ one 120 Hz frame and each with exactly one row in ``events.tsv``. The screen
 background is grey, so the trigger pixel is drawn black on every other frame.
 Pixel mode is enabled only after SPACE and disabled before the end screen.
 
+.. rubric:: Timing robustness on the stimulus PC
+
+- 30 trigger-free warm-up frames (0.25 s, ``cfg.warmupFrames``) follow SPACE
+  before the run-start pulse. The first flips after the start screen can
+  return a bad timestamp on the stimulus PC (PTB "beamposition timestamping
+  computed an impossible stimulus onset"); the warm-up keeps that away from
+  every trigger frame.
+- Every timing check outside tolerance is logged in the ``*_ok`` columns and
+  printed as a warning. Timing never stops a run.
+- A pulse whose flip timestamps give less than half a frame (impossible for a
+  1-frame pulse) is a timestamp error, not a trigger error: it is counted in
+  ``RunInfo.n_timestamp_anomalies`` in ``beh.json`` and never stops the run.
+
 Safety limits
 =============
 
@@ -151,7 +164,7 @@ are enforced in the launcher and again at the start of every run:
      - Default / limit
      - Why
    * - Level
-     - -20 dBFS / -60 to -6 dBFS
+     - -2 dBFS (0.79 of full scale, as the lab's other KIT tone tasks) / -60 to -1 dBFS
      - Prevents a typo from producing a much louder sound than calibrated.
    * - On/off ramp
      - 10 ms / at least 5 ms, at most 25 % of the tone
@@ -210,7 +223,7 @@ Running the experiment
      - Output folder
    * - Production
      - ON
-     - Full screen, 120 Hz required, stops on timing or audio-sync faults
+     - Full screen, 120 Hz required, timing and audio sync logged, never fatal
      - ``data/``
    * - Full rehearsal
      - OFF
@@ -254,6 +267,12 @@ Scripted launch (safety limits still apply):
 Operator keys: **SPACE** starts, **ESC** or **Q** stops (a tone that is already
 playing finishes its ramp; partial data are saved).
 
+The console prints a progress line after each trial (``Trial 17/120 done, 103
+left, about 3 min 26 s to go``). A run stopped early keeps the standard file
+names with ``RunStatus`` ``aborted`` in ``beh.json``; ``events.tsv`` has
+exactly one row per trigger actually sent, so its onsets can be filled from the
+MEG recording and the completed trials analysed.
+
 Before the session
 ==================
 
@@ -274,7 +293,7 @@ Saved data (BIDS)
      dataset_description.json, README
      sub-P01/ses-01/meg/sub-P01_ses-01_task-twotones_run-01_events.tsv / .json
      sub-P01/ses-01/beh/sub-P01_ses-01_task-twotones_run-01_beh.tsv / .json
-     stimuli/task-twotones/tone-low_freq-500Hz_dur-100ms_level-m20dBFS_h-<hash>.wav
+     stimuli/task-twotones/tone-low_freq-500Hz_dur-100ms_level-m02dBFS_h-<hash>.wav
      sourcedata/sub-P01/ses-01/beh/..._desc-snapshot_beh.mat, ..._desc-matlabconsole_log.txt
 
 ``events.tsv`` has one row per trigger pulse in time order. Its columns are

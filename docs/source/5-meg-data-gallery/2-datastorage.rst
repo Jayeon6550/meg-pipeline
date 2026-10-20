@@ -168,7 +168,22 @@ Depending on the experiment, many .con files can be produced by the KIT machine.
         * [MARKER_ORDER_NUMBER] is the chronological order in which the marker has been acquired at in that session
         * The `task` should be set to `rest` because there is no stimuli events involved (if not we get warning from the BIDS-Validator)
         * The `space` refers to the coordinate system type, for Yokogawa/KIT it is Anterior on X-axis, Left on Y-axis, Superior on Z-axis, therfore it is ALS
-    * all `.con` files should be stored under `meg`
+    * all `.mrk` files should be stored under `meg`
+
+#. Declaring which recordings a marker measurement belongs to (``scans.tsv``):
+    * By default the pipeline chains the markers chronologically: with *n* ``.con`` files (ordered by ``run`` and ``split``) and *n+1* ``.mrk`` files, recording *i* uses markers *i* (before) and *i+1* (after). This needs one marker measurement between every two consecutive recordings.
+    * When a measurement bounds several recordings (markers taken, two tasks recorded back to back, markers taken again), declare the pairs in the BIDS acquisition table ``sub-[SUB_ID]_ses-[SES_ID]_scans.tsv`` stored in the session folder, with two additional columns:
+
+      .. code-block:: text
+
+         filename                                      acq_time             marker_before                                              marker_after
+         meg/sub-001_ses-01_task-A_run-1_meg.con       2026-10-19T09:12:00  meg/sub-001_ses-01_task-rest_acq-1_space-ALS_markers.mrk  meg/sub-001_ses-01_task-rest_acq-2_space-ALS_markers.mrk
+         meg/sub-001_ses-01_task-B_run-2_meg.con       2026-10-19T09:40:00  meg/sub-001_ses-01_task-rest_acq-1_space-ALS_markers.mrk  meg/sub-001_ses-01_task-rest_acq-2_space-ALS_markers.mrk
+         meg/sub-001_ses-01_task-C_run-3_meg.con       2026-10-19T10:05:00  meg/sub-001_ses-01_task-rest_acq-2_space-ALS_markers.mrk  meg/sub-001_ses-01_task-rest_acq-3_space-ALS_markers.mrk
+
+    * ``filename`` and ``acq_time`` are the standard BIDS columns (one row per ``.con`` file, including ``proc-`` variants, paths relative to the session folder); ``marker_before`` and ``marker_after`` are additional columns, described in a ``scans.json`` next to the table so that the BIDS validator accepts them. Use ``n/a`` when no measurement exists on that side.
+    * When the table is present every recording of the session must be listed; the KIT-to-FIF stage refuses a recording that is missing from it or that lists a file that does not exist. ``2-kit_con_to_fif.py --write-scans-draft`` writes a draft table and its ``scans.json`` under ``derivatives/`` from the chain rule and the recording times; correct it, then copy both files into the session folder.
+    * The ``task-rest`` label of the markers is kept because a measurement between two tasks belongs to both; BIDS itself (one or two marker files per raw file, ``acq-pre``/``acq-post``) has no way to share a measurement without duplicating the file.
 
 .. note::
         - The `ses` is optional, but must be present if the same subject had multiple sessions

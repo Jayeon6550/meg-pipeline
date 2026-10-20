@@ -9,31 +9,35 @@ function triggerMap = flipped_squares_trigger_map()
 %
 % Pattern A: the top-left check of the square is LIGHT.
 % Pattern B: the same checkerboard with polarity flipped (top-left DARK).
+% The block alternates A and B continuously; each reversal is one event.
 
 triggerMap = struct();
 triggerMap.mode = 'single_channel';
-triggerMap.conditions = {'pattern_a'; 'pattern_b'};
+% Reversal events, named by the pattern on screen AFTER the reversal.
+triggerMap.conditions = {'reversal_to_a'; 'reversal_to_b'};
 triggerMap.channels = [224; 225];
 triggerMap.rgb = [
      4   0   0    % channel 224
     16   0   0    % channel 225
 ];
 triggerMap.descriptions = {
-    'Checkerboard square, top-left check light (polarity A).'
-    'Same checkerboard with polarity flipped, top-left check dark (polarity B).'};
+    'Reversal to pattern A (top-left check light).'
+    'Reversal to pattern B (polarity flipped, top-left check dark).'};
 
-% Pattern offset: first frame on which the pattern's contrast starts to
-% fall (first offset-ramp frame; the first grey frame when the ramp is 0).
-% One channel for both patterns; the events table names the pattern.
-triggerMap.offset = struct('trial_type', 'pattern_offset', ...
+% Start of the fade-in of the checkerboard (pattern A), once per run.
+triggerMap.fadeIn = struct('trial_type', 'pattern_fade_in', ...
+    'channel', 227, 'rgb', [0 1 0]);
+
+% Start of the fade-out at the end of the block, once per run.
+triggerMap.fadeOut = struct('trial_type', 'pattern_fade_out', ...
     'channel', 226, 'rgb', [64 0 0]);
 
 % Channel 228 marks the first frame of the pre-run grey baseline.
 triggerMap.runStart = struct('trial_type', 'run_start', ...
     'channel', 228, 'rgb', [0 4 0]);
 
-% Channel 229 marks the end of the final ISI of a COMPLETED run.  A
-% recording without it was aborted or crashed.
+% Channel 229 marks the end of the post-run grey baseline of a COMPLETED
+% run.  A recording without it was aborted or crashed.
 triggerMap.runEnd = struct('trial_type', 'run_end', ...
     'channel', 229, 'rgb', [0 16 0]);
 

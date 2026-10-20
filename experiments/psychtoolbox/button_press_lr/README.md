@@ -1,6 +1,6 @@
 # Cued left/right button press
 
-A small low-contrast arrow at fixation cues which hand to press with:
+A low-contrast arrow at fixation cues which hand to press with:
 **left box = left hand, right box = right hand** (any button). Lateralized
 motor fields, cue responses, accuracy and RT. Suitable for participants with
 epilepsy (small low-contrast cue, mean-grey screen). Full documentation:
@@ -41,9 +41,27 @@ logged as `trigger_delay`, so filled press onsets are the button presses.
 | Cue duration | 0.5 s | 0.2-2.0 s |
 | Response window | 1.5 s | >= 0.5 s, >= cue, ends >= 0.5 s before next cue |
 | SOA (uniform jitter, exact length) | 3-4 s | 1.5-10 s |
-| Arrow size / contrast | 1 deg / 0.4 | 0.4-3 deg / 0.1-0.6 |
+| Arrow size / contrast | 3 deg / 0.4 | 0.4-6 deg / 0.1-0.6 |
 
 Default run: 2 s + 80 x 3.5 s = **4 min 42 s**.
+
+## Console and aborts
+
+The console prints `Trial k/N done, M left, about T to go` after each
+trial. ESC/Q saves everything so far: `events.tsv` has one row per trigger
+actually sent, so a partial run can still be filled and analysed.
+
+## Timing checks
+
+- 30 trigger-free warm-up frames (`cfg.warmupFrames`, 0.25 s) follow SPACE
+  before the run-start pulse, so a bad first-flip timestamp on the stimulus PC
+  (PTB "beamposition timestamping computed an impossible stimulus onset")
+  never lands on a trigger frame.
+- Every timing check outside tolerance is logged (`*_ok` columns) and printed
+  as a warning. Timing never stops a run.
+- A pulse measured shorter than half a frame is a timestamp error, not a
+  trigger error: it is counted in `RunInfo.n_timestamp_anomalies`
+  (beh.json) and never stops the run.
 
 ## Output (BIDS)
 

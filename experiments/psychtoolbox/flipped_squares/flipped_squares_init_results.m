@@ -1,5 +1,5 @@
 function schedule = flipped_squares_init_results(schedule, cfg)
-%FLIPPED_SQUARES_INIT_RESULTS Add empty result/timing columns to a schedule.
+%FLIPPED_SQUARES_INIT_RESULTS Add empty result/timing columns (one row per reversal).
 n = numel(schedule.presentation_index);
 nanCol = NaN(n, 1);
 schedule.status = repmat({'pending'}, n, 1);
@@ -7,26 +7,14 @@ schedule.presented = false(n, 1);
 schedule.trigger_expected = repmat(logical(cfg.useDataPixx), n, 1);
 schedule.trigger_emitted = false(n, 1);
 schedule.planned_onset_vbl = nanCol;     % absolute GetSecs targets
-schedule.planned_offset_vbl = nanCol;
-schedule.actual_onset_vbl = nanCol;      % first (ramp) frame of the pattern
+schedule.actual_onset_vbl = nanCol;      % frame showing the new polarity
 schedule.actual_onset_from_run_start = nanCol;
 schedule.onset_error_ms = nanCol;
-schedule.full_contrast_vbl = nanCol;     % first frame at full contrast
 schedule.trigger_off_vbl = nanCol;
 schedule.actual_trigger_pulse_duration = nanCol;
-schedule.offset_ramp_start_vbl = nanCol;
-schedule.offset_trigger_vbl = nanCol;    % frame carrying KIT 226
-schedule.offset_trigger_off_vbl = nanCol;
-schedule.actual_offset_trigger_pulse_duration = nanCol;
-schedule.offset_trigger_pulse_timing_ok = false(n, 1);
-schedule.offset_trigger_emitted = false(n, 1);
-schedule.actual_offset_vbl = nanCol;     % first grey frame after pattern
-schedule.offset_error_ms = nanCol;
-schedule.actual_stimulus_duration = nanCol;
-schedule.actual_isi_duration = nanCol;   % this offset -> next onset
-schedule.n_flips = zeros(n, 1);
+schedule.actual_interval = nanCol;       % this reversal -> next reversal
+                                         % (fade-out start for the last)
 schedule.n_missed_flips = zeros(n, 1);
 schedule.trigger_pulse_timing_ok = false(n, 1);
-schedule.stimulus_timing_ok = false(n, 1);
-schedule.isi_timing_ok = false(n, 1);
+schedule.interval_timing_ok = false(n, 1);
 end

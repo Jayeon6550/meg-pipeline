@@ -2,20 +2,31 @@
 # Convert KIT .con to .fif using a YAML config (generic across datasets).
 # Output root: <BIDS_ROOT>/derivatives/<script_name>/   (e.g. derivatives/2-kit_con_to_fif/)
 #
-# Per-CON MRK pairing policy:
-#   - CONs sorted by (run, split); both numeric, missing -> 0.
-#   - MRKs sorted by acquisition number (acq-XX).
-#   - With n_con CON files and n_mrk MRK files:
-#       * Ideal case (n_mrk == n_con + 1): CON[i] uses [mrk[i], mrk[i+1]].
-#         No warning is emitted.
-#       * Otherwise: best-effort pairing, with a warning recorded per CON in
-#         the summary CSV:
-#             - if (i < n_mrk - 1):   CON[i] <- [mrk[i], mrk[i+1]]
-#             - elif n_mrk >= 1:      CON[i] <- [mrk[n_mrk - 1]]   (only the last MRK)
-#             - else:                 no MRK -> CON skipped, status='skipped'
-#         Examples (warning emitted):
-#             n_con=2, n_mrk=2  -> CON[0] <- [mrk[0], mrk[1]], CON[1] <- [mrk[1]]
-#             n_con=N, n_mrk=1  -> every CON uses [mrk[0]]
+# Per-CON MRK pairing policy (utilities.pair_mrks_per_con):
+#   1. scans.tsv first. When sub-XX[/ses-YY]/sub-XX[_ses-YY]_scans.tsv has the
+#      columns marker_before and marker_after, every CON of that session takes
+#      the marker files it lists (one or two). A CON absent from the table, or
+#      listing a file that does not exist, is an error row (no conversion):
+#      the table is the declaration of record and is never completed by guessing.
+#      This is how a marker measurement shared by several recordings (mrk,
+#      task A, task B, mrk) is expressed. --write-scans-draft writes a draft
+#      table per subject/session under the derivatives from the chain rule and
+#      the CON header times, to review and copy next to the data.
+#   2. Otherwise the chain:
+#      - CONs sorted by (run, split, acq); numeric, missing -> 0.
+#      - MRKs sorted by acquisition number (acq-XX).
+#      - With n_con CON files and n_mrk MRK files:
+#          * Ideal case (n_mrk == n_con + 1): CON[i] uses [mrk[i], mrk[i+1]].
+#            No warning is emitted.
+#          * Otherwise: best-effort pairing, with a warning recorded per CON in
+#            the summary CSV:
+#              - if (i < n_mrk - 1):   CON[i] <- [mrk[i], mrk[i+1]]
+#              - elif n_mrk >= 1:      CON[i] <- [mrk[n_mrk - 1]]   (only the last MRK)
+#              - else:                 no MRK -> CON skipped, status='skipped'
+#            Examples (warning emitted):
+#              n_con=2, n_mrk=2  -> CON[0] <- [mrk[0], mrk[1]], CON[1] <- [mrk[1]]
+#              n_con=N, n_mrk=1  -> every CON uses [mrk[0]]
+#   The mrk_pairing column of the summary names the source and the counts.
 #
 # Parallelism:
 #   - Subject-level parallelism via joblib (loky backend). Controlled by
@@ -61,7 +72,9 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     NYUAD_KIT_CONSTANTS as C,
     build_fif_output_name_from_entities,
     get_kit2fiff_coreg_mode,
-    pair_selected_mrks_per_con,
+    pair_mrks_per_con,
+    read_scans_marker_pairs,
+    write_scans_drafts_for_subject,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.coreg_optimization import (
     optimize_coregistration,
@@ -185,6 +198,7 @@ def _process_subject(
     selection: BidsSelection,
     kit2fiff_kwargs: dict,
     coreg_kwargs: dict,
+    write_scans_draft: bool = False,
 ) -> list:
     """
     Process one subject end-to-end.
@@ -230,15 +244,29 @@ def _process_subject(
     if not mrk_matches:
         print(f"{prefix} Missing MRK files; recording skipped rows for each CON.")
 
-    # Per-CON MRK pairing + warnings
-    cons_sorted, per_con_mrks, per_con_warnings = pair_selected_mrks_per_con(
-        all_raw_matches, mrk_matches, selection
-    )
-    if any(per_con_warnings):
+    # Per-CON MRK pairing: scans.tsv (marker_before / marker_after) first, else the chain
+    sessions = {match.entities.get("session") for match in all_raw_matches}
+    scans_pairs = {ses: read_scans_marker_pairs(bids_root, sub, ses) for ses in sessions}
+    for ses, table in scans_pairs.items():
+        if table is not None:
+            print(f"{prefix}   MRK pairing from {table['path'].name}: {len(table['pairs'])} recordings, "
+                  f"{len(table['errors'])} with errors")
+    pairing_records = pair_mrks_per_con(all_raw_matches, mrk_matches, selection, scans_pairs)
+    cons_sorted = [record["con"] for record in pairing_records]
+    per_con_mrks = [record["mrks"] for record in pairing_records]
+    per_con_warnings = [record["warning"] for record in pairing_records]
+    per_con_errors = [record["error"] for record in pairing_records]
+    per_con_pairing = [record["pairing"] for record in pairing_records]
+    if any(per_con_errors):
+        print(f"{prefix}   MRK pairing: scans.tsv errors for some recordings; they are recorded as error rows.")
+    elif any(per_con_warnings):
         print(f"{prefix}   MRK pairing: non-ideal for some selected recordings; "
               "warnings will be recorded per CON in the summary CSV.")
     else:
         print(f"{prefix}   MRK pairing: ideal for {len(cons_sorted)} selected CON files.")
+    if write_scans_draft:
+        for draft in write_scans_drafts_for_subject(deriv_root, sub, bids_root, all_raw_matches, mrk_matches, scans_pairs):
+            print(f"{prefix}   scans.tsv draft: {draft}")
 
     sub_deriv_root = deriv_root / f"sub-{sub}"
     sub_deriv_root.mkdir(parents=True, exist_ok=True)
@@ -247,8 +275,8 @@ def _process_subject(
     # Per-subject ELP cache (one entry per (session, points_path) pair)
     edited_points_cache: dict = {}
 
-    for raw_match, mrk_for_con, mrk_warning in zip(
-        cons_sorted, per_con_mrks, per_con_warnings
+    for raw_match, mrk_for_con, mrk_warning, mrk_error, mrk_pairing in zip(
+        cons_sorted, per_con_mrks, per_con_warnings, per_con_errors, per_con_pairing
     ):
         entities = raw_match.entities
         con_file = Path(raw_match.fpath)
@@ -273,9 +301,12 @@ def _process_subject(
             "coreg_plot_all": "",
         }
 
-        # No MRK at all for this CON -> log a 'skipped' row and move on.
+        # No MRK for this CON (scans.tsv error, or none to chain) -> log the row and move on.
         if not mrk_for_con:
-            print(f"{prefix}   No MRK available for {con_file.name}; skipping.")
+            if mrk_error:
+                print(f"{prefix}   {con_file.name}: {mrk_error}")
+            else:
+                print(f"{prefix}   No MRK available for {con_file.name}; skipping.")
             sub_summary_rows.append({
                 "timestamp": _ts(),
                 "subject": sub,
@@ -284,11 +315,12 @@ def _process_subject(
                 "split": _safe_int(entities.get("split"), 0),
                 "con_path": str(con_file),
                 "mrk_paths": "",
+                "mrk_pairing": mrk_pairing,
                 "hsp_path": "",
                 "elp_points_edited": "",
                 "fif_out": "",
-                "status": "skipped",
-                "error": "no_mrk",
+                "status": "error" if mrk_error else "skipped",
+                "error": mrk_error or "no_mrk",
                 "warning": mrk_warning,
                 **_EMPTY_COREG,
                 "coreg_info": "",
@@ -312,6 +344,7 @@ def _process_subject(
                 "split": _safe_int(entities.get("split"), 0),
                 "con_path": str(con_file),
                 "mrk_paths": ";".join(str(p) for p in mrk_for_con),
+                "mrk_pairing": mrk_pairing,
                 "hsp_path": str(hsp_path) if hsp_path else "",
                 "elp_points_edited": "",
                 "fif_out": "",
@@ -342,6 +375,7 @@ def _process_subject(
                     "split": _safe_int(entities.get("split"), 0),
                     "con_path": str(con_file),
                     "mrk_paths": ";".join(str(p) for p in mrk_for_con),
+                    "mrk_pairing": mrk_pairing,
                     "hsp_path": str(hsp_path),
                     "elp_points_edited": "",
                     "fif_out": "",
@@ -376,7 +410,7 @@ def _process_subject(
             print(f"{prefix}   CON: {con_file}")
             print(f"{prefix}   HSP: {hsp_path}")
             print(f"{prefix}   ELP: {edited_points_path}")
-            print(f"{prefix}   MRK: {mrk_for_con}")
+            print(f"{prefix}   MRK: {mrk_for_con} [{mrk_pairing}]")
             if mrk_warning:
                 print(f"{prefix}   WARNING: {mrk_warning}")
 
@@ -500,6 +534,7 @@ def _process_subject(
             "split": _safe_int(entities.get("split"), 0),
             "con_path": str(con_file),
             "mrk_paths": ";".join(str(p) for p in mrk_for_con),
+            "mrk_pairing": mrk_pairing,
             "hsp_path": str(hsp_path),
             "elp_points_edited": str(edited_points_path),
             "fif_out": str(out_path) if out_path else "",
@@ -523,7 +558,7 @@ def _process_subject(
             f"[{row['timestamp']}] subject={row['subject']} session={row['session']} "
             f"run={row['run']} split={row['split']}",
             f"  CON : {row['con_path']}",
-            f"  MRK : {row['mrk_paths']}",
+            f"  MRK : {row['mrk_paths']} [{row.get('mrk_pairing', '')}]",
             f"  HSP : {row['hsp_path']}",
             f"  ELP*: {row['elp_points_edited']}  (*edited points)",
             f"  OUT : {row['fif_out']}",
@@ -584,6 +619,16 @@ def main():
         help=(
             "In manual mode, reopen the GUI and replace existing outputs. "
             "Automatic mode already overwrites its outputs."
+        ),
+    )
+    parser.add_argument(
+        "--write-scans-draft",
+        action="store_true",
+        help=(
+            "Also write, per subject and session, a draft BIDS scans.tsv (filename, acq_time, "
+            "marker_before, marker_after) under the stage's derivatives folder, from the marker "
+            "pairing in force and the recordings' header times. Review it, then copy it next to "
+            "the data as sub-XX[_ses-YY]_scans.tsv to declare the marker pairs explicitly."
         ),
     )
     args = parser.parse_args()
@@ -702,7 +747,7 @@ def main():
     worker_args = (
         bids_root, str(DERIV_ROOT),
         selection,
-        kit2fiff_kwargs, coreg_kwargs,
+        kit2fiff_kwargs, coreg_kwargs, bool(args.write_scans_draft),
     )
 
     if n_jobs == 1:
@@ -749,7 +794,7 @@ def main():
         row["mne_version"] = mne.__version__
     default_columns = [
         "timestamp", "subject", "session", "run", "split", "con_path",
-        "mrk_paths", "hsp_path", "elp_points_edited", "fif_out", "status",
+        "mrk_paths", "mrk_pairing", "hsp_path", "elp_points_edited", "fif_out", "status",
         "error", "warning", "coreg_decision", "coreg_dropped",
         "coreg_all_rms_mm", "coreg_chosen_rms_mm", "coreg_improvement_mm",
         "coreg_improvement_rel", "coreg_plot", "coreg_plot_all", "coreg_info",
