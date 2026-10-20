@@ -93,6 +93,24 @@
                 "MPLBACKEND": "Agg"
             }
         },
+        // Coil displacement between the markers bounding each recording; one figure per session.
+        {
+            "name": "(Epilepsy) 2-b Head movement between marker measurements",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-b-kit_head_movement.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/epilepsy_project_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
         {
             "name": "(Epilepsy) 3-a Bad channels: inspect + confirm (GUI)",
             "type": "debugpy",

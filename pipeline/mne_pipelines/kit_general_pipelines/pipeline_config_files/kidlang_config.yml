@@ -53,6 +53,14 @@ kit2fiff:
     # Minimum fractional RMS reduction required (0.5 = 50% better fit).
     min_improvement_rel: 0.5
 
+# Head movement between the HPI marker measurements (stage 2-b). Uses the
+# stage-2 marker pairing; one figure per subject and session.
+head_movement:
+  enabled: true
+  warn_mm: 5.0 # recordings whose coil displacement (RMS over the coils) exceeds this are flagged
+  save_plots: true
+  save_svg: false # also write an SVG next to the PNG
+
 freesurfer:
   enabled: true
   # No T1w image: use fsaverage in stage 8 instead of running recon-all.
@@ -409,6 +417,7 @@ reports:
     2-kit_con_to_fif: true
     2-kit_con_to_fif_manual: true
     2-a-kit_fif_plot_headshape_sensor_alignment: true
+    2-b-kit_head_movement: true
     3-a-kit_detect_bad_channels: true
     3-b-kit_ica: true
     4-kit_apply_filters: true

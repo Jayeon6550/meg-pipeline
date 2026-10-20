@@ -297,6 +297,66 @@ Troubleshooting
   ``coreg.min_improvement_abs_mm`` / ``min_improvement_rel`` or switch to
   manual mode for that dataset.
 
+Stage 2-b: head movement between marker measurements
+----------------------------------------------------
+
+``2-b-kit_head_movement.py`` runs after stage 2 and reports how much the head
+moved during a session, from the only head-position information the KIT
+system records: the positions of the five HPI coils at each marker
+measurement (``*_markers.mrk``). It reads the marker pairing of the stage-2
+summary (automatic or manual, following ``kit2fiff.coreg.mode``), every
+marker file of the session, and the recording times from the session
+``scans.tsv`` (``acq_time``, ``duration``) or, when absent, from the ``.con``
+headers and the marker file times.
+
+.. code-block:: bash
+
+   python -m pipeline.mne_pipelines.kit_general_pipelines.2-b-kit_head_movement \
+       -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/<project>_config.yml
+
+One figure per subject and session, over the session clock:
+
+1. **Head position**: the distance of each coil, and the mean over the coils,
+   from its position at the first marker measurement of the session.
+2. **Movement attributed to each recording**: one bar from the start to the
+   end of the recording, at the height of the coil displacement between the
+   marker measured before and the marker measured after it (RMS over the
+   coils, as in the manual stage-2 overview), with the rigid-body translation
+   and rotation in the tables. A recording bounded by a single marker is
+   hatched: nothing can be measured for it.
+
+What it does not show: movement inside a recording, or when it happened. When
+one measurement bounds several recordings (marker, task A, task B, marker,
+declared in ``scans.tsv``), the same displacement is reported for each of
+them. The displacement includes marker measurement error and a coil that
+slipped on the skin, so a flagged recording is a reason to inspect it, not a
+measurement of brain-to-sensor movement by itself.
+
+Configuration:
+
+.. code-block:: yaml
+
+   head_movement:
+     enabled: true
+     warn_mm: 5.0       # flag recordings whose displacement exceeds this
+     save_plots: true
+     save_svg: false
+
+Outputs under ``derivatives/2-b-kit_head_movement/``:
+
+.. code-block:: text
+
+   head_movement_summary.csv          # one row per recording: markers used, displacement RMS/max,
+                                      # translation, rotation, position after vs first marker, status, warning
+   head_movement_markers.csv          # one row per marker measurement
+   sub-<id>/[ses-<id>/]sub-<id>[_ses-<id>]_desc-headmovement.png
+   configs/config_<timestamp>.yml
+
+The report shows the figure and both tables per session in section 2-b; the
+pipeline console shows the displacement of each recording in its 2-b column.
+``tests/test_head_movement.py`` checks the geometry and the figure on
+synthetic coil positions.
+
 Testing
 -------
 

@@ -71,6 +71,11 @@ STAGES: list[StageSpec] = [
               "recording", "2-a-kit_fif_plot_headshape_sensor_alignment", "alignment_summary.csv",
               "Quality-control figures of the conversion: digitised head shape against the sensor array.",
               [Flag("--show", "Show the figures interactively")], order=25),
+    StageSpec("2-b", "Head movement between markers", "2-b-kit_head_movement.py", "recording",
+              "2-b-kit_head_movement", "head_movement_summary.csv",
+              "HPI coil displacement between the markers bounding each recording, and the head position over "
+              "the session relative to the first marker; one figure per session.",
+              [Flag("--no-plots", "Tables only, no figures")], order=27),
     StageSpec("3-a", "Bad channels (human-first)", "3-a-kit_detect_bad_channels.py", "recording",
               "3-a-kit_detect_bad_channels", "bad_channels_summary.csv",
               "Inspection in the MNE browser, automatic candidates, confirmation. Nothing is marked bad without a person.",
@@ -357,6 +362,16 @@ def cell_for_stage(stage: StageSpec, rows: list[dict]) -> Cell:
         if any(s in ("success", "ok", "created") for s in statuses):
             return Cell(DONE, "plots", "", rows)
         return Cell(ERROR if errors else WARNING, statuses[-1], "; ".join(errors)[:300], rows)
+    if key == "2-b":
+        if statuses[-1] == "error" or (errors and statuses[-1] != "single_marker"):
+            return Cell(ERROR, "error", "; ".join(errors)[:300], rows)
+        if statuses[-1] == "single_marker":
+            return Cell(DONE, "1 marker", "one marker only: displacement not measurable", rows)
+        moved = _text(last, "displacement_rms_mm")
+        label = f"moved {_fmt(moved)} mm" if moved else "no value"
+        if warnings:
+            return Cell(WARNING, label, "; ".join(warnings)[:300], rows)
+        return Cell(DONE, label, f"rotation {_fmt(_text(last, 'rotation_deg'))} deg", rows)
     if key in ("3-a", "3-b"):
         review = _text(last, "review_status").lower()
         if any(s in ("error", "failed") for s in statuses):

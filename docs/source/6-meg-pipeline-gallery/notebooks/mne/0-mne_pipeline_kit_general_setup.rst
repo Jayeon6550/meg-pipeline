@@ -4,9 +4,15 @@ KIT general pipeline: environment setup and running
 
 Author: Hadi Zaatiti <hadi.zaatiti@nyu.edu>
 
-This page is the entry point for the **NeuroWaves KIT general pipeline**, the
-YAML-driven set of numbered scripts under
-``pipeline/mne_pipelines/kit_general_pipelines/``. It explains how to create the
+This is the starting page to setup the **NeuroWaves KIT general pipeline**.
+After collecting data and correctly naming them according to the BIDS-convention, the starting point is to setup your configuration file.
+The config file is a YAML file with `.yml` extension, it specifies where your data can be found, which subjects are included, what runs, what processing steps to perform and so on.
+You might want to have several configuration files for a same project.
+
+The config file is an input to run a number of scripts found under
+``pipeline/mne_pipelines/kit_general_pipelines/``. 
+
+This page explains how to create the
 Python environment, how to run each stage, and where the outputs land. The
 following pages describe individual stages in more detail.
 
@@ -53,6 +59,11 @@ performs the manual MEG-MRI coregistration.
      - stage-2 ``.fif``
      - ``2-a-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png``,
        ``alignment_summary.csv``
+   * - 2-b
+     - ``2-b-kit_head_movement.py`` (head movement between marker measurements)
+     - stage-2 summary (marker pairs), ``.mrk`` files, ``scans.tsv`` or ``.con`` headers
+     - ``2-b-kit_head_movement/sub-*/*_desc-headmovement.png``,
+       ``head_movement_summary.csv``, ``head_movement_markers.csv``
    * - 3-a
      - ``3-a-kit_detect_bad_channels.py``
      - stage-2 ``.fif``
@@ -345,6 +356,7 @@ required):
    python -m $MODULE.1-kit_count_sanity_check_single_channel -c $CONFIG
    python -m $MODULE.2-kit_con_to_fif -c $CONFIG
    python -m $MODULE.2-a-kit_fif_plot_headshape_sensor_alignment -c $CONFIG
+   python -m $MODULE.2-b-kit_head_movement -c $CONFIG
    python -m $MODULE.3-a-kit_detect_bad_channels -c $CONFIG
    python -m $MODULE.3-b-kit_ica -c $CONFIG
    python -m $MODULE.4-kit_apply_filters -c $CONFIG
@@ -434,6 +446,9 @@ never modified.
      2-a-kit_fif_plot_headshape_sensor_alignment/
        alignment_summary.csv
        sub-*/...png (+ .json)
+     2-b-kit_head_movement/
+       head_movement_summary.csv, head_movement_markers.csv
+       sub-*/[ses-*/]sub-*_desc-headmovement.png
      3-a-kit_detect_bad_channels/
        bad_channels_summary.csv
        sub-*/sub-*_..._desc-badchannels.json          # final bad-channel list + settings
