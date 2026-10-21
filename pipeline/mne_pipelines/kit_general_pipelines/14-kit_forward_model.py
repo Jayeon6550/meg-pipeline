@@ -5,7 +5,7 @@
 # Inputs
 #   - the head -> MRI transform of the subject: the reviewed stage-12 transform
 #     when its coregistration is complete, otherwise the automatic stage 13
-#     transform (``source.coregistration``: stage8_then_auto | stage8 | auto);
+#     transform (``source.coregistration``: manual_then_auto | manual | auto);
 #   - the anatomy that transform refers to (``mri_subject`` in the subject's
 #     SUBJECTS_DIR: the FreeSurfer reconstruction, fsaverage, or the scaled
 #     fsaverage copy stage 13 wrote);
@@ -43,6 +43,7 @@ import numpy as np
 import mne
 
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
+from pipeline.mne_pipelines.kit_general_pipelines.freesurfer_common import finalize_watershed_bem
 from pipeline.mne_pipelines.kit_general_pipelines.source_common import (
     STAGE_FORWARD,
     coreg_for_subject,
@@ -69,7 +70,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
 
 SUMMARY_COLUMNS = [
     "timestamp", "subject", "session", "task", "run", "split", "proc", "status", "action", "coreg_source",
-    "mri_subject", "trans_fif", "src_fif", "bem_fif", "fwd_fif", "spacing", "n_sources", "n_channels",
+    "mri_subject", "subjects_dir", "trans_fif", "src_fif", "bem_fif", "fwd_fif", "spacing", "n_sources", "n_channels",
     "bad_channels", "sensitivity_median", "sensitivity_min", "qa_figure", "message", "mne_version",
 ]
 
@@ -90,13 +91,22 @@ def _settings(cfg) -> dict:
 
 def _anatomy_status(subjects_dir: Path, mri_subject: str) -> tuple[bool, str]:
     needed = ["surf/lh.white", "surf/rh.white", "surf/lh.sphere.reg", "surf/rh.sphere.reg", "bem/inner_skull.surf"]
+    if (subjects_dir / mri_subject / "bem" / "watershed").is_dir():
+        # stage 10 ran mri_watershed in the FreeSurfer environment; MNE's last
+        # step of make_watershed_bem (T1 header, bem/<name>.surf) is done here
+        try:
+            written = finalize_watershed_bem(subjects_dir, mri_subject)
+            if written:
+                print(f"  {mri_subject}: BEM surfaces finalized from bem/watershed ({', '.join(written)})")
+        except Exception as exc:  # noqa: BLE001
+            return False, f"{mri_subject}: could not finalize the watershed BEM surfaces: {type(exc).__name__}: {exc}"
     missing = [name for name in needed if not (subjects_dir / mri_subject / name).is_file()]
     if not missing:
         return True, ""
     hint = ""
     if "bem/inner_skull.surf" in missing:
-        hint = (" (an individual reconstruction needs the watershed BEM surfaces: run "
-                "`mne watershed_bem -s <subject> -d <subjects_dir>` in the FreeSurfer environment (WSL))")
+        hint = (" (an individual reconstruction needs the watershed BEM surfaces: rerun "
+                "10-freesurfer_reconstruction.py, which runs mri_watershed for complete reconstructions)")
     return False, f"{mri_subject} lacks {', '.join(missing)}{hint}"
 
 
@@ -196,7 +206,8 @@ def main():
                              "message": coreg_message})
             print(f"  {coreg_message}")
             continue
-        base.update(coreg_source=coreg["source"], mri_subject=coreg["mri_subject"], trans_fif=str(coreg["trans_fif"]))
+        base.update(coreg_source=coreg["source"], mri_subject=coreg["mri_subject"], trans_fif=str(coreg["trans_fif"]),
+                    subjects_dir=str(coreg["subjects_dir"]))
         print(f"  transform: {coreg_message} ({coreg['trans_fif'].name}); anatomy {coreg['mri_subject']} in {coreg['subjects_dir']}")
         subjects_dir, mri_subject = Path(coreg["subjects_dir"]), coreg["mri_subject"]
         ok, problem = _anatomy_status(subjects_dir, mri_subject)

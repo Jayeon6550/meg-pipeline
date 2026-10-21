@@ -1,7 +1,7 @@
 # Setting up the KIT general pipeline
 
 This document covers the numbered `kit_general_pipelines` stages, their helpers,
-and HTML/PDF reports on Windows, macOS, and Linux. The dependency recipe is
+and the HTML report on Windows, macOS, and Linux. The dependency recipe is
 [`environment.yml`](environment.yml) in this folder. Older project-specific
 scripts elsewhere under `mne_pipelines` have separate requirements.
 
@@ -19,7 +19,6 @@ The dependencies are grouped by the work they support:
 | **MEG and MRI** | `mne-base` (imports as `mne`), `mne-bids`, `nibabel`, `scikit-learn`, numerical and table packages | Conda recipe |
 | **Desktop GUIs and plots** | `mne-kit-gui` 2.x, `PySide6`, `qtpy`, `mne-qt-browser`, `pyvista`, `pyvistaqt`, `vtk`, `matplotlib` | Conda recipe |
 | **Reports** | Quarto CLI, IPython, IPykernel, Jupyter client, `nbclient`, `nbformat`, `pyyaml`, `tabulate` | Conda recipe |
-| **PDF rendering** | TinyTeX or another LaTeX distribution | Separate, once per machine |
 | **MRI reconstruction** | FreeSurfer, its license, and Linux/WSL Python with PyYAML | Separate, on the reconstruction host |
 
 The recipe uses conda-forge only and selects OpenBLAS. `mne-base` supplies MNE
@@ -82,9 +81,9 @@ environment export alongside a completed analysis if you need its exact versions
 
 ---
 
-## 4. External tools and PDF support
+## 4. External tools
 
-The pipeline scripts re-render an HTML + PDF report at the end of each run. That report is a Quarto document (`report.qmd`). Quarto may be on PATH, configured with `reports.quarto_path`, or installed in the registered Conda environment selected by `reports.quarto_env` (default: `neurowaves`).
+The pipeline scripts re-render an HTML report at the end of each run (HTML only: self-contained, with the source movies as videos; no LaTeX is needed). That report is a Quarto document (`report.qmd`). Quarto may be on PATH, configured with `reports.quarto_path`, or installed in the registered Conda environment selected by `reports.quarto_env` (default: `neurowaves`).
 
 Quarto is included in `environment.yml`; a second Quarto installation is not
 required. Its Pandoc dependency is also installed by Conda.
@@ -95,27 +94,7 @@ Verify after install:
 quarto --version          # should print 1.4 or newer
 ```
 
-### 4a. PDF rendering: install TinyTeX (one-time)
-
-The HTML output works out of the box. For PDF, Quarto needs a LaTeX distribution. The cleanest way is to let Quarto manage it for you:
-
-```bash
-quarto install tinytex
-```
-
-This installs a LaTeX distribution for your user account. Quarto can then
-install additional TeX packages needed by the report.
-
-You only need to do this once per machine. If you have an existing system LaTeX (MacTeX / TeX Live / MiKTeX) you can skip this step — Quarto will pick it up automatically.
-
-If you don't need PDF at all (only HTML), you can skip TinyTeX. In any pipeline YAML, set:
-
-```yaml
-reports:
-  formats: ["html"]   # drop "pdf"
-```
-
-### 4b. FreeSurfer and WSL for stage 10
+### 4a. FreeSurfer and WSL for stage 10
 
 The environment does not install FreeSurfer or its license. Install FreeSurfer
 separately on the Linux reconstruction host and provide `FREESURFER_HOME` and
@@ -150,11 +129,9 @@ python -c "import mne, mne_bids, mne_kit_gui, mne_qt_browser, nibabel, sklearn, 
 # (2) Quarto is on PATH
 quarto --version
 
-# (3) PDF toolchain is set up (only if you need PDF output)
-quarto check
+# (3) Quarto finds the Python kernel
+quarto check jupyter
 ```
-
-`quarto check` does a self-diagnosis: Python kernel detected, LaTeX detected, etc. Anything in red there will need fixing before the report's PDF will render.
 
 ---
 
@@ -202,9 +179,23 @@ python -m $MODULE.9-kit_evoked_response_single_channel -c $CONFIG
 python -m $MODULE.10-freesurfer_reconstruction -c $CONFIG
 # Stage 11: reconstruction QC, one review window per subject (--no-gui = compute only).
 python -m $MODULE.11-freesurfer_qc -c $CONFIG
-# Stage 12: MNE coregistration GUI for 7-a-approved subjects.
+# Stage 12: MNE coregistration GUI for the subjects stage 11 approved.
 python -m $MODULE.12-kit_mri_coreg -c $CONFIG
+# Source analysis (see the docs page 14): 13 automatic coregistration (template),
+# 14 forward, 15 inverse, 16 group, 17 cluster statistics, 18 RSA/decoding,
+# 19 source movies, 20 dipole fits, 21 spectra of long recordings.
+python -m $MODULE.13-kit_auto_coreg -c $CONFIG
+python -m $MODULE.14-kit_forward_model -c $CONFIG
+python -m $MODULE.15-kit_inverse_solution -c $CONFIG
+python -m $MODULE.16-kit_group_source -c $CONFIG
+python -m $MODULE.19-kit_source_movie -c $CONFIG
+python -m $MODULE.20-kit_dipole_fit -c $CONFIG
+python -m $MODULE.21-kit_sleep_spectra -c $CONFIG
 ```
+
+To run many stages in one go, set `KIT_PIPELINE_SKIP_REPORT=1` so that the
+report is not rendered after every stage, and refresh it once at the end
+(the `refresh` command below).
 
 These variable assignments use Bash syntax. In PowerShell, use the full module
 and config names as in the quick-start example below. Running with `python -m`
@@ -275,12 +266,18 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
         sub-*/sub-*-trans.fif                   ← save from the GUI
         sub-*/sub-*-trans.json                  ← provenance + QA
         sub-*/figures/sub-*_desc-coregqa.png
+    13-kit_auto_coreg/ ... 19-kit_source_movie/  ← see the docs page 14 (source analysis)
+    20-kit_dipole_fit/
+        dipole_fit_summary.csv                  ← one row per fit and dipole (GOF, explained variance, position)
+        sub-*/*_desc-dipole.{dip,json}, *_desc-dipole_timecourse.tsv, figures/*
+    21-kit_sleep_spectra/
+        spectra_summary.csv                     ← one row per recording (band powers, alpha peak)
+        sub-*/ses-*/*_desc-psd.tsv, *_desc-bandpower_*.tsv, *_desc-spectra.json, figures/*
             run_metadata.txt
             logs/sub-*.log
     pipeline_report/                              ← the rendered report
         _output/
             report.html
-            report.pdf
             source/report.qmd, _quarto.yml        ← the template that produced it
         logs/render_log_<timestamp>.txt           ← newest 30 kept
         state/render.lock, report_refresh.json    ← render lock and freshness stamp
@@ -299,7 +296,6 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
 | GUI cannot initialize Qt/OpenGL | No desktop/display, incompatible driver, or wrong interpreter | Select the `neurowaves` interpreter and run on a machine with a working graphical session. |
 | `No module named 'pipeline'` | The script was launched without the repository on Python's import path | Run `python -m pipeline.mne_pipelines.kit_general_pipelines.<script-name>` from the repository root. |
 | Stage 10 cannot import `yaml` in WSL | PyYAML was installed only on Windows | Install `python3-yaml` inside the selected WSL distribution. |
-| `tlmgr: command not found` during PDF render | LaTeX not installed | `quarto install tinytex` |
 | FreeSurfer uses too much CPU or RAM | The automatic plan is too large for this workload | Set `freesurfer.jobs` and `freesurfer.threads_per_subject` explicitly in the YAML, or use the matching CLI options. |
 | Stage 7 reports `existing_output_unverified` | The source, filter settings, or output changed, the stage 5 bad-channel list or the stage 6 ICA exclusions changed, or an older output has no provenance file | Rerun stage 7 with `--overwrite` after checking the configured filters. |
 | Reports show old data after a rerun | The report was not refreshed after the source files changed | Run the `report_generation.refresh` command in §6. |
@@ -341,16 +337,13 @@ cd neurowaves-lab-documentation
 conda env create -f pipeline/mne_pipelines/kit_general_pipelines/environment.yml
 conda activate neurowaves
 
-# 3. (Optional, for PDF reports) install TinyTeX.
-quarto install tinytex
-
-# 4. Point the config at your data.
+# 3. Point the config at your data.
 #    Set MEG_DATA to the folder containing kidlang, or edit
 #    pipeline_config_files/kidlang_config.yml -> project.root_override
 
-# 5. Run.
+# 4. Run.
 python -m pipeline.mne_pipelines.kit_general_pipelines.2-kit_con_to_fif -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml
 
-# 6. Open the report.
+# 5. Open the report.
 #    <bids_root>/derivatives/pipeline_report/_output/report.html
 ```

@@ -261,7 +261,7 @@ def _run_rsa(cfg, bids_root, out_root, catalog, settings, save_plots, rows):
             collected = {}
             for rec in stage6_recordings(bids_root, cfg, sub):
                 for code, evoked in read_evokeds_by_code(rec["evoked_fif"]).items():
-                    collected.setdefault(catalog.name(code), []).append(evoked)
+                    collected.setdefault(catalog.name(code, rec), []).append(evoked)
             sensor_data[sub] = {name: combine_evokeds_nave(evs) for name, evs in collected.items()}
         available_per_subject = {sub: set(sensor_data[sub]) for sub in subjects}
     all_names = sorted(set().union(*available_per_subject.values()) if available_per_subject else set(), key=natural_key)
@@ -425,7 +425,7 @@ def _subject_trials(bids_root, cfg, subject, catalog, names_a, names_b, settings
     ch_names = None
     for rec in recordings:
         for code, cond in rec["conditions"].items():
-            name = catalog.name(code)
+            name = catalog.name(code, rec)
             if name not in names_a and name not in names_b:
                 continue
             path = Path(cond.get("epochs_fif") or "")
@@ -476,7 +476,7 @@ def _run_decoding(cfg, bids_root, out_root, catalog, settings, save_plots, rows)
     available = set()
     for sub in subjects:
         for rec in stage6_recordings(bids_root, cfg, sub):
-            available |= {catalog.name(code) for code in rec["conditions"]}
+            available |= {catalog.name(code, rec) for code in rec["conditions"]}
     contrasts = contrasts_from_config(cfg, catalog, available, settings["contrasts"] or None)
     print(f"\nDecoding: {len(subjects)} subjects, contrasts {[c['name'] for c in contrasts]}, scoring {settings['scoring']}")
     chance = 0.5 if settings["scoring"] in ("roc_auc", "accuracy", "balanced_accuracy") else 0.0
@@ -660,8 +660,8 @@ def main():
     cfg, config_path = load_config(args.config)
     rsa_settings = _rsa_settings(cfg)
     dec_settings = _decoding_settings(cfg)
-    catalog = ConditionCatalog(cfg)
     bids_root = resolve_bids_root(cfg, config_path)
+    catalog = ConditionCatalog(cfg, bids_root)
     out_root = stage_root(bids_root, STAGE_RSA)
     snapshot_config(cfg, out_root, config_path)
     rows = []

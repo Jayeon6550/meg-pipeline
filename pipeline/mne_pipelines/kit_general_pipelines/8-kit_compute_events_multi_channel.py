@@ -27,6 +27,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
     render_pipeline_report,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    replace_file,
     config_copy_dir,
     BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
@@ -545,8 +546,8 @@ def main():
                 try:
                     mne.write_events(str(temp_eve), events_array, overwrite=True)
                     detail_df.to_csv(temp_tsv, sep="\t", index=False)
-                    os.replace(temp_eve, eve_path)
-                    os.replace(temp_tsv, tsv_path)
+                    replace_file(temp_eve, eve_path)
+                    replace_file(temp_tsv, tsv_path)
                 finally:
                     for temp_path in (temp_eve, temp_tsv):
                         if temp_path.exists():

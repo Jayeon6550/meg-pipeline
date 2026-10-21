@@ -326,7 +326,7 @@ class ConsoleWindow(QMainWindow):
         pending = sum(c[cs.PENDING] for c in counts.values()) + sum(
             cs.board_counts(board, s)[cs.PENDING] for s in cs.SUBJECT_STAGES)
         lines = [f"<b>{project}</b>  |  {board.bids_root}  |  {len(board.subjects)} subjects, "
-                 f"{len(board.recordings)} recordings  |  stage 2 mode: {mode}  |  human reviews pending "
+                 f"{len(board.recordings)} recordings  |  human reviews pending "
                  f"(5, 6, 11, 12): {pending}"]
         if board.report_html.is_file():
             stamp = datetime.fromtimestamp(board.report_html.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
@@ -405,7 +405,7 @@ class ConsoleWindow(QMainWindow):
             for c, value in enumerate(values[:6]):
                 item = QTableWidgetItem(str(value))
                 if c == 4:
-                    state = cs.DONE if str(value) in ("created", "success", "ok") else (
+                    state = cs.DONE if str(value) in ("created", "success", "ok", "skipped_existing_output") else (
                         cs.ERROR if str(value) in ("error", "failed") else cs.WARNING)
                     item.setBackground(QBrush(STATE_COLOURS[state]))
                 table.setItem(r, c, item)

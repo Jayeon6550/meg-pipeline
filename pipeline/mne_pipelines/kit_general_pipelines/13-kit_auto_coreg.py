@@ -1,5 +1,21 @@
 # 13-kit_auto_coreg.py
-# Stage 13: automatic MEG-MRI coregistration to the fsaverage template.
+# Stage 13: automatic MEG-MRI coregistration, on the subject's own FreeSurfer
+# reconstruction or on the fsaverage template.
+#
+# ``coregistration.automatic.mri`` picks the anatomy:
+#   template                  fsaverage, scaled to the head shape (default; below)
+#   individual                the stage-10 reconstruction sub-<label> (no scaling);
+#                             subjects without one are reported, not fitted
+#   individual_then_template  the reconstruction when there is one, else the template
+# On the individual anatomy the MRI fiducials are bem/sub-<label>-fiducials.fif
+# when stage 12 saved them, else estimated from fsaverage's through the
+# talairach transform (MNE ``fiducials="auto"``), and the scalp is the stage-11
+# bem/sub-<label>-head-dense.fif. ``require_qc_verdict`` (true by default)
+# uses a reconstruction only once stage 11 accepted it (pass or
+# pass_with_note); ``qc_pending_allowed: [<labels>]`` lifts that for the
+# listed subjects only, and ``require_qc_verdict: false`` for every subject;
+# a pending verdict used this way is recorded in the provenance and the
+# summary (``qc_status``). A verdict of fail is never used.
 #
 # Stage 12 is the reviewed coregistration (a human fits the head shape in the
 # MNE GUI, on the subject's own reconstruction or on fsaverage). This stage
@@ -8,7 +24,7 @@
 # whose stage 11 verdict is still pending, or a first pass of the source
 # stages before the coregistration session. Its transforms are marked
 # ``automatic`` everywhere downstream; a complete stage-12 transform always
-# wins over them (``source.coregistration: stage8_then_auto``).
+# wins over them (``source.coregistration: manual_then_auto``).
 #
 # What MNE does here (``mne.coreg.Coregistration``):
 #   1. the three digitised fiducials are matched to the template fiducials
@@ -64,6 +80,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.source_common import (
     stage8_coreg,
     stage_root,
     strip_sub,
+    subjects_dir_from_config,
     truthy,
     use_agg,
     write_json,
@@ -78,7 +95,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
 )
 
 SUMMARY_COLUMNS = [
-    "timestamp", "subject", "status", "action", "mri_source", "mri_subject", "subjects_dir", "inst_fif",
+    "timestamp", "subject", "status", "action", "mri_source", "mri_subject", "subjects_dir", "qc_status", "inst_fif",
     "trans_fif", "scale_mode", "scale_x", "scale_y", "scale_z", "n_headshape_points", "n_points_omitted",
     "dist_mean_mm", "dist_median_mm", "dist_p95_mm", "dist_max_mm", "n_points_over_5mm",
     "nasion_err_mm", "lpa_err_mm", "rpa_err_mm", "qa_figure", "message", "mne_version",
@@ -94,8 +111,14 @@ def _settings(cfg) -> dict:
     apply_to = str(auto.get("apply_to", "missing")).strip().lower()
     if apply_to not in {"missing", "all"}:
         raise ValueError("coregistration.automatic.apply_to must be missing or all")
+    mri = str(auto.get("mri", "template")).strip().lower()
+    if mri not in {"template", "individual", "individual_then_template"}:
+        raise ValueError("coregistration.automatic.mri must be template, individual or individual_then_template")
     return {
         "enabled": truthy(auto.get("enabled", True), True),
+        "mri": mri,
+        "require_qc_verdict": truthy(auto.get("require_qc_verdict", True), True),
+        "qc_pending_allowed": sorted({str(v).strip().removeprefix("sub-") for v in (auto.get("qc_pending_allowed") or [])}),
         "apply_to": apply_to,
         "scale_mode": SCALE_MODES[mode],
         "icp_iterations": int(auto.get("icp_iterations", 20)),
@@ -126,6 +149,29 @@ def _coreg_instance(bids_root, cfg, subject) -> tuple[Path | None, str]:
     if len(fifs) > 1:
         print(f"  {len(fifs)} FIFs match; the first ({fifs[0].name}) provides the digitisation.")
     return fifs[0], ""
+
+
+def _individual_anatomy(bids_root, freesurfer_dir: Path, subject: str, settings) -> tuple[bool, str, str]:
+    """(usable, qc_status, reason) for the stage-10 reconstruction of a subject."""
+    from pipeline.mne_pipelines.kit_general_pipelines.freesurfer_common import (
+        QC_ACCEPTED, head_surface_paths, read_mri_qc,
+    )
+    name = f"sub-{subject}"
+    subject_dir = freesurfer_dir / name
+    if not (subject_dir / "surf" / "lh.white").is_file() or not (subject_dir / "mri" / "T1.mgz").is_file():
+        return False, "", f"no FreeSurfer reconstruction {name} in {freesurfer_dir}"
+    if not head_surface_paths(freesurfer_dir, name)["dense"].is_file():
+        return False, "", f"{name} has no scalp surface bem/{name}-head-dense.fif (run 11-freesurfer_qc.py)"
+    qc = read_mri_qc(bids_root, freesurfer_dir, name)
+    qc_status = qc["status"] if qc["status"] != "reviewed" else f"reviewed:{qc['verdict']}"
+    # A verdict that rejects the reconstruction (fail_needs_edit, use_fsaverage)
+    # is final, also when the files changed since (stale) and await a new review.
+    if qc["verdict"] and qc["verdict"] not in QC_ACCEPTED and qc["status"] in ("reviewed", "stale"):
+        return False, qc_status, f"stage 11 verdict {qc['verdict']}: the reconstruction is not used"
+    if qc["status"] != "reviewed" and settings["require_qc_verdict"] and subject not in settings["qc_pending_allowed"]:
+        return False, qc_status, (f"stage 11 verdict is {qc['status']}; give it (11-freesurfer_qc.py) or list the "
+                                  "subject in coregistration.automatic.qc_pending_allowed")
+    return True, qc_status, ""
 
 
 def _qa_figure(info, trans, mri_subject, subjects_dir, distances, path, *, scale, title):
@@ -177,6 +223,20 @@ def main():
     if not subjects_dir.is_absolute():
         subjects_dir = (bids_root / subjects_dir).resolve()
     print(f"Template SUBJECTS_DIR: {subjects_dir}")
+    # The scaled template of a subject is written as sub-<label> and replaced
+    # on every fit: never let that happen inside the FreeSurfer SUBJECTS_DIR,
+    # where sub-<label> is the subject's own reconstruction.
+    freesurfer_dir = subjects_dir_from_config(cfg, bids_root)
+    try:
+        same_dir = subjects_dir.resolve() == Path(freesurfer_dir).resolve()
+    except OSError:
+        same_dir = False
+    if same_dir and settings["scale_mode"]:
+        raise SystemExit(
+            f"coregistration.automatic.subjects_dir ({subjects_dir}) is the FreeSurfer SUBJECTS_DIR; the scaled "
+            "templates sub-<label> would overwrite the reconstructions. Point it at another folder "
+            "(default: derivatives/13-kit_auto_coreg/subjects) or set scale_mode: none."
+        )
     template_dir = ensure_fsaverage(subjects_dir)
     template_t1 = template_dir / "mri" / "T1.mgz"
 
@@ -198,7 +258,7 @@ def main():
         if settings["apply_to"] == "missing":
             reviewed = stage8_coreg(bids_root, cfg, subject)
             if reviewed:
-                row.update(status="skipped", action="stage8_complete",
+                row.update(status="skipped", action="manual_coreg_complete",
                            message=f"reviewed stage-12 transform exists ({reviewed['trans_fif'].name}); not refitted")
                 print("  " + row["message"])
                 continue
@@ -213,16 +273,41 @@ def main():
         trans_path = sub_dir / f"sub-{subject}_trans.fif"
         sidecar_path = trans_path.with_suffix(".json")
         figure_path = sub_dir / "figures" / f"sub-{subject}_desc-autocoregqa.png"
-        mri_subject = f"sub-{subject}" if settings["scale_mode"] else FSAVERAGE
-        row.update(trans_fif=str(trans_path), mri_subject=mri_subject,
-                   mri_source="fsaverage_scaled" if settings["scale_mode"] else "fsaverage")
+        individual = False
+        if settings["mri"] in ("individual", "individual_then_template"):
+            individual, qc_status, reason = _individual_anatomy(bids_root, Path(freesurfer_dir), subject, settings)
+            row["qc_status"] = qc_status
+            if not individual:
+                if settings["mri"] == "individual":
+                    row.update(status="incomplete", message=reason)
+                    print("  " + reason)
+                    continue
+                print(f"  {reason}; using the template")
+        if individual:
+            fit_dir, mri_subject, scale_mode, mri_source = Path(freesurfer_dir), f"sub-{subject}", None, "individual"
+            anatomy_t1 = fit_dir / mri_subject / "mri" / "T1.mgz"
+        else:
+            fit_dir, scale_mode = subjects_dir, settings["scale_mode"]
+            mri_subject = f"sub-{subject}" if scale_mode else FSAVERAGE
+            mri_source = "fsaverage_scaled" if scale_mode else "fsaverage"
+            anatomy_t1 = template_t1
+        row.update(trans_fif=str(trans_path), mri_subject=mri_subject, mri_source=mri_source,
+                   subjects_dir=str(fit_dir), scale_mode=scale_mode or "none")
 
         inputs = {
-            "inst_fif": file_identity(inst), "template_t1": file_identity(template_t1),
+            "inst_fif": file_identity(inst), "template_t1": file_identity(anatomy_t1),
             "settings": {k: settings[k] for k in ("scale_mode", "icp_iterations", "omit_distance_mm")},
         }
+        if individual:
+            # the fit also depends on the scalp (stage 11) and on the MRI
+            # fiducials (stage 12 GUI), when they exist
+            bem_dir = fit_dir / mri_subject / "bem"
+            inputs["mri_source"] = mri_source
+            inputs["scalp"] = file_identity(bem_dir / f"{mri_subject}-head-dense.fif")
+            fid = bem_dir / f"{mri_subject}-fiducials.fif"
+            inputs["fiducials"] = file_identity(fid) if fid.is_file() else None
         saved = read_json(sidecar_path) or {}
-        scaled_ready = (subjects_dir / mri_subject / "surf" / "lh.white").is_file()
+        scaled_ready = (fit_dir / mri_subject / "surf" / "lh.white").is_file()
         if (not args.redo and saved.get("inputs") == inputs and trans_path.is_file() and scaled_ready
                 and (not save_plots or Path(saved.get("qa", {}).get("qa_figure", "")).is_file())):
             row.update(status="complete", action="reused", message="transform up to date (inputs and settings unchanged)")
@@ -239,9 +324,10 @@ def main():
             n_dig = len(info["dig"] or [])
             if n_dig < 10:
                 raise RuntimeError(f"the instance FIF carries only {n_dig} digitised points")
-            coreg = mne.coreg.Coregistration(info, FSAVERAGE, subjects_dir=str(subjects_dir), fiducials="auto")
-            if settings["scale_mode"]:
-                coreg.set_scale_mode(settings["scale_mode"])
+            coreg = mne.coreg.Coregistration(info, mri_subject if individual else FSAVERAGE,
+                                             subjects_dir=str(fit_dir), fiducials="auto")
+            if scale_mode:
+                coreg.set_scale_mode(scale_mode)
             coreg.fit_fiducials(verbose=False)
             coreg.fit_icp(n_iterations=settings["icp_iterations"], verbose=False)
             n_before = int(len(coreg._extra_points_filter)) if getattr(coreg, "_extra_points_filter", None) is not None else None
@@ -252,7 +338,7 @@ def main():
                 if n_omitted:
                     coreg.omit_head_shape_points(distance=settings["omit_distance_mm"] / 1000.0)
                     coreg.fit_icp(n_iterations=settings["icp_iterations"], verbose=False)
-            scale = [float(v) for v in np.atleast_1d(coreg.scale)] if settings["scale_mode"] else [1.0, 1.0, 1.0]
+            scale = [float(v) for v in np.atleast_1d(coreg.scale)] if scale_mode else [1.0, 1.0, 1.0]
             if len(scale) == 1:
                 scale = scale * 3
             fit_distances = coreg.compute_dig_mri_distances() * 1000.0
@@ -262,9 +348,17 @@ def main():
             print(f"  fit: scale {scale[0]:.3f}/{scale[1]:.3f}/{scale[2]:.3f}; {fit['n_points_used']} points "
                   f"({n_omitted} omitted); median {fit['fit_median_mm']:.1f} mm, 95th pct {fit['fit_p95_mm']:.1f} mm")
 
-            if settings["scale_mode"]:
+            if scale_mode:
                 target = subjects_dir / mri_subject
                 if target.exists():
+                    # Only a folder mne.scale_mri wrote (it leaves "MRI scaling
+                    # parameters.cfg", a reconstruction never has it) is replaced.
+                    made_by_scale_mri = (target / "MRI scaling parameters.cfg").is_file()
+                    looks_like_recon = any((target / "scripts" / n).exists() for n in ("recon-all.done", "recon-all.log"))
+                    if looks_like_recon or not made_by_scale_mri:
+                        raise RuntimeError(f"{target} is not a scaled template written by this stage (no 'MRI scaling "
+                                           "parameters.cfg'); refusing to replace it. Check "
+                                           "coregistration.automatic.subjects_dir or remove the folder by hand.")
                     shutil.rmtree(target)
                 print(f"  writing the scaled template {mri_subject} (mne.scale_mri)...")
                 mne.scale_mri(FSAVERAGE, mri_subject, scale=np.asarray(scale), overwrite=True,
@@ -274,23 +368,27 @@ def main():
             sub_dir.mkdir(parents=True, exist_ok=True)
             mne.write_trans(str(trans_path), trans, overwrite=True, verbose=False)
 
-            qa, distances = coreg_qa(info, trans, mri_subject, subjects_dir)
+            qa, distances = coreg_qa(info, trans, mri_subject, fit_dir)
             if save_plots:
                 try:
-                    qa["qa_figure"] = str(_qa_figure(info, trans, mri_subject, subjects_dir, distances, figure_path,
-                                                     scale=scale if settings["scale_mode"] else None,
+                    qa["qa_figure"] = str(_qa_figure(info, trans, mri_subject, fit_dir, distances, figure_path,
+                                                     scale=scale if scale_mode else None,
                                                      title=f"sub-{subject}"))
                 except Exception as exc:
                     qa["qa_figure_error"] = f"{type(exc).__name__}: {exc}"
                     print(f"  QA figure skipped ({qa['qa_figure_error']})")
             write_json(sidecar_path, {
                 "stage": STAGE_AUTO_COREG, "timestamp": now_iso(), "subject": subject, "inputs": inputs,
-                "mri_subject": mri_subject, "subjects_dir": str(subjects_dir), "template": FSAVERAGE,
+                "mri_subject": mri_subject, "subjects_dir": str(fit_dir), "mri_source": mri_source,
+                "template": None if individual else FSAVERAGE, "qc_status": row.get("qc_status", ""),
                 "scale": scale, "fit": fit, "qa": qa, "trans": file_identity(trans_path),
                 "reviewed": False, "mne_version": mne.__version__,
             })
+            anatomy = ("the subject's own reconstruction" + (f" (stage 11: {row['qc_status']})" if row.get("qc_status") else "")
+                       if individual else "the template")
             row.update(status="complete", action="fitted", scale_x=scale[0], scale_y=scale[1], scale_z=scale[2],
-                       n_points_omitted=n_omitted, message="automatic fit (not reviewed); stage 12 replaces it when run")
+                       n_points_omitted=n_omitted,
+                       message=f"automatic fit on {anatomy} (not reviewed); stage 12 replaces it when run")
             row.update({k: qa.get(k) for k in SUMMARY_COLUMNS if k in qa})
             print(f"  QA: all {qa['n_headshape_points']} points: median {qa['dist_median_mm']:.1f} mm, "
                   f"95th pct {qa['dist_p95_mm']:.1f} mm, max {qa['dist_max_mm']:.1f} mm; saved {trans_path.name}")

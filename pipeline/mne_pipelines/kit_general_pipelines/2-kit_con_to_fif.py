@@ -47,6 +47,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
     render_pipeline_report,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    replace_file,
     config_copy_dir,
     merge_summary_rows,
     KIT2FIFF_SUMMARY_KEY,
@@ -711,7 +712,7 @@ def _write_marker_selection_sidecar(out_path: Path, fields: Mapping):
     with open(temporary, "w", encoding="utf-8") as sidecar_file:
         json.dump(payload, sidecar_file, indent=2)
         sidecar_file.write("\n")
-    os.replace(temporary, sidecar)
+    replace_file(temporary, sidecar)
 
 
 def _read_marker_selection_sidecar(out_path: Path):

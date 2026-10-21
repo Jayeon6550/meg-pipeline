@@ -134,8 +134,8 @@ running any stage, create a preliminary config for your project as follows.
    to process a subset. The nested ``exclude`` block removes matches, for
    example ``exclude: {tasks: [rest]}``.
 
-5. **Reports** (``reports`` block). Set ``formats: ["html"]`` unless PDF
-   reports are set up (see :ref:`kit_setup_pdf_reports`).
+5. **Reports** (``reports`` block). The report is HTML only
+   (``formats: ["html"]``).
 
 6. **Leave every other block at its template value** for now (``kit2fiff``,
    ``bad_channels``, ``filters``, ``events``, ``epoching``, ``plots``,
@@ -235,9 +235,13 @@ stages. Every stage has its own page; the page number is the stage number.
 - **Stage 12, manual MEG-MRI coregistration**: the MNE coregistration GUI
   per subject, on the approved reconstruction or on ``fsaverage``, with QA
   distances.
-- **Stages 13 to 18, source analysis, statistics and multivariate**:
+- **Stages 13 to 21, source analysis, statistics and multivariate**:
   automatic template coregistration, forward model, inverse solution, group
-  averages and contrasts, cluster permutation tests, RSA and decoding.
+  averages and contrasts, cluster permutation tests, RSA and decoding,
+  movies of the source estimates (individual and group), equivalent current
+  dipole fits of the evoked components (with the variance they explain and
+  the field topographies), and spectra and band powers over time for long
+  recordings without events (sleep, rest).
 
 .. nbgallery::
     :glob:

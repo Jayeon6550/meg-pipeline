@@ -88,7 +88,8 @@ import yaml  # noqa: E402
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import (  # noqa: E402
     render_pipeline_report,
 )
-from pipeline.mne_pipelines.kit_general_pipelines.utilities import (  # noqa: E402
+from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    replace_file,  # noqa: E402
     ICA_DESC,
     config_copy_dir,
     ICA_STAGE,
@@ -213,7 +214,7 @@ def _write_summary(summary_csv: Path, rows: list[dict], row: dict | None = None)
     frame = pd.DataFrame(rows, columns=list(SUMMARY_COLUMNS))
     tmp_path = summary_csv.with_suffix(".csv.tmp")
     frame.to_csv(tmp_path, index=False)
-    os.replace(tmp_path, summary_csv)
+    replace_file(tmp_path, summary_csv)
 
 
 class _ReportRefresher:

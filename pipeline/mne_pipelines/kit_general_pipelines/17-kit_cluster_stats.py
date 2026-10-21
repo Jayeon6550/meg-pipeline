@@ -111,12 +111,12 @@ def _window(settings, times) -> tuple[float, float]:
 
 def _subject_sensor_conditions(bids_root, cfg, subject, settings) -> dict[str, mne.Evoked]:
     """{condition name: Evoked} of one subject, recordings combined (nave weights, bads interpolated)."""
-    catalog = ConditionCatalog(cfg)
+    catalog = ConditionCatalog(cfg, bids_root)
     collected: dict[str, list] = {}
     for rec in stage6_recordings(bids_root, cfg, subject):
         for code, evoked in read_evokeds_by_code(rec["evoked_fif"]).items():
             evoked.pick("meg", exclude=[])  # KIT gradiometers only (reference channels are not in the forward either)
-            collected.setdefault(catalog.name(code), []).append(evoked)
+            collected.setdefault(catalog.name(code, rec), []).append(evoked)
     return {name: combine_evokeds_nave(evs, interpolate_bads=settings["interpolate_bads"]) for name, evs in collected.items()}
 
 
@@ -296,8 +296,8 @@ def main():
         print("stats.cluster.enabled is false; nothing to do.")
         return
     gsettings = group_settings(cfg)
-    catalog = ConditionCatalog(cfg)
     bids_root = resolve_bids_root(cfg, config_path)
+    catalog = ConditionCatalog(cfg, bids_root)
     out_root = stage_root(bids_root, STAGE_CLUSTER)
     snapshot_config(cfg, out_root, config_path)
     save_plots = settings["save_plots"] and not args.no_plots

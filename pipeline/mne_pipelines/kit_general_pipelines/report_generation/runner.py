@@ -60,7 +60,7 @@ Configuration (in any pipeline YAML)
         1-kit_count_sanity_check_single_channel: true
         2-kit_con_to_fif: true
         ...
-      formats: ["html", "pdf"]        # which formats to render
+      formats: ["html"]               # the report is HTML only
       fail_on_error: false            # if true, a failing quarto raises
       quarto_env: neurowaves          # fallback conda env when not on PATH
       quarto_path: null               # optional explicit executable path
@@ -107,8 +107,11 @@ REPORT_DIR = freshness.REPORT_DIR
 QMD_PATH = freshness.QMD_PATH
 QUARTO_YML_PATH = freshness.QUARTO_YML_PATH
 
-DEFAULT_FORMATS: Sequence[str] = ("html", "pdf")
-ALL_FORMATS = frozenset({"html", "pdf"})
+# The report is HTML only (self-contained, with the videos). PDF output
+# (LaTeX) was removed on 2026-10-21; "pdf" in an older config is ignored.
+DEFAULT_FORMATS: Sequence[str] = ("html",)
+ALL_FORMATS = frozenset({"html"})
+REMOVED_FORMATS = frozenset({"pdf"})
 
 # The env var name the qmd reads its config path from. Documented in
 # report.qmd's first cell; do not change one without changing the other.
@@ -172,6 +175,14 @@ def render_pipeline_report(
     if not _truthy(reports_cfg.get("enabled", False)):
         print(f"[reports] disabled by reports.enabled=False; skipping render "
               f"after {script_name}.")
+        return 0
+    # Batch runs (several stages back to back) set KIT_PIPELINE_SKIP_REPORT=1
+    # and refresh once at the end with report_generation.refresh.
+    # The refresh command itself always renders (it is what the batch calls at
+    # the end, usually from the same environment).
+    if _truthy(os.environ.get("KIT_PIPELINE_SKIP_REPORT")) and script_name != "report_template_refresh":
+        print(f"[reports] KIT_PIPELINE_SKIP_REPORT is set; skipping render after {script_name} "
+              "(run report_generation.refresh when the batch is done).")
         return 0
 
     # Per-script switch (default = True if absent)
@@ -269,7 +280,7 @@ def render_pipeline_report(
 
         rc = 0
         for attempt in range(1, MAX_CONVERGENCE_RENDERS + 1):
-            rc = _render_once(
+            rc, rendered = _render_once(
                 quarto_cmd=quarto_cmd,
                 workspace=workspace,
                 formats=formats,
@@ -290,7 +301,7 @@ def render_pipeline_report(
                 try:
                     freshness.write_stamp(
                         workspace, config_abs, formats, current,
-                        rendered_by=script_name,
+                        rendered_by=script_name, rendered=rendered,
                     )
                 except OSError as exc:
                     print(f"[reports] warning: could not record report freshness: {exc}")
@@ -316,10 +327,15 @@ def _render_once(
     fail_on_error: bool,
     render_timeout_s: float,
     attempt: int,
-) -> int:
-    """Run quarto once in a fresh staging directory and publish on success."""
+) -> tuple[int, list[str]]:
+    """Run quarto once in a fresh staging directory and publish on success.
+
+    Returns ``(rc, rendered_formats)``; the formats actually produced are
+    recorded in the freshness stamp.
+    """
+    rendered: list[str] = []
     # Render in a sibling project directory so a failed template refresh leaves the last
-    # published HTML/PDF in place. This also avoids stale Quarto cell caches.
+    # published HTML in place. This also avoids stale Quarto cell caches.
     try:
         staging_root = workspace / freshness.STAGING_DIR
         staging_root.mkdir(parents=True, exist_ok=True)
@@ -329,7 +345,7 @@ def _render_once(
         print(msg)
         if fail_on_error:
             raise RuntimeError(msg) from exc
-        return RENDER_UNAVAILABLE
+        return RENDER_UNAVAILABLE, []
     log_dir = workspace / freshness.LOG_DIR
     log_dir.mkdir(parents=True, exist_ok=True)
     log_path = log_dir / (
@@ -348,13 +364,11 @@ def _render_once(
             print(msg)
             if fail_on_error:
                 raise RuntimeError(msg) from exc
-            return RENDER_UNAVAILABLE
+            return RENDER_UNAVAILABLE, []
 
         base_cmd = [*quarto_cmd, "render", "report.qmd"]
-        # One quarto command per format, HTML first. A plain `quarto render`
-        # writes only the first format declared in _quarto.yml, so a config
-        # asking for html and pdf never got its PDF, and the missing PDF then
-        # blocked the publication of the HTML that had rendered fine.
+        # One quarto command per format (a plain `quarto render` writes only
+        # the first format declared in _quarto.yml).
         cmds = [base_cmd + ["--to", fmt] for fmt in sorted(formats)]
         env = dict(os.environ)
         env[CONFIG_PATH_ENV] = str(config_abs)
@@ -376,7 +390,8 @@ def _render_once(
                 f"# attempt   : {attempt}\n"
                 f"# timeout   : {render_timeout_s:g} s per quarto command\n"
             )
-            for cmd in cmds:
+            format_rc: dict[str, int] = {}
+            for fmt, cmd in zip(sorted(formats), cmds):
                 print(f"[reports] running: {' '.join(cmd)}  (cwd={staging})")
                 log_f.write(f"$ cd {staging} && {' '.join(cmd)}\n")
                 log_f.flush()
@@ -391,7 +406,7 @@ def _render_once(
                     log_f.write(msg + "\n")
                     if fail_on_error:
                         raise RuntimeError(msg) from exc
-                    return RENDER_UNAVAILABLE
+                    return RENDER_UNAVAILABLE, []
                 # (quarto's output was streamed into the log as it arrived)
                 if timed_out:
                     log_f.write(
@@ -400,6 +415,7 @@ def _render_once(
                     )
                     log_f.write(f"# exit code: {RENDER_TIMED_OUT}\n")
                     overall_rc = RENDER_TIMED_OUT
+                    format_rc[fmt] = RENDER_TIMED_OUT
                     msg = (
                         f"[reports] quarto render for {script_name} exceeded "
                         f"{render_timeout_s:g} s and was killed; last published "
@@ -411,6 +427,7 @@ def _render_once(
                         raise RuntimeError(msg)
                     break
                 log_f.write(f"# exit code: {returncode}\n")
+                format_rc[fmt] = returncode
                 if returncode != 0:
                     overall_rc = returncode
                     if fail_on_error:
@@ -420,15 +437,21 @@ def _render_once(
                         )
 
             staged_output = staging / "_output"
-            rendered = [fmt for fmt in sorted(formats) if (staged_output / f"report.{fmt}").is_file()]
+            # A format counts only when its own quarto command succeeded and
+            # wrote the file; a file left by a failed or killed command is removed.
+            rendered = [fmt for fmt in sorted(formats)
+                        if format_rc.get(fmt) == 0 and (staged_output / f"report.{fmt}").is_file()]
             missing = [fmt for fmt in sorted(formats) if fmt not in rendered]
+            for fmt in missing:
+                try:
+                    (staged_output / f"report.{fmt}").unlink(missing_ok=True)
+                except OSError:
+                    pass
             if missing:
                 log_f.write(f"# missing rendered format(s): {missing}\n")
             if "html" in rendered and missing:
-                # The HTML report is what the lab reads; a PDF that failed to
-                # build (LaTeX, a wide table, an image) or hit the timeout is
-                # reported, not allowed to hide a good HTML. The log above holds
-                # quarto's error.
+                # The HTML report is what the lab reads; another format that
+                # failed is reported, not allowed to hide a good HTML.
                 print(f"[reports] warning: {', '.join(missing)} not produced (see {log_path}); "
                       f"publishing {', '.join(rendered)}")
                 log_f.write(f"# publishing {rendered} without {missing}\n")
@@ -444,6 +467,12 @@ def _render_once(
                     if fail_on_error:
                         raise RuntimeError(f"[reports] could not publish report: {exc}") from exc
                 else:
+                    # A PDF published by an older version would look current; remove it.
+                    for stale in REMOVED_FORMATS:
+                        try:
+                            (workspace / "_output" / f"report.{stale}").unlink(missing_ok=True)
+                        except OSError as exc:
+                            log_f.write(f"# could not remove the old report.{stale}: {exc}\n")
                     # Keep the template that produced the published report next to it.
                     source_dir = workspace / "_output" / "source"
                     for name in ("report.qmd", "_quarto.yml"):
@@ -465,7 +494,7 @@ def _render_once(
         elif overall_rc != RENDER_TIMED_OUT:
             print(f"[reports] render finished with errors (rc={overall_rc}); "
                   f"last published report preserved; log: {log_path}")
-        return overall_rc
+        return overall_rc, (rendered if overall_rc == 0 else [])
     finally:
         try:
             _remove_render_directory(staging, workspace / freshness.STAGING_DIR, "render-")
@@ -699,6 +728,21 @@ def _tidy_workspace(workspace: Path) -> None:
     staging or previous-output folder found is stale.
     """
     staging_root = workspace / freshness.STAGING_DIR
+    # A publish interrupted between its two renames leaves the last good
+    # report only in staging/previous-output-*: put it back before cleaning.
+    output = workspace / "_output"
+    if not output.exists():
+        try:
+            backups = sorted((path for path in staging_root.glob("previous-output-*") if path.is_dir()),
+                             key=lambda path: path.stat().st_mtime, reverse=True)
+        except OSError:
+            backups = []
+        if backups:
+            try:
+                backups[0].rename(output)
+                print(f"[reports] restored the last published report from {backups[0].name}")
+            except OSError as exc:
+                print(f"[reports] warning: could not restore {backups[0]}: {exc}")
     for pattern, parent, prefix in (
         ("render-*", staging_root, "render-"),
         ("previous-output-*", staging_root, "previous-output-"),
@@ -763,22 +807,58 @@ def _remove_render_directory(path: Path, parent: Path, prefix: str) -> None:
     shutil.rmtree(path)
 
 
+def _rename_with_retries(source: Path, destination: Path, attempts: int = 6, delay: float = 0.5) -> None:
+    """``rename`` that tolerates the short locks Box Drive, OneDrive and antivirus
+    scanners hold on a folder that was just written (``[WinError 5] Access is
+    denied`` on the rename of ``_output``)."""
+    last: OSError | None = None
+    for attempt in range(attempts):
+        try:
+            source.rename(destination)
+            return
+        except PermissionError as exc:
+            last = exc
+            time.sleep(delay * (attempt + 1))
+    raise last if last is not None else OSError(f"could not rename {source} to {destination}")
+
+
 def _publish_output(staged_output: Path, workspace: Path) -> None:
-    """Keep the previous report until the new output is ready to publish."""
+    """Keep the previous report until the new output is ready to publish.
+
+    The published folder is swapped in by renames (atomic on a local disk).
+    When a sync client refuses the rename even after retries, the new output
+    is copied over the published folder file by file, which is not atomic
+    but leaves a complete report at the end.
+    """
     output = workspace / "_output"
     staging_root = workspace / freshness.STAGING_DIR
     staging_root.mkdir(parents=True, exist_ok=True)
     previous = staging_root / f"previous-output-{uuid4().hex}"
     moved_previous = False
     if os.path.lexists(output):
-        output.rename(previous)
-        moved_previous = True
+        try:
+            _rename_with_retries(output, previous)
+            moved_previous = True
+        except PermissionError as exc:
+            print(f"[reports] warning: the published folder is locked ({exc}); copying the new report over it")
+            shutil.copytree(staged_output, output, dirs_exist_ok=True)
+            shutil.rmtree(staged_output, ignore_errors=True)
+            return
     try:
-        staged_output.rename(output)
-    except OSError:
+        _rename_with_retries(staged_output, output)
+    except OSError as exc:
         if moved_previous:
-            previous.rename(output)
-        raise
+            try:
+                _rename_with_retries(previous, output)
+            except OSError:
+                # last resort: copy the new output into place
+                shutil.copytree(staged_output, output, dirs_exist_ok=True)
+                shutil.rmtree(staged_output, ignore_errors=True)
+                return
+        print(f"[reports] warning: could not move the new report into place ({exc}); copying it instead")
+        shutil.copytree(staged_output, output, dirs_exist_ok=True)
+        shutil.rmtree(staged_output, ignore_errors=True)
+        moved_previous = moved_previous and os.path.lexists(previous)
     if moved_previous:
         try:
             _remove_render_directory(previous, staging_root, "previous-output-")
@@ -932,13 +1012,10 @@ def _write_tailored_quarto_yml(
     Copy `_quarto.yml` from ``src`` to ``dst``, restricting the ``format:``
     block to only the formats actually being rendered.
 
-    Why: the source `_quarto.yml` declares ``html:`` and ``pdf:`` at the same
-    time so that a "render everything" invocation gives you both. But when
-    ``reports.formats`` requests a subset (e.g. just ``["html"]``), Quarto's
-    HTML output would still advertise an "Other Formats: PDF" link in its
-    sidebar, even though no PDF was produced. Tailoring the workspace copy
-    of `_quarto.yml` to declare only the active formats keeps those
-    cross-format links honest.
+    Why: when the source `_quarto.yml` declares more formats than are
+    rendered, Quarto's HTML advertises "Other Formats" links to files that
+    were never produced. Declaring only the active formats keeps those links
+    honest.
     """
     try:
         import yaml as _yaml  # pylint: disable=import-outside-toplevel
@@ -983,15 +1060,21 @@ def _truthy(x) -> bool:
 def _resolve_formats(value) -> set[str]:
     """
     Normalize and validate ``reports.formats``. Missing or empty uses defaults;
-    an unsupported name is an error so a typo cannot request an unwanted PDF.
+    ``pdf`` (no longer produced) is ignored with a notice; any other unsupported
+    name is an error.
     """
     if value is None or value == [] or value == "":
         return set(DEFAULT_FORMATS)
     if isinstance(value, str):
         value = [value]
     if not isinstance(value, (list, tuple, set, frozenset)):
-        raise ValueError("reports.formats must be a list of html and/or pdf")
+        raise ValueError("reports.formats must be a list (only html is supported)")
     normalized = {str(v).strip().lower() for v in value if str(v).strip()}
+    removed = normalized & REMOVED_FORMATS
+    if removed:
+        print(f"[reports] note: reports.formats {sorted(removed)} is no longer produced "
+              "(the report is HTML only); remove it from the config.")
+        normalized -= REMOVED_FORMATS
     invalid = normalized - ALL_FORMATS
     if invalid:
         raise ValueError(

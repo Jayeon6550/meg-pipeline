@@ -51,7 +51,7 @@ INPUT_KINDS = ("filtered", "raw")
 SUMMARY_COLUMNS = [
     "timestamp", "subject", "session", "task", "run", "split", "proc",
     "input_kind", "raw_in", "eve_in", "bad_channels", "ica_excluded",
-    "ev_code", "tmin", "tmax", "baseline",
+    "ev_code", "tmin", "tmax", "baseline", "window_source",
     "n_events", "n_epochs", "n_dropped", "drop_reasons",
     "epochs_out", "evoked_out", "status", "message", "mne_version",
 ]
@@ -101,19 +101,88 @@ def _recording_key(ent: dict) -> tuple:
     return tuple(str(ent.get(key) or "") for key in _RECORDING_ENTITIES)
 
 
+def _baseline_value(value, default):
+    """``None`` for an explicit "no baseline", ``default`` when the key is absent."""
+    if value is _MISSING:
+        return default
+    if value in (None, "", [], "null", "none"):
+        return None
+    # MNE's form: None for the start (end) of the epoch, e.g. [null, 0]
+    return tuple(None if v in (None, "null", "none", "") else float(v) for v in value[:2])
+
+
+_MISSING = object()
+
+
 def _normalize_windows_dict(wins_cfg):
-    """Return a dict {event_code_str: {'tmin': float, 'tmax': float, 'baseline': (a,b)|None}}"""
+    """
+    Return {event_code_str: {'tmin', 'tmax', 'baseline'}} where a key that the
+    YAML does not give is ``_MISSING`` (resolved against the next level by
+    ``_window_for``).
+    """
     if not wins_cfg:
         return {}
     out = {}
-    for k, v in wins_cfg.items():
-        code_str = str(k)
-        tmin = float(v.get("tmin"))
-        tmax = float(v.get("tmax"))
-        bl = v.get("baseline", None)
-        baseline = None if bl in (None, "", [], "null") else (float(bl[0]), float(bl[1]))
-        out[code_str] = {"tmin": tmin, "tmax": tmax, "baseline": baseline}
+    for k, v in (wins_cfg or {}).items():
+        v = v or {}
+        out[str(k)] = {
+            "tmin": float(v["tmin"]) if "tmin" in v else _MISSING,
+            "tmax": float(v["tmax"]) if "tmax" in v else _MISSING,
+            "baseline": _baseline_value(v["baseline"], _MISSING) if "baseline" in v else _MISSING,
+            "reject": v["reject"] if "reject" in v else _MISSING,
+            "flat": v["flat"] if "flat" in v else _MISSING,
+            "decim": (v["decim"] or 1) if "decim" in v else _MISSING,
+            "picks": (v["picks"] or None) if "picks" in v else _MISSING,
+        }
     return out
+
+
+def _normalize_tasks_dict(tasks_cfg):
+    """
+    ``epoching.tasks``: per BIDS task label, its own tmin / tmax / baseline,
+    per-code ``windows`` and optionally reject / flat / decim / picks. Keys the
+    YAML does not give fall back to the global values.
+    """
+    out = {}
+    for task, v in (tasks_cfg or {}).items():
+        v = v or {}
+        out[str(task)] = {
+            "tmin": float(v["tmin"]) if "tmin" in v else _MISSING,
+            "tmax": float(v["tmax"]) if "tmax" in v else _MISSING,
+            "baseline": _baseline_value(v["baseline"], _MISSING) if "baseline" in v else _MISSING,
+            "windows": _normalize_windows_dict(v.get("windows")),
+            "reject": v["reject"] if "reject" in v else _MISSING,
+            "flat": v["flat"] if "flat" in v else _MISSING,
+            "decim": (v["decim"] or 1) if "decim" in v else _MISSING,
+            "picks": (v["picks"] or None) if "picks" in v else _MISSING,
+        }
+    return out
+
+
+def _window_for(task: str, code_str: str, defaults: dict, windows: dict, tasks: dict) -> dict:
+    """
+    The epoch window of one event code in one task. Precedence, per field:
+    ``epoching.tasks.<task>.windows.<code>`` > ``epoching.tasks.<task>`` >
+    ``epoching.windows.<code>`` > ``epoching`` (global). ``source`` names the
+    most specific level that supplied any field.
+    """
+    task_cfg = tasks.get(task or "", {})
+    levels = [
+        (f"tasks.{task}.windows.{code_str}", task_cfg.get("windows", {}).get(code_str, {})),
+        (f"tasks.{task}", task_cfg),
+        (f"windows.{code_str}", windows.get(code_str, {})),
+        ("epoching", defaults),
+    ]
+    resolved, used = {}, set()
+    for field in ("tmin", "tmax", "baseline", "reject", "flat", "decim", "picks"):
+        for name, level in levels:
+            value = level.get(field, _MISSING)
+            if value is not _MISSING:
+                resolved[field] = value
+                used.add(name)
+                break
+    resolved["source"] = next(name for name, _ in levels if name in used)
+    return resolved
 
 
 def _drop_statistics(epochs, n_events: int) -> tuple[int, dict]:
@@ -214,8 +283,7 @@ def main():
     # Global defaults (used when code not in windows)
     tmin_def = float(ep_cfg.get("tmin", -0.2))
     tmax_def = float(ep_cfg.get("tmax", 0.8))
-    bl_def   = ep_cfg.get("baseline", [-0.2, 0.0])
-    baseline_def = None if bl_def in (None, "", [], "null") else (float(bl_def[0]), float(bl_def[1]))
+    baseline_def = _baseline_value(ep_cfg.get("baseline", [-0.2, 0.0]), None)
     preload = bool(ep_cfg.get("preload", True))
     decim = ep_cfg.get("decim") or 1
     reject = ep_cfg.get("reject", None)
@@ -226,10 +294,16 @@ def main():
         "baseline": None if baseline_def is None else list(baseline_def),
         "decim": decim, "reject": reject, "flat": flat, "picks": picks,
         "windows": ep_cfg.get("windows", {}) or {},
+        "tasks": ep_cfg.get("tasks", {}) or {},
     }
 
-    # Per-event windows
+    # Per-event windows (all tasks) and per-task overrides, see _window_for.
     windows_cfg = _normalize_windows_dict(ep_cfg.get("windows", {}))
+    tasks_cfg = _normalize_tasks_dict(ep_cfg.get("tasks", {}))
+    window_defaults = {"tmin": tmin_def, "tmax": tmax_def, "baseline": baseline_def,
+                       "reject": reject, "flat": flat, "decim": decim, "picks": picks}
+    if tasks_cfg:
+        print(f"Per-task epoch settings for: {', '.join(sorted(tasks_cfg))}")
 
     # Input roots
     SRC_FILTERED = Path(bids_root) / "derivatives" / "7-kit_apply_filters"
@@ -448,7 +522,24 @@ def main():
             evoked_fname = build_fif_output_name_from_entities(ent_for_names, DESC_EVOKED).replace(".fif", "_ave.fif")
             evoked_out = out_dir / evoked_fname
             record_path = evoked_out.with_suffix(".json")
-            if evoked_out.exists() and not args.overwrite:
+            saved_record = {}
+            if evoked_out.exists() and not args.overwrite and record_path.is_file():
+                try:
+                    saved_record = json.loads(record_path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    saved_record = {}
+            # Recompute when the epoch settings, the input FIF or the events
+            # file changed since the existing output was made (records written
+            # before these were stored are trusted).
+            changed = []
+            if saved_record.get("epoch_settings") is not None and saved_record["epoch_settings"] != json.loads(
+                    json.dumps(epoch_settings, sort_keys=True, default=str)):
+                changed.append("epoch settings")
+            if saved_record.get("events_identity") is not None and saved_record["events_identity"] != file_identity(eve_path):
+                changed.append("events file")
+            if evoked_out.exists() and not args.overwrite and changed:
+                print(f"  {', '.join(changed)} changed since {evoked_out.name} was made; recomputing.")
+            if evoked_out.exists() and not args.overwrite and not changed:
                 print(f"Existing evoked output for {fif_path.name}; skipping (use --overwrite).")
                 summary_rows.append({
                     **_base_row(ent, sub, input_kind, fif_path, eve_path, provenance),
@@ -490,12 +581,27 @@ def main():
             for code in codes_present:
                 code_str = str(int(code))
 
-                # Window for this code
-                if code_str in windows_cfg:
-                    cfg = windows_cfg[code_str]
-                    tmin = cfg["tmin"]; tmax = cfg["tmax"]; baseline = cfg["baseline"]
-                else:
-                    tmin = tmin_def; tmax = tmax_def; baseline = baseline_def
+                # Window for this code in this task (per-task settings win)
+                window = _window_for(str(ent.get("task") or ""), code_str, window_defaults, windows_cfg, tasks_cfg)
+                tmin, tmax, baseline = window["tmin"], window["tmax"], window["baseline"]
+                message = ""
+                if tmax <= tmin:
+                    message = f"epoch window for code {code_str} ({window['source']}): tmax {tmax} <= tmin {tmin}"
+                elif baseline is not None:
+                    b0 = tmin if baseline[0] is None else baseline[0]
+                    b1 = tmax if baseline[1] is None else baseline[1]
+                    if b0 < tmin - 1e-9 or b1 > tmax + 1e-9 or b1 <= b0:
+                        message = (f"baseline {list(baseline)} of code {code_str} ({window['source']}) is not inside "
+                                   f"its epoch [{tmin}, {tmax}]")
+                if message:
+                    print(f"  {message}; code skipped")
+                    summary_rows.append({
+                        **_base_row(ent, sub, input_kind, fif_path, eve_path, provenance),
+                        "ev_code": code_str, "tmin": tmin, "tmax": tmax,
+                        "baseline": "" if baseline is None else f"{baseline}", "window_source": window["source"],
+                        "status": "failed_epoching", "message": message,
+                    })
+                    continue
 
                 # Select events for this code
                 ev_code = events_all[events_all[:, 2] == code]
@@ -514,10 +620,10 @@ def main():
                         tmax=tmax,
                         baseline=baseline,
                         preload=True if preload else False,
-                        picks=picks,
-                        decim=decim,
-                        reject=reject,
-                        flat=flat,
+                        picks=window["picks"],
+                        decim=window["decim"],
+                        reject=window["reject"],
+                        flat=window["flat"],
                         verbose=False,
                     )
                     # MNE applies the configured baseline in the Epochs constructor.
@@ -529,6 +635,7 @@ def main():
                             **_base_row(ent, sub, input_kind, fif_path, eve_path, provenance),
                             "ev_code": code_str, "tmin": tmin, "tmax": tmax,
                             "baseline": "" if baseline is None else f"{baseline}",
+                            "window_source": window["source"],
                             "n_events": n_events, "n_epochs": 0, "n_dropped": n_dropped,
                             "drop_reasons": _reasons_text(drop_reasons),
                             "status": "no_usable_epochs",
@@ -558,6 +665,8 @@ def main():
                         "code": code_str, "tmin": tmin, "tmax": tmax,
                         "baseline": "" if baseline is None else f"{baseline}",
                         "baseline_value": None if baseline is None else list(baseline),
+                        "window_source": window["source"],
+                        "reject": window["reject"], "flat": window["flat"], "decim": window["decim"],
                         "n_events": n_events, "n_epochs": int(len(epochs)),
                         "n_dropped": n_dropped, "drop_reasons": drop_reasons,
                         "epochs_out": str(epochs_out),
@@ -594,6 +703,7 @@ def main():
                         "entities": {key: value for key, value in ent.items() if value not in (None, "")},
                         "input_kind": input_kind,
                         "input": file_identity(fif_path), "events": str(eve_path),
+                        "events_identity": file_identity(eve_path),
                         "bad_channels_in_data": bads_in_data,
                         "bad_channel_source": provenance["bad_channel_source"],
                         "ica_excluded": provenance["ica_excluded"], "ica_source": provenance["ica_source"],
@@ -603,7 +713,9 @@ def main():
                         "conditions": [
                             {
                                 "code": info["code"], "tmin": info["tmin"], "tmax": info["tmax"],
-                                "baseline": info["baseline_value"], "n_events": info["n_events"],
+                                "baseline": info["baseline_value"], "window_source": info["window_source"],
+                                "reject": info["reject"], "flat": info["flat"], "decim": info["decim"],
+                                "n_events": info["n_events"],
                                 "n_epochs": info["n_epochs"], "n_dropped": info["n_dropped"],
                                 "drop_reasons": info["drop_reasons"], "epochs_out": info["epochs_out"],
                             }
@@ -624,6 +736,7 @@ def main():
                     "tmin": info["tmin"],
                     "tmax": info["tmax"],
                     "baseline": info["baseline"],
+                    "window_source": info["window_source"],
                     "n_events": info["n_events"],
                     "n_epochs": info["n_epochs"],
                     "n_dropped": info["n_dropped"],

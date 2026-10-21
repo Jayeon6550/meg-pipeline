@@ -12,6 +12,7 @@ from typing import Mapping, Sequence
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator
+from pipeline.mne_pipelines.kit_general_pipelines.utilities import replace_file
 
 
 OVERVIEW_COLUMNS = (
@@ -60,7 +61,7 @@ def _atomic_figure_save(fig, destination: Path, image_format: str):
         temporary, format=image_format, dpi=300, bbox_inches="tight",
         facecolor="white",
     )
-    os.replace(temporary, destination)
+    replace_file(temporary, destination)
 
 
 def _atomic_csv_save(destination: Path, columns: Sequence[str], rows: Sequence[Mapping]):
@@ -70,7 +71,7 @@ def _atomic_csv_save(destination: Path, columns: Sequence[str], rows: Sequence[M
         writer.writeheader()
         for row in rows:
             writer.writerow({key: row.get(key, "") for key in columns})
-    os.replace(temporary, destination)
+    replace_file(temporary, destination)
 
 
 def _displacement_mm(row: Mapping) -> float | None:

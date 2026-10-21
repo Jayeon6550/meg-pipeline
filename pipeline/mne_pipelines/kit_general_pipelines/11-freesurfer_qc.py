@@ -98,6 +98,7 @@ from scipy import ndimage  # noqa: E402
 from scipy.spatial import cKDTree  # noqa: E402
 
 from pipeline.mne_pipelines.kit_general_pipelines.freesurfer_common import (  # noqa: E402
+    replace_file,
     MRI_QC_DESC,
     MRI_QC_STAGE,
     QC_ACCEPTED,
@@ -707,7 +708,7 @@ def _save(fig, path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.stem + ".pending.png")
     fig.savefig(temporary, dpi=100, facecolor=fig.get_facecolor())
-    os.replace(temporary, path)
+    replace_file(temporary, path)
     return path
 
 
@@ -858,7 +859,7 @@ def _render_3d(subject: str, surf: dict, path: Path) -> Path:
     temporary = path.with_name(path.stem + ".pending.png")
     plotter.screenshot(str(temporary))
     plotter.close()
-    os.replace(temporary, path)
+    replace_file(temporary, path)
     return path
 
 
@@ -1481,7 +1482,7 @@ def _write_json(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".json.tmp")
     temporary.write_text(json.dumps(_clean(payload), indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    os.replace(temporary, path)
+    replace_file(temporary, path)
 
 
 def _load_summary(path: Path) -> list[dict]:
@@ -1501,7 +1502,7 @@ def _write_summary(path: Path, rows: list[dict], row: dict | None = None) -> Non
     rows.sort(key=lambda item: str(item.get("subject")))
     temporary = path.with_suffix(".csv.tmp")
     pd.DataFrame(rows, columns=list(SUMMARY_COLUMNS)).to_csv(temporary, index=False)
-    os.replace(temporary, path)
+    replace_file(temporary, path)
 
 
 def _summary_row(subject: str, entry: dict, record_path: Path) -> dict:
@@ -1731,6 +1732,20 @@ def main():
             entry["review_status"] = "not_applicable"
             if entry.get("status") == "template_fsaverage":
                 entry["verdict"] = "use_fsaverage"
+            elif previous:
+                # The QC could not be computed this run (an unreadable file, a
+                # Box hiccup). Nothing here invalidates the saved verdict, so
+                # keep it in the record and the summary instead of overwriting
+                # it with an empty review; the next good run checks it against
+                # the reconstruction files as usual.
+                entry["review"] = previous
+                entry["verdict"] = previous.get("verdict", "")
+                entry["verdict_note"] = previous.get("note", "")
+                # keep the inputs the verdict was given on: recording the new
+                # files here would make the old verdict look valid for them
+                entry["inputs"] = saved.get("inputs")
+                print(f"[{subject}] QC not computed this run ({entry.get('status')}); "
+                      f"the saved verdict ({previous.get('verdict')}) is kept.")
         elif override:
             review = {"verdict": override["verdict"], "note": override["note"], "source": "yaml_override",
                       "reviewed_at": previous.get("reviewed_at") if previous and previous.get("source") == "yaml_override"

@@ -69,9 +69,24 @@ Configuration file
          tmax: 0.5
          baseline: [-0.1, 0.0]
        "231":
-         tmin: -0.3
-         tmax: 0.7
-         # baseline omitted => no baseline correction for this code
+         tmax: 0.7            # tmin and baseline fall back to the global values
+         baseline: null       # null = no baseline correction for this code
+     tasks:                 # per-task settings (keys are BIDS task labels)
+       twotones:
+         tmin: -0.1
+         tmax: 0.5
+         baseline: [-0.1, 0.0]
+       buttonlr:
+         tmin: -0.8
+         tmax: 0.5
+         baseline: [-0.8, -0.6]
+         reject: {mag: 5e-12}
+       sleep:
+         tmin: -1.0
+         tmax: 3.0
+         baseline: null
+         windows:
+           "224": {tmax: 5.0}
 
 Notes:
 
@@ -84,6 +99,23 @@ Notes:
 - ``windows`` lets conditions have different epochs (a short window for a
   tone, a longer one for a picture). Codes not listed use the global values.
   Because windows may differ, epochs are saved **per code**.
+- ``tasks`` is the way to give **different trial lengths to different
+  tasks** of one study (an auditory task, a motor task and a sleep recording
+  rarely want the same window, and the same event code often means something
+  else in each task). Each task may set ``tmin``, ``tmax``, ``baseline``,
+  ``reject``, ``flat``, ``decim``, ``picks`` and its own ``windows`` per code.
+  Every field is resolved on its own, from the most specific level to the
+  global one: ``tasks.<task>.windows.<code>`` > ``tasks.<task>`` >
+  ``windows.<code>`` > ``epoching``. A field a level does not give falls
+  through to the next, so ``sleep: {tmax: 3.0}`` keeps the global ``tmin``.
+  The level that was used is written to the summary and to the ``*_ave.json``
+  record (``window_source``), so a surprising window can be traced to its
+  line in the YAML.
+- Keep the window of one condition the same across the subjects and
+  recordings that stages 16 and 17 will average or test: those stages crop
+  the estimates to the common time range, so a subject epoched with a longer
+  window only loses its extra samples, but a different ``tmin`` shifts the
+  baseline and changes what is compared.
 - The ``epoching`` block is optional; without it the defaults are -0.2 to
   0.8 s with a baseline of -0.2 to 0 s, no rejection, all MEG channels.
 - The names of the codes (``events.conditions``) are used by the report and
@@ -101,8 +133,11 @@ How to run
 Options:
 
 - ``--overwrite``: recompute recordings whose ``*_ave.fif`` already exists
-  (otherwise they are reported as ``skipped_existing_output``). Needed after
-  a stage-7 rerun, a new stage-8 run or a change of the ``epoching`` block.
+  (otherwise they are reported as ``skipped_existing_output``). A change of
+  the ``epoching`` block or of the stage-8 ``.eve`` file is detected from the
+  ``.json`` record and recomputes the recording without it (records written
+  before 2026-10-21 lack the events identity: use ``--overwrite`` once); a
+  stage-7 rerun still needs it.
 
 The VS Code launch entries are named ``<project> 9 Epochs + evoked ...``.
 Despite its name, ``9-kit_evoked_response_single_channel.py`` serves all
@@ -120,12 +155,14 @@ Per recording of the stage-2 summary that matches the selection:
    file carries.
 2. Find the ``.eve`` of the recording in the stage-8 branch(es): none gives
    ``missing_events``, more than one gives ``ambiguous_events``.
-3. Skip the recording if its ``*_ave.fif`` exists and ``--overwrite`` is not
-   given.
+3. Skip the recording if its ``*_ave.fif`` exists, ``--overwrite`` is not
+   given and neither the epoch settings nor the ``.eve`` file changed since.
 4. Load the FIF (``preload=True``) and the events. For every distinct event
-   code: select its events, take the window of ``epoching.windows[code]`` or
-   the global one, build ``mne.Epochs`` with the configured ``baseline``,
-   ``picks``, ``decim``, ``reject`` and ``flat``, call ``drop_bad()`` and
+   code: select its events, resolve the window for this code **in this
+   recording's task** (``tasks.<task>.windows.<code>``, ``tasks.<task>``,
+   ``windows.<code>``, then the global values), build ``mne.Epochs`` with
+   the resolved ``baseline``, ``picks``, ``decim``, ``reject`` and ``flat``,
+   call ``drop_bad()`` and
    count the dropped epochs per reason (the first channel over the
    threshold, or ``TOO_SHORT`` / ``NO_DATA`` for windows that fall outside
    the recording). A code whose epochs are all dropped is
@@ -160,7 +197,8 @@ Under ``<bids_root>/derivatives/9-kit_evoked_response_single_channel/``:
 ``epochs_evoked_summary.csv`` has one row per recording and event code: the
 BIDS entities, ``input_kind`` (``filtered`` | ``raw``), ``raw_in``,
 ``eve_in``, ``bad_channels``, ``ica_excluded``, ``ev_code``, ``tmin``,
-``tmax``, ``baseline``, ``n_events``, ``n_epochs``, ``n_dropped``,
+``tmax``, ``baseline``, ``window_source`` (the YAML level that set the
+window), ``n_events``, ``n_epochs``, ``n_dropped``,
 ``drop_reasons``, ``epochs_out``, ``evoked_out``, ``status`` and
 ``message``. Statuses: ``created``, ``skipped_existing_output``,
 ``no_usable_epochs``, ``missing_events``, ``ambiguous_events``,
@@ -196,8 +234,10 @@ Edge cases & safeguards
   ``drop_reasons``; ``no_usable_epochs`` keeps a row so the report shows
   the condition as attempted.
 - **Changed stage-8 output**: the ``.eve`` identity is in the ``.json``
-  record; rerun stage 9 with ``--overwrite`` after any stage-8 rerun, the
-  stage does not detect it by itself.
+  record and a changed file recomputes the recording.
+- **Baselines**: MNE's form with ``null`` for the epoch start or end
+  (``baseline: [null, 0]``) is accepted; a baseline that does not lie inside
+  its epoch gives ``failed_epoching`` for that code, with the reason.
 - **Mixed windows across codes**: allowed; the evoked responses in one
   ``*_ave.fif`` may have different time axes. Stages 15 to 18 crop to the
   common window they need.

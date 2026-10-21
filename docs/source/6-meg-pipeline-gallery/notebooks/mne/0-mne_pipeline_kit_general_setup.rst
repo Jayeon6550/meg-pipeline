@@ -15,7 +15,7 @@ The config file is an input to run a number of scripts found under
 This page explains how to create the
 Python environment, how to run each stage, and where the outputs land. The
 following pages describe the individual stages in detail, one page per
-stage, in the order they run (the source analysis stages 13 to 18 share one
+stage, in the order they run (the source analysis stages 13 to 19 share one
 page).
 
 Preparing the BIDS dataset and its YAML config is described in
@@ -36,7 +36,7 @@ stages run and the prefix of the folder they write under ``derivatives/``.
 Stages 1 to 9 operate on the MEG recordings, stage 10 reconstructs the
 anatomy with FreeSurfer and builds the scalp surface, stage 11 puts every
 reconstruction in front of a reviewer, stage 12 performs the manual MEG-MRI
-coregistration, and stages 13 to 18 take the analysis into source space and
+coregistration, and stages 13 to 19 take the analysis into source space and
 to the group level.
 
 The stages were renumbered on 2026-10-20: the lettered scripts (``2-a``,
@@ -165,6 +165,21 @@ before migrating.
      - stage-15/16 estimates or stage-9 evoked (RSA), stage-9 epochs (decoding)
      - ``18-kit_rsa_decoding/sub-*/`` RDM, RSA and decoding results and
        figures, ``group/``, ``rsa_decoding_summary.csv``
+   * - 19
+     - ``19-kit_source_movie.py``
+     - stage-15 estimates (individual), stage-16 averages and contrasts (group)
+     - ``19-kit_source_movie/sub-*/*_movie.{gif,html,mp4}``, ``group/*``,
+       ``source_movie_summary.csv``
+   * - 20
+     - ``20-kit_dipole_fit.py``
+     - stage-9 evoked, stage-15 covariance, stage-12/13 transform, stage-14 BEM
+     - ``20-kit_dipole_fit/sub-*/*_desc-dipole.{dip,json}``, figures,
+       ``dipole_fit_summary.csv``
+   * - 21
+     - ``21-kit_sleep_spectra.py``
+     - stage-7 filtered FIF of ``spectra.tasks``
+     - ``21-kit_sleep_spectra/sub-*/*_desc-psd.tsv``, band-power tables,
+       figures, ``spectra_summary.csv``
 
 Run stages 1 to 9 in order against the same YAML. For the anatomy run 10,
 then 11, then 12: coregistration needs the reconstruction and its scalp
@@ -177,11 +192,13 @@ workstation. After every successful stage the pipeline re-renders an
 incremental Quarto report under
 ``<bids_root>/derivatives/pipeline_report/_output/report.html``.
 
-Stages 13 to 18 take the analysis into source space and to the group level:
+Stages 13 to 19 take the analysis into source space and to the group level:
 automatic template coregistration (13), forward model (14), inverse solution
 and source estimates (15), group averages and contrasts (16),
 spatio-temporal cluster permutation tests (17), representational similarity
-and decoding (18). They are described in
+and decoding (18), movies of the source estimates at the individual and group
+level (19), dipole fits of the evoked components (20) and spectra of the long
+recordings (21). They are described in
 :doc:`14-mne_pipeline_kit_source_analysis`.
 
 Page per stage:
@@ -199,7 +216,7 @@ Page per stage:
 - :doc:`10-mne_pipeline_freesurfer_reconstruction` (stage 10)
 - :doc:`11-mne_pipeline_freesurfer_qc` (stage 11)
 - :doc:`12-mne_pipeline_kit_mri_coreg` (stage 12)
-- :doc:`14-mne_pipeline_kit_source_analysis` (stages 13 to 18)
+- :doc:`14-mne_pipeline_kit_source_analysis` (stages 13 to 21)
 
 Two conventions hold across the stages:
 
@@ -303,26 +320,12 @@ With ``neurowaves`` activated, from the repository root:
    # (2) Quarto is on PATH (1.4 or newer)
    quarto --version
 
-   # (3) Report toolchain self-check (kernel, LaTeX)
-   quarto check
+   # (3) Quarto finds the Python kernel
+   quarto check jupyter
 
-.. _kit_setup_pdf_reports:
-
-Optional: PDF reports
-^^^^^^^^^^^^^^^^^^^^^
-
-HTML reports work out of the box. PDF rendering needs a LaTeX distribution.
-Let Quarto install a small one, once per machine:
-
-.. code-block:: bash
-
-   quarto install tinytex
-
-Each requested format is rendered by its own ``quarto render --to <format>``
-command. When the PDF fails (LaTeX missing, an image or table LaTeX cannot
-set) or exceeds ``reports.render_timeout_s``, the HTML that rendered is
-published anyway and the stage prints a warning naming the render log, so a
-PDF problem never hides the HTML report.
+The report is HTML only: one self-contained ``report.html`` (figures and
+the source movies embedded), so no LaTeX is needed. ``pdf`` in the
+``reports.formats`` of an older config is ignored with a notice.
 
 .. _kit_setup_freesurfer:
 
@@ -370,7 +373,7 @@ The pipeline console
 ``python pipeline/mne_pipelines/kit_general_pipelines/pipeline_console.py -c
 <config.yml>``) is one window for the whole pipeline. It reads the summary
 tables the stages write and shows, per recording (stages 1 to 9, 14 and
-15), per subject (10 to 13) and for the group stages (16 to 18), what is
+15), per subject (10 to 13) and for the group stages (16 to 19), what is
 done, what a person still has to review, what carries a warning and what
 failed; double-clicking a cell
 opens the summary rows behind it. The **Run a stage** panel runs the chosen
@@ -470,7 +473,7 @@ The KidLang configuration
 - ``freesurfer.auto_cw256: true`` retries subjects whose field of view exceeds
   256 with ``-cw256`` (stage 11 checks the crop); ``missing_anat: fsaverage`` lets stage 12 use the
   template for subjects without a T1w.
-- ``reports.formats: ["html"]`` so no LaTeX is needed.
+- ``reports.formats: ["html"]`` (the only format).
 - There is no ``filters`` or ``epoching`` block, so stages 7 and 9 use their
   built-in defaults (notch at 50 Hz harmonics, band-pass 1 to 40 Hz, epochs
   from -0.2 s to 0.8 s with a baseline of -0.2 to 0 s). Add those blocks to
@@ -538,7 +541,7 @@ never modified.
        sub-*/sub-*-trans.json               # provenance and QA distances
        subjects/fsaverage/                  # template copy when needed
      pipeline_report/
-       _output/report.html [report.pdf]       # + source/report.qmd, _quarto.yml
+       _output/report.html                    # + source/report.qmd, _quarto.yml
        logs/render_log_<timestamp>.txt        # newest 30 kept
        state/render.lock, report_refresh.json
        staging/                               # transient, empty between renders
@@ -592,11 +595,6 @@ Troubleshooting
      - Not on PATH and not in the configured Conda env
      - ``conda run -n neurowaves quarto --version``; set ``reports.quarto_env``
        or ``reports.quarto_path``
-   * - ``tlmgr: command not found`` while rendering PDF, or
-       ``warning: pdf not produced``
-     - No LaTeX, or LaTeX failed on the content
-     - The HTML is published regardless; ``quarto install tinytex`` or set
-       ``reports.formats: ["html"]``; the LaTeX error is in the render log
    * - GUI cannot initialise Qt / OpenGL
      - No desktop session or wrong interpreter
      - Select the ``neurowaves`` interpreter and run on a machine with a display

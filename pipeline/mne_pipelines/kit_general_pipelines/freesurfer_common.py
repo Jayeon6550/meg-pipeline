@@ -14,7 +14,60 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
+
+
+def _console_utf8_tolerant():
+    """Never let a progress message kill a stage.
+
+    When stdout is redirected to a file or the console code page is not UTF-8
+    (cp1252 on most Windows installs), Python's text streams raise
+    UnicodeEncodeError on the arrows and symbols the stages print. Keep the
+    stream's encoding but replace what it cannot encode (``\\u2192`` style),
+    so logs stay readable and the stage keeps running. Set PYTHONUTF8=1 (or
+    PYTHONIOENCODING=utf-8) in the environment to get the symbols themselves.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if stream is not None and hasattr(stream, "reconfigure") and (stream.encoding or "").lower().replace("-", "") != "utf8":
+                stream.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
+_console_utf8_tolerant()
+
+
+def replace_file(source, destination, attempts: int = 6, delay: float = 0.5):
+    """``os.replace`` with retries: Box Drive, OneDrive and antivirus scanners
+    hold a just-written file or its destination open for a moment, and the
+    atomic rename then raises PermissionError on Windows. Retry with a short
+    back-off, then fall back to copying over the destination and removing the
+    temporary file (no longer atomic, but the result is complete). Returns the
+    destination path."""
+    import os, shutil, time
+    source, destination = Path(source), Path(destination)
+    last = None
+    for attempt in range(attempts):
+        try:
+            os.replace(source, destination)
+            return destination
+        except PermissionError as exc:
+            last = exc
+            time.sleep(delay * (attempt + 1))
+    try:
+        shutil.copyfile(source, destination)
+    except OSError as exc:
+        raise PermissionError(
+            f"could not replace {destination} (locked by another program, e.g. Box Drive or "
+            f"antivirus); close it and rerun. First error: {last}; copy error: {exc}"
+        ) from exc
+    try:
+        source.unlink(missing_ok=True)
+    except OSError as exc:  # the content is in place; only the temporary file is left behind
+        print(f"warning: {destination} written, but its temporary copy {source} could not be removed ({exc})")
+    return destination
 
 RECON_STAGE = "10-freesurfer_reconstruction"
 MRI_QC_STAGE = "11-freesurfer_qc"
@@ -119,6 +172,57 @@ def scalp_surface_status(subject_dir: str | Path) -> tuple[bool, str]:
     except OSError as exc:
         return False, f"cannot stat scalp surface: {exc}"
     return True, "surf/lh.seghead present and newer than mri/T1.mgz"
+
+
+BEM_SURFACE_NAMES = ("brain", "inner_skull", "outer_skull", "outer_skin")
+
+
+def watershed_status(subject_dir: str | Path, subject: str) -> tuple[bool, str]:
+    """True when mri_watershed's four surfaces (bem/watershed/<subject>_<name>_surface)
+    or their finalized copies (bem/<name>.surf) exist and are not older than mri/T1.mgz."""
+    subject_dir = Path(subject_dir)
+    t1 = subject_dir / "mri" / "T1.mgz"
+    try:
+        t1_time = t1.stat().st_mtime if t1.is_file() else 0.0
+        for name in BEM_SURFACE_NAMES:
+            raw = subject_dir / "bem" / "watershed" / f"{subject}_{name}_surface"
+            final = subject_dir / "bem" / f"{name}.surf"
+            present = [path for path in (final, raw) if _nonempty_file(path)]
+            if not present:
+                return False, f"bem/watershed/{subject}_{name}_surface missing (stage 10 runs mri_watershed)"
+            if max(path.stat().st_mtime for path in present) < t1_time:
+                return False, f"the {name} BEM surface is older than mri/T1.mgz (rerun stage 10)"
+    except OSError as exc:
+        return False, f"cannot stat the BEM surfaces: {exc}"
+    return True, "watershed BEM surfaces present and newer than mri/T1.mgz"
+
+
+def finalize_watershed_bem(subjects_dir: str | Path, subject: str, *, overwrite: bool = False) -> list[str]:
+    """MNE's last step of ``mne.bem.make_watershed_bem``, run on the MNE side:
+    give every watershed surface the volume header of mri/T1.mgz and copy it to
+    ``bem/<name>.surf``. Returns the names written (empty when all exist)."""
+    import mne
+    from mne.bem import _extract_volume_info  # the helper make_watershed_bem uses
+    subject_dir = Path(subjects_dir) / subject
+    bem_dir = subject_dir / "bem"
+    t1 = subject_dir / "mri" / "T1.mgz"
+    new_info = _extract_volume_info(str(t1)) if t1.is_file() else {}
+    written = []
+    for name in BEM_SURFACE_NAMES:
+        target = bem_dir / f"{name}.surf"
+        source = bem_dir / "watershed" / f"{subject}_{name}_surface"
+        # A new mri_watershed run (after a new reconstruction) replaces the
+        # finalized copy; an up-to-date copy is left alone.
+        if target.is_file() and not overwrite and (
+                not source.is_file() or target.stat().st_mtime >= source.stat().st_mtime):
+            continue
+        if not source.is_file():
+            raise FileNotFoundError(f"{source} missing: run stage 10 (mri_watershed) for {subject}")
+        rr, tris, volume_info = mne.read_surface(str(source), read_metadata=True)
+        volume_info.update(new_info or {})
+        mne.write_surface(str(target), rr, tris, volume_info=volume_info, overwrite=True)
+        written.append(name)
+    return written
 
 
 def head_surface_paths(subjects_dir: str | Path, subject: str) -> dict[str, Path]:

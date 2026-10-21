@@ -148,6 +148,19 @@ STAGES: list[StageSpec] = [
               [Flag("--no-plots", "Skip the figures"), Flag("--skip-rsa", "Decoding only"),
                Flag("--skip-decoding", "RSA only")],
               order=130),
+    StageSpec("19", "Source movies", "19-kit_source_movie.py", "group", "19-kit_source_movie",
+              "source_movie_summary.csv",
+              "Movies of the source estimates over time: per subject and condition, and the group averages and contrasts.",
+              [Flag("--overwrite", "Re-render movies whose files exist")], order=140),
+    StageSpec("20", "Dipole fits", "20-kit_dipole_fit.py", "group", "20-kit_dipole_fit",
+              "dipole_fit_summary.csv",
+              "Equivalent current dipoles of the evoked components of dipoles.fits (one or one per hemisphere).",
+              [Flag("--no-plots", "Skip the figures")], order=150),
+    StageSpec("21", "Sleep / rest spectra", "21-kit_sleep_spectra.py", "group", "21-kit_sleep_spectra",
+              "spectra_summary.csv",
+              "Power spectra and band powers over time of the long recordings (spectra.tasks).",
+              [Flag("--overwrite", "Recompute existing recordings"), Flag("--no-plots", "Skip the figures")],
+              order=160),
     StageSpec("report", "Refresh the Quarto report", "report_generation/refresh.py", "report", "pipeline_report", None,
               "Renders derivatives/pipeline_report/_output/report.html from everything above.",
               [], order=200),
@@ -171,21 +184,53 @@ def resolve_bids_root(cfg: Mapping, config_path: str | Path) -> Path:
     project = cfg.get("project") or {}
     override = project.get("root_override")
     if override:
-        parent = Path(str(override)).expanduser()
-        if not parent.is_absolute():
-            parent = Path(config_path).resolve().parent / parent
+        parent = Path(os.path.expandvars(str(override))).expanduser()
     else:
         env_name = project.get("root_env", "MEG_DATA")
         value = os.environ.get(env_name)
         if not value:
             raise RuntimeError(f"project.root_override is empty and the environment variable {env_name} is not set")
         parent = Path(value).expanduser()
+    if not parent.is_absolute():  # as the stages: relative to the config's folder
+        parent = Path(config_path).resolve().parent / parent
     return parent / str(project.get("name", ""))
 
 
 def stage_output_folder(cfg: Mapping, stage: StageSpec) -> str:
     """Derivative folder of a stage."""
     return stage.folder or ""
+
+
+EVENTS_VARIANTS = {
+    # events.source -> (title, script, folder, summary)
+    "single_channel": ("Events (single channel)", "8-kit_compute_events_single_channel.py",
+                       "8-kit_compute_events_single_channel", "auto_events_index.csv"),
+    "multi_channel": ("Events (multi channel)", "8-kit_compute_events_multi_channel.py",
+                      "8-kit_compute_events_multi_channel", "auto_events_index.csv"),
+    "sti014": ("Events (STI 014)", "8-kit_compute_events_STI014.py",
+               "8-kit_compute_events_STI014", "events_summary.csv"),
+}
+
+
+def configure_events_stage(cfg: Mapping, deriv_root: Path | None = None) -> StageSpec:
+    """Point stage 8 at the events script the config selects (``events.source``:
+    single_channel, multi_channel or STI014); the console shows one stage 8.
+    With ``source: null`` (stage 9 searches every branch) the first branch
+    that has a summary under ``deriv_root`` is shown, else STI 014."""
+    source = str(((cfg or {}).get("events") or {}).get("source") or "").strip().lower()
+    source = {"sti": "sti014", "sti_014": "sti014", "single": "single_channel", "multi": "multi_channel"}.get(source, source)
+    if source not in EVENTS_VARIANTS:
+        source = "sti014"
+        if deriv_root is not None:
+            for name in ("single_channel", "multi_channel", "sti014"):
+                _t, _s, folder_name, summary_name = EVENTS_VARIANTS[name]
+                if (Path(deriv_root) / folder_name / summary_name).is_file():
+                    source = name
+                    break
+    title, script, folder, summary = EVENTS_VARIANTS[source]
+    stage = next(spec for spec in STAGES if spec.key == "8")
+    stage.title, stage.script, stage.folder, stage.summary = title, script, folder, summary
+    return stage
 
 
 _ENTITY_RE = re.compile(r"(?:^|_)(sub|ses|task|acq|run|proc|split)-([^_.]+)")
@@ -300,7 +345,7 @@ def row_key(row: Mapping) -> RecordingKey:
     if row.get("task"):
         return recording_key({"subject": row.get("subject"), "session": row.get("session"), "task": row.get("task"),
                               "run": row.get("run"), "split": row.get("split"), "proc": row.get("proc")})
-    for column in ("con_path", "input_file", "in_fif", "raw_in"):
+    for column in ("con_path", "input_file", "in_fif", "raw_in", "file", "input_fif", "fif_out"):
         if row.get(column):
             ent = entities_from_name(row[column])
             if not ent["subject"]:
@@ -356,7 +401,7 @@ def cell_for_stage(stage: StageSpec, rows: list[dict]) -> Cell:
             return Cell(DONE, label, _text(last, "mrk_pairing") or "converted", rows)
         return Cell(MISSING, "no FIF", "; ".join(errors + warnings)[:300] or "FIF not found", rows)
     if key == "3":
-        if any(s in ("success", "ok", "created") for s in statuses):
+        if any(s in ("success", "ok", "created", "up_to_date") for s in statuses):
             return Cell(DONE, "plots", "", rows)
         return Cell(ERROR if errors else WARNING, statuses[-1], "; ".join(errors)[:300], rows)
     if key == "4":
@@ -383,7 +428,9 @@ def cell_for_stage(stage: StageSpec, rows: list[dict]) -> Cell:
     if key == "7":
         status = statuses[-1]
         out = _text(last, "out_fif")
-        if status in ("ok", "success") and _exists(out):
+        if "existing_output_unverified" in _text(last, "error"):
+            return Cell(WARNING, "unverified", _text(last, "error")[:300] or "rerun with --overwrite", rows)
+        if status in ("ok", "success", "skipped") and _exists(out):
             return Cell(DONE, "filtered", f"bads {_text(last, 'bad_channels') or 'none'}; ICA {_text(last, 'ica_excluded') or 'none'}", rows)
         if "unverified" in status or "blocked" in status or "pending" in status or "stale" in status:
             return Cell(WARNING, status, "; ".join(errors + messages)[:300] or "rerun with --overwrite", rows)
@@ -391,12 +438,18 @@ def cell_for_stage(stage: StageSpec, rows: list[dict]) -> Cell:
             return Cell(ERROR, status, "; ".join(errors)[:300], rows)
         return Cell(MISSING if not out else WARNING, status, "; ".join(errors)[:300], rows)
     if key == "8":
-        if statuses[-1] in ("success", "ok"):
-            return Cell(DONE, f"{_text(last, 'events_found')} events", "", rows)
-        return Cell(ERROR, statuses[-1], "; ".join(errors)[:300], rows)
+        status = statuses[-1]
+        n_events = _text(last, "n_events") or _text(last, "events_found")
+        if status in ("success", "ok", "created", "skipped_existing_output"):
+            return Cell(DONE, f"{n_events} events", _text(last, "message")[:300], rows)
+        if status.startswith("skipped") or status in ("no_events", "no_meg_files", "no_triggers_detected",
+                                                      "incomplete_existing_output", "created_review_required"):
+            # No events.json or wrong trigger mode: expected for sleep and rest runs.
+            return Cell(WARNING, status.replace("skipped_", ""), "; ".join(errors + messages)[:300], rows)
+        return Cell(ERROR, status, "; ".join(errors + messages)[:300], rows)
     if key == "9":
-        created = [r for r in rows if _text(r, "status").lower() in ("created", "success", "ok")]
-        failed = [r for r in rows if _text(r, "status").lower() in ("error", "failed")]
+        created = [r for r in rows if _text(r, "status").lower() in ("created", "success", "ok", "skipped_existing_output")]
+        failed = [r for r in rows if _text(r, "status").lower().startswith(("error", "failed", "no_usable", "ambiguous"))]
         blocked = [r for r in rows if "blocked" in _text(r, "status").lower() or "missing" in _text(r, "status").lower()]
         if failed:
             return Cell(ERROR, f"{len(failed)} failed", "; ".join(_text(r, "message") for r in failed)[:300], rows)
@@ -419,6 +472,8 @@ def cell_for_stage(stage: StageSpec, rows: list[dict]) -> Cell:
             return Cell(DONE, f"{len(created)} conditions", _text(last, "method"), rows)
         return Cell(WARNING, statuses[-1], "; ".join(messages)[:300], rows)
     if key == "10":
+        if statuses[-1] == "template_fsaverage":
+            return Cell(DONE, "fsaverage", "no T1: the template is used", rows)
         if statuses[-1] in ("complete", "skipped_complete", "success", "ok"):
             return Cell(DONE, "recon-all", _text(last, "freesurfer_version"), rows)
         if statuses[-1] in ("error", "failed"):
@@ -427,9 +482,18 @@ def cell_for_stage(stage: StageSpec, rows: list[dict]) -> Cell:
     if key == "11":
         review = _text(last, "review_status").lower()
         verdict = _text(last, "verdict")
+        status = statuses[-1]
+        if status in ("error", "failed"):
+            return Cell(ERROR, status, (errors + [_text(last, "status_message")])[0][:300], rows)
+        if verdict.lower() == "use_fsaverage":
+            return Cell(DONE, "fsaverage", _text(last, "status_message")[:300] or "template anatomy", rows)
         if review == "reviewed" and verdict:
-            return Cell(DONE if verdict.lower() in ("pass", "accept", "ok", "good") else WARNING, verdict,
-                        _text(last, "verdict_note")[:300], rows)
+            accepted = verdict.lower() in ("pass", "pass_with_note", "accept", "ok", "good")
+            visual = _text(last, "visual_check")
+            detail = "; ".join(part for part in (_text(last, "verdict_note"), f"visual {visual}" if visual else "") if part)
+            return Cell(DONE if accepted else WARNING, verdict, detail[:300], rows)
+        if review == "not_applicable":
+            return Cell(WARNING, status or "not applicable", _text(last, "status_message")[:300], rows)
         return Cell(PENDING, "pending verdict", f"{_text(last, 'n_flags') or 0} flags: {_text(last, 'flags')}"[:300], rows)
     if key == "12":
         status = statuses[-1]
@@ -444,7 +508,7 @@ def cell_for_stage(stage: StageSpec, rows: list[dict]) -> Cell:
             return Cell(DONE, f"scale {_fmt(_text(last, 'scale_x'), 2)}", f"median {_fmt(_text(last, 'dist_median_mm'))} mm", rows)
         return Cell(ERROR if status in ("error", "failed") else WARNING, status, _text(last, "message")[:300], rows)
     # group stages and anything else: created vs the rest
-    if all(s in ("created", "success", "ok") for s in statuses):
+    if all(s in ("created", "success", "ok", "skipped_existing_output") for s in statuses):
         return Cell(DONE, f"{len(rows)} rows", "", rows)
     bad = [s for s in statuses if s in ("error", "failed")]
     if bad:
@@ -482,6 +546,7 @@ def build_board(config_path: str | Path) -> Board:
     recordings = discover_recordings(bids_root, cfg) if bids_root.is_dir() else []
     subjects = sorted({r.key[0] for r in recordings})
     recording_cells, subject_cells, group_rows, summary_paths = {}, {}, {}, {}
+    configure_events_stage(cfg, deriv_root)
     for stage in STAGES:
         if stage.summary is None:
             continue
@@ -507,7 +572,11 @@ def build_board(config_path: str | Path) -> Board:
                 subject_cells[(stage.key, sub)] = cell_for_stage(stage, by_sub.get(sub, []))
         else:
             group_rows[stage.key] = rows
-    report_html = deriv_root / "pipeline_report" / "_output" / "report.html"
+    explicit = ((cfg.get("reports") or {}).get("output_dir"))
+    workspace = Path(os.path.expandvars(str(explicit))).expanduser() if explicit else deriv_root / "pipeline_report"
+    if explicit and not workspace.is_absolute():
+        workspace = bids_root / workspace
+    report_html = workspace / "_output" / "report.html"
     return Board(config_path, cfg, bids_root, deriv_root, recordings, subjects, recording_cells, subject_cells,
                  group_rows, summary_paths, report_html, problems)
 

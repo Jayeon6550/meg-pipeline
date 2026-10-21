@@ -106,17 +106,22 @@ def _settings(cfg) -> dict:
         "label_mode": str(labels.get("mode", "mean_flip")),
         "peak_window": [float(v) for v in (((cfg.get("source") or {}).get("group") or {}).get("peak_window") or [0.0, 1.0])],
         "save_plots": truthy(inv.get("save_plots", True), True),
+        # conditions with fewer trials than this get no estimate (run markers
+        # such as run_start/run_end have one trial and would only add noise
+        # to the group and movie stages)
+        "min_nave": int(inv.get("min_nave", 1) or 1),
     }
 
 
-def _forwards_for_subject(bids_root, subject) -> dict[tuple, Path]:
+def _forwards_for_subject(bids_root, subject) -> dict[tuple, dict]:
+    """Stage-14 rows by recording key (the forward and the anatomy it was built on)."""
     out = {}
     for row in load_summary_rows(stage_root(bids_root, STAGE_FORWARD, create=False) / "forward_summary.csv"):
         if str(row.get("subject", "")) != subject or row.get("status") not in ("created", "skipped_existing_output"):
             continue
         fwd = Path(row.get("fwd_fif") or "")
         if fwd.is_file():
-            out[recording_key(parse_bids_entities_from_name(fwd))] = fwd
+            out[recording_key(parse_bids_entities_from_name(fwd))] = dict(row, fwd_path=fwd)
     return out
 
 
@@ -222,8 +227,8 @@ def main():
 
     cfg, config_path = load_config(args.config)
     settings = _settings(cfg)
-    catalog = ConditionCatalog(cfg)
     bids_root = resolve_bids_root(cfg, config_path)
+    catalog = ConditionCatalog(cfg, bids_root)
     out_root = stage_root(bids_root, STAGE_INVERSE)
     snapshot_config(cfg, out_root, config_path)
     save_plots = settings["save_plots"] and not args.no_plots
@@ -268,7 +273,20 @@ def main():
                     "proc": ent.get("processing") or "", "method": settings["method"], "snr": settings["snr"],
                     "loose": settings["loose"], "depth": settings["depth"], "fixed": settings["fixed"],
                     "mne_version": mne.__version__, "status": "incomplete", "action": "", "message": ""}
-            fwd_path = forwards.get(rec["key"])
+            fwd_row = forwards.get(rec["key"])
+            fwd_path = fwd_row["fwd_path"] if fwd_row else None
+            if fwd_row is not None and coreg is not None:
+                # The source space (and the morph) belong to the anatomy the
+                # forward was built on, which may differ from the current
+                # coregistration when stage 14 was not rerun after it changed.
+                if str(fwd_row.get("trans_fif") or "") not in ("", str(coreg["trans_fif"])):
+                    rows.append({**base, "status": "blocked_stale_forward",
+                                 "message": "the coregistration changed since the stage-14 forward was built; "
+                                            "rerun 14-kit_forward_model.py"})
+                    print(f"  {rec['stem']}: forward built with another transform; rerun stage 14")
+                    continue
+                anatomy = {"mri_subject": fwd_row.get("mri_subject") or coreg["mri_subject"],
+                           "subjects_dir": Path(fwd_row.get("subjects_dir") or coreg["subjects_dir"])}
             if fwd_path is None or coreg is None:
                 rows.append({**base, "status": "missing_forward",
                              "message": "no stage-14 forward for this recording; run 14-kit_forward_model.py"})
@@ -279,11 +297,18 @@ def main():
                 "evoked_fif": file_identity(rec["evoked_fif"]), "fwd_fif": file_identity(fwd_path),
                 "epochs": {code: (file_identity(c["epochs_fif"]) if Path(c["epochs_fif"]).is_file() else None)
                            for code, c in rec["conditions"].items()},
-                "settings": {k: v for k, v in settings.items() if k not in ("save_plots", "peak_window")},
+                # min_nave enters only when set (records written before it existed stay valid)
+                "settings": {k: v for k, v in settings.items()
+                             if k not in ("save_plots", "peak_window") and not (k == "min_nave" and v <= 1)},
                 "label_names": label_names,
             }
             saved = read_json(record_path) or {}
-            if not args.overwrite and saved.get("inputs") == inputs and all(
+            # A renamed condition (events.conditions, the run's events.json)
+            # changes the output names: recompute when a saved name differs.
+            names_now = {str(code): catalog.name(code, rec) for code in rec["conditions"]}
+            names_saved = {str(c.get("code")): c.get("condition") for c in saved.get("conditions", [])}
+            names_match = all(names_now.get(code) == name for code, name in names_saved.items())
+            if not args.overwrite and saved.get("inputs") == inputs and names_match and all(
                     Path(c.get("stc", "") + "-lh.stc").is_file() for c in saved.get("conditions", [])):
                 for cond in saved.get("conditions", []):
                     rows.append({**base, **{k: cond.get(k) for k in SUMMARY_COLUMNS if k in cond},
@@ -305,9 +330,9 @@ def main():
                 inv_path = sub_dir / f"{rec['stem']}_desc-{settings['method']}_inv.fif"
                 write_inverse_operator(str(inv_path), inv, overwrite=True, verbose=False)
                 rank = int(mne.compute_rank(noise_cov, info=first.info, verbose=False).get("mag", 0))
-                morph_dir = morph_subjects_dir(coreg["mri_subject"], Path(coreg["subjects_dir"]), settings["morph_to"],
+                morph_dir = morph_subjects_dir(anatomy["mri_subject"], anatomy["subjects_dir"], settings["morph_to"],
                                                template_dir, out_root / "subjects")
-                morph = mne.compute_source_morph(inv["src"], subject_from=coreg["mri_subject"], subject_to=settings["morph_to"],
+                morph = mne.compute_source_morph(inv["src"], subject_from=anatomy["mri_subject"], subject_to=settings["morph_to"],
                                                  subjects_dir=str(morph_dir), spacing=settings["morph_spacing"], verbose=False)
                 print(f"  {rec['stem']}: covariance {cov_info['method']} (rank {rank}), inverse {settings['method']} "
                       f"on {inv['nsource']} sources; {len(evokeds)} conditions")
@@ -322,7 +347,10 @@ def main():
                 conditions = []
                 courses = {}
                 for code, evoked in sorted(evokeds.items(), key=lambda kv: natural_key(kv[0])):
-                    name = catalog.name(code)
+                    name = catalog.name(code, rec)
+                    if int(evoked.nave) < settings["min_nave"]:
+                        print(f"    {name}: nave {int(evoked.nave)} < source.inverse.min_nave {settings['min_nave']}; skipped")
+                        continue
                     evoked = evoked.copy()
                     if settings["resample_hz"] and abs(evoked.info["sfreq"] - settings["resample_hz"]) > 1e-6:
                         evoked.resample(settings["resample_hz"], verbose=False)
@@ -383,10 +411,26 @@ def main():
                     "labels": {"parc": settings["parc"], "mode": settings["label_mode"], "names": label_names},
                     "conditions": conditions, "figures": figures, "mne_version": mne.__version__,
                 }
+                # Estimates of this recording written under names no longer in
+                # use (a renamed condition) would otherwise linger next to the
+                # current ones.
+                current = {str(c.get("stc")) for c in conditions}
+                for old in saved.get("conditions") or []:
+                    old_base = str(old.get("stc") or "")
+                    if old_base and old_base not in current:
+                        for hemi in ("lh", "rh"):
+                            Path(old_base + f"-{hemi}.stc").unlink(missing_ok=True)
+                        for key in ("labels_tsv", "figure"):
+                            if old.get(key):
+                                Path(str(old[key])).unlink(missing_ok=True)
                 write_json(record_path, record)
                 for cond in conditions:
                     rows.append({**base, **{k: cond.get(k) for k in SUMMARY_COLUMNS if k in cond}, "status": "created",
                                  "action": "computed", "cov_method": cov_info["method"], "cov_rank": rank})
+                if not conditions:
+                    # one row so the merge replaces the rows of estimates removed above
+                    rows.append({**base, "status": "no_conditions", "action": "computed",
+                                 "message": f"no condition with at least source.inverse.min_nave={settings['min_nave']} trials"})
             except Exception as exc:
                 rows.append({**base, "status": "failed", "message": f"{type(exc).__name__}: {exc}"})
                 print(f"  {rec['stem']}: FAILED {type(exc).__name__}: {exc}")

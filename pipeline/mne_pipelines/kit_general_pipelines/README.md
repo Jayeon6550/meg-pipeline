@@ -12,8 +12,8 @@ The pipeline is **dataset-agnostic** — point a YAML config at any BIDS-organiz
 
 [`environment.yml`](environment.yml) is the dependency recipe for this folder.
 It creates the `neurowaves` environment, including the KIT GUI, MRI/3-D plotting
-support, and Quarto. Separate FreeSurfer/WSL and optional LaTeX setup are
-described in §4 of `SETUP.md`.
+support, and Quarto. The separate FreeSurfer/WSL setup is described in §4
+of `SETUP.md`.
 
 ## The pipeline console
 
@@ -61,6 +61,9 @@ and the interpreter are remembered between sessions.
 | 16 | `16-kit_group_source.py` | stage-15 estimates | `16-kit_group_source/subjects_manifest.json`, `group/cond-*` and `group/contrast-*` STCs + ROI TSVs, `group/subjects_desc-peaks.tsv`, `group/figures/*.png`, `group_source_summary.csv` |
 | 17 | `17-kit_cluster_stats.py` | stage-9 evoked (sensor level), stage-15/16 estimates (source level) | `17-kit_cluster_stats/group/<level>/contrast-*/clusters.json`, `tobs.npz`, `clusters_desc-summary_*.stc`, `cluster_subjects.tsv`, `figures/*.png`, `cluster_stats_summary.csv` |
 | 18 | `18-kit_rsa_decoding.py` | stage-15/16 estimates or stage-9 evoked (RSA), stage-9 `*_epo.fif` (decoding) | `18-kit_rsa_decoding/sub-*/*_desc-rdm.npz`, `*_desc-rsa.tsv`, `*_contrast-*_desc-decoding.tsv`, `group/*`, `figures/*.png`, `rsa_decoding_summary.csv` |
+| 19 | `19-kit_source_movie.py` | stage-15 estimates (individual), stage-16 averages and contrasts (group) | `19-kit_source_movie/sub-*/*_movie.{gif,html,mp4}` + `*_desc-peakframe.png`, `group/cond-*` and `group/contrast-*` likewise, `source_movie_summary.csv` |
+| 20 | `20-kit_dipole_fit.py` | stage-9 evoked, stage-15 covariance (or stage-9 epochs), stage-12/13 transform, stage-14 BEM | `20-kit_dipole_fit/sub-*/*_desc-dipole.dip`, `*_desc-dipole_timecourse.tsv`, `*_desc-dipole.json`, `figures/*` (GOF, topomaps, dipole field vs residual, location), `dipole_fit_summary.csv` |
+| 21 | `21-kit_sleep_spectra.py` | stage-7 filtered FIF (or stage-2 FIF) of `spectra.tasks`, `scans.tsv` for the session clock | `21-kit_sleep_spectra/sub-*/[ses-*/]*_desc-psd.tsv`, `*_desc-bandpower_*.tsv`, `*_desc-spectra.json`, `figures/*` (spectrum, band topomaps, spectrogram, band time course, session), `spectra_summary.csv` |
 
 Run stages 1–9 against the **same YAML config**. The anatomy comes before the
 coregistration: stage 10 reconstructs every T1w and builds the scalp surface,
@@ -450,7 +453,7 @@ template may fit a child's head poorly and may need scaling. A subject with a
 present T1w and a failed FreeSurfer run is still treated as an incomplete
 individual reconstruction.
 
-### Source analysis, statistics and multivariate analyses (stages 13 to 18)
+### Source analysis, statistics and multivariate analyses (stages 13 to 19)
 
 The source stages read the same YAML and follow the same conventions (merged
 summary tables, JSON provenance per output, report refresh). Their primary
@@ -465,7 +468,7 @@ and condition lists).
   3-axis scaling of `fsaverage`, outliers beyond `omit_distance_mm` dropped and
   refitted; `mne.scale_mri` writes the scaled template as `sub-<label>`). It is
   the fallback for subjects without an MRI or a 11 verdict; a complete stage-12
-  transform always wins (`source.coregistration: stage8_then_auto`).
+  transform always wins (`source.coregistration: manual_then_auto`).
 - **9** builds the source space (`ico4`), the single-layer BEM and one forward
   per recording (`make_forward_solution(..., ignore_ref=True)`: the KIT
   reference magnetometers stay out of the model).
@@ -516,7 +519,7 @@ One file controls every stage. The full schema and per-key documentation are in 
 - `freesurfer_qc` — stage 11 flag thresholds, figures, freeview button and YAML verdict overrides.
 - `coregistration` — stage 12: require a 11 verdict for individual MRIs; QA figures.
 - `plots` — stim plot output settings.
-- `reports` — switch for the auto-rendered HTML + PDF report (`enabled`, `scripts.<name>`, `formats`, `output_dir`, `fail_on_error`).
+- `reports` — switch for the auto-rendered HTML report (`enabled`, `scripts.<name>`, `formats`, `output_dir`, `fail_on_error`).
 
 Relative `project.root_override` or `MEG_DATA` paths are resolved from the YAML
 file's directory. An absolute parent path is easiest to share across launch
@@ -568,7 +571,6 @@ After every successful Python stage, the pipeline re-renders a Quarto report. By
 
 ```
 <bids_root>/derivatives/pipeline_report/_output/report.html
-<bids_root>/derivatives/pipeline_report/_output/report.pdf
 ```
 
 (Quarto cache, render logs, and the working copies of `report.qmd` / `_quarto.yml` all live under the same `pipeline_report/` folder — nothing is written back into the source tree.)
@@ -593,6 +595,6 @@ Things we'd like to add next (originally tracked in the previous version of this
 - Incremental filtering.
 - Allow event code from `trial_type` rather than channel number.
 - "Smart plots" that can be downloaded as variables.
-- Source space reconstruction: done (stages 13 to 18); next are volume source spaces, beamformers (LCMV) and time-frequency analyses in source space.
+- Source space reconstruction: done (stages 13 to 19, incl. movies of the estimates); next are volume source spaces, beamformers (LCMV) and time-frequency analyses in source space.
 
 The [GitHub repository](https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation) is private. Email `nyuad.meg@nyu.edu` to request access before opening a PR or issue.

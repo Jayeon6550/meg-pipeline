@@ -15,6 +15,27 @@ from mne_bids import find_matching_paths
 import numpy as np
 
 
+def _console_utf8_tolerant():
+    """Never let a progress message kill a stage.
+
+    When stdout is redirected to a file or the console code page is not UTF-8
+    (cp1252 on most Windows installs), Python's text streams raise
+    UnicodeEncodeError on the arrows and symbols the stages print. Keep the
+    stream's encoding but replace what it cannot encode (``\\u2192`` style),
+    so logs stay readable and the stage keeps running. Set PYTHONUTF8=1 (or
+    PYTHONIOENCODING=utf-8) in the environment to get the symbols themselves.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if stream is not None and hasattr(stream, "reconfigure") and (stream.encoding or "").lower().replace("-", "") != "utf8":
+                stream.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
+_console_utf8_tolerant()
+
+
 
 @dataclass(frozen=True)
 class _NYUADKitConstants:
@@ -1237,18 +1258,35 @@ def latest_config_copy(stage_root: str | Path) -> Path | None:
 PLACEHOLDER_STATUSES = ("skipped", "skipped_existing_output")
 
 
-def load_summary_rows(summary_csv: str | Path) -> list[dict]:
-    """Rows of an existing summary CSV as strings (empty cells as ``""``), or ``[]``."""
+def load_summary_rows(summary_csv: str | Path, *, strict: bool = False) -> list[dict]:
+    """Rows of an existing summary CSV as strings (empty cells as ``""``), or ``[]``.
+
+    ``strict`` (used before rewriting a summary): a file that exists but
+    cannot be read (locked by a sync client, half written) is retried and
+    then raises, instead of being treated as empty, which would make the
+    rewrite drop every earlier row."""
+    import time
     summary_csv = Path(summary_csv)
     if not summary_csv.is_file():
         return []
-    try:
-        import pandas as pd
-        frame = pd.read_csv(summary_csv, dtype=str, keep_default_na=False)
-    except Exception as exc:
-        print(f"Existing summary {summary_csv} unreadable ({exc}); starting a new one.")
-        return []
-    return frame.to_dict("records")
+    import pandas as pd
+    attempts = 6 if strict else 1
+    last = None
+    for attempt in range(attempts):
+        try:
+            frame = pd.read_csv(summary_csv, dtype=str, keep_default_na=False)
+            return frame.to_dict("records")
+        except pd.errors.EmptyDataError:
+            return []
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            if attempt + 1 < attempts:
+                time.sleep(0.5 * (attempt + 1))
+    if strict:
+        raise RuntimeError(f"existing summary {summary_csv} cannot be read ({last}); it is left untouched "
+                           "so its earlier rows are not lost. Close the program holding it and rerun.") from last
+    print(f"Existing summary {summary_csv} unreadable ({last}); ignored.")
+    return []
 
 
 def _summary_sort_key(row: Mapping, key_columns) -> tuple:
@@ -1283,17 +1321,23 @@ def merge_summary_rows(
     import pandas as pd
     summary_csv = Path(summary_csv)
     key_columns = list(key_columns)
-    existing = load_summary_rows(summary_csv)
+    existing = load_summary_rows(summary_csv, strict=True)
 
     def key(row):
         return tuple(str(row.get(column, "") or "") for column in key_columns)
 
-    existing_keys = {key(row) for row in existing}
+    # A placeholder (an existing output reused) fills in where the summary has
+    # nothing for the recording, or only failed rows: the output is there and
+    # current, so a failure recorded by an earlier run no longer describes it.
+    failed_marks = ("fail", "error")
+    good_keys = {key(row) for row in existing
+                 if not any(mark in str(row.get("status", "")).lower() for mark in failed_marks)}
     real_rows = [row for row in rows if str(row.get("status", "")) not in placeholder_statuses]
     placeholders = [
         row for row in rows
-        if str(row.get("status", "")) in placeholder_statuses and key(row) not in existing_keys
+        if str(row.get("status", "")) in placeholder_statuses and key(row) not in good_keys
     ]
+    existing = [row for row in existing if key(row) not in {key(r) for r in placeholders}]
     replaced = {key(row) for row in real_rows}
     merged = [row for row in existing if key(row) not in replaced] + [dict(row) for row in real_rows]
     placeholder_keys = {key(row) for row in merged}
@@ -1314,9 +1358,39 @@ def merge_summary_rows(
     summary_csv.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = summary_csv.with_name(summary_csv.name + ".tmp")
     frame.to_csv(tmp_path, index=False)
-    import os
-    os.replace(tmp_path, summary_csv)
+    replace_file(tmp_path, summary_csv)
     return merged
+
+
+def replace_file(source, destination, attempts: int = 6, delay: float = 0.5):
+    """``os.replace`` with retries: Box Drive, OneDrive and antivirus scanners
+    hold a just-written file or its destination open for a moment, and the
+    atomic rename then raises PermissionError on Windows. Retry with a short
+    back-off, then fall back to copying over the destination and removing the
+    temporary file (no longer atomic, but the result is complete). Returns the
+    destination path."""
+    import os, shutil, time
+    source, destination = Path(source), Path(destination)
+    last = None
+    for attempt in range(attempts):
+        try:
+            os.replace(source, destination)
+            return destination
+        except PermissionError as exc:
+            last = exc
+            time.sleep(delay * (attempt + 1))
+    try:
+        shutil.copyfile(source, destination)
+    except OSError as exc:
+        raise PermissionError(
+            f"could not replace {destination} (locked by another program, e.g. Box Drive or "
+            f"antivirus); close it and rerun. First error: {last}; copy error: {exc}"
+        ) from exc
+    try:
+        source.unlink(missing_ok=True)
+    except OSError as exc:  # the content is in place; only the temporary file is left behind
+        print(f"warning: {destination} written, but its temporary copy {source} could not be removed ({exc})")
+    return destination
 
 
 def summary_cell_text(value) -> str:

@@ -269,10 +269,10 @@ epoching: # stage 9; windows per trigger ID follow the KidLang preprocessing gui
 # Source analysis: stages 14 (forward), 10 (inverse), 11 (group)
 # ---------------------------------------------------------------------------
 source:
-  # Which head -> MRI transform the forward model uses: stage8_then_auto (the
+  # Which head -> MRI transform the forward model uses: manual_then_auto (the
   # reviewed stage-12 transform when complete, else the automatic stage 13
-  # one), stage8 (reviewed only), auto (stage 13 only).
-  coregistration: stage8_then_auto
+  # one), manual (reviewed only), auto (stage 13 only).
+  coregistration: manual_then_auto
   template_subjects_dir: null # SUBJECTS_DIR with fsaverage for morphing/labels; null = found automatically (stage 13, FreeSurfer, stage 12)
   forward: # stage 14
     spacing: ico4 # setup_source_space spacing (ico4 = 2562 sources per hemisphere; oct6 = 4098)
@@ -421,7 +421,7 @@ reports:
     17-kit_cluster_stats: true
     18-kit_rsa_decoding: true
     report_template_refresh: true # refresh command/watch trigger
-  formats: ["html"] # any subset of ["html", "pdf"]
+  formats: ["html"] # the report is HTML only
   fail_on_error: false # if true, a failing Quarto render raises in the pipeline script
   # Coordination with other renders of the same report (template watcher or
   # another stage). Wait at most lock_wait_s for a running render, then let

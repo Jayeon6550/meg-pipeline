@@ -28,7 +28,7 @@ warnings.filterwarnings("ignore")
 mne.set_log_level("ERROR")
 
 # Tables longer than this many rows are folded into a collapsed callout in the
-# HTML report (the PDF shows them in full inside a framed box).
+# HTML report.
 COLLAPSIBLE_TABLE_ROWS = 10
 
 # Tables with more than this many columns are marked as "wide": in HTML their
@@ -76,7 +76,7 @@ def _md_table(df) -> str:
     """
     table = _escape_md_inline(_portable_report_text(df.to_markdown(index=False)))
     if df.shape[1] > WIDE_TABLE_COLUMNS:
-        # Fenced div: Pandoc keeps the class in HTML and ignores it in PDF.
+        # Fenced div: Pandoc keeps the class in the HTML.
         table = "::: {.wide-table}\n\n" + table + "\n\n:::"
     if len(df) > COLLAPSIBLE_TABLE_ROWS:
         return _collapsible_block(
@@ -92,7 +92,7 @@ def _escape_md_inline(text: str) -> str:
     Paths shown with the `${MEG_DATA}` alias contain a dollar sign; two of
     them in one cell (for example the semicolon-joined `mrk_paths`) are parsed
     as inline math and rendered as garbled italics. A backslash makes Pandoc
-    print the dollar sign literally in both HTML and PDF.
+    print the dollar sign literally.
     """
     if not isinstance(text, str):
         return text
@@ -178,7 +178,7 @@ def _report_image_path(path):
         return os.path.relpath(local_path, os.getcwd()).replace("\\", "/")
     except ValueError:
         # Windows cannot form a relative path between different drives.
-        # Quarto embeds HTML resources and reads this copy when making a PDF.
+        # Quarto embeds the copy in the HTML.
         asset_dir = os.path.join(os.getcwd(), "report_assets")
         os.makedirs(asset_dir, exist_ok=True)
         source_name = os.path.basename(local_path)
@@ -472,21 +472,11 @@ def _manual_bids_summary(root):
     return "\n".join(lines)
 
 
-def _sanitize_for_latex(text: str) -> str:
+def _portable_markdown(text: str) -> str:
     """
-    Make a markdown string safe for Pandoc's LaTeX writer.
-
-    Pandoc passes inline-code spans through to LaTeX largely verbatim. On
-    Windows, paths emitted by mne_bids / mne contain backslashes (e.g.
-    `D:\\MEG_Data\\kidlang\\participants.tsv`). LaTeX then interprets `\\M`,
-    `\\k`, etc. as undefined control sequences and the PDF render fails.
-
-    We do two safe substitutions before passing the markdown to Pandoc:
-      1) convert backslashes to forward slashes (every script in this
-         pipeline already accepts forward slashes on every OS); and
-      2) collapse runs of '...' to a single Unicode ellipsis so Pandoc's
-         smart-punctuation doesn't insert a literal '\\ldots{}' that
-         happens to land right after a backslash run.
+    Show Windows paths from mne_bids / mne with forward slashes (every script
+    in this pipeline accepts them on every OS) and collapse '...' to one
+    ellipsis character, so the text reads the same on every machine.
     """
     if not isinstance(text, str):
         return text
@@ -577,7 +567,7 @@ if bids_root and os.path.exists(bids_root):
         mne_err = e
 
     if report_md:
-        display(Markdown(_portable_report_text(_sanitize_for_latex(report_md))))
+        display(Markdown(_portable_report_text(_portable_markdown(report_md))))
     else:
         # `mne_bids.make_report` failed. This is common on datasets that
         # lack `participants.tsv` / `*_scans.tsv` / MEG sidecar JSONs, or
@@ -586,8 +576,8 @@ if bids_root and os.path.exists(bids_root):
         # report is still useful.
         if mne_err is not None:
             # Sanitize the exception message too -- mne_bids' error text often
-            # quotes Windows file paths back at us, which would break LaTeX.
-            err_text = _portable_report_text(_sanitize_for_latex(str(mne_err)))
+            # quotes Windows file paths back at us.
+            err_text = _portable_report_text(_portable_markdown(str(mne_err)))
             display(Markdown(
                 f"_Note: `mne_bids.make_report` could not summarize this "
                 f"dataset (`{type(mne_err).__name__}: {err_text}`). "
@@ -600,7 +590,7 @@ if bids_root and os.path.exists(bids_root):
             display(Markdown(""))
         try:
             display(Markdown(_portable_report_text(
-                _sanitize_for_latex(_manual_bids_summary(bids_root))
+                _portable_markdown(_manual_bids_summary(bids_root))
             )))
         except Exception as e2:
             display(Markdown(
@@ -1264,8 +1254,8 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                         and os.path.exists(coreg_plot_all_str)
                     ):
                         coreg_plot_all_fixed = _report_image_path(coreg_plot_all_str)
-                        # A Markdown table renders side-by-side in both HTML and
-                        # PDF. The table MUST be separated from surrounding
+                        # A Markdown table renders side-by-side.
+                        # The table MUST be separated from surrounding
                         # paragraphs by blank lines (handled by the "\n\n".join
                         # below); otherwise Pandoc treats the pipe characters
                         # as literal text.
@@ -3062,7 +3052,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                     ) if name in df_coreg.columns
                 ]
                 audit_table = df_coreg[columns].rename(columns={
-                    "status": "stage8_status",
+                    "status": "stage12_status",
                     "report_status": "current_status",
                 })
                 display(Markdown("\n\n## Per-subject audit\n\n"))
@@ -3178,7 +3168,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
         "not coregistered yet: participants without an MRI, reconstructions whose stage 11 verdict is still pending, or a "
         "first pass of the source analysis before the GUI session. Every transform made here is labelled *automatic* in "
         "the stages that use it, and a complete stage-12 transform replaces it as soon as it exists "
-        "(`source.coregistration: stage8_then_auto`).\n\n"
+        "(`source.coregistration: manual_then_auto`).\n\n"
         "What MNE's `Coregistration` does per subject:\n\n"
         "1. **Fiducial fit**: the three digitised landmarks (nasion, LPA, RPA) are matched to the template's landmarks "
         "(a rotation and translation).\n"
@@ -3238,7 +3228,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
     # Stage 14: forward model
     # ---------------------------------------------------------
     df_fwd, fwd_dir = _analysis_stage(
-        "14-kit_forward_model", 9, "Forward model (source space, BEM, lead field)", "14-kit_forward_model.py",
+        "14-kit_forward_model", 14, "Forward model (source space, BEM, lead field)", "14-kit_forward_model.py",
         "forward_summary.csv",
         "The forward model answers: *if a small patch of cortex were active, what would each sensor measure?* It is "
         "built once per recording, because the device-to-head transform (the position of the head in the helmet, from "
@@ -3250,7 +3240,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
         "surface. One layer is enough for MEG because the skull and scalp barely affect magnetic fields.\n"
         "3. **Lead field** (`mne.make_forward_solution`): for every source and every sensor, the field produced by a unit "
         "current in each of three orientations. `ignore_ref=True` keeps the KIT reference magnetometers out of the model.\n\n"
-        "**How to read the table:** `coreg_source` says which transform was used (`stage8` = reviewed, `auto` = stage 13, "
+        "**How to read the table:** `coreg_source` says which transform was used (`manual` = reviewed stage 12, `stage8` in older runs, `auto` = stage 13, "
         "not reviewed) and `mri_subject` which anatomy; `n_sources` is after the `mindist` exclusion of sources too close "
         "to the inner skull; `bad_channels` are kept in the model but excluded by the inverse; `sensitivity_median` is "
         "the median over sources of MNE's normalised sensitivity map (how well the sensors see each source; deep and "
@@ -3284,7 +3274,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
     # Stage 15: inverse solution
     # ---------------------------------------------------------
     df_inv, inv_dir = _analysis_stage(
-        "15-kit_inverse_solution", 10, "Source estimates (noise covariance, inverse operator, STCs)",
+        "15-kit_inverse_solution", 15, "Source estimates (noise covariance, inverse operator, STCs)",
         "15-kit_inverse_solution.py", "inverse_summary.csv",
         "The inverse problem (*which cortical activity produced these fields?*) has no unique solution; minimum-norm "
         "estimation picks, among all source patterns that reproduce the measured fields, the one with the smallest "
@@ -3345,7 +3335,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
     # Stage 16: group source averages
     # ---------------------------------------------------------
     df_grp, grp_dir = _analysis_stage(
-        "16-kit_group_source", 11, "Group source averages and contrasts", "16-kit_group_source.py",
+        "16-kit_group_source", 16, "Group source averages and contrasts", "16-kit_group_source.py",
         "group_source_summary.csv",
         "Every subject contributes one estimate per condition (the nave-weighted average of its recordings, so a "
         "subject with two splits of the same task still counts once). Across subjects the stage computes:\n\n"
@@ -3415,7 +3405,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
     # Stage 17: cluster statistics
     # ---------------------------------------------------------
     df_cl, cl_dir = _analysis_stage(
-        "17-kit_cluster_stats", 12, "Spatio-temporal cluster permutation tests", "17-kit_cluster_stats.py",
+        "17-kit_cluster_stats", 17, "Spatio-temporal cluster permutation tests", "17-kit_cluster_stats.py",
         "cluster_stats_summary.csv",
         "For each contrast and level (sensor: evoked fields with bad channels interpolated; source: the fsaverage "
         "estimates) the subjects' differences `a - b` form an array subjects x times x locations, tested with "
@@ -3506,7 +3496,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
     # Stage 18: RSA and decoding
     # ---------------------------------------------------------
     df_rsa, rsa_dir = _analysis_stage(
-        "18-kit_rsa_decoding", 13, "Representational similarity and time-resolved decoding", "18-kit_rsa_decoding.py",
+        "18-kit_rsa_decoding", 18, "Representational similarity and time-resolved decoding", "18-kit_rsa_decoding.py",
         "rsa_decoding_summary.csv",
         "Two multivariate views of the conditions, complementary to the averages and contrasts above.\n\n"
         "**Representational dissimilarity matrices and RSA** (mne-rsa). For each subject the condition patterns "
@@ -3578,6 +3568,227 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
         except Exception as exc:
             display(Markdown(f"\n\nCould not display the stage 18 results: `{type(exc).__name__}: {exc}`\n\n"))
 
+    # ---------------------------------------------------------
+    # Stage 19: source movies
+    # ---------------------------------------------------------
+    df_mov, mov_dir = _analysis_stage(
+        "19-kit_source_movie", 19, "Movies of the source estimates", "19-kit_source_movie.py",
+        "source_movie_summary.csv",
+        "A movie shows how the estimated activity moves over the cortex: every frame is the set of brain views of "
+        "stages 15 and 16 (lateral and medial, both hemispheres) at one instant, with **one colour scale for the "
+        "whole movie** (fixed from the percentiles of the absolute values over the time window, or the `clim` given "
+        "in the config), so a brighter frame is a stronger instant and not a rescaled one. Under the brains, a "
+        "**time line** shows the peak value of the estimate over the whole window, with a cursor at the current "
+        "frame and its time in ms (0 ms = the event, dashed).\n\n"
+        "**Individual level**: one movie per subject and condition, the subject's recordings averaged with nave "
+        "weights as in stage 16. **Group level**: the grand averages and the contrasts of stage 16 (for a contrast, "
+        "the sign shows which side of `a` minus `b` dominates).\n\n"
+        "In the HTML report each movie plays as a **video with controls** (play / pause, a seek bar, full screen; the "
+        "MP4, or the GIF when no MP4 could be written). Next to it on disk are the GIF and a self-contained HTML player "
+        "(scrubbing with the slider or the arrow keys, playback speed). "
+        "**How to read the table:** `n_frames`, `tmin`, `tmax` and `step_ms` describe the sampling of the movie, "
+        "`clim` the colour scale, `peak_time_s` the instant of the largest absolute value in the window.",
+        ["source"],
+    )
+    if df_mov is not None:
+        try:
+            table = _round_columns(df_mov.copy(), ["peak_time_s", "tmin", "tmax"], 3)
+            display(Markdown("\n\n## Movies\n\n"))
+            _show_table(table, ["level", "subject", "kind", "name", "definition", "method", "n_frames", "tmin", "tmax",
+                                "step_ms", "fps", "clim", "peak_time_s", "status", "message"])
+
+            def _movie_md(row):
+                label = (f"{row.get('level')} {row.get('kind')} {row.get('name')}"
+                         + (f" (sub-{row.get('subject')})" if row.get("level") == "individual" else ""))
+                gif, player, mp4 = row.get("gif", ""), row.get("html", ""), row.get("mp4", "")
+                peak = row.get("peak_frame", "")
+                parts = []
+                caption = (f"{label}: {row.get('n_frames')} frames from {_float_or_nan(row.get('tmin')) * 1000:.0f} to "
+                           f"{_float_or_nan(row.get('tmax')) * 1000:.0f} ms, peak at "
+                           f"{_float_or_nan(row.get('peak_time_s')) * 1000:.0f} ms, colour scale {row.get('clim')}")
+                gif_local = _local_artifact_path(gif) if gif else ""
+                mp4_local = _local_artifact_path(mp4) if mp4 else ""
+                if mp4_local and os.path.isfile(mp4_local):
+                    # A video element: play/pause, seek bar with the time, full
+                    # screen. Quarto embeds the file (embed-resources).
+                    parts.append(
+                        '```{=html}\n'
+                        f'<figure class="source-movie"><video controls loop muted playsinline preload="metadata" '
+                        f'style="max-width:100%;border:1px solid #ddd" src="{html_escape(_report_image_path(mp4_local))}">'
+                        f'</video><figcaption>{html_escape(caption)}</figcaption></figure>\n'
+                        '```\n\n'
+                    )
+                elif gif_local and os.path.isfile(gif_local):
+                    parts.append(_figure_md(gif, caption))
+                elif peak and os.path.isfile(_local_artifact_path(peak)):
+                    parts.append(_figure_md(peak, f"{label}: frame at the peak "
+                                                  f"({_float_or_nan(row.get('peak_time_s')) * 1000:.0f} ms); no movie file"))
+                return "".join(parts)
+
+            group_md = "".join(_movie_md(row) for _, row in df_mov.iterrows()
+                               if row.get("level") == "group" and row.get("status") in ("created", "skipped_existing_output"))
+            if group_md:
+                display(Markdown("\n\n## Group movies\n\n" + group_md))
+            subjects = sorted({row.get("subject") for _, row in df_mov.iterrows() if row.get("level") == "individual"},
+                              key=lambda v: (len(str(v)), str(v)))
+            items = []
+            for subject in subjects:
+                body = "".join(_movie_md(row) for _, row in df_mov.iterrows()
+                               if row.get("level") == "individual" and row.get("subject") == subject
+                               and row.get("status") in ("created", "skipped_existing_output"))
+                if body:
+                    items.append((f"sub-{subject}", body))
+            if items:
+                display(Markdown("\n\n## Individual movies\n\n"))
+                for title, body in items:
+                    display(Markdown(_collapsible_block(body, title)))
+        except Exception as exc:
+            display(Markdown(f"\n\nCould not display the stage 19 results: `{type(exc).__name__}: {exc}`\n\n"))
+
+    # ---------------------------------------------------------
+    # Stage 20: dipole fits
+    # ---------------------------------------------------------
+    df_dip, dip_dir = _analysis_stage(
+        "20-kit_dipole_fit", 20, "Equivalent current dipole fits", "20-kit_dipole_fit.py",
+        "dipole_fit_summary.csv",
+        "An equivalent current dipole (ECD) is the simplest source model: one point current (position, orientation, "
+        "strength) whose magnetic field is compared with the measured field. For a well-defined evoked component "
+        "(the primary visual, auditory or motor response) it answers *where* the generator is, *how strong* it is "
+        "and *how much of the field one source explains*. It complements the distributed estimates of stage 15, "
+        "which spread the activity over the cortex.\n\n"
+        "Per fit of `dipoles.fits` (a task, the pooled event codes, a time window): the stage-9 evoked responses of "
+        "the task are pooled (nave weights), MEG channels only; the noise covariance is the stage-15 one (or computed "
+        "from the epoch baselines); the head model is the coregistration of stage 12 or 13 and the stage-14 BEM. "
+        "`mne.fit_dipole` then fits a free dipole at **every sample of the window**; the instant with the best "
+        "goodness of fit (GOF) is reported. `n_dipoles: 2` fits the left and the right half of the sensor array "
+        "separately, one dipole per hemisphere (bilateral responses such as the auditory N100m or the motor field).\n\n"
+        "**How much the dipole explains.** `gof_percent` is the goodness of fit `mne.fit_dipole` reports at the best "
+        "instant over the sensors that were fitted: the explained variance of the **noise-whitened** field (every "
+        "sensor weighted by the noise covariance, so noisy sensors count less; 100 % = the dipole reproduces the "
+        "whitened field exactly), `gof_window_mean_percent` its mean over the window. The field of each reported "
+        "dipole is then recomputed on **all** sensors (`mne.make_forward_dipole`) and compared with the measured "
+        "field **in raw units** (fT, no whitening): `explained_all_sensors_percent` per dipole at its own best instant "
+        "and `explained_all_dipoles_percent` for the sum of the dipoles at the common instant. The raw-field number "
+        "is usually the higher of the two (the whitening emphasises the sensors where the residual is largest "
+        "relative to the noise); the GOF is the one to compare with the literature and with `dipoles.min_gof`. "
+        "The *field* figure shows the measured topography, the field of each dipole, their sum and the "
+        "residual on one colour scale; the *topomaps* figure the measured field across the window; the *location* "
+        "figure the dipole on the subject's MRI (the scaled template when the automatic coregistration is used).\n\n"
+        "**Reading the table:** `pos_head_mm` is in the MEG head frame (x right, y anterior, z superior), `pos_mni_mm` "
+        "in MNI space, `amplitude_nam` the dipole moment in nAm, `conf_vol_mm3` MNE's confidence volume. A fit flagged "
+        "`gof_below_<x>` explains less than `dipoles.min_gof` of the field: either the component is not focal, the "
+        "window is wrong, or the head model is poor (template anatomy, head movement).",
+        ["dipoles", "source"],
+        "- **GOF**: goodness of fit, 1 - (residual power / measured power), in percent.\n"
+        "- **fit_at**: `best_gof` reports the instant of the window where the dipole fits best; `field_peak` the "
+        "instant where the field over the fitted sensors is strongest (the component's peak, e.g. the motor field "
+        "just before a button press), whatever the GOF there. **sensors**: `left`/`right` fits one dipole on that "
+        "half of the array only (the hemisphere opposite the moving hand).\n"
+        "- **Residual**: the measured field minus the field of the fitted dipole(s).\n"
+        "- **nAm**: nano-ampere-metre, the unit of the dipole moment (typical evoked components: 10 to 100 nAm).",
+    )
+    if df_dip is not None:
+        try:
+            table = _round_columns(df_dip.copy(), ["best_time_s"], 3)
+            table = _round_columns(table, ["gof_percent", "gof_window_mean_percent", "explained_all_sensors_percent",
+                                           "explained_all_dipoles_percent", "amplitude_nam"], 1)
+            display(Markdown("\n\n## Fitted dipoles\n\n"))
+            _show_table(table, ["subject", "fit", "task", "codes", "hemi", "nave", "n_channels", "window_tmin", "window_tmax",
+                                "sensors", "fit_at", "best_time_s", "field_rms_ft", "gof_percent", "gof_window_mean_percent", "explained_all_sensors_percent",
+                                "explained_all_dipoles_percent", "amplitude_nam", "pos_head_mm", "pos_mni_mm",
+                                "conf_vol_mm3", "cov_source", "coreg_source", "status", "warning", "message"])
+            items = []
+            for record in _stage_records(dip_dir, "*_desc-dipole.json"):
+                fit = record.get("fit") or {}
+                figs = record.get("figures") or {}
+                explained = record.get("explained_variance_percent") or {}
+                label = f"sub-{record.get('subject')} {fit.get('name')} ({fit.get('task')}, codes {', '.join(fit.get('codes') or [])})"
+                pairs = []
+                if figs.get("topomaps"):
+                    pairs.append((figs["topomaps"], f"{label}: measured field across the fit window {fit.get('window')} s"))
+                if figs.get("field"):
+                    pairs.append((figs["field"], f"{label}: measured field, fitted dipole field(s) and residual at the best "
+                                                 f"instant; explained variance over all sensors: "
+                                                 + ", ".join(f"{k} {v:.0f} %" for k, v in explained.items() if k != "time_s")))
+                if figs.get("gof"):
+                    pairs.append((figs["gof"], f"{label}: goodness of fit and dipole amplitude at every sample of the window"))
+                for hemi, dip in (record.get("dipoles") or {}).items():
+                    key = f"location_{hemi}"
+                    if figs.get(key):
+                        pairs.append((figs[key], f"{label}, {hemi}: dipole at {dip.get('time_s', 0) * 1000:.0f} ms on the MRI; "
+                                                 f"GOF {dip.get('gof_percent', 0):.0f} %, {dip.get('amplitude_nam', 0):.0f} nAm, "
+                                                 f"MNI {dip.get('pos_mni_mm')}"))
+                items.append((label, pairs))
+            _subject_gallery("Figures per fit", items)
+        except Exception as exc:
+            display(Markdown(f"\n\nCould not display the stage 20 results: `{type(exc).__name__}: {exc}`\n\n"))
+
+    # ---------------------------------------------------------
+    # Stage 21: spectra of long recordings
+    # ---------------------------------------------------------
+    df_sp, sp_dir = _analysis_stage(
+        "21-kit_sleep_spectra", 21, "Spectra and band powers of the long recordings", "21-kit_sleep_spectra.py",
+        "spectra_summary.csv",
+        "Sleep and rest recordings have no events to average; their content is described by the **power spectrum** "
+        "(how much signal there is at each frequency) and by the **band powers**: delta (1 to 4 Hz, deep sleep), theta "
+        "(4 to 8 Hz, drowsiness and light sleep), alpha (8 to 12 Hz, relaxed wakefulness with the eyes closed), sigma "
+        "(12 to 16 Hz, sleep spindles) and beta (16 to 30 Hz, active wakefulness).\n\n"
+        "Per recording the stage computes the Welch spectrum of every sensor over the **whole recording** (mean "
+        "spectrum, band powers per sensor, the frequency of the alpha peak), and **over time**: the recording is cut "
+        "into windows (`spectra.window_s`, every `spectra.step_s`), each window gets its own spectrum, and the "
+        "absolute and the relative power of every band (fraction of the power between `fmin` and `fmax`) is followed "
+        "across the windows, together with the ratio of two bands (`spectra.ratio`, alpha over delta by default, which "
+        "falls as the subject falls asleep and rises on arousal). When a task spans several runs (e.g. a sleep block "
+        "recorded as run-01 to run-04) the windows of all runs are placed on one "
+        "**session clock** from `scans.tsv`, so the whole sleep block reads as one curve.\n\n"
+        "**Reading the figures:** in the spectrum, a bump around 10 Hz is the alpha rhythm, a steep rise towards 1 Hz "
+        "is slow-wave activity; the spectrogram shows the same over time; the band-power plot is the summary. Units "
+        "are fT$^2$/Hz (KIT gradiometers typed as magnetometers).",
+        ["spectra", "filters"],
+        "- **Welch PSD**: the spectrum averaged over overlapping segments of `welch_segment_s` seconds "
+        "(frequency resolution 1 / segment length).\n"
+        "- **Relative band power**: the band's share of the total power between `fmin` and `fmax`, which removes "
+        "differences of overall signal amplitude between windows and subjects.",
+    )
+    if df_sp is not None:
+        try:
+            table = _round_columns(df_sp.copy(), ["duration_s", "peak_alpha_hz"], 1)
+            display(Markdown("\n\n## Recordings\n\n"))
+            _ratio_name = "/".join(str(v) for v in (((config if isinstance(config, dict) else {}).get("spectra") or {}).get("ratio") or ["alpha", "delta"]))
+            _show_table(table, ["subject", "session", "task", "acq", "run", "input", "n_channels", "duration_s", "n_windows",
+                                "window_s", "step_s", "peak_alpha_hz", "bands", "status", "warning", "message"])
+            session_pairs = []
+            for path in sorted(_glob.glob(os.path.join(sp_dir, "sub-*", "**", "figures", "*_desc-session_bandtime.png"), recursive=True)):
+                session_pairs.append((path, f"{os.path.basename(path).replace('_desc-session_bandtime.png', '')}: relative band "
+                                            f"power and {_ratio_name} ratio over the whole session (dotted lines: run starts)"))
+            _group_figures("Band power over the session", session_pairs)
+            items = []
+            records = []
+            for path in sorted(_glob.glob(os.path.join(sp_dir, "sub-*", "**", "*_desc-spectra.json"), recursive=True)):
+                try:
+                    with open(path, "r", encoding="utf-8") as handle:
+                        records.append(json.load(handle))
+                except (OSError, ValueError):
+                    continue
+            for record in records:
+                figs = record.get("figures") or {}
+                ent = record.get("entities") or {}
+                label = os.path.basename(record.get("input_fif", "")).split("_desc-")[0]
+                bands = record.get("bands") or {}
+                pairs = [
+                    (figs.get("spectrum", ""), f"{label}: mean spectrum over the whole recording (shade: 10th to 90th percentile "
+                                               f"over sensors); alpha peak {record.get('peak_alpha_hz')} Hz"),
+                    (figs.get("bandtopo", ""), f"{label}: relative band power per sensor"),
+                    (figs.get("spectrogram", ""), f"{label}: mean spectrum over time"),
+                    (figs.get("bandtime", ""), f"{label}: relative band power and {_ratio_name} ratio over time; mean relative "
+                                               "power over the recording: "
+                                               + ", ".join(f"{b} {v.get('rel_mean', 0) * 100:.0f} %" for b, v in bands.items())),
+                ]
+                items.append((label, [(p_, c_) for p_, c_ in pairs if p_]))
+            _subject_gallery("Figures per recording", items)
+        except Exception as exc:
+            display(Markdown(f"\n\nCould not display the stage 21 results: `{type(exc).__name__}: {exc}`\n\n"))
+
 else:
     display(Markdown("**BIDS Root not found, cannot display logs or plots.**"))
 ```
@@ -3591,13 +3802,16 @@ else:
 This pipeline takes the raw recordings from the **KIT** (Kanazawa Institute of Technology) MEG system at NYUAD and prepares them for source localization and statistical analysis. The major stages are:
 
 1. **Sanity check**: verify that the number of triggers detected in the raw data matches what the experiment was supposed to deliver.
-2. **KIT→FIF conversion**: translate the KIT-native file format into the MNE-Python-compatible **FIF** format, and compute the **coregistration** (alignment of MEG sensors to the subject's head).
-3. **Headshape/sensor alignment** (QC of the conversion): visual sanity check that the digitized headshape and the sensors overlap correctly.
-4. **Filtering**: remove powerline noise and limit the data to the frequency band of interest.
-5. **Events**: extract the event timing markers from the trigger channels.
-6. **Epochs and evoked**: cut the continuous data into time windows around each event, average across trials.
-7. **Anatomy**: reconstruct each subject's structural MRI with FreeSurfer and build the scalp surface (7), then have a reviewer check every reconstruction (11).
-8. **MRI coregistration**: align the subject's structural MRI to the MEG head frame in the MNE GUI (manual), with distance-based quality checks.
+2. **KIT to FIF conversion**: translate the KIT-native file format into the MNE-Python-compatible **FIF** format in the KIT-to-FIFF GUI, where a person checks the **coregistration** (alignment of MEG sensors to the subject's head).
+3. **Headshape/sensor alignment** (QC of the conversion): a picture of the accepted alignment for every recording.
+4. **Head movement**: how much the head moved between the marker measurements of a session.
+5. **Bad channels** and 6. **ICA**: a reviewer decides which sensors and which artefact components are excluded.
+7. **Filtering**: apply those decisions, remove powerline noise and limit the data to the frequency band of interest.
+8. **Events**: extract the event timing markers from the trigger channels.
+9. **Epochs and evoked**: cut the continuous data into time windows around each event, average across trials.
+10. **Anatomy**: reconstruct each subject's structural MRI with FreeSurfer and build the scalp surface; 11. a reviewer checks every reconstruction.
+12. **MRI coregistration**: align the subject's structural MRI to the MEG head frame in the MNE GUI (manual), with distance-based quality checks; 13. an automatic coregistration to the template for the others.
+14. **Forward model**, 15. **inverse solution** and source estimates, 16. **group averages and contrasts**, 17. **cluster statistics**, 18. **RSA and decoding**, 19. **movies** of the source estimates, 20. **dipole fits** of the evoked components, 21. **spectra and band powers** of the long recordings.
 
 # Glossary of terms and abbreviations {#glossary}
 
@@ -3654,7 +3868,7 @@ These three landmarks are used to define the **head coordinate system** (see bel
 
 - **MNE-Python**: the open-source library used for MEG/EEG processing. Provides readers, filters, source-localization tools, statistics.
 - **mne-bids**: a companion library that reads BIDS datasets into MNE.
-- **Quarto**: the publishing system that produced this PDF/HTML report from a `.qmd` source file (Markdown with embedded Python).
+- **Quarto**: the publishing system that produced this HTML report from a `.qmd` source file (Markdown with embedded Python).
 
 ---
 
@@ -3787,7 +4001,7 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 
 | Field | Meaning |
 |---|---|
-| `source.coregistration` | Transform used by stage 14: `stage8_then_auto` (reviewed stage-12 transform when complete, else stage 13), `stage8` or `auto`. |
+| `source.coregistration` | Transform used by stage 14: `manual_then_auto` (reviewed stage-12 transform when complete, else stage 13), `manual` or `auto`; the older spellings `stage8_then_auto` / `stage8` still work. |
 | `source.template_subjects_dir` | SUBJECTS_DIR with a complete fsaverage for morphing and labels; `null` looks in stage 13, the FreeSurfer directory and stage 12, then fetches it. |
 | `source.forward.spacing` | `mne.setup_source_space` spacing (`ico4`: 2562 sources per hemisphere, `oct6`: 4098). |
 | `source.forward.bem_ico` | Triangle downsampling of the BEM surface (`4` = 5120 triangles). |
@@ -3848,7 +4062,7 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `reports.quarto_env` | Conda environment to search for Quarto when it is not available on `PATH`. |
 | `reports.quarto_path` | Optional explicit Quarto executable path. `null` enables automatic discovery. |
 | `reports.scripts` | Mapping of script names to booleans. `false` skips automatic rendering after that script; an absent name defaults to `true`. This controls rendering, not whether the processing script runs or whether its existing outputs appear in the next report. |
-| `reports.formats` | Output formats to render: `html`, `pdf`, or both. An empty or missing list uses both. |
+| `reports.formats` | Output format: `html` (the only one; `pdf` from older configs is ignored). |
 | `reports.fail_on_error` | If true, a report rendering failure raises an error in the pipeline script. |
 | `reports.output_dir` | Optional report workspace. `null` writes under `<bids_root>/derivatives/pipeline_report/`; a relative override is resolved from the BIDS root. |
 

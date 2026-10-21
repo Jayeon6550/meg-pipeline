@@ -54,12 +54,14 @@ MAX_TEXT_BYTES = 64 * 1024 * 1024
 SKIP_DIR_NAMES = {"subjects", "pipeline_report", "archive"}
 
 def _pattern(mapping: dict) -> "re.Pattern":
-    # One pass, longest names first, whole path component only: a name must not
-    # be preceded or followed by a word character or a hyphen, so
-    # "4-kit_apply_filters" never matches inside "14-kit_apply_filters".
-    return re.compile(
-        r"(?<![\w-])(" + "|".join(re.escape(k) for k in sorted(mapping, key=len, reverse=True)) + r")(?![\w-])"
-    )
+    # One pass, longest names first, whole path component only: the name must
+    # follow a path separator (or a quote / whitespace / start of the text) and
+    # be followed by a separator, a quote, whitespace, a comma or the end, never
+    # a ":" (a YAML key such as "kit2fiff:" or a reports.scripts entry is not a
+    # path) and never a word character or a hyphen ("4-kit_apply_filters" never
+    # matches inside "14-kit_apply_filters").
+    names = "|".join(re.escape(k) for k in sorted(mapping, key=len, reverse=True))
+    return re.compile(r"(?:(?<=[/\\\"'\s])|^)(" + names + r")(?=[/\\\"'\s,;]|$)", re.M)
 
 
 def rewrite_text(text: str, mapping: dict = LEGACY) -> tuple[str, int]:

@@ -1,6 +1,6 @@
 # Pipeline Configuration Report Generation
 
-This directory contains the Quarto source (`report.qmd`, `_quarto.yml`) and the Python runner (`runner.py`) used to produce the pipeline's PDF + HTML report.
+This directory contains the Quarto source (`report.qmd`, `_quarto.yml`) and the Python runner (`runner.py`) used to produce the pipeline's HTML report (HTML only; PDF/LaTeX output was removed on 2026-10-21).
 
 ## How it is used by the pipeline
 
@@ -25,7 +25,7 @@ The runner:
    `PATH`, it automatically falls back to `conda run` in the registered
    `neurowaves` environment.
 
-The published `_output/report.html`, `_output/report.pdf` (with the template that produced them in `_output/source/`) and the render logs in `logs/` (newest 30 kept) live **inside the workspace**, never in this source directory. Renders run in `<workspace>/staging/render-*`, which is removed afterwards; whatever an interrupted run left behind (including the `pipeline-report-staging-*` folders older versions created next to the workspace) is removed at the start of the next render. A failed render keeps the last published report. Re-rendering after each pipeline step incrementally fills in the report's sections. Set `QUARTO_PYTHON` before launching a stage to select a different report interpreter.
+The published `_output/report.html` (with the template that produced it in `_output/source/`) and the render logs in `logs/` (newest 30 kept) live **inside the workspace**, never in this source directory. Renders run in `<workspace>/staging/render-*`, which is removed afterwards; whatever an interrupted run left behind (including the `pipeline-report-staging-*` folders older versions created next to the workspace) is removed at the start of the next render. A failed render keeps the last published report. Re-rendering after each pipeline step incrementally fills in the report's sections. Set `QUARTO_PYTHON` before launching a stage to select a different report interpreter.
 
 ## One render at a time, never a stuck stage
 
@@ -66,7 +66,7 @@ Return codes of `render_pipeline_report`: `0` rendered or already up to date,
 See **[`../SETUP.md`](../SETUP.md)** for the full cross-platform installation walkthrough (Windows / macOS / Linux). The summary:
 
 - **Quarto**, either on PATH or installed in the registered `neurowaves` Conda
-  environment. For PDF output, also run `quarto install tinytex` once.
+  environment.
 - The `neurowaves` Python env from [`../environment.yml`](../environment.yml).
   Papermill is not required because the qmd reads its config path from
   `KIT_PIPELINE_CONFIG_PATH`.
@@ -131,7 +131,7 @@ reports:
     11-freesurfer_qc: true
     12-kit_mri_coreg: true
     report_template_refresh: true
-  formats: ["html", "pdf"]      # any subset
+  formats: ["html"]             # HTML only; "pdf" in older configs is ignored
   fail_on_error: false          # if true, a render failure raises in the pipeline
   output_dir: null              # null = <bids_root>/derivatives/pipeline_report
   lock_wait_s: 30               # wait this long for another render, then defer to it
@@ -143,7 +143,7 @@ reports:
 - **Configuration view**: the active YAML and saved stage snapshots are available in collapsible panels in HTML. A field guide at the end explains the template settings.
 - **Reference guide**: MEG background and the glossary appear after the results, with links near the beginning.
 - **Per-step explanations**: each processing section explains how to interpret its results.
-- **Collapsible tables**: summary tables longer than `COLLAPSIBLE_TABLE_ROWS` (10) rows are folded into a collapsed callout in the HTML report; the PDF prints them in full. Dollar signs in displayed paths (`${MEG_DATA}/...`) are escaped so Pandoc does not turn two paths in one cell into an inline-math span.
+- **Collapsible tables**: summary tables longer than `COLLAPSIBLE_TABLE_ROWS` (10) rows are folded into a collapsed callout in the HTML report. Dollar signs in displayed paths (`${MEG_DATA}/...`) are escaped so Pandoc does not turn two paths in one cell into an inline-math span.
 - **Table of contents**: section headings are emitted from `output: asis` cells. Do not add the R-only `message: false` option to those cells: on the Jupyter engine it keeps a `div.cell` wrapper around the output and Quarto then drops the headings inside it from the TOC. Python and MNE warnings are silenced in the first cell instead.
 - **Portable HTML**: saved PNG and SVG plots are embedded in the HTML report. PDF stimulus plots are identified by their derivative path and should be opened from the dataset.
 - **Coregistration review**: a cumulative subject overview from verified saved FIF records, with a 300 dpi PNG, vector SVG, subject-level `coreg_rms_overview.csv`, and per-recording `coreg_rms_recordings.csv` in the stage-2 derivative folder. Each subject has one unlabeled point: the horizontal and vertical coordinates are duration-weighted arithmetic means of final-fit RMS and pre/post HPI coil displacement. Duration comes from saved Raw sample count divided by sampling frequency, including matching KIT-header or FIF-header recovery for existing saves. A true single-marker recording contributes 0 mm displacement. Invalid marker pairs and older records without a trustworthy displacement remain unknown and do not contribute to that coordinate's average; a subject with no known displacement is displayed at the plot baseline with a distinct unknown-value marker. This marker-based displacement is not exact head motion during the recording.

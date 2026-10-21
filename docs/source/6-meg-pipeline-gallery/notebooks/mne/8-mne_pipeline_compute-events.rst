@@ -211,6 +211,24 @@ Examples:
 - ``sub-test1_task-400events_desc-autopulses_events.eve``
 - ``sub-Y0312_task-dialogue_desc-sti014_events.eve``
 
+Trigger delay correction (single channel)
+-----------------------------------------
+
+A trigger pulse is written on a video frame, which is not exactly the
+moment of the event it marks: a sound starts a few ms before or after its
+trigger frame, and a button press is only read on the next frame. The lab's
+stimulus scripts measure that difference per event and store it in the
+run's BIDS ``*_events.tsv`` (column ``trigger_delay``, seconds; the
+``events.json`` ``OnsetRule``: onset = pulse time - trigger_delay). When the
+column exists (``events.apply_trigger_delay: true``, default), the pulses of
+each trigger channel are matched in order with the ``events.tsv`` rows of
+that channel and moved to the event (``n/a`` counts as 0). A channel whose
+pulse count differs from its row count is left uncorrected and named in the
+index ``comments``; the detail table keeps the original pulse sample
+(``sample_pulse``) and the delay applied (``trigger_delay_ms``). In the
+epilepsy project the button presses move 7 to 15 ms earlier and the tones
+about 3 ms later. Existing event files are rebuilt with ``--overwrite``.
+
 Outputs
 -------
 

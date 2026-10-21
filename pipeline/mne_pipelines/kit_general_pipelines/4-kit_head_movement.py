@@ -45,6 +45,7 @@ import mne
 
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    replace_file,
     BidsSelection,
     config_copy_dir,
     load_summary_rows,
@@ -433,7 +434,7 @@ def main():
         writer.writeheader()
         for r in kept + marker_rows:
             writer.writerow({c: r.get(c, "") for c in MARKERS_COLUMNS})
-    os.replace(markers_path.with_name(markers_path.name + ".tmp"), markers_path)
+    replace_file(markers_path.with_name(markers_path.name + ".tmp"), markers_path)
     print(f"\nWrote {markers_path} ({len(kept) + len(marker_rows)} rows)")
     finish()
     print("Done.")
