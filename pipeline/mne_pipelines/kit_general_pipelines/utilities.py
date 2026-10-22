@@ -944,7 +944,8 @@ def detect_pulses_on_channel(
     min_distance_ms=6.0,
     baseline_s=None,
     baseline_q=0.7,      # use only lower tail (<= quantile) for baseline
-    min_baseline_n=256   # minimum samples required in baseline pool
+    min_baseline_n=256,  # minimum samples required in baseline pool
+    return_rejected=False,
 ):
     """
     Detect positive peaks or negative troughs on a single MNE Raw channel
@@ -962,6 +963,10 @@ def detect_pulses_on_channel(
          - width_ms (float)
          - amp_max (float): max absolute deviation from baseline
          - amp_mean (float): mean absolute deviation from baseline
+      rejected (list[dict], only with ``return_rejected=True``): threshold
+        crossings shorter than ``min_width_ms`` (start, width_samp, width_ms,
+        amp_max), so a caller can report a pulse that was recorded but cut
+        short instead of only counting it as missing.
     """
     sfreq = raw.info['sfreq']
     min_width_samp = max(1, int(round((min_width_ms / 1000.0) * sfreq)))
@@ -1015,6 +1020,7 @@ def detect_pulses_on_channel(
     # Hysteretic detection + per-pulse metrics
     pulses = []
     metrics = []
+    rejected = []
     i = 0
     n = x.size
     last_accept = -10**9
@@ -1043,9 +1049,19 @@ def detect_pulses_on_channel(
                     "amp_max": amp_max,
                     "amp_mean": amp_mean,
                 })
+            elif width < min_width_samp:
+                seg = signal[start_i:end_i] if end_i > start_i else signal[start_i:start_i + 1]
+                rejected.append({
+                    "start": int(start_i),
+                    "width_samp": int(width),
+                    "width_ms": float(width / sfreq * 1000.0),
+                    "amp_max": float(np.max(seg)) if seg.size else 0.0,
+                })
         else:
             i += 1
 
+    if return_rejected:
+        return np.asarray(pulses, dtype=int), float(thr_hi), float(thr_lo), metrics, rejected
     return np.asarray(pulses, dtype=int), float(thr_hi), float(thr_lo), metrics
 
 

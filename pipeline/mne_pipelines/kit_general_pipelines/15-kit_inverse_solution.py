@@ -125,6 +125,21 @@ def _forwards_for_subject(bids_root, subject) -> dict[tuple, dict]:
     return out
 
 
+# 2: the data rank is estimated with a relative tolerance and used for the
+#    covariance and the inverse (ICA leaves the data rank-deficient; stored in
+#    single precision, the removed dimensions are not exactly zero and MNE's
+#    default estimate saw full rank, so the whitener inflated them).
+INVERSE_VERSION = 2
+
+
+def data_rank(inst) -> dict:
+    """Rank of MEG data (Epochs/Raw) per channel type, relative tolerance 1e-6:
+    dimensions removed by ICA (or SSS/SSP) count as missing although single
+    precision storage leaves them at about 1e-7 of the largest singular value."""
+    return {k: int(v) for k, v in mne.compute_rank(inst, rank=None, tol=1e-6, tol_kind="relative",
+                                                    verbose=False).items()}
+
+
 def _noise_covariance(rec, settings) -> tuple[mne.Covariance, dict]:
     """Baseline-window covariance pooled over the recording's conditions (stage-9 epochs)."""
     pieces, used = [], []
@@ -169,13 +184,16 @@ def _noise_covariance(rec, settings) -> tuple[mne.Covariance, dict]:
         chunks.append(np.concatenate([data[:, :, i * chunk:(i + 1) * chunk] for i in range(n_chunks)], axis=0))
     pooled = mne.EpochsArray(np.concatenate(chunks, axis=0), pieces[0].info.copy(), tmin=0.0, verbose=False)
     pooled.set_annotations(None)
+    if rank is None:
+        rank = data_rank(pooled)
     estimators = mne.compute_covariance(pooled, method=settings["cov_methods"], rank=rank,
                                         return_estimators=True, verbose=False)
     best = estimators[0]
     n_samples = int(pooled.get_data(copy=False).shape[0] * chunk)
     return best, {"epochs": used, "method": best["method"], "loglik": float(best["loglik"]),
                   "candidates": [{"method": c["method"], "loglik": float(c["loglik"])} for c in estimators],
-                  "n_samples": n_samples, "chunk_samples": int(chunk), "window_setting": settings["cov_window"]}
+                  "n_samples": n_samples, "chunk_samples": int(chunk), "window_setting": settings["cov_window"],
+                  "rank": rank if isinstance(rank, (dict, str)) or rank is None else int(rank)}
 
 
 def _cov_figure(noise_cov, info, path, title):
@@ -301,6 +319,7 @@ def main():
                 "settings": {k: v for k, v in settings.items()
                              if k not in ("save_plots", "peak_window") and not (k == "min_nave" and v <= 1)},
                 "label_names": label_names,
+                "version": INVERSE_VERSION,
             }
             saved = read_json(record_path) or {}
             # A renamed condition (events.conditions, the run's events.json)
@@ -326,10 +345,11 @@ def main():
                 mne.write_cov(str(cov_path), noise_cov, overwrite=True, verbose=False)
                 first = next(iter(evokeds.values()))
                 inv = make_inverse_operator(first.info, fwd, noise_cov, loose=settings["loose"], depth=settings["depth"],
-                                            fixed=settings["fixed"], verbose=False)
+                                            fixed=settings["fixed"], rank=cov_info["rank"], verbose=False)
                 inv_path = sub_dir / f"{rec['stem']}_desc-{settings['method']}_inv.fif"
                 write_inverse_operator(str(inv_path), inv, overwrite=True, verbose=False)
-                rank = int(mne.compute_rank(noise_cov, info=first.info, verbose=False).get("mag", 0))
+                rank = int((cov_info["rank"] or {}).get("mag", 0)) if isinstance(cov_info["rank"], dict) else \
+                    int(mne.compute_rank(noise_cov, info=first.info, verbose=False).get("mag", 0))
                 morph_dir = morph_subjects_dir(anatomy["mri_subject"], anatomy["subjects_dir"], settings["morph_to"],
                                                template_dir, out_root / "subjects")
                 morph = mne.compute_source_morph(inv["src"], subject_from=anatomy["mri_subject"], subject_to=settings["morph_to"],

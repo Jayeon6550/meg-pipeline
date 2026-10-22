@@ -165,6 +165,9 @@ or the parent folder before going further.
 The settings that are specific to each processing step are described on the
 page of that step below, and you complete the same YAML as you progress:
 
+- ``calm`` (stage 0): the MEG160 executable, the output ``proc`` label and
+  optional overrides of the Noise Reduction dialog (``null`` keeps MEG160's
+  pre-filled values).
 - ``kit2fiff`` (stage 2): trigger decoding (``stim``, ``slope``,
   ``stimthresh``, ``stim_code``). The conversion always goes through the
   KIT-to-FIFF GUI; stage 3 has no settings of its own.
@@ -247,6 +250,7 @@ stages. Every stage has its own page; the page number is the stage number.
     :glob:
 
     notebooks/mne/0-mne_pipeline_kit_general_setup
+    notebooks/mne/0-mne_pipeline_kit_meg160_calm
     notebooks/mne/1-mne_pipeline_trigger_count_sanity_check
     notebooks/mne/2-mne_pipeline_kit2fiff
     notebooks/mne/mne_manual-usage_kit2fiff

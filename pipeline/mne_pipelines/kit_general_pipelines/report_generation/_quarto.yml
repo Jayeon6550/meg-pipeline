@@ -33,4 +33,102 @@ format:
             .wide-table table { width: auto; max-width: none; margin-bottom: 0; }
             .wide-table col { width: auto !important; }
             .wide-table th, .wide-table td { white-space: nowrap; }
+            /* Collapsible report sections (script below): every top-level
+               section except "Pipeline Information", and every sub-section,
+               folds under its heading. */
+            section.nw-collapsible > .nw-toggle { cursor: pointer; user-select: none; }
+            section.nw-collapsible > .nw-toggle::before { content: "\25BE"; display: inline-block;
+              width: 1.1em; color: #6c757d; font-size: 0.8em; vertical-align: 0.1em; }
+            section.nw-collapsible.nw-collapsed > .nw-toggle::before { content: "\25B8"; }
+            section.nw-collapsible.nw-collapsed > .nw-section-body { display: none; }
+            section.nw-collapsible > .nw-toggle:hover { color: #2780e3; }
+            section.nw-collapsible.nw-collapsed { margin-bottom: 0.4rem; }
+            .nw-section-controls { margin: 0.5rem 0 1rem 0; font-size: 0.9em; }
+            .nw-section-controls button { margin-right: 0.5rem; padding: 0.15rem 0.7rem;
+              border: 1px solid #ced4da; border-radius: 4px; background: #f8f9fa; }
           </style>
+          <script>
+          // Fold the report's sections under their headings, collapsed by
+          // default: every top-level section from "Dataset Report" to the end
+          // and every sub-section inside them ("What this step does", "Trigger-
+          // encoding conventions", ...). Click a heading (or press Enter on it)
+          // to open or close it; links and the table of contents open the
+          // sections they point into; Expand all / Collapse all buttons sit
+          // above the first section.
+          (function () {
+            var KEEP_OPEN = ["pipeline-information"];  // section ids that stay plain
+            var LEVELS = [1, 2];                        // h1 sections and their h2 sub-sections
+            function headingOf(sec) { return sec.querySelector(":scope > h1, :scope > h2, :scope > h3"); }
+            function setOpen(sec, open) {
+              sec.classList.toggle("nw-collapsed", !open);
+              var h = headingOf(sec);
+              if (h) { h.setAttribute("aria-expanded", open ? "true" : "false"); }
+            }
+            function openAround(el) {
+              var sec = el && el.closest ? el.closest("section.nw-collapsible") : null;
+              while (sec) {
+                setOpen(sec, true);
+                sec = sec.parentElement ? sec.parentElement.closest("section.nw-collapsible") : null;
+              }
+            }
+            function init() {
+              var root = document.querySelector("main") || document.body;
+              var selector = LEVELS.map(function (l) { return "section.level" + l; }).join(", ");
+              var list = Array.prototype.slice.call(root.querySelectorAll(selector)).filter(function (sec) {
+                if (!headingOf(sec) || sec.classList.contains("keep-open")) { return false; }
+                for (var i = 0; i < KEEP_OPEN.length; i++) {
+                  var kept = document.getElementById(KEEP_OPEN[i]);
+                  if (kept && (kept === sec || kept.contains(sec))) { return false; }
+                }
+                return true;
+              });
+              list.forEach(function (sec) {
+                var h = headingOf(sec);
+                var body = document.createElement("div");
+                body.className = "nw-section-body";
+                while (h.nextSibling) { body.appendChild(h.nextSibling); }
+                sec.appendChild(body);
+                sec.classList.add("nw-collapsible", "nw-collapsed");
+                h.classList.add("nw-toggle");
+                h.setAttribute("role", "button");
+                h.setAttribute("tabindex", "0");
+                h.setAttribute("aria-expanded", "false");
+                h.title = "Click to show or hide this section";
+                function toggle(e) {
+                  if (e && e.target && e.target.closest && e.target.closest("a")) { return; }  // the heading's anchor link
+                  setOpen(sec, sec.classList.contains("nw-collapsed"));
+                }
+                h.addEventListener("click", toggle);
+                h.addEventListener("keydown", function (e) {
+                  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+                });
+              });
+              var top = list.filter(function (sec) { return sec.classList.contains("level1"); });
+              if (top.length) {
+                var bar = document.createElement("div");
+                bar.className = "nw-section-controls";
+                var expand = document.createElement("button"); expand.type = "button"; expand.textContent = "Expand all sections";
+                var collapse = document.createElement("button"); collapse.type = "button"; collapse.textContent = "Collapse all sections";
+                expand.addEventListener("click", function () { list.forEach(function (sec) { setOpen(sec, true); }); });
+                collapse.addEventListener("click", function () { list.forEach(function (sec) { setOpen(sec, false); }); });
+                bar.appendChild(expand); bar.appendChild(collapse);
+                top[0].parentNode.insertBefore(bar, top[0]);
+              }
+              // links (table of contents, cross references) open their target first
+              document.addEventListener("click", function (e) {
+                var a = e.target && e.target.closest ? e.target.closest("a[href^='#']") : null;
+                if (!a) { return; }
+                var id = decodeURIComponent(a.getAttribute("href").slice(1));
+                if (id) { openAround(document.getElementById(id)); }
+              }, true);
+              function openHash() {
+                if (!location.hash) { return; }
+                var target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+                if (target) { openAround(target); target.scrollIntoView(); }
+              }
+              window.addEventListener("hashchange", openHash);
+              openHash();
+            }
+            if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", init); } else { init(); }
+          })();
+          </script>

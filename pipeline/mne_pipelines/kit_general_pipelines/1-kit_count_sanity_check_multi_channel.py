@@ -169,6 +169,14 @@ def _detect_channel_intervals(raw, channel: str, sfreq: float):
     return intervals, high, low, {"n": len(intervals), "invalid_samples": invalid_n}
 
 
+def _own_events_files(raw_path) -> list[Path]:
+    """Events table / JSON written for this recording itself (same BIDS stem)."""
+    raw_path = Path(raw_path)
+    stem = raw_path.name.rsplit("_", 1)[0]  # drop the _meg.con suffix
+    return [raw_path.with_name(f"{stem}_events{ext}") for ext in (".tsv", ".csv", ".json")
+            if raw_path.with_name(f"{stem}_events{ext}").is_file()]
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Run a sanity multi-channel trigger count check for a KIT MEG dataset."
@@ -248,7 +256,7 @@ def main():
         except Exception as exc:
             print(f"Could not search MEG files for sub-{subject}: {type(exc).__name__}: {exc}")
             summary_records.append({
-                "subject": subject, "file": "", "pass": False,
+                "subject": subject, "file": "", "status": "error", "pass": False,
                 "comments": f"MEG file search failed: {type(exc).__name__}: {exc}",
             })
             continue
@@ -256,7 +264,7 @@ def main():
         if not raw_matches:
             print(f"No MEG files found for sub-{subject}.")
             summary_records.append({
-                "subject": subject, "file": "", "pass": False,
+                "subject": subject, "file": "", "status": "error", "pass": False,
                 "comments": "No MEG files found for selected subject",
             })
             continue
@@ -278,6 +286,7 @@ def main():
                 "noncoactive_event_codes": 0,
                 "late_falling_code_transitions": 0,
                 "count_match": False,
+                "status": "error",
                 "pass": False,
                 "warnings": "",
                 "comments": "",
@@ -288,6 +297,15 @@ def main():
                 events_table_path, events_json_path, scope = (
                     resolve_events_pair_with_joint_fallback(raw_match, str(bids_root))
                 )
+                if not events_json_path and not events_table_path and not _own_events_files(raw_path):
+                    message = ("No events table or JSON for this recording (rest, sleep, artefact or "
+                               "empty-room recording): no triggers to check")
+                    print(message)
+                    result.update(status="no_events", comments=message)
+                    result["pass"] = ""
+                    result["count_match"] = ""
+                    summary_records.append(result)
+                    continue
                 if not events_json_path:
                     raise FileNotFoundError("No paired events JSON was found for this recording")
                 if not events_table_path:
@@ -302,9 +320,12 @@ def main():
                 trigger_mode = _normalise_trigger_mode(trigger_mode_raw)
                 result["trigger_mode"] = trigger_mode
                 if not _is_multi_channel_mode(trigger_mode_raw):
-                    message = f"Skipped: TriggerMode={trigger_mode or '<missing>'} is not multi-channel"
+                    message = (f"Skipped: TriggerMode={trigger_mode or '<missing>'} is not multi-channel "
+                               "(see the single-channel sanity check)")
                     print(message)
-                    result["comments"] = message
+                    result.update(status="skipped", comments=message)
+                    result["pass"] = ""
+                    result["count_match"] = ""
                     summary_records.append(result)
                     continue
 
@@ -427,6 +448,7 @@ def main():
                     and result["late_falling_code_transitions"] == 0
                 )
                 result["pass"] = bool(pass_flag)
+                result["status"] = "pass" if pass_flag else "fail"
                 result["warnings"] = " | ".join(warnings)
                 result["comments"] = (
                     "; ".join(warnings)
@@ -493,13 +515,15 @@ def main():
                 summary_records.append(result)
 
     summary_columns = [
-        "subject", "file", "trigger_mode", "expected_events",
+        "subject", "file", "status", "trigger_mode", "expected_events",
         "detected_events", "max_onset_skew_ms", "held_onset_events",
         "noncoactive_event_codes",
         "late_falling_code_transitions", "count_match", "pass", "warnings", "comments",
         "log_file", "mne_version",
     ]
     summary_df = pd.DataFrame(summary_records).reindex(columns=summary_columns)
+    for column in ("expected_events", "detected_events"):
+        summary_df[column] = pd.to_numeric(summary_df[column], errors="coerce").astype("Int64")
     summary_out = derivative_root / "sanity_check_overview.csv"
     summary_df["max_onset_skew_ms"] = max_onset_skew_ms
     summary_df["mne_version"] = mne.__version__

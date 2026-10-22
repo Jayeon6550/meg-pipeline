@@ -18,9 +18,10 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     resolve_kit2fiff_derivative_root,
 )
 
-# Ensure we can import from the pipeline package if needed, 
-# but we'll try to keep this standalone or use relative imports if the package is installed.
-# For now, we'll rely on standard libraries and mne.
+# Bump when the look of the figure changes, so existing images are redrawn.
+# 2: MNE's alignment scene rendered off-screen with plain PyVista (front, left and
+#    top views); MNE's Qt plotter screenshots black when hidden.
+PLOT_VERSION = 5  # 5: same framing in every view (bounding sphere)
 
 def main():
     parser = argparse.ArgumentParser(
@@ -216,6 +217,7 @@ def main():
             and metadata.get("source_size") == source_stat.st_size
             and metadata.get("source_mtime_ns") == source_stat.st_mtime_ns
             and metadata.get("mne_version") == mne.__version__
+            and metadata.get("plot_version") == PLOT_VERSION
         ):
             print(f"  Up to date: {save_path}")
             row["status"] = "up_to_date"
@@ -276,13 +278,16 @@ def main():
                 interaction='terrain',
             )
             
-            # Save plot
-            # Check if fig is a PyVistaFigure (it usually is with pyvista backend)
+            # Save plot: MNE's plotter screenshots black when hidden, so its actors
+            # are rendered by a plain off-screen PyVista plotter (three views).
             if hasattr(fig, 'plotter'):
-                # Set a nice view if possible? Default is usually top-down or isometric.
-                # We can just screenshot.
-                fig.plotter.screenshot(str(temporary_path))
-                fig.plotter.close()
+                from pipeline.mne_pipelines.kit_general_pipelines.brain_render import screenshot_mne_3d
+                try:
+                    image = screenshot_mne_3d(fig, temporary_path, views=("front", "left", "top"))
+                finally:
+                    fig.plotter.close()
+                if float(image.std()) < 1.0:
+                    raise RuntimeError("the rendered alignment image is blank")
             else:
                 # Fallback for matplotlib backend (unlikely for plot_alignment but possible)
                 try:
@@ -302,6 +307,7 @@ def main():
             metadata_path.write_text(
                 json.dumps({
                     "mne_version": mne.__version__,
+                    "plot_version": PLOT_VERSION,
                     "input_fif": source_path,
                     "input_fif_relative": rel_path.as_posix(),
                     "source_size": source_stat.st_size,

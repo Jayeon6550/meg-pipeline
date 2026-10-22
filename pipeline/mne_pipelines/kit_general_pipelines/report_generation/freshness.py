@@ -107,7 +107,7 @@ REPORT_SUMMARIES = frozenset({
     "group_source_summary.csv", "cluster_stats_summary.csv", "rsa_decoding_summary.csv",
     "source_movie_summary.csv", "dipole_fit_summary.csv", "spectra_summary.csv",
 })
-REPORT_FIGURE_SUFFIXES = frozenset({".png", ".svg", ".pdf", ".gif", ".mp4"})
+REPORT_FIGURE_SUFFIXES = frozenset({".png", ".svg", ".pdf", ".gif", ".mp4", ".jpg", ".jpeg"})
 REPORT_LARGE_SUFFIXES = REPORT_FIGURE_SUFFIXES | {".fif", ".mgz", ".nii", ".gz"}
 _FIGURE_STAGE_DIRS = frozenset({
     "2-kit_con_to_fif", "2-kit_con_to_fif_manual", "kit2fiff",

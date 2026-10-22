@@ -1,5 +1,15 @@
-# sanity_single_channel_check.py
+# 1-kit_count_sanity_check_single_channel.py
 # Run a sanity single-channel trigger count check for an NYUAD-KIT MEG dataset.
+#
+# Per recording, ``status`` in sanity_check_overview.csv is one of
+#   pass       counts per trigger channel and the row order match the events table
+#   fail       they do not (the comment names the channels; pulses that were
+#              recorded but shorter than the detector's minimum width are listed
+#              with their time, width and height)
+#   no_events  the recording has no events table or JSON at all (rest, sleep,
+#              artefact or empty-room recordings): nothing to check, pass is empty
+#   skipped    the events JSON declares another TriggerMode
+#   error      the files could not be read
 
 import argparse
 import os
@@ -113,6 +123,17 @@ print(f"Saved copy of config to: {config_save_path}")
 
 
 
+MIN_WIDTH_MS = 3.0  # detect_pulses_on_channel default, as stage 8
+
+
+def _own_events_files(raw_path) -> list[Path]:
+    """Events table / JSON written for this recording itself (same BIDS stem)."""
+    raw_path = Path(raw_path)
+    stem = raw_path.name.rsplit("_", 1)[0]  # drop the _meg.con suffix
+    return [raw_path.with_name(f"{stem}_events{ext}") for ext in (".tsv", ".csv", ".json")
+            if raw_path.with_name(f"{stem}_events{ext}").is_file()]
+
+
 # -------------------------------
 # Main loop
 # -------------------------------
@@ -132,7 +153,7 @@ for sub in subjects:
         )
     except Exception as exc:
         summary_records.append({
-            "subject": sub, "file": "", "pass": False,
+            "subject": sub, "file": "", "status": "error", "pass": False,
             "comments": f"MEG file search failed: {type(exc).__name__}: {exc}",
         })
         print(f"Could not search MEG files for sub-{sub}: {exc}")
@@ -140,7 +161,7 @@ for sub in subjects:
     if not raw_matches:
         print(f"No MEG files found for sub-{sub}.")
         summary_records.append({
-            "subject": sub, "file": "", "pass": False,
+            "subject": sub, "file": "", "status": "error", "pass": False,
             "comments": "No MEG files found for selected subject",
         })
         continue
@@ -153,18 +174,27 @@ for sub in subjects:
         # Resolve a PAIRED table+json with safe fallback
         events_table_path, events_json_path, scope = resolve_events_pair_with_joint_fallback(raw_match, bids_root)
 
+        if not events_json_path and not events_table_path and not _own_events_files(raw_path):
+            print(f"No events table or JSON for: {raw_path}; nothing to check (no stimulus events).")
+            summary_records.append({
+                "subject": sub, "file": str(raw_path), "status": "no_events", "pass": "",
+                "comments": "No events table or JSON for this recording (rest, sleep, artefact or "
+                            "empty-room recording): no triggers to check",
+            })
+            continue
+
         if not events_json_path:
             print(f"No suitable events JSON (paired) for: {raw_path} — skipping.")
             summary_records.append({
-                "subject": sub, "file": raw_path, "pass": False,
-                "comments": "Missing/invalid events JSON (no paired scope)"
+                "subject": sub, "file": str(raw_path), "status": "fail", "pass": False,
+                "comments": "Events table without a paired events JSON (no paired scope)"
             })
             continue
 
         if not events_table_path:
             print(f"Single-channel requires events table, but none found (paired) for: {raw_path}")
             summary_records.append({
-                "subject": sub, "file": raw_path, "pass": False,
+                "subject": sub, "file": str(raw_path), "status": "fail", "pass": False,
                 "comments": "Missing events table (no paired scope)"
             })
             continue
@@ -177,7 +207,7 @@ for sub in subjects:
                 raise ValueError("Events JSON must contain an object")
         except (OSError, ValueError, TypeError) as exc:
             summary_records.append({
-                "subject": sub, "file": str(raw_path), "pass": False,
+                "subject": sub, "file": str(raw_path), "status": "error", "pass": False,
                 "comments": f"Invalid events JSON: {type(exc).__name__}: {exc}",
             })
             print(f"Could not read events JSON for {raw_path}: {exc}")
@@ -187,8 +217,10 @@ for sub in subjects:
         if trigger_mode != "single_channel":
             print(f"TriggerMode='{trigger_mode}' → not single_channel; skipping run.")
             summary_records.append({
-                "subject": sub, "file": raw_path, "pass": False,
-                "comments": f"Skipped (TriggerMode={trigger_mode})"
+                "subject": sub, "file": str(raw_path), "status": "skipped", "pass": "",
+                "trigger_mode": trigger_mode,
+                "comments": f"Skipped: TriggerMode={trigger_mode or '<missing>'} is not single_channel "
+                            "(see the multi-channel sanity check)"
             })
             continue
 
@@ -199,7 +231,7 @@ for sub in subjects:
             RAW_DATA = mne.io.read_raw_kit(raw_path, preload=False, verbose=False)
         except Exception as exc:
             summary_records.append({
-                "subject": sub, "file": str(raw_path), "pass": False,
+                "subject": sub, "file": str(raw_path), "status": "error", "pass": False,
                 "comments": f"Could not read KIT data: {type(exc).__name__}: {exc}",
             })
             print(f"Could not read KIT data for {raw_path}: {exc}")
@@ -211,14 +243,14 @@ for sub in subjects:
             events_data = pd.DataFrame(columns=["channel"])
         except (OSError, ValueError, pd.errors.ParserError) as exc:
             summary_records.append({
-                "subject": sub, "file": str(raw_path), "pass": False,
+                "subject": sub, "file": str(raw_path), "status": "error", "pass": False,
                 "comments": f"Could not read events table: {type(exc).__name__}: {exc}",
             })
             RAW_DATA.close()
             continue
         if "channel" not in events_data.columns:
             summary_records.append({
-                "subject": sub, "file": str(raw_path), "pass": False,
+                "subject": sub, "file": str(raw_path), "status": "error", "pass": False,
                 "comments": "Events table is missing the required channel column",
             })
             print("Events table is missing the required channel column; skipping run.")
@@ -232,17 +264,22 @@ for sub in subjects:
 
         # Detect pulses
         sfreq = RAW_DATA.info['sfreq']
-        detected_rows, threshold_log = [], []
+        detected_rows, threshold_log, short_rows = [], [], []
         try:
             for ch_mne in C.trigger_channels_MNE:
                 if ch_mne not in RAW_DATA.ch_names:
                     print(f"Warning: {ch_mne} missing; skipping.")
                     continue
 
-                pulses, thr_hi, thr_lo, metrics = detect_pulses_on_channel(
-                    RAW_DATA, ch_mne, baseline_s=(0.0, 10.0)
+                pulses, thr_hi, thr_lo, metrics, rejected = detect_pulses_on_channel(
+                    RAW_DATA, ch_mne, baseline_s=(0.0, 10.0), min_width_ms=MIN_WIDTH_MS, return_rejected=True
                 )
-                threshold_log.append({"channel_mne": ch_mne, "thr_hi": thr_hi, "thr_lo": thr_lo, "n": len(pulses)})
+                threshold_log.append({"channel_mne": ch_mne, "thr_hi": thr_hi, "thr_lo": thr_lo, "n": len(pulses),
+                                      "n_too_short": len(rejected)})
+                for r in rejected:
+                    short_rows.append({"channel": C.KIT_from_MNE[ch_mne], "channel_mne": ch_mne,
+                                       "onset": r["start"] / sfreq, "width_ms": r["width_ms"],
+                                       "amp_max": r["amp_max"]})
 
                 for m in metrics:
                     detected_rows.append({
@@ -258,7 +295,7 @@ for sub in subjects:
                     })
         except Exception as exc:
             summary_records.append({
-                "subject": sub, "file": str(raw_path), "pass": False,
+                "subject": sub, "file": str(raw_path), "status": "error", "pass": False,
                 "comments": f"Pulse detection failed: {type(exc).__name__}: {exc}",
             })
             print(f"Pulse detection failed for {raw_path}: {exc}")
@@ -309,6 +346,26 @@ for sub in subjects:
 
         # Final PASS/FAIL: both counts and row-order sequence must match
         counts_ok = (counts_compare["diff"] == 0).all()
+        # Pulses that crossed the threshold but were too short to count, on a
+        # channel that misses pulses: recorded, but cut short (not absent).
+        short_df = pd.DataFrame(short_rows, columns=["channel", "channel_mne", "onset", "width_ms", "amp_max"])
+        problem_notes = []
+        trial_types = {}
+        for key, value in ((metadata_events.get("TriggerChannels") or {}).items()):
+            digits = "".join(ch for ch in str(key) if ch.isdigit())
+            if digits and isinstance(value, dict) and value.get("TrialType"):
+                trial_types[int(digits)] = str(value["TrialType"])
+        for channel, row in counts_compare[counts_compare["diff"] != 0].iterrows():
+            label = f"KIT {channel}" + (f" ({trial_types[int(channel)]})" if int(channel) in trial_types else "")
+            note = f"{label}: {int(row['csv_count'])} expected, {int(row['detected_count'])} detected"
+            short_here = short_df[short_df["channel"] == channel]
+            if int(row["diff"]) < 0 and len(short_here):
+                pieces = [f"{r.onset:.3f} s ({r.width_ms:.0f} ms, {r.amp_max:.2f} V)" for r in short_here.itertuples()]
+                note += (f"; {len(short_here)} pulse(s) recorded but shorter than the {MIN_WIDTH_MS:g} ms minimum, "
+                         f"so not counted: {', '.join(pieces[:5])}{' ...' if len(pieces) > 5 else ''}")
+            problem_notes.append(note)
+        if not ok_channels:
+            problem_notes.append("the events table uses a channel outside the KIT trigger channels")
         pass_flag = (
             bool(ok_channels)
             and len(events_ref) > 0
@@ -366,6 +423,14 @@ for sub in subjects:
             "[Counts per KIT channel]",
             counts_compare.to_string(),
         ]
+        if not short_df.empty:
+            log_lines += [
+                "",
+                f"[Threshold crossings shorter than {MIN_WIDTH_MS:g} ms (not counted)]",
+                short_df.round(4).to_string(index=False),
+            ]
+        if problem_notes:
+            log_lines += ["", "[Problems]"] + [f"- {note}" for note in problem_notes]
 
         if not counts_ok:
             correct_count_chs = counts_compare[counts_compare["diff"] == 0].index.tolist()
@@ -424,6 +489,7 @@ for sub in subjects:
         summary_records.append({
             "subject": sub,
             "file": str(raw_path),
+            "status": "pass" if pass_flag else "fail",
             "trigger_mode": trigger_mode,
             "csv_events": int(len(seq_ref_row)),
             "detected_events": int(len(seq_det_time)),
@@ -431,7 +497,8 @@ for sub in subjects:
             "row_order_match": bool(row_order_ok),
             "reference_channels_valid": bool(ok_channels),
             "pass": bool(pass_flag),
-            "log_file": str(log_file)
+            "log_file": str(log_file),
+            "comments": "; ".join(problem_notes),
         })
         RAW_DATA.close()
 
@@ -440,11 +507,13 @@ for sub in subjects:
 # Root-level summary table
 # -------------------------------
 summary_columns = [
-    "subject", "file", "trigger_mode", "csv_events", "detected_events",
+    "subject", "file", "status", "trigger_mode", "csv_events", "detected_events",
     "counts_match", "row_order_match", "reference_channels_valid", "pass",
     "log_file", "comments", "mne_version",
 ]
 summary_df = pd.DataFrame(summary_records).reindex(columns=summary_columns)
+for column in ("csv_events", "detected_events"):
+    summary_df[column] = summary_df[column].astype("Int64")  # whole numbers, blank when not counted
 summary_out = DERIV_ROOT / "sanity_check_overview.csv"
 summary_df["mne_version"] = mne.__version__
 summary_df.to_csv(summary_out, index=False)

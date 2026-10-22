@@ -1,6 +1,6 @@
 # NeuroWaves KIT general pipeline
 
-Generic, YAML-driven pipeline for processing **MEG data** acquired on the **KIT system** at NYUAD. Each numbered script in this folder is one stage; together they take raw `.con` recordings through KIT→FIF conversion, filtering, event extraction, epoching, and manual MRI coregistration. Report rendering is controlled by the YAML `reports` block.
+Generic, YAML-driven pipeline for processing **MEG data** acquired on the **KIT system** at NYUAD. Each numbered script in this folder is one stage; together they take raw `.con` recordings through CALM noise reduction in MEG160, KIT→FIF conversion, filtering, event extraction, epoching, and manual MRI coregistration. Report rendering is controlled by the YAML `reports` block.
 
 The pipeline is **dataset-agnostic** — point a YAML config at any BIDS-organized KIT MEG dataset and the same scripts work. The KidLang study is one example configured under `pipeline_config_files/kidlang_config.yml`.
 
@@ -43,6 +43,7 @@ and the interpreter are remembered between sessions.
 
 | # | Script | Reads | Writes (under `<bids_root>/derivatives/`) |
 |---|---|---|---|
+| 0 | `0-kit_meg160_calm_noise_reduction.py` (MEG160, Windows; its windows open by themselves) | raw `.con` (no `proc`) | the noise-reduced recording **in the dataset**, next to the original: `sub-*/[ses-*/]meg/*_proc-CALMnoisereduction_*meg.con`; under `0-kit_meg160_calm_noise_reduction/`: `calm_summary.csv`, `sub-*/*_calm.json` (provenance), `*_calmweights.txt` |
 | 1 | `1-kit_count_sanity_check_single_channel.py` | raw `.con`, `events.csv` | `1-kit_count_sanity_check_single_channel/sanity_check_overview.csv` |
 | 2 | `2-kit_con_to_fif.py` (KIT-to-FIFF GUI, one window per recording) | `.con`, `.mrk`, ELP, HSP, optional `scans.tsv` marker pairs | `2-kit_con_to_fif/sub-*/*_desc-rawkit_raw.fif` (+ `_marker_selection.json`), `kit2fiff_summary.csv`, `coreg_rms_*.csv/png` |
 | 3 | `3-kit_fif_plot_headshape_sensor_alignment.py` (QC of the conversion) | step-2 `.fif` with digitizer and device-to-head transform | `3-kit_fif_plot_headshape_sensor_alignment/sub-*/*.png`, `alignment_summary.csv` |
@@ -174,6 +175,76 @@ the subject-level mean as dashed lines with a shaded ± 1 SD band and prints
 the mean ± SD in a corner box, the console prints the same line after each
 overview refresh, and the report shows the full table under "Cohort
 statistics".
+
+### CALM noise reduction in MEG160 (stage 0)
+
+`0-kit_meg160_calm_noise_reduction.py` replaces the manual routine (open the
+recording in MEG160, **Edit > Noise Reduction**, accept the pre-filled CALM
+values, Execute, save under a new name). For every raw `.con` selected by
+`subjects` and `bids_selection` it starts MEG160 (`offlineMeg160E.exe`, bundled
+in [`meg160/`](meg160/README.md)) on the recording, opens the Noise Reduction
+dialog, keeps the values MEG160 pre-fills (on the NYUAD KIT: CALM on the
+environmental noise of the MEG channels, references 208, 209, 210, fixed range
+over the whole recording) or sets the ones given in `calm.parameters`,
+confirms the time estimate, and saves with **File > Save As** ("with Data
+Part") as
+
+```
+sub-<id>[_ses-<id>]_task-<task>[_acq-<a>][_run-<r>]_proc-CALMnoisereduction[_split-<s>]_meg.con
+```
+
+next to the original, which is never changed. That is the file later stages
+select with `bids_selection.processings: [CALMnoisereduction]`. MEG160 has no
+batch command for the noise reduction (its macros and its automation interface
+lack one, see `meg160/README.md`), so the stage operates MEG160's own windows
+with Windows messages: MEG160 windows open and close by themselves while it
+runs; the keyboard and mouse stay free, but do not use MEG160 at the same
+time (both would share `C:\Meg160\TempFiles`; the stage refuses to start when
+MEG160 is already open). A message box MEG160 shows outside this sequence (an
+error) stops that recording with its text in the summary.
+
+- **Selection.** The inputs are the files without a `proc` entity:
+  `bids_selection.processings` and its exclude are ignored by this stage; all
+  other selectors (`subjects`, `sessions`, `tasks`, `runs`, `splits`, ...,
+  `exclude`) apply. `sub-emptyroom` is included so the empty-room recordings get
+  the same noise reduction as the data; put it in `subjects.exclude` to leave it
+  out.
+- **Existing CALM files** are kept: `skipped_existing_output`, with
+  `origin: outside_stage_0` when there is no provenance (made by hand earlier,
+  settings unknown). `--overwrite` redoes them; the old file is moved to
+  `derivatives/0-.../replaced/` and deleted only after the new one passed the
+  check (restored otherwise). A raw file that changed after its CALM file was
+  made is reported as `existing_output_unverified`.
+- **Check.** Each output is read in MNE and compared with its input on the
+  first and last 10 s: same channels, sampling rate and sample count, every
+  head sensor changed, reference and trigger channels identical, the change of
+  every head sensor a linear combination of the reference channels plus a
+  constant with the same weights at the start and the end (the CALM model:
+  at most 0.5 A/D counts RMS left on every sensor, `calm_residual_rms_counts`;
+  real CALM files leave the 0.29 counts of integer rounding), and the median
+  MEG RMS before and after.
+- **16-bit overflow.** MEG160 stores 16-bit samples without saturating: where
+  the noise-reduced value leaves the range it is stored 65536 counts off, i.e.
+  sign-flipped (also when the CALM file is made by hand). The check counts
+  these samples over the whole recording (`overflow_channels`,
+  `overflow_samples`, per channel in the JSON) and warns; mark those channels
+  bad in stage 5. `calm.on_overflow: fail` rejects such files instead. An output that fails (or an incomplete one after a
+  MEG160 error) is moved to `derivatives/0-.../failed/` so no later stage picks
+  it up. `--no-verify` or `calm.verify: false` skips the comparison.
+- **Provenance.** Per recording `<output>_calm.json` (input and output size and
+  time, the values in the dialog when Execute was pressed and the ones MEG160
+  had pre-filled, the MEG160 executable and `C:\Meg160\AppInfo\DenoiseConfig.txt`
+  SHA-256, timings, check results) and `<output>_calmweights.txt` (MEG160's CALM
+  weights per channel). A recording whose settings differ from the first one of
+  the run gets a warning.
+- **Flags.** `--dry-run` lists what would be processed; `--overwrite`;
+  `--no-verify`; `--check-existing` runs the check on existing CALM files too
+  (a file that is not noise-reduced becomes `existing_output_not_calm`; the
+  `script-testing-dataset` CALM file of `sub-test1_task-400events` is a
+  byte-identical copy of the raw file); `--install-meg160-home` creates `C:\Meg160` (MEG160's settings
+  folder) from the bundled copy on a computer that has none.
+
+Timing on the lab laptop: a 14-minute recording (436 MB) takes about 30 s.
 
 ### Bad channel detection (stage 5)
 
@@ -508,6 +579,7 @@ One file controls every stage. The full schema and per-key documentation are in 
 
 - `project` — dataset name and where it lives (`root_override` or `root_env`).
 - `subjects` — `include` / `exclude` lists; empty `include` means "all subjects".
+- `calm`: stage 0: MEG160 executable (`meg160_exe`, default the bundled copy), output `processing_label`, optional `parameters` overrides of the Noise Reduction dialog (`reference_channels`, `start_ms`, `end_ms`, `range`, `moving_width_ms`; `null` keeps MEG160's pre-filled value), `timeouts_s`, `verify`, `on_overflow`.
 - `bids_selection` — optional include and exclude filters for BIDS filename entities in the MEG stages (1–6 and 8).
 - `kit2fiff` — KIT→FIF stim-channel decoding (`stim`, `slope`, `stimthresh`, `stim_code`). The coregistration is always done by a person in the KIT-to-FIFF GUI (the automatic conversion was removed on 2026-10-20). Marker pairing has no config key: a session's `scans.tsv` with `marker_before`/`marker_after` columns declares the pairs, otherwise the chronological chain applies (`--write-scans-draft` produces the table to review).
 - `bad_channels` — stage 5 detectors, thresholds, segment plan, per-subject `manual` and `ignore_detected` lists, decision rule.

@@ -88,13 +88,18 @@ Per FIF, in this order:
    **device frame** means the sensors stay where they physically are and the
    head shape is moved into the helmet with the inverse of ``dev_head_t``:
    any gap between the two is the residual of the accepted fit.
-5. Screenshot the scene to a temporary ``*.pending.png`` and rename it to the
-   final name only when the file was written; a crash never leaves a
-   half-written image behind.
-6. Write a ``.json`` sidecar with the MNE version and the identity (path,
-   size, modification time) of the FIF that was plotted, so a later stage-2
-   rerun that replaces the FIF invalidates the picture even when its name
-   did not change.
+5. Render the scene from the front, the left and the top into one image, a
+   temporary ``*.pending.png`` renamed to the final name only when the file
+   was written; a crash never leaves a half-written image behind. MNE's
+   plotter returns a black screenshot when it renders hidden on the lab
+   workstation, so its actors (helmet, sensors, digitised points, axes) are
+   moved into a plain off-screen PyVista plotter
+   (``brain_render.screenshot_mne_3d``); an image that comes out blank is
+   recorded as an error.
+6. Write a ``.json`` sidecar with the MNE version, the plot version and the
+   identity (path, size, modification time) of the FIF that was plotted, so
+   a later stage-2 rerun that replaces the FIF (or a change of the drawing)
+   invalidates the picture even when its name did not change.
 
 Outputs
 -------

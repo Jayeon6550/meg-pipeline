@@ -371,24 +371,31 @@ source:
   # scale for the whole movie; outputs are a GIF, a self-contained HTML player
   # (play, scrub, speed) and an MP4 when imageio-ffmpeg is installed.
   movies:
+    # Stage 19: each estimate as frames browsed with a slider in the report, as the
+    # MNE-BIDS-Pipeline report (mne.Report.add_stc): inflated cortex, lateral + medial
+    # views of both hemispheres, MNE's colour table, one colour scale for all frames.
     enabled: true
-    levels: [individual, group]   # individual = one movie per subject and condition; group = stage-16 averages and contrasts
+    levels: [individual, group]   # individual = one per subject and condition; group = stage-16 averages and contrasts
     conditions: []                # names from events.conditions; [] = every condition with an estimate
     contrasts: true               # group level: also the contrasts of source.group.contrasts
     tmin: null                    # seconds; null = start of the estimate
     tmax: null                    # seconds; null = end of the estimate
-    step_ms: 20                   # time between frames (grows when the window needs more than max_frames)
-    max_frames: 80
-    fps: 8                        # playback speed of the GIF / MP4 / player
-    n_jobs: -2                    # frames rendered in parallel (joblib): -1 = all cores, -2 = all but one, 1 = serial
+    n_frames: 51                  # equidistant time points over the window (mne.Report uses 51)
+    step_ms: null                 # or one frame every step_ms (at most max_frames); null = use n_frames
+    max_frames: 120
+    renderer: auto                # auto = 3-D surfaces with PyVista when it renders here, else MNE's flat matplotlib backend
     hemis: [lh, rh]
-    views: [lat, med]
-    colormap: hot
-    clim: auto                    # auto = percentiles below of |data| over the window; or {kind: value, lims: [low, mid, high]}
-    clim_percentiles: [90, 95, 99.5]
-    formats: [mp4, gif, html]     # mp4 = video with controls in the HTML report (needs imageio-ffmpeg; GIF shown otherwise)
-    dpi: 80
-    timeline: true                # time line under the brain views: peak |value| over the window, cursor and time in ms
+    views: [lateral, medial]      # lateral, medial, dorsal, ventral, rostral, caudal
+    surface: inflated
+    smoothing_steps: 10           # spread of the estimate over the surface mesh (as SourceEstimate.plot)
+    panel_size: [450, 340]        # pixels per view
+    colormap: auto                # auto = hot (one-sided) / mne (signed contrasts)
+    clim: auto                    # auto = the percentiles below of |data| over the window; or {kind: value, lims: [low, mid, high]}
+    clim_percentiles: [96, 97.5, 99.95]   # MNE's clim 'auto'
+    formats: [html]               # besides the frames: html = stand-alone slider page; mp4 / gif = videos of the frames
+    jpeg_quality: 88
+    fps: 8                        # mp4 / gif only
+    timeline: false               # true adds a strip under each frame: peak |value| over the window and a cursor
 
 # ---------------------------------------------------------------------------
 # Statistics: stage 17 (spatio-temporal cluster permutation tests)

@@ -79,6 +79,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.source_common import (
     stage_root,
     truthy,
     use_agg,
+    read_json,
     write_json,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import load_summary_rows, merge_summary_rows, replace_file
@@ -187,7 +188,10 @@ def _baseline_covariance(recordings: list[dict], codes: list[str], method: str,
     n = min(len(p.times) for p in pieces)
     data = np.concatenate([p.get_data()[:, :, :n] for p in pieces], axis=0)
     pooled = mne.EpochsArray(data, pieces[0].info.copy(), tmin=0.0, verbose=False)
-    cov = mne.compute_covariance(pooled, method=method, rank=None, verbose=False)
+    # data rank with a relative tolerance: ICA leaves the data rank-deficient (see stage 15)
+    rank = {k: int(v) for k, v in mne.compute_rank(pooled, rank=None, tol=1e-6, tol_kind="relative",
+                                                    verbose=False).items()}
+    cov = mne.compute_covariance(pooled, method=method, rank=rank, verbose=False)
     return cov, {"source": "baseline", "method": method, "n_epochs": int(data.shape[0]), "pieces": used}
 
 
@@ -203,12 +207,75 @@ def _hemisphere_picks(info) -> dict[str, list[str]]:
     return {"left": left, "right": right}
 
 
+def _ica_maps(task_recs: list[dict], ch_names: list[str]) -> tuple[np.ndarray | None, list[str]]:
+    """
+    Sensor topographies of the ICA components stage 7 removed from the recordings
+    of a fit (rows, over ``ch_names``), read through the stage-9 record (its input,
+    the stage-7 FIF, names the ICA solution in its provenance file).
+
+    ICA removes those components from the data but not from the forward model:
+    a dipole's field still contains them, so the fit would try to explain parts
+    of the field the data no longer have. They are therefore applied as SSP
+    projectors to the data and the model alike (MNE projects the gain with the
+    evoked's projectors), the standard way to make a forward model match
+    ICA-cleaned data.
+    """
+    rows, notes = [], []
+    for rec in task_recs:
+        record = rec.get("record") or {}
+        excluded = [int(i) for i in (record.get("ica_excluded") or [])]
+        if not excluded:
+            continue
+        filtered = Path(str((record.get("input") or {}).get("path") or ""))
+        provenance = read_json(filtered.with_name(filtered.name + ".json")) or {}
+        ica_path = Path(str(provenance.get("ica_fif") or ""))
+        if not ica_path.is_file():
+            notes.append(f"{rec['stem']}: ICA solution not found ({ica_path}); its components are not projected")
+            continue
+        ica = mne.preprocessing.read_ica(str(ica_path), verbose=False)
+        maps = ica.get_components()  # channels x components, ica.ch_names order
+        missing = [name for name in ch_names if name not in ica.ch_names]
+        if missing:
+            notes.append(f"{rec['stem']}: the ICA lacks {len(missing)} channel(s); its components are not projected")
+            continue
+        index = [ica.ch_names.index(name) for name in ch_names]
+        rows.extend(maps[index, component] for component in excluded if component < maps.shape[1])
+    return (np.asarray(rows, float) if rows else None), notes
+
+
+def _projector_basis(maps: np.ndarray | None, ch_names: list[str], subset: list[str]) -> np.ndarray | None:
+    """Orthonormal basis (channels of ``subset`` x k) of the ICA maps restricted to ``subset``."""
+    if maps is None or not len(maps):
+        return None
+    index = [ch_names.index(name) for name in subset]
+    u, singular, _ = np.linalg.svd(maps[:, index].T, full_matrices=False)
+    keep = singular > singular[0] * 1e-6
+    return u[:, keep] if keep.any() else None
+
+
+def _ica_projections(basis: np.ndarray, names: list[str]) -> list:
+    return [mne.Projection(data={"nrow": 1, "ncol": len(names), "row_names": None, "col_names": list(names),
+                                 "data": basis[:, k][None, :]},
+                           desc=f"ICA-removed component space {k + 1}", kind=1, active=False)
+            for k in range(basis.shape[1])]
+
+
 # -------------------------------
 # Fitting and reporting
 # -------------------------------
-def _fit(evoked: mne.Evoked, cov: mne.Covariance, bem_path: Path, trans_path: Path, window, n_jobs: int):
+def _fit(evoked: mne.Evoked, cov: mne.Covariance, bem_path: Path, trans_path: Path, window, n_jobs: int,
+         ica_basis: np.ndarray | None = None):
     part = evoked.copy().crop(window[0], window[1], include_tmax=True)
-    dip, residual = mne.fit_dipole(part, cov, str(bem_path), str(trans_path), n_jobs=n_jobs, verbose=False)
+    if ica_basis is not None:
+        # the removed ICA components as projectors: applied to the data here and
+        # to the forward model by fit_dipole; the rank follows from the info
+        part.add_proj(_ica_projections(ica_basis, part.ch_names), remove_existing=False)
+        part.apply_proj()
+        rank = "info"
+    else:
+        # whiten in the subspace the noise covariance spans (rank-deficient after ICA)
+        rank = {k: int(v) for k, v in mne.compute_rank(cov, info=part.info, verbose=False).items()}
+    dip, residual = mne.fit_dipole(part, cov, str(bem_path), str(trans_path), n_jobs=n_jobs, rank=rank, verbose=False)
     return part, dip, residual
 
 
@@ -460,6 +527,18 @@ def main():
                     cov, info = _baseline_covariance(task_recs, codes, settings["cov_method"], evoked.ch_names)
                     cov_source = f"baseline ({info['n_epochs']} epochs, {info['method']})"
                 print(f"  noise covariance: {cov_source}")
+                ica_rows, ica_notes = _ica_maps(task_recs, list(evoked.ch_names))
+                for note in ica_notes:
+                    print(f"  WARNING: {note}")
+                n_ica = 0 if ica_rows is None else int(len(ica_rows))
+                full_basis = _projector_basis(ica_rows, list(evoked.ch_names), list(evoked.ch_names))
+                if full_basis is not None:
+                    print(f"  ICA: {n_ica} removed component(s) projected out of the data and the dipole fields")
+                    projector = np.eye(len(evoked.ch_names)) - full_basis @ full_basis.T
+                    evoked_measured = evoked.copy()
+                    evoked_measured.data = projector @ evoked_measured.data
+                else:
+                    projector, evoked_measured = None, evoked
                 trans_path = Path(coreg["trans_fif"])
                 trans = mne.read_trans(str(trans_path), verbose=False)
                 mri_subject, subjects_dir = coreg["mri_subject"], Path(coreg["subjects_dir"])
@@ -478,7 +557,8 @@ def main():
                         raise RuntimeError(f"only {len(names)} channels on the {hemi} side; cannot fit")
                     part = evoked.copy().pick(names)
                     # fit_dipole uses the channels common to the evoked and the covariance
-                    evoked_part, dip, residual = _fit(part, cov, bem_path, trans_path, fit["window"], settings["n_jobs"])
+                    evoked_part, dip, residual = _fit(part, cov, bem_path, trans_path, fit["window"], settings["n_jobs"],
+                                                      _projector_basis(ica_rows, list(evoked.ch_names), list(names)))
                     if fit["fit_at"] == "field_peak":
                         # the instant where the field over the fitted sensors is
                         # strongest (the component's peak), not the best GOF
@@ -561,14 +641,18 @@ def main():
                     dip = res["dip"]
                     try:
                         own = _predicted_field(dip, res["index"], bem_path, trans_path, evoked)
+                        if projector is not None:
+                            own = projector @ own
                         own_time = float(dip.times[res["index"]])
-                        explained[hemi] = _explained_variance(evoked.copy().crop(own_time, own_time).data[:, 0], own)
+                        explained[hemi] = _explained_variance(evoked_measured.copy().crop(own_time, own_time).data[:, 0], own)
                         common = int(np.argmin(np.abs(dip.times - best_time)))
                         predicted[hemi] = _predicted_field(dip, common, bem_path, trans_path, evoked)
+                        if projector is not None:
+                            predicted[hemi] = projector @ predicted[hemi]
                     except Exception as exc:  # noqa: BLE001
                         print(f"    predicted field of the {hemi} dipole skipped: {type(exc).__name__}: {exc}")
                 if predicted:
-                    measured = evoked.copy().crop(best_time, best_time).data[:, 0]
+                    measured = evoked_measured.copy().crop(best_time, best_time).data[:, 0]
                     explained["all_dipoles"] = _explained_variance(measured, np.sum(list(predicted.values()), axis=0))
                     print(f"    explained variance of the full field: "
                           + ", ".join(f"{k} {v:.1f} %" for k, v in explained.items())
@@ -591,7 +675,7 @@ def main():
                     if predicted:
                         try:
                             field_png = fig_dir / f"sub-{subject}_fit-{fit['name']}_desc-dipolefield.png"
-                            _plot_field(evoked, predicted, best_time, field_png,
+                            _plot_field(evoked_measured, predicted, best_time, field_png,
                                         f"sub-{subject} {fit['name']}: measured field, fitted dipole field(s) and residual")
                             figures["field"] = str(field_png)
                         except Exception as exc:  # noqa: BLE001
@@ -610,7 +694,7 @@ def main():
                     "stage": STAGE_DIPOLE, "timestamp": now_iso(), "subject": subject, "fit": fit,
                     "condition_names": {code: catalog.name(code, task_recs[0]) for code in codes},
                     "recordings": [r["stem"] for r in task_recs], "nave": naves, "n_channels": len(evoked.ch_names),
-                    "noise_cov": cov_source, "coreg": {"source": coreg["source"], "trans_fif": str(trans_path),
+                    "noise_cov": cov_source, "ica_components_projected": n_ica, "ica_notes": ica_notes, "coreg": {"source": coreg["source"], "trans_fif": str(trans_path),
                                                        "mri_subject": mri_subject, "subjects_dir": str(subjects_dir)},
                     "bem": str(bem_path), "min_gof": settings["min_gof"],
                     "dipoles": {hemi: {**item["best"], "n_channels": item["n_channels"]} for hemi, item in results.items()},

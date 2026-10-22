@@ -987,18 +987,37 @@ def figure_to_array(fig) -> np.ndarray:
 
 def stc_brain_views(stc, subject: str, subjects_dir: Path, *, initial_time: float, clim=None,
                     hemis=("lh", "rh"), views=("lat", "med"), title: str = "", colormap="hot",
-                    time_label: str | None = None) -> "matplotlib.figure.Figure":
+                    time_label: str | None = None, prefer_3d: bool = True) -> "matplotlib.figure.Figure":
     """
-    A grid of cortical surface views, one panel per hemisphere and view,
-    rendered with MNE's matplotlib backend (``SourceEstimate.plot(backend='matplotlib')``
-    on the ico-4 mesh of the inflated surface). No window, no GPU and no
-    display are needed, which is what a stage running unattended on Windows
-    requires: MNE's 3-D Brain needs an exposed Qt window and returns an empty
-    buffer when rendered hidden (tried on 2026-10-12). The colour scale is the
-    same in every panel (``clim='auto'``: percentiles of the whole estimate).
+    A grid of cortical surface views, one panel per hemisphere and view.
+
+    By default drawn like MNE's 3-D Brain (inflated surface, curvature shading,
+    MNE's colour table) off-screen with PyVista (``brain_render.BrainFrames``):
+    MNE's own Brain needs an exposed Qt window and returns an empty buffer when
+    hidden (tried on 2026-10-12). Without a working PyVista, or with
+    ``prefer_3d=False``, MNE's matplotlib backend is used (``backend='matplotlib'``
+    on the ico-4 mesh). The colour scale is the same in every panel
+    (``clim='auto'``: MNE's percentiles of the whole estimate).
     """
     import warnings
     plt = use_agg()
+    if prefer_3d:
+        try:
+            from pipeline.mne_pipelines.kit_general_pipelines import brain_render
+            if brain_render.available()[0]:
+                with brain_render.BrainFrames(stc, subject, subjects_dir, clim=clim if clim is not None else "auto",
+                                              colormap=colormap, hemis=tuple(hemis), views=tuple(views),
+                                              panel_size=(420, 320), time_label=False) as brain:
+                    image = brain.frame(float(initial_time))
+                fig = plt.figure(figsize=(image.shape[1] / 100.0, image.shape[0] / 100.0 + (0.35 if title else 0.0)), dpi=100)
+                ax = fig.add_axes([0, 0, 1, image.shape[0] / (image.shape[0] + (35 if title else 0))])
+                ax.imshow(image)
+                ax.axis("off")
+                if title:
+                    fig.suptitle(title, fontsize=9, y=0.995)
+                return fig
+        except Exception as exc:  # noqa: BLE001  (fall back to the flat rendering)
+            print(f"    3-D surface rendering failed ({type(exc).__name__}: {exc}); using MNE's matplotlib backend")
     panels = []
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # the matplotlib backend is deprecated for MNE 1.15; the PC runs 1.13

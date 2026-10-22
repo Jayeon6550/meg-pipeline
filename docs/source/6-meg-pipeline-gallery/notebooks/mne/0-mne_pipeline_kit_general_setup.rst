@@ -61,6 +61,13 @@ before migrating.
      - Script
      - Reads
      - Writes (under ``<bids_root>/derivatives/``)
+   * - 0
+     - ``0-kit_meg160_calm_noise_reduction.py`` (MEG160, Windows)
+     - raw ``.con`` (no ``proc``)
+     - the CALM recording **in the dataset**, next to the original:
+       ``sub-*/[ses-*/]meg/*_proc-CALMnoisereduction_*meg.con``; under
+       ``0-kit_meg160_calm_noise_reduction/``: ``calm_summary.csv``,
+       per-recording ``*_calm.json`` and ``*_calmweights.txt``
    * - 1
      - ``1-kit_count_sanity_check_single_channel.py`` or
        ``1-kit_count_sanity_check_multi_channel.py``
@@ -203,6 +210,7 @@ recordings (21). They are described in
 
 Page per stage:
 
+- :doc:`0-mne_pipeline_kit_meg160_calm` (stage 0)
 - :doc:`1-mne_pipeline_trigger_count_sanity_check` (stage 1, single and multi channel)
 - :doc:`2-mne_pipeline_kit2fiff` (stage 2) and the GUI walkthrough
   :doc:`mne_manual-usage_kit2fiff`
@@ -402,6 +410,7 @@ required):
    MODULE=pipeline.mne_pipelines.kit_general_pipelines
    CONFIG=pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml
 
+   python -m $MODULE.0-kit_meg160_calm_noise_reduction -c $CONFIG   # Windows (MEG160)
    python -m $MODULE.1-kit_count_sanity_check_single_channel -c $CONFIG
    python -m $MODULE.2-kit_con_to_fif -c $CONFIG
    python -m $MODULE.3-kit_fif_plot_headshape_sensor_alignment -c $CONFIG
@@ -482,12 +491,18 @@ The KidLang configuration
 Where the outputs land
 ----------------------
 
-The scripts write only under ``<bids_root>/derivatives/``; the source tree is
-never modified.
+The scripts write only under ``<bids_root>/derivatives/``, with one exception:
+stage 0 saves each noise-reduced recording in the dataset itself, next to its
+raw file, as ``..._proc-CALMnoisereduction_..._meg.con`` (the raw file is not
+changed). The source tree is never modified.
 
 .. code-block:: text
 
    <bids_root>/derivatives/
+     0-kit_meg160_calm_noise_reduction/
+       calm_summary.csv
+       sub-*/[ses-*/]sub-*_..._proc-CALMnoisereduction_..._meg_calm.json   # provenance
+       sub-*/[ses-*/]sub-*_..._proc-CALMnoisereduction_..._meg_calmweights.txt
      1-kit_count_sanity_check_single_channel/
        sanity_check_overview.csv
        sub-*/sub-*_..._desc-sanitycheck_log.txt

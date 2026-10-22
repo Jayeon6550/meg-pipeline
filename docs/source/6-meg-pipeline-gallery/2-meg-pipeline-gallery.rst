@@ -10,6 +10,7 @@ MNE-Python Pipeline Notebooks
 .. nbgallery::
 
     notebooks/mne/0-mne_pipeline_kit_general_setup
+    notebooks/mne/0-mne_pipeline_kit_meg160_calm
     notebooks/mne/1-mne_pipeline_trigger_count_sanity_check
     notebooks/mne/2-mne_pipeline_kit2fiff
     notebooks/mne/mne_manual-usage_kit2fiff

@@ -1,33 +1,35 @@
 # 19-kit_source_movie.py
-# Stage 19: movies of the source estimates over time, to play and watch the
-# activity unfold on the cortex, at the individual and at the group level.
+# Stage 19: the source estimates over time, browsed frame by frame with a slider
+# as in the MNE-BIDS-Pipeline report (``mne.Report.add_stc``), at the individual
+# and at the group level.
 #
-# Input: the stage-15 estimates on fsaverage (individual level: one movie per
-# subject and condition, the subject's recordings averaged with nave weights
-# as in stage 16) and the stage-16 grand averages and contrasts (group level).
+# Input: the stage-15 estimates on fsaverage (individual level: one estimate per
+# subject and condition, the subject's recordings averaged with nave weights as
+# in stage 16) and the stage-16 grand averages and contrasts (group level).
 #
-# Every frame is a grid of cortical surface views (hemispheres x views, as the
-# still figures of stages 15 and 16) at one time point, above a time line: the
-# peak absolute value of the estimate over the movie window with a cursor at
-# the frame's time and the time in ms (0 = the event). Frames are rendered in parallel
-# (source.movies.n_jobs; about two seconds per frame per core); the colour scale is
-# computed once over the whole time window and kept fixed, so a frame that is
-# brighter is an instant with more activity, not a rescaled one. Frames are
-# rendered with MNE's matplotlib backend (no window, no GPU; MNE's 3-D Brain
-# renders empty when hidden on this workstation).
+# Every frame shows the inflated cortex of both hemispheres in lateral and medial
+# views (MNE's hemi='split' layout), drawn like MNE's 3-D Brain: binary curvature
+# shading, the estimate smoothed onto the surface, MNE's transparent colour table
+# ('hot' for one-sided values, 'mne' blue-red for contrasts), a colour bar and the
+# time. Frames are rendered off-screen with PyVista (brain_render.py; MNE's own
+# Brain renders black when hidden on the lab workstation); without PyVista the
+# flat matplotlib backend is used and the summary says so. By default 51
+# equidistant time points over the whole estimate, as mne.Report; the colour
+# scale (MNE's clim 'auto': 96 / 97.5 / 99.95 percentiles of |data|) is computed
+# once over the window and kept fixed, so a brighter frame is a stronger instant.
 #
-# Outputs, under derivatives/19-kit_source_movie/:
-#   sub-<id>/sub-<id>_cond-<name>_desc-<method>_space-fsaverage_movie.gif     individual
-#   group/cond-<name>_desc-<method>_space-fsaverage_movie.gif                  group averages
-#   group/contrast-<name>_desc-<method>_space-fsaverage_movie.gif              group contrasts
-#   ... the same stem with .mp4 (H.264, shown with play/pause and a seek bar in
-#       the HTML report; needs imageio-ffmpeg), .html (a stand-alone player:
-#       play/pause, scrubbing, speed, opens in any browser), _movie.json (what
-#       the movie was made from; a movie is re-rendered when its estimate or
-#       the movie settings change) and _desc-peakframe.png (the frame at the
-#       peak, a still image of the movie)
-#   source_movie_summary.csv       one row per movie
+# Outputs, under derivatives/19-kit_source_movie/ (sub-<id>/ or group/), per estimate:
+#   <stem>_frames/frame-NNN.jpg     the frames (the report's slider shows these)
+#   <stem>_movie.json               frame list, times, start frame (closest to 0 s),
+#                                   colour scale and what the frames were made from
+#                                   (re-rendered when the estimate or the settings change)
+#   <stem>_slider.html              stand-alone slider page (formats: html)
+#   <stem>_movie.mp4 / .gif         optional videos of the same frames (formats: mp4, gif)
+#   <stem>_desc-peakframe.png       the frame at the peak
+#   source_movie_summary.csv        one row per estimate
 #   configs/config_<timestamp>.yml
+# with <stem> = sub-<id>_cond-<name>_desc-<method>_space-fsaverage (individual),
+# cond-<name>_... or contrast-<name>_... (group).
 #
 # Settings: source.movies (see pipeline_config_files/config_template.yml).
 
@@ -68,15 +70,19 @@ from pipeline.mne_pipelines.kit_general_pipelines.source_common import (  # noqa
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import load_summary_rows, merge_summary_rows, replace_file  # noqa: E402
 from pipeline.mne_pipelines.kit_general_pipelines.source_common import read_json, use_agg, write_json  # noqa: E402
 
-# Bump when the look of the frames changes, so existing movies are re-rendered.
-MOVIE_VERSION = 2  # 2: time line under the brain views
+
+# Bump when the look of the frames changes, so existing frames are re-rendered.
+MOVIE_VERSION = 4  # 3: MNE-style 3-D surface frames browsed with a slider (as mne.Report.add_stc); 4: colour-bar labels
 
 STAGE_MOVIE = "19-kit_source_movie"
 SUMMARY_COLUMNS = [
-    "timestamp", "level", "subject", "kind", "name", "definition", "method", "n_frames", "tmin", "tmax",
-    "step_ms", "fps", "clim", "peak_time_s", "gif", "mp4", "html", "peak_frame", "status", "message", "mne_version",
+    "timestamp", "level", "subject", "kind", "name", "definition", "method", "renderer", "n_frames", "tmin", "tmax",
+    "step_ms", "fps", "clim", "peak_time_s", "frames", "html", "gif", "mp4", "peak_frame", "status", "message",
+    "mne_version",
 ]
 VALID_LEVELS = ("individual", "group")
+VALID_FORMATS = ("html", "mp4", "gif")
+VALID_RENDERERS = ("auto", "pyvista", "matplotlib")
 
 
 # -------------------------------
@@ -88,10 +94,13 @@ def movie_settings(cfg) -> dict:
     bad = [v for v in levels if v not in VALID_LEVELS]
     if bad:
         raise ValueError(f"source.movies.levels must be a subset of {VALID_LEVELS} (got {bad})")
-    formats = [str(v).strip().lower() for v in (movies.get("formats") or ["mp4", "gif", "html"])]
-    bad = [v for v in formats if v not in ("gif", "html", "mp4")]
+    formats = [str(v).strip().lower() for v in (movies.get("formats") if movies.get("formats") is not None else ["html"])]
+    bad = [v for v in formats if v not in VALID_FORMATS]
     if bad:
-        raise ValueError(f"source.movies.formats must be a subset of gif, html, mp4 (got {bad})")
+        raise ValueError(f"source.movies.formats must be a subset of {', '.join(VALID_FORMATS)} (got {bad})")
+    renderer = str(movies.get("renderer", "auto")).strip().lower()
+    if renderer not in VALID_RENDERERS:
+        raise ValueError(f"source.movies.renderer must be one of {', '.join(VALID_RENDERERS)}")
     clim = movies.get("clim", "auto")
     if isinstance(clim, dict):
         lims = [float(v) for v in clim.get("lims", [])]
@@ -102,6 +111,8 @@ def movie_settings(cfg) -> dict:
         clim = "auto"
     else:
         raise ValueError("source.movies.clim must be 'auto' or {kind: value|percent, lims: [a, b, c]}")
+    step_ms = movies.get("step_ms")
+    panel = movies.get("panel_size") or [450, 340]
     return {
         "enabled": truthy(movies.get("enabled", True), True),
         "levels": levels,
@@ -109,18 +120,27 @@ def movie_settings(cfg) -> dict:
         "contrasts": truthy(movies.get("contrasts", True), True),
         "tmin": None if movies.get("tmin") is None else float(movies["tmin"]),
         "tmax": None if movies.get("tmax") is None else float(movies["tmax"]),
-        "step_ms": float(movies.get("step_ms", 20.0)),
+        # frames: n_frames equidistant time points over the window (MNE's report uses 51),
+        # or one every step_ms when that is set (at most max_frames)
+        "n_frames": max(2, int(movies.get("n_frames", 51))),
+        "step_ms": None if step_ms in (None, "", "null") else float(step_ms),
+        "max_frames": max(2, int(movies.get("max_frames", 120))),
         "fps": float(movies.get("fps", 8.0)),
-        "max_frames": max(2, int(movies.get("max_frames", 80))),
-        "n_jobs": int(movies.get("n_jobs", -2)),  # joblib convention: -1 = all cores, -2 = all but one
+        "n_jobs": int(movies.get("n_jobs", -2)),  # matplotlib renderer only (joblib)
+        "renderer": renderer,
         "hemis": [str(v) for v in (movies.get("hemis") or ["lh", "rh"])],
-        "views": [str(v) for v in (movies.get("views") or ["lat", "med"])],
-        "colormap": str(movies.get("colormap", "hot")),
+        "views": [str(v) for v in (movies.get("views") or ["lateral", "medial"])],
+        "surface": str(movies.get("surface", "inflated")),
+        "smoothing_steps": int(movies.get("smoothing_steps", 10)),
+        "panel_size": [int(panel[0]), int(panel[1])],
+        "colormap": str(movies.get("colormap", "auto")),
         "clim": clim,
-        "clim_percentiles": [float(v) for v in (movies.get("clim_percentiles") or [90.0, 95.0, 99.5])],
+        # MNE's clim 'auto': 96 / 97.5 / 99.95 percentiles of |data|
+        "clim_percentiles": [float(v) for v in (movies.get("clim_percentiles") or [96.0, 97.5, 99.95])],
         "formats": formats,
+        "jpeg_quality": int(movies.get("jpeg_quality", 88)),
         "dpi": int(movies.get("dpi", 80)),
-        "timeline": truthy(movies.get("timeline", True), True),
+        "timeline": truthy(movies.get("timeline", False), False),
     }
 
 
@@ -128,24 +148,30 @@ def movie_settings(cfg) -> dict:
 # Rendering
 # -------------------------------
 def _frame_times(stc: mne.SourceEstimate, settings: dict) -> tuple[np.ndarray, float]:
-    """Frame times inside the window, at most max_frames (the step grows when needed)."""
-    tmin = stc.tmin if settings["tmin"] is None else max(float(settings["tmin"]), float(stc.tmin))
+    """Frame times inside the window, snapped to the estimate's own samples."""
+    tmin = float(stc.tmin) if settings["tmin"] is None else max(float(settings["tmin"]), float(stc.tmin))
     tmax = float(stc.times[-1]) if settings["tmax"] is None else min(float(settings["tmax"]), float(stc.times[-1]))
     if tmax <= tmin:
         raise ValueError(f"movie window [{tmin}, {tmax}] is empty for an estimate spanning "
                          f"[{stc.tmin:.3f}, {stc.times[-1]:.3f}] s")
-    step = settings["step_ms"] / 1000.0
-    n = int(np.floor((tmax - tmin) / step)) + 1
-    if n > settings["max_frames"]:
-        step = (tmax - tmin) / (settings["max_frames"] - 1)
-        n = settings["max_frames"]
-    times = tmin + np.arange(n) * step
-    # snap to the estimate's own samples
-    idx = np.unique(np.searchsorted(stc.times, times, side="left").clip(0, len(stc.times) - 1))
-    return stc.times[idx], step
+    if settings["step_ms"]:
+        step = settings["step_ms"] / 1000.0
+        n = int(np.floor((tmax - tmin) / step + 1e-9)) + 1
+        if n > settings["max_frames"]:  # the step grows instead
+            times = np.linspace(tmin, tmax, settings["max_frames"])
+        else:
+            times = tmin + np.arange(n) * step
+    else:
+        times = np.linspace(tmin, tmax, settings["n_frames"])
+    idx = np.unique(np.argmin(np.abs(stc.times[None, :] - times[:, None]), axis=1))
+    times = stc.times[idx]
+    step = float(np.median(np.diff(times))) if len(times) > 1 else 0.0
+    return times, step
 
 
 def _fixed_clim(stc: mne.SourceEstimate, times: np.ndarray, settings: dict) -> dict:
+    """One colour scale for every frame (computed over the window), so a brighter
+    frame is a stronger instant and not a rescaled one."""
     if settings["clim"] != "auto":
         return dict(settings["clim"])
     sel = (stc.times >= times[0] - 1e-9) & (stc.times <= times[-1] + 1e-9)
@@ -163,6 +189,240 @@ def _fixed_clim(stc: mne.SourceEstimate, times: np.ndarray, settings: dict) -> d
 
 def _clim_values(clim: dict) -> list[float]:
     return list(clim.get("lims") or clim.get("pos_lims") or [])
+
+
+def _colormap(settings: dict) -> str:
+    if settings["colormap"] != "auto":
+        return settings["colormap"]
+    return "mne" if settings.get("diverging") else "hot"
+
+
+def _renderer(settings: dict) -> tuple[str, str]:
+    """('pyvista' | 'matplotlib', note). 'auto' uses PyVista when it renders off-screen here."""
+    if settings["renderer"] == "matplotlib":
+        return "matplotlib", ""
+    from pipeline.mne_pipelines.kit_general_pipelines import brain_render
+    ok, reason = brain_render.available()
+    if ok:
+        return "pyvista", ""
+    if settings["renderer"] == "pyvista":
+        raise RuntimeError(f"source.movies.renderer is pyvista but PyVista cannot render here: {reason}")
+    return "matplotlib", f"PyVista unavailable ({reason}); MNE's matplotlib backend used"
+
+
+def _render_one(stc: mne.SourceEstimate, t: float, clim: dict, settings: dict, subjects_dir: Path,
+                label: str, curve_times: np.ndarray | None = None, curve: np.ndarray | None = None) -> np.ndarray:
+    """Matplotlib fallback: one grid of flat surface views (MNE's matplotlib backend)."""
+    views = ["lat" if v.startswith("lat") else "med" if v.startswith("med") else v for v in settings["views"]]
+    fig = stc_brain_views(
+        stc, FSAVERAGE, subjects_dir, initial_time=float(t), clim=clim, hemis=tuple(settings["hemis"]),
+        views=tuple(views), colormap=_colormap(settings), title=f"{label}    t = {t * 1000:.0f} ms",
+        prefer_3d=False,
+    )
+    fig.set_dpi(settings["dpi"])
+    frame = figure_to_array(fig)[:, :, :3]
+    if settings.get("timeline") and curve is not None and len(curve) > 1:
+        strip = _timeline(curve_times, curve, float(t), frame.shape[1], settings["dpi"])
+        frame = np.vstack([frame, strip])
+    return frame
+
+
+def _render_frames(stc: mne.SourceEstimate, times: np.ndarray, clim: dict, settings: dict,
+                   subjects_dir: Path, label: str, method: str, renderer: str) -> list[np.ndarray]:
+    sel = (stc.times >= times[0] - 1e-9) & (stc.times <= times[-1] + 1e-9)
+    curve_times = stc.times[sel]
+    curve = np.abs(stc.data[:, sel]).max(axis=0)
+    frames = []
+    if renderer == "pyvista":
+        from pipeline.mne_pipelines.kit_general_pipelines.brain_render import BrainFrames
+        with BrainFrames(stc, FSAVERAGE, subjects_dir, clim=clim, colormap=_colormap(settings),
+                         hemis=tuple(settings["hemis"]), views=tuple(settings["views"]),
+                         panel_size=tuple(settings["panel_size"]), surface=settings["surface"],
+                         smoothing_steps=settings["smoothing_steps"], colorbar_label=method) as brain:
+            for index, t in enumerate(times):
+                frame = brain.frame(float(t))
+                if settings.get("timeline") and len(curve) > 1:
+                    frame = np.vstack([frame, _timeline(curve_times, curve, float(t), frame.shape[1], settings["dpi"])])
+                frames.append(frame)
+                if (index + 1) % 25 == 0 or index + 1 == len(times):
+                    print(f"    {index + 1}/{len(times)} frames")
+    else:
+        n_jobs = settings["n_jobs"]
+        if n_jobs != 1 and len(times) > 1:
+            try:
+                from joblib import Parallel, delayed
+                frames = Parallel(n_jobs=n_jobs, prefer="processes", verbose=0)(
+                    delayed(_render_one)(stc, float(t), clim, settings, subjects_dir, label, curve_times, curve)
+                    for t in times
+                )
+            except ImportError:
+                n_jobs = 1
+        if n_jobs == 1 or len(times) == 1:
+            frames = [_render_one(stc, float(t), clim, settings, subjects_dir, label, curve_times, curve) for t in times]
+    # equal size (bbox differences between frames would break the GIF / video)
+    h = min(f.shape[0] for f in frames)
+    w = min(f.shape[1] for f in frames)
+    return [np.ascontiguousarray(f[:h, :w]) for f in frames]
+
+
+def _write_frames(frames: list[np.ndarray], frame_dir: Path, quality: int) -> list[str]:
+    """JPEG files frame-000.jpg ... (old frames removed first); returns the file names."""
+    from PIL import Image
+    frame_dir.mkdir(parents=True, exist_ok=True)
+    for old in frame_dir.glob("frame-*.jpg"):
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    names = []
+    for index, frame in enumerate(frames):
+        name = f"frame-{index:03d}.jpg"
+        temporary = frame_dir / f"{name}.pending.jpg"
+        Image.fromarray(frame).save(temporary, format="JPEG", quality=quality, optimize=True)
+        replace_file(temporary, frame_dir / name)
+        names.append(name)
+    return names
+
+
+def _start_index(times: np.ndarray) -> int:
+    """The frame closest to 0 s, where MNE's report slider starts."""
+    return int(np.argmin(np.abs(times)))
+
+
+def _write_slider_page(frame_dir: Path, names: list[str], times: np.ndarray, path: Path, title: str,
+                       clim: dict, method: str) -> None:
+    """A self-contained page like an mne.Report source section: the frames (embedded),
+    a slider, the time point, click the image and use the arrow keys."""
+    encoded = ["data:image/jpeg;base64," + base64.b64encode((frame_dir / n).read_bytes()).decode("ascii") for n in names]
+    captions = [f"Time point: {t:0.3f} s" for t in times]
+    start = _start_index(times)
+    page = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>{html.escape(title)}</title>
+<style>
+ body {{ font-family: system-ui, sans-serif; margin: 16px; background: #fff; color: #222; max-width: 960px; }}
+ img {{ max-width: 100%; display: block; cursor: pointer; }}
+ input[type=range] {{ width: 100%; margin: 8px 0 2px 0; }}
+ .caption {{ text-align: center; font-weight: 600; }}
+ .small {{ color: #666; font-size: 0.9em; }}
+</style></head><body>
+<h3>{html.escape(title)}</h3>
+<div class="small">{html.escape(method)} on fsaverage (inflated surface); colour scale fixed over the window
+ ({html.escape(clim["kind"])} {", ".join(f"{v:.3g}" for v in _clim_values(clim))}{", signed" if "pos_lims" in clim else ""}).
+ Move the slider or click on the image and use the &larr; and &rarr; keys to browse.</div>
+<img id="frame" alt="source estimate" tabindex="0">
+<input type="range" id="slider" min="0" max="{len(names) - 1}" value="{start}">
+<div class="caption" id="caption"></div>
+<script>
+const frames = {json.dumps(encoded)};
+const captions = {json.dumps(captions)};
+const img = document.getElementById('frame'), slider = document.getElementById('slider');
+const caption = document.getElementById('caption');
+function show(k) {{ k = Math.max(0, Math.min(frames.length - 1, k)); img.src = frames[k]; slider.value = k;
+  caption.textContent = captions[k]; }}
+slider.oninput = () => show(parseInt(slider.value));
+img.onclick = () => img.focus();
+document.addEventListener('keydown', (e) => {{
+  if (e.key === 'ArrowRight') {{ e.preventDefault(); show(parseInt(slider.value) + 1); }}
+  else if (e.key === 'ArrowLeft') {{ e.preventDefault(); show(parseInt(slider.value) - 1); }} }});
+show({start});
+</script></body></html>
+"""
+    temporary = path.with_name(path.stem + ".pending.html")
+    temporary.write_text(page, encoding="utf-8")
+    replace_file(temporary, path)
+
+
+def _make_movie(stc: mne.SourceEstimate, base: Path, label: str, settings: dict, subjects_dir: Path,
+                method: str, overwrite: bool, sources: list[Path] | None = None) -> dict:
+    """Render one estimate; returns the summary fields (files, frames, status, message)."""
+    out = {"frames": "", "html": "", "gif": "", "mp4": "", "peak_frame": "", "status": "created", "message": ""}
+    frame_dir = base.with_name(base.name + "_frames")
+    gif, mp4 = base.with_name(base.name + "_movie.gif"), base.with_name(base.name + "_movie.mp4")
+    page = base.with_name(base.name + "_slider.html")
+    peak_png = base.with_name(base.name + "_desc-peakframe.png")
+    sidecar = base.with_name(base.name + "_movie.json")
+    wanted = {"gif": gif, "mp4": mp4, "html": page}
+    formats = list(settings["formats"])
+    mp4_problem = _mp4_unavailable() if "mp4" in formats else ""
+    if mp4_problem:
+        formats.remove("mp4")
+    renderer, renderer_note = _renderer(settings)
+    times, step = _frame_times(stc, settings)
+    clim = _fixed_clim(stc, times, settings)
+    out.update({"renderer": renderer, "n_frames": int(len(times)), "tmin": round(float(times[0]), 4),
+                "tmax": round(float(times[-1]), 4), "step_ms": round(step * 1000.0, 3),
+                "clim": json.dumps({"kind": clim["kind"], ("pos_lims" if "pos_lims" in clim else "lims"): [round(v, 4) for v in _clim_values(clim)]})})
+    sel = (stc.times >= times[0] - 1e-9) & (stc.times <= times[-1] + 1e-9)
+    peak_index = int(np.argmax(np.abs(stc.data[:, sel]).max(axis=0)))
+    out["peak_time_s"] = round(float(stc.times[sel][peak_index]), 4)
+    # Existing frames are reused only while they show the same estimate (size and
+    # modification time of the source files: a rerun of stage 15, e.g. after a new
+    # coregistration or ICA, re-renders) with the same settings and renderer.
+    made_from = {
+        "version": MOVIE_VERSION,
+        "renderer": renderer,
+        "settings": {k: settings[k] for k in ("tmin", "tmax", "n_frames", "step_ms", "max_frames", "hemis", "views",
+                                              "surface", "smoothing_steps", "panel_size", "colormap", "clim",
+                                              "clim_percentiles", "jpeg_quality", "timeline")}
+                    | {"diverging": bool(settings.get("diverging"))},
+        "sources": [{"name": q.name, "size": q.stat().st_size, "mtime_ns": q.stat().st_mtime_ns}
+                    for q in (sources or []) if q.is_file()],
+    }
+    saved = read_json(sidecar) or {}
+    saved_names = saved.get("frames") or []
+    frames_ok = bool(saved_names) and all((frame_dir / n).is_file() for n in saved_names)
+    expected = [wanted[f] for f in formats] + [peak_png]
+    if (not overwrite and frames_ok and all(p.is_file() for p in expected)
+            and saved.get("made_from") == made_from):
+        out.update({"status": "skipped_existing_output", "message": "frames up to date (same estimate and settings)",
+                    "frames": str(sidecar), "gif": str(gif) if gif.is_file() and "gif" in formats else "",
+                    "mp4": str(mp4) if mp4.is_file() and "mp4" in formats else "",
+                    "html": str(page) if page.is_file() and "html" in formats else "", "peak_frame": str(peak_png)})
+        notes = [n for n in (renderer_note, f"mp4 not written: {mp4_problem}" if mp4_problem else "") if n]
+        if notes:
+            out["message"] += "; " + "; ".join(notes)
+        return out
+    base.parent.mkdir(parents=True, exist_ok=True)
+    print(f"  {label}: {len(times)} frames ({renderer}), {times[0] * 1000:.0f} to {times[-1] * 1000:.0f} ms, "
+          f"clim {[round(v, 3) for v in _clim_values(clim)]}")
+    frames = _render_frames(stc, times, clim, settings, subjects_dir, label, method, renderer)
+    names = _write_frames(frames, frame_dir, settings["jpeg_quality"])
+    from PIL import Image
+    peak_frame_index = int(np.argmin(np.abs(times - out["peak_time_s"])))
+    Image.fromarray(frames[peak_frame_index]).save(peak_png)
+    out["peak_frame"] = str(peak_png)
+    problems = [p for p in (renderer_note, f"mp4 not written: {mp4_problem}" if mp4_problem else "") if p]
+    if "html" in formats:
+        _write_slider_page(frame_dir, names, times, page, label, clim, method)
+        out["html"] = str(page)
+    elif page.is_file():
+        page.unlink()
+    if "gif" in formats:
+        _write_gif(frames, gif, settings["fps"])
+        out["gif"] = str(gif)
+    if "mp4" in formats:
+        problem = _write_mp4(frames, mp4, settings["fps"])
+        if problem:
+            problems.append(f"mp4 not written: {problem}")
+        else:
+            out["mp4"] = str(mp4)
+    # outputs of the earlier versions that this run did not write
+    for stale, keep in ((base.with_name(base.name + "_movie.html"), False), (gif, "gif" in formats), (mp4, "mp4" in formats)):
+        if not keep and stale.is_file():
+            try:
+                stale.unlink()
+            except OSError:
+                pass
+    if problems:
+        out["message"] = "; ".join(problems)
+    write_json(sidecar, {"made_from": made_from, "frame_dir": frame_dir.name, "frames": names,
+                         "times": [round(float(t), 6) for t in times], "start_index": _start_index(times),
+                         "clim": clim, "method": method, "label": label,
+                         "outputs": {k: out[k] for k in ("html", "gif", "mp4", "peak_frame")},
+                         "n_frames": out["n_frames"], "tmin": out["tmin"], "tmax": out["tmax"],
+                         "peak_time_s": out["peak_time_s"], "timestamp": now_iso()})
+    out["frames"] = str(sidecar)
+    return out
 
 
 def _timeline(curve_times: np.ndarray, curve: np.ndarray, t: float, width_px: int, dpi: int) -> np.ndarray:
@@ -192,50 +452,6 @@ def _timeline(curve_times: np.ndarray, curve: np.ndarray, t: float, width_px: in
         array = np.asarray(Image.fromarray(array).resize((width_px, height), Image.LANCZOS))
     return array
 
-
-def _render_one(stc: mne.SourceEstimate, t: float, clim: dict, settings: dict, subjects_dir: Path,
-                label: str, curve_times: np.ndarray | None = None, curve: np.ndarray | None = None) -> np.ndarray:
-    fig = stc_brain_views(
-        stc, FSAVERAGE, subjects_dir, initial_time=float(t), clim=clim, hemis=tuple(settings["hemis"]),
-        views=tuple(settings["views"]), colormap=settings["colormap"],
-        title=f"{label}    t = {t * 1000:.0f} ms",
-    )
-    fig.set_dpi(settings["dpi"])
-    frame = figure_to_array(fig)[:, :, :3]
-    if settings.get("timeline", True) and curve is not None and len(curve) > 1:
-        strip = _timeline(curve_times, curve, float(t), frame.shape[1], settings["dpi"])
-        frame = np.vstack([frame, strip])
-    return frame
-
-
-def _render_frames(stc: mne.SourceEstimate, times: np.ndarray, clim: dict, settings: dict,
-                   subjects_dir: Path, label: str) -> list[np.ndarray]:
-    """One surface grid per frame; about two seconds each, so frames render in parallel (joblib)."""
-    sel = (stc.times >= times[0] - 1e-9) & (stc.times <= times[-1] + 1e-9)
-    curve_times = stc.times[sel]
-    curve = np.abs(stc.data[:, sel]).max(axis=0)
-    n_jobs = settings["n_jobs"]
-    if n_jobs != 1 and len(times) > 1:
-        try:
-            from joblib import Parallel, delayed
-            frames = Parallel(n_jobs=n_jobs, prefer="processes", verbose=0)(
-                delayed(_render_one)(stc, float(t), clim, settings, subjects_dir, label, curve_times, curve)
-                for t in times
-            )
-            print(f"    {len(times)} frames rendered ({n_jobs} jobs)")
-        except ImportError:
-            print("    joblib is not installed; rendering the frames one by one")
-            n_jobs = 1
-    if n_jobs == 1 or len(times) == 1:
-        frames = []
-        for index, t in enumerate(times):
-            frames.append(_render_one(stc, float(t), clim, settings, subjects_dir, label, curve_times, curve))
-            if (index + 1) % 10 == 0 or index + 1 == len(times):
-                print(f"    {index + 1}/{len(times)} frames")
-    # equal size (bbox differences between frames would break the GIF)
-    h = min(f.shape[0] for f in frames)
-    w = min(f.shape[1] for f in frames)
-    return [f[:h, :w] for f in frames]
 
 
 def _write_gif(frames: list[np.ndarray], path: Path, fps: float) -> None:
@@ -292,143 +508,15 @@ def _write_mp4(frames: list[np.ndarray], path: Path, fps: float) -> str:
     return ""
 
 
-def _write_html_player(frames: list[np.ndarray], times: np.ndarray, path: Path, fps: float, title: str,
-                       clim: dict, method: str) -> None:
-    """A self-contained player: the frames as PNG data URLs, a slider, play/pause and speed."""
-    from PIL import Image
-    encoded = []
-    for frame in frames:
-        buffer = io.BytesIO()
-        Image.fromarray(frame).save(buffer, format="PNG", optimize=True)
-        encoded.append("data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii"))
-    labels = [f"{t * 1000:.0f} ms" for t in times]
-    page = f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>{html.escape(title)}</title>
-<style>
- body {{ font-family: system-ui, sans-serif; margin: 16px; background: #fafafa; color: #222; }}
- .bar {{ display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; }}
- img {{ max-width: 100%; border: 1px solid #ddd; background: white; }}
- input[type=range] {{ flex: 1; min-width: 200px; }}
- button {{ padding: 4px 12px; }}
- .small {{ color: #666; font-size: 0.9em; }}
-</style></head><body>
-<h2>{html.escape(title)}</h2>
-<div class="small">{html.escape(method)} estimate on fsaverage; colour scale fixed over the movie
- (lims {", ".join(f"{v:.3g}" for v in _clim_values(clim))}, {html.escape(clim["kind"])}{", signed" if "pos_lims" in clim else ""}).
- Space = play/pause, arrows = step.</div>
-<div class="bar">
- <button id="play">Play</button>
- <label>speed <select id="speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option>
- <option value="1" selected>1x</option><option value="2">2x</option></select></label>
- <input type="range" id="slider" min="0" max="{len(frames) - 1}" value="0">
- <span id="time" style="min-width: 7em; font-weight: bold"></span>
- <span class="small" id="idx"></span>
-</div>
-<img id="frame" alt="frame">
-<script>
-const frames = {json.dumps(encoded)};
-const labels = {json.dumps(labels)};
-const fps = {fps};
-let i = 0, timer = null;
-const img = document.getElementById('frame'), slider = document.getElementById('slider');
-const timeEl = document.getElementById('time'), idxEl = document.getElementById('idx'), play = document.getElementById('play');
-function show(k) {{ i = (k + frames.length) % frames.length; img.src = frames[i]; slider.value = i;
-  timeEl.textContent = labels[i]; idxEl.textContent = 'frame ' + (i + 1) + ' / ' + frames.length; }}
-function tick() {{ show(i + 1); }}
-function start() {{ if (timer) return; const speed = parseFloat(document.getElementById('speed').value);
-  timer = setInterval(tick, 1000 / (fps * speed)); play.textContent = 'Pause'; }}
-function stop() {{ if (!timer) return; clearInterval(timer); timer = null; play.textContent = 'Play'; }}
-play.onclick = () => timer ? stop() : start();
-document.getElementById('speed').onchange = () => {{ if (timer) {{ stop(); start(); }} }};
-slider.oninput = () => {{ stop(); show(parseInt(slider.value)); }};
-document.addEventListener('keydown', (e) => {{
-  if (e.code === 'Space') {{ e.preventDefault(); play.onclick(); }}
-  else if (e.code === 'ArrowRight') {{ stop(); show(i + 1); }}
-  else if (e.code === 'ArrowLeft') {{ stop(); show(i - 1); }} }});
-show(0);
-</script></body></html>
-"""
-    temporary = path.with_name(path.stem + ".pending.html")
-    temporary.write_text(page, encoding="utf-8")
-    replace_file(temporary, path)
-
-
-def _make_movie(stc: mne.SourceEstimate, base: Path, label: str, settings: dict, subjects_dir: Path,
-                method: str, overwrite: bool, sources: list[Path] | None = None) -> dict:
-    """Render one estimate; returns the summary fields (files, frames, status, message)."""
-    out = {"gif": "", "mp4": "", "html": "", "peak_frame": "", "status": "created", "message": ""}
-    gif, mp4, page = base.with_name(base.name + "_movie.gif"), base.with_name(base.name + "_movie.mp4"), \
-        base.with_name(base.name + "_movie.html")
-    peak_png = base.with_name(base.name + "_desc-peakframe.png")
-    sidecar = base.with_name(base.name + "_movie.json")
-    wanted = {"gif": gif, "mp4": mp4, "html": page}
-    formats = list(settings["formats"])
-    mp4_problem = _mp4_unavailable() if "mp4" in formats else ""
-    if mp4_problem:
-        formats.remove("mp4")
-    expected = [wanted[f] for f in formats] + [peak_png]
-    times, step = _frame_times(stc, settings)
-    clim = _fixed_clim(stc, times, settings)
-    out.update({"n_frames": int(len(times)), "tmin": round(float(times[0]), 4), "tmax": round(float(times[-1]), 4),
-                "step_ms": round(step * 1000.0, 3), "clim": json.dumps({"kind": clim["kind"], ("pos_lims" if "pos_lims" in clim else "lims"): [round(v, 4) for v in _clim_values(clim)]})})
-    sel = (stc.times >= times[0] - 1e-9) & (stc.times <= times[-1] + 1e-9)
-    peak_index = int(np.argmax(np.abs(stc.data[:, sel]).max(axis=0)))
-    out["peak_time_s"] = round(float(stc.times[sel][peak_index]), 4)
-    # Existing movies are reused only while they show the same estimate (size
-    # and modification time of the source files: a rerun of stage 15, e.g.
-    # after a new coregistration, re-renders) with the same movie settings.
-    made_from = {
-        "version": MOVIE_VERSION,
-        "settings": {k: settings[k] for k in ("tmin", "tmax", "step_ms", "max_frames", "fps", "hemis", "views",
-                                              "colormap", "clim", "clim_percentiles", "dpi", "timeline")}
-                    | {"diverging": bool(settings.get("diverging"))},
-        "sources": [{"name": q.name, "size": q.stat().st_size, "mtime_ns": q.stat().st_mtime_ns}
-                    for q in (sources or []) if q.is_file()],
-    }
-    if not overwrite and all(p.is_file() for p in expected) and (read_json(sidecar) or {}).get("made_from") == made_from:
-        out.update({"status": "skipped_existing_output", "message": "movie up to date (same estimate and settings)",
-                    "gif": str(gif) if gif.is_file() else "", "mp4": str(mp4) if mp4.is_file() else "",
-                    "html": str(page) if page.is_file() else "", "peak_frame": str(peak_png)})
-        if mp4_problem:
-            out["message"] += f"; mp4 not written: {mp4_problem}"
-        return out
-    base.parent.mkdir(parents=True, exist_ok=True)
-    print(f"  {label}: {len(times)} frames, {times[0] * 1000:.0f} to {times[-1] * 1000:.0f} ms, "
-          f"step {step * 1000:.1f} ms, clim {[round(v, 3) for v in _clim_values(clim)]}")
-    frames = _render_frames(stc, times, clim, settings, subjects_dir, label)
-    from PIL import Image
-    peak_frame_index = int(np.argmin(np.abs(times - out["peak_time_s"])))
-    Image.fromarray(frames[peak_frame_index]).save(peak_png)
-    out["peak_frame"] = str(peak_png)
-    problems = [f"mp4 not written: {mp4_problem}"] if mp4_problem else []
-    if "gif" in formats:
-        _write_gif(frames, gif, settings["fps"])
-        out["gif"] = str(gif)
-    if "html" in formats:
-        _write_html_player(frames, times, page, settings["fps"], label, clim, method)
-        out["html"] = str(page)
-    if "mp4" in formats:
-        problem = _write_mp4(frames, mp4, settings["fps"])
-        if problem:
-            problems.append(f"mp4 not written: {problem}")
-        else:
-            out["mp4"] = str(mp4)
-    if problems:
-        out["message"] = "; ".join(problems)
-    write_json(sidecar, {"made_from": made_from, "outputs": {k: out[k] for k in ("gif", "mp4", "html", "peak_frame")},
-                         "n_frames": out["n_frames"], "tmin": out["tmin"], "tmax": out["tmax"],
-                         "peak_time_s": out["peak_time_s"], "timestamp": now_iso()})
-    return out
-
 
 # -------------------------------
 # Main
 # -------------------------------
 def main():
-    parser = argparse.ArgumentParser(description="Stage 19: movies of the source estimates (individual and group).")
+    parser = argparse.ArgumentParser(description="Stage 19: frames of the source estimates over time, browsed with a slider (individual and group).")
     parser.add_argument("--config", "-c", type=str,
                         default=str(Path(__file__).resolve().parent / "pipeline_config_files" / "config_template.yml"))
-    parser.add_argument("--overwrite", action="store_true", help="Re-render movies whose files exist.")
+    parser.add_argument("--overwrite", action="store_true", help="Re-render frames that are up to date.")
     parser.add_argument("--levels", nargs="+", choices=VALID_LEVELS, help="Override source.movies.levels.")
     args = parser.parse_args()
 
@@ -446,7 +534,8 @@ def main():
     snapshot_config(cfg, out_root, config_path)
     template_dir = template_subjects_dir(cfg, bids_root)
     wanted_conditions = set(catalog.expand(settings["conditions"])) if settings["conditions"] else None
-    print(f"Levels: {levels}; formats: {settings['formats']}; views: {settings['hemis']} x {settings['views']}")
+    print(f"Levels: {levels}; formats: frames + {settings['formats']}; views: {settings['hemis']} x {settings['views']}; "
+          f"renderer: {_renderer(settings)[0]}")
 
     rows = []
 

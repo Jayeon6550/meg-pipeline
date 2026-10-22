@@ -1,0 +1,95 @@
+DewarStyle         = 2
+SlaveCount         = 1
+SinglePcSystem     = 0
+BoardInSlave       = 8
+ChannelInBoard     = 32
+FLLType            = 100
+FLLUnitCount       = 14
+TriggerBoxType     = 15
+AdBoardType        = 102
+AntiAliasing       = 0
+DaqStorage         = 0
+MonitorAssign      = 1234
+WakeupOnLAN        = 1
+EEG                = 0
+KansiPanelType     = 0
+PowerlineFrequency = 50
+
+// Format:
+//  DewarStyle     =   0: planner type
+//                     1: whole-head type(180)
+//                     2: whole-head type(270)
+//  SlaveCount     = nnn: number of DAQ PC
+//  BoardInSlave   = nnn: number of A/D boards in DAQ PC
+//  ChannelInBoard = nnn: number of channels in A/D board
+//  FLLType        =   0: FLL/ASP bundle type
+//                     1: FLL/ASP separated, True-DC support type
+//                    10: FLL/ASP bundle type(PCI#1)
+//                    20: FLL/ASP bundle type(PCI#2)
+//                    50: FLL/ASP bundle type(PCI#1), 2003Revised
+//                    60: FLL/ASP bundle type(PCI#2), 2003Revised
+//                    51: FLL/ASP bundle type(PCI#1), Low HPF
+//                    61: FLL/ASP bundle type(PCI#2), Low HPF
+//                   100: Low-Band  Kapper type
+//                   200: High-Band Kapper type
+//                   101: Low-Band  Kapper type, True-DC support type
+//                   201: High-Band Kapper type, True-DC support type
+//                   102: Low-Band  Kapper type, single-HPF type
+//                   202: High-Band Kapper type, single-HPF type
+//                   300: PRD Phase#1, FLL/ASP system
+//  FLLUnitCount   = nnn: FLL/ASP unit count
+//  TriggerBoxType =   0: single-trigger only
+//                     1: multi-trigger support
+//                    11: multi-trigger support(PCI#1)
+//                    21: multi-trigger support(PCI#2)
+//                    15: multi-trigger support, ReTHM version(PCI#1)
+//                    25: multi-trigger support, ReTHM version(PCI#2)
+//                    31-49: multi-trigger support(USB#1-#19)
+//                    51: multi-trigger support(FBIDIO)
+//                   101: PRD Phase#1, Trigger Box
+//  AdBoardType    =   0: AT-MIO-16E-2,        Single Ended, No Sync
+//                     1: AT-MIO-16E-2,        Single Ended, Sync with STARTSCAN
+//                     2: AT-MIO-16E-2,        Single Ended, Sync with SCANINPROG
+//                    10: PCI-MIO-16E-1,       Single Ended, No Sync
+//                    11: PCI-MIO-16E-1,       Single Ended, Sync with STARTSCAN
+//                    12: PCI-MIO-16E-1,       Single Ended, Sync with SCANINPROG
+//                    20: PCI-6071-E,          Single Ended, No Sync
+//                    21: PCI-6071-E,          Single Ended, Sync with STARTSCAN
+//                    22: PCI-6071-E,          Single Ended, Sync with SCANINPROG
+//                    25: PCI-6071-E,          Differential, No Sync
+//                    26: PCI-6071-E,          Differential, Sync with STARTSCAN
+//                    27: PCI-6071-E,          Differential, Sync with SCANINPROG
+//                    30: PCI-6071-E,          WoodBox, Single Ended, No Sync
+//                    31: PCI-6071-E,          WoodBox, Single Ended, Sync with STARTSCAN
+//                    32: PCI-6071-E,          WoodBox, Single Ended, Sync with SCANINPROG
+//                    35: PCI-6071-E,          WoodBox, Differential, No Sync
+//                    36: PCI-6071-E,          WoodBox, Differential, Sync with STARTSCAN
+//                    37: PCI-6071-E,          WoodBox, Differential, Sync with SCANINPROG
+//                    60: PCI-MIO-16E-1,       High Sampling Rate, Single Ended, No Sync
+//                    61: PCI-MIO-16E-1,       High Sampling Rate, Single Ended, Sync with STARTSCAN
+//                    62: PCI-MIO-16E-1,       High Sampling Rate, Single Ended, Sync with SCANINPROG
+//                   100: PCI-6254/PCIe-6353,  Single Ended, No Sync
+//                   101: PCI-6254/PCIe-6353,  Single Ended, Sync with STARTSCAN
+//                   102: PCI-6254/PCIe-6353,  Single Ended, Sync with SCANINPROG
+//                   105: PCI-6254/PCIe-6353,  Differential, No Sync
+//                   106: PCI-6254/PCIe-6353,  Differential, Sync with STARTSCAN
+//                   107: PCI-6254/PCIe-6353,  Differential, Sync with SCANINPROG
+//                   110: USB-6259/USB-6353,   Single Ended, No Sync
+//                   111: USB-6259/USB-6353,   Single Ended, Sync with STARTSCAN
+//                   112: USB-6259/USB-6353,   Single Ended, Sync with SCANINPROG
+//                   115: USB-6259/USB-6353,   Differential, No Sync
+//                   116: USB-6259/USB-6353,   Differential, Sync with STARTSCAN
+//                   117: USB-6259/USB-6353,   Differential, Sync with SCANINPROG
+//                   200: PRD Phase#1,         DAQ system
+//  AntiAliasing   =   0: no AntiAlisingFilter
+//                     1: AntiAlisingFilter
+//  MonitorAssign  = nnn: string of monitor ID
+//  WakeupOnLAN    =   0: no Wake-up On LAN
+//                     1: Wake-up On LAN
+//  EEG            =   0: no EEG
+//                     1: Nihon Kohden EEG1000 series
+//  KansiPanelType =   0: no kansi panel
+//                     1: PCI-DASK kansi panel
+//                     2: FBIDIO kansi panel
+//                     3: PRD Phase#1 kansi panel
+//  PowerlineFrequency = nnn: powerline frequency in Hz

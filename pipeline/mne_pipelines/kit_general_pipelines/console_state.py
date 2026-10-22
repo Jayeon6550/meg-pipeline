@@ -60,6 +60,17 @@ class StageSpec:
 
 
 STAGES: list[StageSpec] = [
+    StageSpec("0", "CALM noise reduction (MEG160)", "0-kit_meg160_calm_noise_reduction.py", "recording",
+              "0-kit_meg160_calm_noise_reduction", "calm_summary.csv",
+              "Opens every raw .con in MEG160, runs Edit > Noise Reduction (CALM, the pre-filled values or "
+              "calm.parameters) and saves it next to the original as ..._proc-CALMnoisereduction_..._meg.con. "
+              "MEG160 windows open and close by themselves; do not use MEG160 meanwhile (Windows only).",
+              [Flag("--overwrite", "Redo recordings whose CALM file exists"),
+               Flag("--dry-run", "List what would be processed"),
+               Flag("--no-verify", "Skip the MNE check of each output"),
+               Flag("--check-existing", "Check existing CALM files too (without redoing them)"),
+               Flag("--install-meg160-home", r"Create C:\Meg160 from the bundled copy when missing")],
+              gui=True, order=10),
     StageSpec("2", "KIT to FIF (coregistration)", "2-kit_con_to_fif.py", "recording", "2-kit_con_to_fif",
               "kit2fiff_summary.csv",
               "Converts every .con to FIF in the KIT-to-FIFF GUI: one window per recording, preloaded with the "
@@ -389,6 +400,24 @@ def cell_for_stage(stage: StageSpec, rows: list[dict]) -> Cell:
     messages = [_text(r, "message") for r in rows if _text(r, "message")]
     last = rows[-1]
 
+    if key == "0":
+        status = statuses[-1]
+        output = _text(last, "output_con")
+        if status == "error":
+            return Cell(ERROR, "error", "; ".join(errors)[:300], rows)
+        if status == "existing_output_unverified":
+            return Cell(WARNING, "input changed", _text(last, "warning")[:300], rows)
+        if status == "existing_output_not_calm":
+            return Cell(WARNING, "not noise-reduced", _text(last, "warning")[:300], rows)
+        if status in ("success", "skipped_existing_output") and _exists(output):
+            label = "CALM" if _text(last, "origin") == "stage_0" else "CALM (by hand)"
+            reduction = _text(last, "rms_reduction_pct")
+            if reduction:
+                label += f" -{_fmt(reduction)}%"
+            if warnings:
+                return Cell(WARNING, label, "; ".join(warnings)[:300], rows)
+            return Cell(DONE, label, _text(last, "parameters"), rows)
+        return Cell(MISSING, "no CALM file", output or status, rows)
     if key == "2":
         fif = next((_text(r, "fif_out") for r in reversed(rows) if _text(r, "fif_out")), "")
         if any(s == "error" for s in statuses) or (errors and not fif):
@@ -562,6 +591,15 @@ def build_board(config_path: str | Path) -> Board:
                 if not key[5]:
                     loose.setdefault(key[:5], []).append(row)
             for rec in recordings:
+                if stage.key == "0":
+                    # Stage 0 rows describe the raw recording; the same cell is shown on its
+                    # CALM file (configs often select only proc-CALMnoisereduction recordings).
+                    label = str(((cfg.get("calm") or {}).get("processing_label")) or "CALMnoisereduction")
+                    if rec.key[5] in ("", label):
+                        recording_cells[(stage.key, rec.key)] = cell_for_stage(stage, by_key.get(rec.key[:5] + ("",), []))
+                    else:
+                        recording_cells[(stage.key, rec.key)] = Cell(NOT_APPLICABLE, "", "other processing: no stage 0")
+                    continue
                 found = by_key.get(rec.key) or (loose.get(rec.key[:5], []) if rec.key[5] else [])
                 recording_cells[(stage.key, rec.key)] = cell_for_stage(stage, found)
         elif stage.level == "subject":

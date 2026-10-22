@@ -22,6 +22,64 @@
                 "PYTHONPATH": "${workspaceFolder}"
             }
         },
+        // CALM in MEG160 for every raw .con of the dataset; MEG160 windows open and close by themselves.
+        {
+            "name": "(Epilepsy) 0 CALM noise reduction in MEG160 (Windows)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/0-kit_meg160_calm_noise_reduction.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/epilepsy_project_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        // What stage 0 would process, without running MEG160.
+        {
+            "name": "(Epilepsy) 0 CALM noise reduction: dry run (list files only)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/0-kit_meg160_calm_noise_reduction.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/epilepsy_project_config.yml",
+                "--dry-run"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        // Stage 0 for any project: enter the path of its YAML config.
+        {
+            "name": "CALM noise reduction in MEG160 (choose config)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/0-kit_meg160_calm_noise_reduction.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${input:calmConfigPath}"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
         // Counts the trigger pulses of the four stimulus tasks against their events.json; artifacts and sleep are skipped (no events).
         {
             "name": "(Epilepsy) 1 Trigger sanity check (single channel)",
@@ -1062,6 +1120,11 @@
         }
     ],
     "inputs": [
+        {
+            "id": "calmConfigPath",
+            "type": "promptString",
+            "description": "Path to the project YAML config for the MEG160 CALM noise reduction (stage 0)"
+        },
         {
             "id": "manualKitConfigPath",
             "type": "promptString",

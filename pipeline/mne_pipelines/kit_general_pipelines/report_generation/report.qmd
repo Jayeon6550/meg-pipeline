@@ -74,7 +74,17 @@ def _md_table(df) -> str:
     table be absorbed into the previous paragraph, which makes the pipe
     characters render as literal text (no table rendered).
     """
-    table = _escape_md_inline(_portable_report_text(df.to_markdown(index=False)))
+    # Missing cells print empty. A missing value read from a CSV is a float NaN;
+    # in a column of 'True' / 'False' strings it made tabulate type the column
+    # as numeric and fail on float('False') (the stage-1 table of recordings
+    # without events).
+    df = df.astype(object).where(pd.notna(df), "")
+    try:
+        markdown = df.to_markdown(index=False)
+    except (ValueError, TypeError):
+        # a column whose text tabulate still takes for numbers: print it as text
+        markdown = df.to_markdown(index=False, disable_numparse=True)
+    table = _escape_md_inline(_portable_report_text(markdown))
     if df.shape[1] > WIDE_TABLE_COLUMNS:
         # Fenced div: Pandoc keeps the class in the HTML.
         table = "::: {.wide-table}\n\n" + table + "\n\n:::"
@@ -275,7 +285,7 @@ This report was generated using the **NeuroWaves MEG Pipeline** for the MEG-KIT 
 
 All scripts mentioned in this report are located under `pipeline/mne_pipelines/kit_general_pipelines/` relative to the GitHub repository root.
 
-The pipeline is a sequence of numbered Python scripts. Each script reads a YAML configuration file, processes one stage of the data, writes its outputs under `<bids_root>/derivatives/`, and can re-render this report. Available processing results appear in script-number order, regardless of when the scripts ran.
+The pipeline is a sequence of numbered Python scripts using MNE-Python as the backend library for all the scripts. Each script reads a YAML configuration file, processes one stage of the data, writes its outputs under `<bids_root>/derivatives/`, and can re-render this report.
 
 
 For background or definitions while reading the results, see the [MEG overview](#meg-overview) or the [glossary](#glossary). Jump directly to [file formats](#file-formats), [BIDS terms](#bids-terms), or [RMS, FRE, and TRE](#fit-quality-terms).
@@ -333,6 +343,52 @@ elif root_env:
         if not os.path.isabs(root_parent):
             root_parent = os.path.join(os.path.dirname(os.path.abspath(config_path)), root_parent)
         bids_root = os.path.join(root_parent, project_name)
+
+
+# Rows of *_scans.tsv that are not recordings. BIDS allows them (KIT marker
+# files, headshapes), and the pipeline needs the marker rows (acq_time,
+# marker_before / marker_after pair the .mrk files with the recordings), but
+# mne_bids.make_report reads every row under meg/ as a recording: it builds a
+# BIDSPath from the file name without the datatype, and a marker name carries
+# a space entity ("..._acq-1_space-ALS_markers.mrk"), which BIDSPath refuses
+# ("You must define datatype if you want to use space in your BIDSPath").
+_NON_RECORDING_SCANS = re.compile(r"_(markers|headshape|coordsystem|photo|events|channels|beh)\.[^/\\]+$")
+
+
+def _make_report_recordings_only(root):
+    """
+    Run mne_bids.make_report on a metadata-only copy of the dataset whose
+    *_scans.tsv list recordings only. The copy (a temporary folder, removed
+    afterwards) holds the JSON / TSV sidecars and empty placeholders named
+    like the data files; make_report reads only names and sidecars. Returns
+    (report text, number of rows left out).
+    """
+    import csv
+    import tempfile
+    skip_dirs = {"derivatives", "sourcedata", "code", ".git", ".datalad"}
+    left_out = 0
+    tmp = tempfile.mkdtemp(prefix="bids-report-")
+    try:
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if d not in skip_dirs]
+            rel = os.path.relpath(dirpath, root)
+            os.makedirs(os.path.join(tmp, rel), exist_ok=True)
+            for name in filenames:
+                src, dst = os.path.join(dirpath, name), os.path.join(tmp, rel, name)
+                if name.endswith("_scans.tsv"):
+                    with open(src, encoding="utf-8-sig", newline="") as handle:
+                        rows = list(csv.reader(handle, delimiter="\t"))
+                    keep = rows[:1] + [r for r in rows[1:] if r and not _NON_RECORDING_SCANS.search(r[0])]
+                    left_out += max(0, len(rows) - len(keep))
+                    with open(dst, "w", encoding="utf-8", newline="") as handle:
+                        csv.writer(handle, delimiter="\t", lineterminator="\n").writerows(keep)
+                elif name.endswith((".json", ".tsv", ".md", ".txt", ".rst")):
+                    shutil.copyfile(src, dst)
+                else:
+                    open(dst, "wb").close()  # a data file: its name is enough
+        return mne_bids.make_report(tmp, verbose=False), left_out
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def _manual_bids_summary(root):
@@ -561,20 +617,38 @@ if bids_root and os.path.exists(bids_root):
     display(Markdown(f"**BIDS Root:** `{_portable_bids_root()}`\n\n"))
     report_md = None
     mne_err = None
+    left_out = 0
     try:
-        report_md = mne_bids.make_report(bids_root)
+        report_md = mne_bids.make_report(bids_root, verbose=False)
     except Exception as e:
         mne_err = e
+        # Usually the non-recording rows of *_scans.tsv (KIT marker files):
+        # summarise the recordings only.
+        try:
+            report_md, left_out = _make_report_recordings_only(bids_root)
+            if not left_out:
+                report_md = None
+        except Exception:
+            report_md = None
 
     if report_md:
         display(Markdown(_portable_report_text(_portable_markdown(report_md))))
+        if left_out:
+            display(Markdown(
+                f"\n\n_Summary by `mne_bids.make_report` over the recordings only: {left_out} row(s) of "
+                f"`*_scans.tsv` that are not recordings (KIT marker files, headshapes) were left out, because "
+                f"make_report reads every row as a recording and fails on them "
+                f"(`{type(mne_err).__name__}: {_portable_report_text(_portable_markdown(str(mne_err)))}`). "
+                f"The dataset itself is unchanged; the pipeline uses those rows to pair the marker files with "
+                f"the recordings._\n\n"
+            ))
     else:
         # `mne_bids.make_report` failed. This is common on datasets that
         # lack `participants.tsv` / `*_scans.tsv` / MEG sidecar JSONs, or
         # that use BIDS entities mne_bids doesn't parse with its built-in
         # regexes. Fall back to a hand-rolled dataset summary so the
         # report is still useful.
-        if mne_err is not None:
+        if mne_err is not None and not report_md:
             # Sanitize the exception message too -- mne_bids' error text often
             # quotes Windows file paths back at us.
             err_text = _portable_report_text(_portable_markdown(str(mne_err)))
@@ -826,14 +900,20 @@ if bids_root and os.path.exists(bids_root):
             "\n\n## How to read the results below\n\n"
             "For each `.con` file, the table reports:\n\n"
             "- `subject` / `file`: which recording.\n"
+            "- `status`: `pass`, `fail`, `no_events` (the recording has no events table or JSON, as for rest, "
+            "sleep, artefact or empty-room recordings: there are no triggers to check and `pass` is empty), "
+            "`skipped` (the events JSON declares another trigger mode) or `error` (a file could not be read).\n"
             "- `trigger_mode`: confirms single-channel mode was used.\n"
             "- `csv_events`: how many events the stimulus program *claims* it delivered (counted from its `.csv` or `.tsv` events table).\n"
             "- `detected_events`: how many pulses the script actually found in the trigger channels of the raw data.\n"
             "- `counts_match`: `True` iff `csv_events == detected_events`. **This should be True for every subject.**\n"
             "- `row_order_match`: `True` iff the *sequence* of event types found matches the CSV row-by-row (i.e. event types are detected in the right order).\n"
             "- `pass`: overall pass flag (`counts_match AND row_order_match`).\n"
-            "- `log_file`: path to the per-subject sanity-check log with more detail.\n\n"
-            "If `pass` is `False` for a subject, **stop and investigate before running the rest of the pipeline.**"
+            "- `log_file`: path to the per-subject sanity-check log with more detail.\n"
+            "- `comments`: for a failed recording, each trigger channel whose count differs, with the event type, "
+            "and the pulses that were recorded but shorter than the detector's 3 ms minimum (time, width, height): "
+            "a pulse cut short by the stimulus hardware is then distinguished from a pulse that never arrived.\n\n"
+            "If `status` is `fail` for a recording, **stop and investigate before running the rest of the pipeline.**"
         ))
         display(Markdown(""))
         # Display Config Info
@@ -887,7 +967,7 @@ if bids_root and os.path.exists(bids_root):
         # ---------- Plain-English overview ----------
         display(Markdown(
             "\n\n## What this step does\n\n"
-            "This step takes the **raw MEG recording** from the KIT system and produces the file format that the rest of the pipeline can read, while also solving the **coregistration** problem (see below). It consumes four kinds of input per subject:\n\n"
+            "This step takes the **raw MEG recording** from the KIT system and produces the file format that the rest of the pipeline can read, while also performing the laserscan digitized headshape to MEG sensors coregistration (see below). It consumes four kinds of input per subject:\n\n"
             "- a continuous MEG recording (`.con`) containing the sensor signals,\n"
             "- one or more **marker files** (`.mrk`) holding the device-space positions of the 5 HPI coils,\n"
             "- the **ELP file** (`*_acq-points_*.txt`) with the digitized positions of the 3 fiducials and 5 HPI coils in Polhemus space, and\n"
@@ -3572,63 +3652,107 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
     # Stage 19: source movies
     # ---------------------------------------------------------
     df_mov, mov_dir = _analysis_stage(
-        "19-kit_source_movie", 19, "Movies of the source estimates", "19-kit_source_movie.py",
+        "19-kit_source_movie", 19, "Source estimates over time", "19-kit_source_movie.py",
         "source_movie_summary.csv",
-        "A movie shows how the estimated activity moves over the cortex: every frame is the set of brain views of "
-        "stages 15 and 16 (lateral and medial, both hemispheres) at one instant, with **one colour scale for the "
-        "whole movie** (fixed from the percentiles of the absolute values over the time window, or the `clim` given "
-        "in the config), so a brighter frame is a stronger instant and not a rescaled one. Under the brains, a "
-        "**time line** shows the peak value of the estimate over the whole window, with a cursor at the current "
-        "frame and its time in ms (0 ms = the event, dashed).\n\n"
-        "**Individual level**: one movie per subject and condition, the subject's recordings averaged with nave "
-        "weights as in stage 16. **Group level**: the grand averages and the contrasts of stage 16 (for a contrast, "
-        "the sign shows which side of `a` minus `b` dominates).\n\n"
-        "In the HTML report each movie plays as a **video with controls** (play / pause, a seek bar, full screen; the "
-        "MP4, or the GIF when no MP4 could be written). Next to it on disk are the GIF and a self-contained HTML player "
-        "(scrubbing with the slider or the arrow keys, playback speed). "
-        "**How to read the table:** `n_frames`, `tmin`, `tmax` and `step_ms` describe the sampling of the movie, "
-        "`clim` the colour scale, `peak_time_s` the instant of the largest absolute value in the window.",
+        "Each estimate is shown as in the MNE-BIDS-Pipeline report (`mne.Report.add_stc`): a series of frames, "
+        "one per time point, browsed with a **slider**. Move the slider, or click on the image and use the "
+        "← and → keys; the slider starts at the frame closest to 0 s (the event). Every frame shows the "
+        "inflated cortex of both hemispheres, lateral views on top and medial views below (left hemisphere left), "
+        "drawn like MNE's 3-D brain: gyri light and sulci dark grey, the estimate smoothed onto the surface and "
+        "MNE's transparent colour table (`hot` for one-sided values such as dSPM; blue-red for a signed contrast). "
+        "The **colour scale is fixed over all frames** (MNE's `clim='auto'`: the 96 / 97.5 / 99.95 percentiles of "
+        "the absolute values over the time window, or the `clim` given in the config), so a brighter frame is a "
+        "stronger instant and not a rescaled one; values below the lowest limit are transparent. The colour bar "
+        "and the time of the frame are under the brains.\n\n"
+        "**Individual level**: one estimate per subject and condition, the subject's recordings averaged with nave "
+        "weights as in stage 16, on fsaverage. **Group level**: the grand averages and the contrasts of stage 16 (for "
+        "a contrast, red = `a` larger, blue = `b` larger).\n\n"
+        "**How to read the table:** `n_frames`, `tmin`, `tmax` and `step_ms` describe the frames (51 equidistant "
+        "time points over the estimate by default, as `mne.Report`), `clim` the colour scale, `peak_time_s` the "
+        "instant of the largest absolute value, `renderer` how the frames were drawn (`pyvista` = 3-D surfaces; "
+        "`matplotlib` = MNE's flat fallback when PyVista cannot render).",
         ["source"],
     )
     if df_mov is not None:
         try:
             table = _round_columns(df_mov.copy(), ["peak_time_s", "tmin", "tmax"], 3)
-            display(Markdown("\n\n## Movies\n\n"))
-            _show_table(table, ["level", "subject", "kind", "name", "definition", "method", "n_frames", "tmin", "tmax",
-                                "step_ms", "fps", "clim", "peak_time_s", "status", "message"])
+            display(Markdown("\n\n## Estimates\n\n"))
+            _show_table(table, ["level", "subject", "kind", "name", "definition", "method", "renderer", "n_frames",
+                                "tmin", "tmax", "step_ms", "clim", "peak_time_s", "status", "message"])
+
+            # One small script drives every slider of the page (as mne.Report's own).
+            display(Markdown(
+                "```{=html}\n"
+                "<style>.stc-slider{max-width:940px;margin:0.5rem 0 1.8rem 0;outline:none}"
+                ".stc-slider img{max-width:100%;display:none;cursor:pointer;border:1px solid #eee}"
+                ".stc-slider img.on{display:block}.stc-slider input[type=range]{width:100%;margin:6px 0 2px 0}"
+                ".stc-slider .cap{text-align:center;font-weight:600}.stc-slider .ttl{font-weight:600;margin-bottom:4px}"
+                ".stc-slider .info{color:#666;font-size:0.85em;text-align:center}</style>\n"
+                "<script>\n"
+                "(function(){function init(){document.querySelectorAll('.stc-slider').forEach(function(box){"
+                "if(box.dataset.ready)return;box.dataset.ready='1';var imgs=box.querySelectorAll('img');"
+                "var r=box.querySelector('input');var cap=box.querySelector('.cap');"
+                "function show(k){k=Math.max(0,Math.min(imgs.length-1,k));imgs.forEach(function(im,j){"
+                "im.classList.toggle('on',j===k);});r.value=k;cap.textContent='Time point: '+imgs[k].dataset.t+' s';}"
+                "r.addEventListener('input',function(){show(parseInt(r.value));});"
+                "box.addEventListener('click',function(){box.focus();});"
+                "box.addEventListener('keydown',function(e){if(e.key==='ArrowRight'){e.preventDefault();"
+                "show(parseInt(r.value)+1);}else if(e.key==='ArrowLeft'){e.preventDefault();show(parseInt(r.value)-1);}});"
+                "show(parseInt(r.value));});}"
+                "if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',init);}else{init();}})();\n"
+                "</script>\n"
+                "```\n\n"
+            ))
 
             def _movie_md(row):
                 label = (f"{row.get('level')} {row.get('kind')} {row.get('name')}"
                          + (f" (sub-{row.get('subject')})" if row.get("level") == "individual" else ""))
-                gif, player, mp4 = row.get("gif", ""), row.get("html", ""), row.get("mp4", "")
+                info = (f"{row.get('n_frames')} frames from {_float_or_nan(row.get('tmin')) * 1000:.0f} to "
+                        f"{_float_or_nan(row.get('tmax')) * 1000:.0f} ms; peak at "
+                        f"{_float_or_nan(row.get('peak_time_s')) * 1000:.0f} ms; colour scale {row.get('clim')}")
+                sidecar = _local_artifact_path(row.get("frames", "")) if row.get("frames") else ""
+                if sidecar and os.path.isfile(sidecar):
+                    try:
+                        meta = json.load(open(sidecar, "r", encoding="utf-8"))
+                        frame_dir = os.path.join(os.path.dirname(sidecar), meta.get("frame_dir", ""))
+                        imgs = []
+                        for name, t in zip(meta.get("frames") or [], meta.get("times") or []):
+                            path = os.path.join(frame_dir, name)
+                            if not os.path.isfile(path):
+                                imgs = []
+                                break
+                            imgs.append(f'<img src="{html_escape(_report_image_path(path))}" data-t="{float(t):0.3f}" '
+                                        f'alt="{html_escape(label)} at {float(t):0.3f} s">')
+                        if imgs:
+                            start = min(max(int(meta.get("start_index", 0)), 0), len(imgs) - 1)
+                            return ("```{=html}\n"
+                                    f'<div class="stc-slider" tabindex="0"><div class="ttl">{html_escape(label)}</div>'
+                                    + "".join(imgs)
+                                    + f'<input type="range" min="0" max="{len(imgs) - 1}" value="{start}">'
+                                    f'<div class="cap"></div><div class="info">{html_escape(info)}</div></div>\n'
+                                    "```\n\n")
+                    except Exception as exc:
+                        return f"\n\n{label}: could not read the frames (`{type(exc).__name__}: {exc}`)\n\n"
+                # Older outputs (before frames): the video, the GIF or the peak frame.
+                mp4_local = _local_artifact_path(row.get("mp4", "")) if row.get("mp4") else ""
+                gif = row.get("gif", "")
                 peak = row.get("peak_frame", "")
-                parts = []
-                caption = (f"{label}: {row.get('n_frames')} frames from {_float_or_nan(row.get('tmin')) * 1000:.0f} to "
-                           f"{_float_or_nan(row.get('tmax')) * 1000:.0f} ms, peak at "
-                           f"{_float_or_nan(row.get('peak_time_s')) * 1000:.0f} ms, colour scale {row.get('clim')}")
-                gif_local = _local_artifact_path(gif) if gif else ""
-                mp4_local = _local_artifact_path(mp4) if mp4 else ""
                 if mp4_local and os.path.isfile(mp4_local):
-                    # A video element: play/pause, seek bar with the time, full
-                    # screen. Quarto embeds the file (embed-resources).
-                    parts.append(
-                        '```{=html}\n'
-                        f'<figure class="source-movie"><video controls loop muted playsinline preload="metadata" '
-                        f'style="max-width:100%;border:1px solid #ddd" src="{html_escape(_report_image_path(mp4_local))}">'
-                        f'</video><figcaption>{html_escape(caption)}</figcaption></figure>\n'
-                        '```\n\n'
-                    )
-                elif gif_local and os.path.isfile(gif_local):
-                    parts.append(_figure_md(gif, caption))
-                elif peak and os.path.isfile(_local_artifact_path(peak)):
-                    parts.append(_figure_md(peak, f"{label}: frame at the peak "
-                                                  f"({_float_or_nan(row.get('peak_time_s')) * 1000:.0f} ms); no movie file"))
-                return "".join(parts)
+                    return ('```{=html}\n'
+                            f'<figure class="source-movie"><video controls loop muted playsinline preload="metadata" '
+                            f'style="max-width:100%;border:1px solid #ddd" src="{html_escape(_report_image_path(mp4_local))}">'
+                            f'</video><figcaption>{html_escape(label + ": " + info)}</figcaption></figure>\n'
+                            '```\n\n')
+                if gif and os.path.isfile(_local_artifact_path(gif)):
+                    return _figure_md(gif, f"{label}: {info}")
+                if peak and os.path.isfile(_local_artifact_path(peak)):
+                    return _figure_md(peak, f"{label}: frame at the peak ({_float_or_nan(row.get('peak_time_s')) * 1000:.0f} ms)")
+                return ""
 
             group_md = "".join(_movie_md(row) for _, row in df_mov.iterrows()
                                if row.get("level") == "group" and row.get("status") in ("created", "skipped_existing_output"))
             if group_md:
-                display(Markdown("\n\n## Group movies\n\n" + group_md))
+                display(Markdown("\n\n## Group level\n\n" + group_md))
             subjects = sorted({row.get("subject") for _, row in df_mov.iterrows() if row.get("level") == "individual"},
                               key=lambda v: (len(str(v)), str(v)))
             items = []
@@ -3639,7 +3763,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 if body:
                     items.append((f"sub-{subject}", body))
             if items:
-                display(Markdown("\n\n## Individual movies\n\n"))
+                display(Markdown("\n\n## Individual level\n\n"))
                 for title, body in items:
                     display(Markdown(_collapsible_block(body, title)))
         except Exception as exc:

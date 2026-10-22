@@ -8,8 +8,8 @@ This page covers the stages after the epochs and evoked responses of stage 9:
 the automatic template coregistration, the forward and inverse models
 (stages 13, 14 and 15), the group averages
 (stage 16), the cluster permutation tests (stage 17), the representational
-similarity and decoding analyses (stage 18), the movies of the source
-estimates (stage 19), the dipole fits (stage 20) and the spectra of the long
+similarity and decoding analyses (stage 18), the source estimates browsed over
+time with a slider (stage 19), the dipole fits (stage 20) and the spectra of the long
 recordings (stage 21). Like every other stage they read
 one YAML config (``-c``) and write under ``<bids_root>/derivatives/<stage>/``
 with a timestamped copy of the config in ``configs/``, one merged summary
@@ -74,9 +74,9 @@ Overview
    * - 19
      - ``19-kit_source_movie.py``
      - stage-15 estimates (individual), stage-16 averages and contrasts (group)
-     - ``19-kit_source_movie/sub-*/*_movie.{gif,html,mp4}`` and
-       ``*_desc-peakframe.png``, ``group/cond-*`` and ``group/contrast-*``
-       likewise, ``source_movie_summary.csv``
+     - ``19-kit_source_movie/sub-*/*_frames/frame-NNN.jpg``, ``*_movie.json``,
+       ``*_slider.html``, ``*_desc-peakframe.png``, ``group/cond-*`` and
+       ``group/contrast-*`` likewise, ``source_movie_summary.csv``
    * - 20
      - ``20-kit_dipole_fit.py``
      - stage-9 evoked, stage-15 covariance (or stage-9 epochs), stage-12/13
@@ -266,7 +266,12 @@ Stage 15: noise covariance, inverse operator, source estimates
    condition's baseline). The estimators in ``method`` (``shrunk``,
    ``diagonal_fixed``, ``empirical``) are all fitted and the one with the best
    cross-validated log-likelihood is kept; the record lists them. The rank is
-   estimated from the data (``rank: null``); the ICA of stage 6 lowers it.
+   estimated from the data (``rank: null``) with a relative tolerance of
+   1e-6 and used for the covariance and the inverse: the ICA of stage 6
+   lowers it by the number of removed components (stored in single
+   precision, those dimensions are about 1e-7 of the data, not zero, and
+   MNE's default estimate would see full rank and inflate them when
+   whitening).
 2. **Inverse operator**: :func:`mne.minimum_norm.make_inverse_operator` with
    ``loose`` (0.2), ``depth`` (0.8) and ``fixed`` (false), the lab's settings.
 3. **Source estimates**: :func:`mne.minimum_norm.apply_inverse` on each
@@ -435,30 +440,39 @@ tone contrast decodes above chance at 140 to 180 ms, and single clusters reach
 p = 0.03 for tones (sensor), dialogue phrase vs object (sensor) and listening
 phrase vs object (source) with 1024 permutations.
 
-Stage 19: movies of the source estimates
------------------------------------------
+Stage 19: source estimates over time (slider)
+---------------------------------------------
 
-``19-kit_source_movie.py`` turns the source estimates into movies to play and
-watch the activity unfold on the cortex, at two levels:
+``19-kit_source_movie.py`` shows every source estimate the way the
+MNE-BIDS-Pipeline report does (``mne.Report.add_stc``): a series of frames,
+one per time point, browsed with a **slider** in the HTML report (move the
+slider, or click on the image and use the arrow keys; it starts at the frame
+closest to 0 s). Two levels:
 
-- **individual**: one movie per subject and condition, from the stage-15
+- **individual**: one estimate per subject and condition, from the stage-15
   estimates on fsaverage (a subject's recordings of the same condition are
   averaged with nave weights, as in stage 16);
-- **group**: one movie per grand average and per contrast of stage 16.
+- **group**: one per grand average and per contrast of stage 16.
 
-Every frame is the grid of brain views used for the still figures of stages
-15 and 16 (``hemis`` x ``views``, lateral and medial of both hemispheres by
-default) at one instant, rendered with MNE's matplotlib backend (no window or
-GPU needed). The **colour scale is computed once** over the whole time window
-(``clim: auto``: the ``clim_percentiles`` of the absolute values, default
-90 / 95 / 99.5 %; or an explicit ``{kind: value, lims: [low, mid, high]}``)
-and kept fixed, so a brighter frame means more activity at that instant. The
-time step is ``step_ms`` (default 20 ms); when the window needs more than
-``max_frames`` frames the step grows to fit. Under the brain views every
-frame carries a **time line** (``timeline: true``): the peak absolute value
-of the estimate over the movie window, a cursor at the frame's instant and
-the time in ms in large type (0 ms = the event, dashed), so a viewer always
-knows where in the trial the frame is.
+Every frame shows the **inflated cortex** of both hemispheres, lateral views
+on top and medial views below (MNE's ``hemi='split'`` layout), drawn like
+MNE's 3-D Brain: the binary curvature shading of the ``classic`` cortex, the
+estimate smoothed onto the full surface (``smoothing_steps``, as
+``SourceEstimate.plot``), MNE's transparent colour table (``hot`` for
+one-sided values such as dSPM, ``mne`` blue-red for contrasts), a colour bar
+and the time of the frame. MNE's own Brain needs a visible Qt window and
+returns a black image when rendered hidden on the lab workstation, so the
+frames are drawn off-screen with PyVista directly (``brain_render.py``),
+reusing MNE's colour logic; without a working PyVista the stage falls back
+to MNE's flat matplotlib backend and says so (``renderer`` in the summary).
+
+By default there are **51 equidistant time points** over the whole estimate
+(as ``mne.Report``); ``step_ms`` gives one frame every ``step_ms`` instead.
+The **colour scale is computed once** over the window and kept fixed
+(``clim: auto``: MNE's 96 / 97.5 / 99.95 percentiles of the absolute values,
+or an explicit ``{kind: value, lims: [low, mid, high]}``), so a brighter frame
+means more activity at that instant; values below the lowest limit are
+transparent.
 
 Configuration (``source.movies``):
 
@@ -472,45 +486,41 @@ Configuration (``source.movies``):
        contrasts: true           # group level: also the stage-16 contrasts
        tmin: null                # seconds; null = whole estimate
        tmax: null
-       step_ms: 20
-       max_frames: 80
-       fps: 8
-       n_jobs: -2                # frames rendered in parallel (joblib); 1 = serial
+       n_frames: 51              # equidistant time points (mne.Report uses 51)
+       step_ms: null             # or one frame every step_ms (at most max_frames)
+       max_frames: 120
+       renderer: auto            # auto | pyvista | matplotlib
        hemis: [lh, rh]
-       views: [lat, med]
-       colormap: hot
+       views: [lateral, medial]  # also dorsal, ventral, rostral, caudal
+       surface: inflated
+       smoothing_steps: 10
+       panel_size: [450, 340]    # pixels per view
+       colormap: auto            # hot (one-sided) / mne (contrasts)
        clim: auto
-       clim_percentiles: [90, 95, 99.5]
-       formats: [mp4, gif, html] # any of mp4, gif, html
-       dpi: 80
-       timeline: true
+       clim_percentiles: [96, 97.5, 99.95]
+       formats: [html]           # besides the frames: html (slider page), mp4, gif
+       jpeg_quality: 88
+       fps: 8                    # mp4 / gif only
+       timeline: false           # true adds a strip with peak |value| and a cursor
 
-Outputs under ``derivatives/19-kit_source_movie/``, per estimate:
-``*_movie.mp4`` (H.264; the HTML report shows it as a video with play /
-pause, a seek bar and full screen; needs ``imageio-ffmpeg`` in the
-environment, ``pip install imageio imageio-ffmpeg``, otherwise the summary
-says so and the report shows the GIF), ``*_movie.gif`` (plays anywhere),
-``*_movie.html`` (a self-contained player: play / pause, scrubbing with the
-slider or the arrow keys, playback speed; the frames are embedded, so the
-file opens in any browser without the dataset), ``*_movie.json`` (what the
-movie was made from) and ``*_desc-peakframe.png``, the frame at the peak,
-a still image of the movie. ``source_movie_summary.csv`` has one row per movie:
-``level``, ``subject``, ``kind``, ``name``, ``n_frames``, ``tmin``, ``tmax``,
-``step_ms``, ``fps``, ``clim``, ``peak_time_s``, the files, ``status``
-(``created`` | ``skipped_existing_output`` | ``failed``) and ``message``.
+Outputs under ``derivatives/19-kit_source_movie/`` (``sub-<id>/`` or
+``group/``), per estimate: ``*_frames/frame-NNN.jpg`` (the frames the report's
+slider shows), ``*_movie.json`` (frame list, times, start frame, colour scale
+and what the frames were made from), ``*_slider.html`` (a self-contained
+slider page that opens in any browser), optionally ``*_movie.mp4`` /
+``*_movie.gif`` (videos of the same frames; ``formats``), and
+``*_desc-peakframe.png``, the frame at the peak. ``source_movie_summary.csv``
+has one row per estimate: ``level``, ``subject``, ``kind``, ``name``,
+``renderer``, ``n_frames``, ``tmin``, ``tmax``, ``step_ms``, ``clim``,
+``peak_time_s``, the files, ``status`` (``created`` |
+``skipped_existing_output`` | ``failed``) and ``message``.
 
-A movie is re-rendered when its stage-15 or stage-16 estimate changed (a new
-coregistration, new epochs) or when the movie settings changed; otherwise it
-is reused. ``--overwrite`` re-renders anyway; ``--levels individual`` or
-``--levels group`` restricts a run.
-
-Rendering is the slow part: a frame (four surface views) takes about two
-seconds of one core, so the frames are rendered in parallel (``n_jobs``,
-default all cores but one): a 60-frame movie takes about a minute on an
-8-core workstation, a cohort of 30 subjects with 8 conditions a few hours.
-Run the group level first (``--levels group``), restrict ``conditions`` or
-the time window for a quick look, and keep ``max_frames`` moderate: the HTML
-player embeds every frame.
+Frames are re-rendered when the stage-15 or stage-16 estimate changed (a new
+coregistration, ICA, new epochs) or when the settings changed; otherwise they
+are reused. ``--overwrite`` re-renders anyway; ``--levels individual`` or
+``--levels group`` restricts a run. Rendering takes about a second per frame
+(four views), so 51 frames take under a minute per estimate. The HTML report
+embeds every frame (about 80 kB each as JPEG).
 
 Stage 20: equivalent current dipole fits
 ----------------------------------------
@@ -530,7 +540,12 @@ Per fit (a name, a task, the stage-8 event codes to pool, a time window and
    of the task (nave weights); MEG channels only, bad channels dropped.
 2. The noise covariance is the stage-15 one of the recording
    (``dipoles.noise_cov: stage15``) or is computed from the baselines of the
-   stage-9 epochs (``baseline``, ``cov_method``).
+   stage-9 epochs (``baseline``, ``cov_method``). When stage 7 removed ICA
+   components, their sensor topographies are applied as SSP projectors to
+   the evoked field **and** to the dipole's forward field (the data no
+   longer contain them, the model would), also for the explained-variance
+   numbers and the field figure; the record says how many
+   (``ica_components_projected``).
 3. The head model is the transform of ``source.coregistration`` (the
    reviewed stage-12 transform or the automatic stage-13 one) and the
    stage-14 BEM solution of the subject.
