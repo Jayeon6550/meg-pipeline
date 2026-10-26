@@ -448,7 +448,8 @@ is IIEDS both spikes and sharp waves?
 Choice of the specific points for source analysis
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-- For source analysing of the IIEDS, 
+- For source analysing of the IIEDS, points are picked from the rising part of the spike, or the peak of the spike.
+
 
 
 
