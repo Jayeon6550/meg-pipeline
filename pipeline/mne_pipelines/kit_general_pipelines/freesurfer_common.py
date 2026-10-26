@@ -1,20 +1,73 @@
-"""Shared FreeSurfer conventions for stages 10, 11 and 8.
+"""Shared FreeSurfer conventions for stages 10, 11 and 12, and the file-identity helpers of every stage.
 
 Standard library only. Stage 10 runs inside WSL/Linux where neither MNE nor
-the pipeline package is installed, so it loads this file by path; stages 11
-and 12 import it normally.
+the pipeline package is installed, so it loads this file by path; the other
+stages import it normally (``utilities`` re-exports the identity helpers).
 
 Stage order (anatomy first, coregistration last):
-    7    10-freesurfer_reconstruction.py  recon-all + mkheadsurf scalp (Linux/WSL)
-    11  11-freesurfer_qc.py            reconstruction QC, human verdict (Windows/MNE)
-    8    12-kit_mri_coreg.py              manual MEG-MRI coregistration (Windows/MNE)
+    10  10-freesurfer_reconstruction.py  recon-all + mkheadsurf scalp (Linux/WSL)
+    11  11-freesurfer_qc.py              reconstruction QC, human verdict (Windows/MNE)
+    12  12-kit_mri_coreg.py              manual MEG-MRI coregistration (Windows/MNE)
 """
 
 from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
+
+
+def _console_utf8_tolerant():
+    """Never let a progress message kill a stage.
+
+    When stdout is redirected to a file or the console code page is not UTF-8
+    (cp1252 on most Windows installs), Python's text streams raise
+    UnicodeEncodeError on the arrows and symbols the stages print. Keep the
+    stream's encoding but replace what it cannot encode (``\\u2192`` style),
+    so logs stay readable and the stage keeps running. Set PYTHONUTF8=1 (or
+    PYTHONIOENCODING=utf-8) in the environment to get the symbols themselves.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if stream is not None and hasattr(stream, "reconfigure") and (stream.encoding or "").lower().replace("-", "") != "utf8":
+                stream.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
+_console_utf8_tolerant()
+
+
+def replace_file(source, destination, attempts: int = 6, delay: float = 0.5):
+    """``os.replace`` with retries: Box Drive, OneDrive and antivirus scanners
+    hold a just-written file or its destination open for a moment, and the
+    atomic rename then raises PermissionError on Windows. Retry with a short
+    back-off, then fall back to copying over the destination and removing the
+    temporary file (no longer atomic, but the result is complete). Returns the
+    destination path."""
+    import os, shutil, time
+    source, destination = Path(source), Path(destination)
+    last = None
+    for attempt in range(attempts):
+        try:
+            os.replace(source, destination)
+            return destination
+        except PermissionError as exc:
+            last = exc
+            time.sleep(delay * (attempt + 1))
+    try:
+        shutil.copyfile(source, destination)
+    except OSError as exc:
+        raise PermissionError(
+            f"could not replace {destination} (locked by another program, e.g. Box Drive or "
+            f"antivirus); close it and rerun. First error: {last}; copy error: {exc}"
+        ) from exc
+    try:
+        source.unlink(missing_ok=True)
+    except OSError as exc:  # the content is in place; only the temporary file is left behind
+        print(f"warning: {destination} written, but its temporary copy {source} could not be removed ({exc})")
+    return destination
 
 RECON_STAGE = "10-freesurfer_reconstruction"
 MRI_QC_STAGE = "11-freesurfer_qc"
@@ -121,6 +174,57 @@ def scalp_surface_status(subject_dir: str | Path) -> tuple[bool, str]:
     return True, "surf/lh.seghead present and newer than mri/T1.mgz"
 
 
+BEM_SURFACE_NAMES = ("brain", "inner_skull", "outer_skull", "outer_skin")
+
+
+def watershed_status(subject_dir: str | Path, subject: str) -> tuple[bool, str]:
+    """True when mri_watershed's four surfaces (bem/watershed/<subject>_<name>_surface)
+    or their finalized copies (bem/<name>.surf) exist and are not older than mri/T1.mgz."""
+    subject_dir = Path(subject_dir)
+    t1 = subject_dir / "mri" / "T1.mgz"
+    try:
+        t1_time = t1.stat().st_mtime if t1.is_file() else 0.0
+        for name in BEM_SURFACE_NAMES:
+            raw = subject_dir / "bem" / "watershed" / f"{subject}_{name}_surface"
+            final = subject_dir / "bem" / f"{name}.surf"
+            present = [path for path in (final, raw) if _nonempty_file(path)]
+            if not present:
+                return False, f"bem/watershed/{subject}_{name}_surface missing (stage 10 runs mri_watershed)"
+            if max(path.stat().st_mtime for path in present) < t1_time:
+                return False, f"the {name} BEM surface is older than mri/T1.mgz (rerun stage 10)"
+    except OSError as exc:
+        return False, f"cannot stat the BEM surfaces: {exc}"
+    return True, "watershed BEM surfaces present and newer than mri/T1.mgz"
+
+
+def finalize_watershed_bem(subjects_dir: str | Path, subject: str, *, overwrite: bool = False) -> list[str]:
+    """MNE's last step of ``mne.bem.make_watershed_bem``, run on the MNE side:
+    give every watershed surface the volume header of mri/T1.mgz and copy it to
+    ``bem/<name>.surf``. Returns the names written (empty when all exist)."""
+    import mne
+    from mne.bem import _extract_volume_info  # the helper make_watershed_bem uses
+    subject_dir = Path(subjects_dir) / subject
+    bem_dir = subject_dir / "bem"
+    t1 = subject_dir / "mri" / "T1.mgz"
+    new_info = _extract_volume_info(str(t1)) if t1.is_file() else {}
+    written = []
+    for name in BEM_SURFACE_NAMES:
+        target = bem_dir / f"{name}.surf"
+        source = bem_dir / "watershed" / f"{subject}_{name}_surface"
+        # A new mri_watershed run (after a new reconstruction) replaces the
+        # finalized copy; an up-to-date copy is left alone.
+        if target.is_file() and not overwrite and (
+                not source.is_file() or target.stat().st_mtime >= source.stat().st_mtime):
+            continue
+        if not source.is_file():
+            raise FileNotFoundError(f"{source} missing: run stage 10 (mri_watershed) for {subject}")
+        rr, tris, volume_info = mne.read_surface(str(source), read_metadata=True)
+        volume_info.update(new_info or {})
+        mne.write_surface(str(target), rr, tris, volume_info=volume_info, overwrite=True)
+        written.append(name)
+    return written
+
+
 def head_surface_paths(subjects_dir: str | Path, subject: str) -> dict[str, Path]:
     """MNE scalp tessellations written by make_scalp_surfaces (stage 11)."""
     bem = Path(subjects_dir) / subject / "bem"
@@ -131,8 +235,41 @@ def mri_fiducials_path(subjects_dir: str | Path, subject: str) -> Path:
     return Path(subjects_dir) / subject / "bem" / f"{subject}-fiducials.fif"
 
 
-def file_identity(path: str | Path) -> dict | None:
-    """Path, size and mtime of a file (None when it does not exist)."""
+# ---------------------------------------------------------------------------
+# File identity (shared by every stage; `utilities.file_identity` delegates here
+# because this module has no MNE dependency and is also loaded by path in WSL)
+# ---------------------------------------------------------------------------
+# A stage records the identity of the files it read ({"path", "size",
+# "mtime_ns", "digest"}) and later decides whether an output is still current
+# by comparing it with the file on disk. The modification time alone is not a
+# safe key: Box Drive (and other sync clients) rewrite mtimes when they sync a
+# file whose content did not change, which used to drop ICA reviews and flag
+# filtered outputs as unverified. The digest covers the size and the first and
+# last MiB of the content (cheap on a multi-GB FIF, and the same on every
+# machine); ``same_identity`` takes the mtime as a fast path and falls back to
+# the digest, so a synced copy still matches and a rewritten file does not.
+IDENTITY_SAMPLE_BYTES = 1 << 20
+
+
+def content_digest(path: str | Path, size: int | None = None) -> str:
+    """sha256 (32 hex chars) of the size and the first and last MiB of a file."""
+    import hashlib
+    path = Path(path)
+    if size is None:
+        size = path.stat().st_size
+    digest = hashlib.sha256(str(size).encode("ascii"))
+    with open(path, "rb") as stream:
+        digest.update(stream.read(IDENTITY_SAMPLE_BYTES))
+        if size > 2 * IDENTITY_SAMPLE_BYTES:
+            stream.seek(size - IDENTITY_SAMPLE_BYTES)
+            digest.update(stream.read(IDENTITY_SAMPLE_BYTES))
+        elif size > IDENTITY_SAMPLE_BYTES:
+            digest.update(stream.read())
+    return digest.hexdigest()[:32]
+
+
+def file_identity(path: str | Path, *, digest: bool = True) -> dict | None:
+    """Path, size, mtime and content digest of a file (None when it does not exist)."""
     path = Path(path)
     try:
         stat = path.stat()
@@ -140,14 +277,54 @@ def file_identity(path: str | Path) -> dict | None:
         return None
     if not path.is_file():
         return None
-    return {"path": str(path.resolve()), "size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
+    identity = {"path": str(path.resolve()), "size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
+    if digest:
+        try:
+            identity["digest"] = content_digest(path, stat.st_size)
+        except OSError:
+            pass
+    return identity
 
 
 def same_identity(saved: dict | None, current: dict | None) -> bool:
-    """Size and mtime equality; paths may differ between Windows and WSL."""
+    """Whether a recorded identity still describes the file.
+
+    Same size and mtime: yes (fast path). Same size, other mtime: compare the
+    content digests, reading the file now when ``current`` has none; a record
+    written before digests existed cannot be verified and counts as changed.
+    Paths are not compared (they differ between Windows and WSL views).
+    """
     if not saved or not current:
         return saved == current
-    return saved.get("size") == current.get("size") and saved.get("mtime_ns") == current.get("mtime_ns")
+    if saved.get("size") != current.get("size"):
+        return False
+    if saved.get("mtime_ns") == current.get("mtime_ns"):
+        return True
+    saved_digest = saved.get("digest")
+    if not saved_digest:
+        return False
+    current_digest = current.get("digest")
+    if not current_digest and current.get("path"):
+        try:
+            current_digest = content_digest(current["path"], current.get("size"))
+        except OSError:
+            return False
+    return current_digest == saved_digest
+
+
+def identities_match(saved, current) -> bool:
+    """``same_identity`` applied through nested dicts and lists of identities (plain values compare equal)."""
+    if isinstance(saved, dict) and isinstance(current, dict):
+        if "size" in current and "mtime_ns" in current:
+            return same_identity(saved, current)
+        if set(saved) != set(current):
+            return False
+        return all(identities_match(saved[key], current[key]) for key in current)
+    if isinstance(saved, (list, tuple)) and isinstance(current, (list, tuple)):
+        return len(saved) == len(current) and all(identities_match(a, b) for a, b in zip(saved, current))
+    if saved is None or current is None:
+        return saved is None and current is None
+    return saved == current
 
 
 def qc_inputs(subjects_dir: str | Path, subject: str) -> dict:

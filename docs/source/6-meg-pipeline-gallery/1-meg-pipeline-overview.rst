@@ -134,8 +134,8 @@ running any stage, create a preliminary config for your project as follows.
    to process a subset. The nested ``exclude`` block removes matches, for
    example ``exclude: {tasks: [rest]}``.
 
-5. **Reports** (``reports`` block). Set ``formats: ["html"]`` unless PDF
-   reports are set up (see :ref:`kit_setup_pdf_reports`).
+5. **Reports** (``reports`` block). The report is HTML only
+   (``formats: ["html"]``).
 
 6. **Leave every other block at its template value** for now (``kit2fiff``,
    ``bad_channels``, ``filters``, ``events``, ``epoching``, ``plots``,
@@ -165,6 +165,9 @@ or the parent folder before going further.
 The settings that are specific to each processing step are described on the
 page of that step below, and you complete the same YAML as you progress:
 
+- ``calm`` (stage 0): the MEG160 executable, the output ``proc`` label and
+  optional overrides of the Noise Reduction dialog (``null`` keeps MEG160's
+  pre-filled values).
 - ``kit2fiff`` (stage 2): trigger decoding (``stim``, ``slope``,
   ``stimthresh``, ``stim_code``). The conversion always goes through the
   KIT-to-FIFF GUI; stage 3 has no settings of its own.
@@ -227,7 +230,8 @@ stages. Every stage has its own page; the page number is the stage number.
 - **Stage 8, compute events**: write the ``.eve`` files from the analog
   trigger lines or from the ``STI 014`` channel; stage 9 epochs from them.
 - **Stage 9, epochs and evoked responses**: one epochs file and one evoked
-  response per event code, from the stage-7 FIF and the stage-8 events.
+  response per event code, from the stage-7 FIF and the stage-8 events, with
+  the sensor-level figures (joint plot, single epochs, drop log) and peaks.
 - **Stage 10, FreeSurfer reconstruction**: ``recon-all`` and the scalp
   surface for every subject with a T1w (Linux, HPC or WSL).
 - **Stage 11, FreeSurfer QC**: metrics, flags, figures and a reviewer's
@@ -235,15 +239,23 @@ stages. Every stage has its own page; the page number is the stage number.
 - **Stage 12, manual MEG-MRI coregistration**: the MNE coregistration GUI
   per subject, on the approved reconstruction or on ``fsaverage``, with QA
   distances.
-- **Stages 13 to 18, source analysis, statistics and multivariate**:
+- **Stages 13 to 22, source analysis, statistics and multivariate**:
   automatic template coregistration, forward model, inverse solution, group
-  averages and contrasts, cluster permutation tests, RSA and decoding.
+  averages and contrasts, cluster permutation tests, RSA and decoding,
+  movies of the source estimates (individual and group), equivalent current
+  dipole fits of the evoked components (with the variance they explain and
+  the field topographies), spectra and band powers over time for long
+  recordings without events (sleep, rest), and time-frequency power and
+  inter-trial coherence of the epochs.
+- **The results in Python**: every figure and table of the report carries
+  the code that reproduces it (``results.py``); see the last page below.
 
 .. nbgallery::
     :glob:
 
     notebooks/mne/0-mne_pipeline_kit_general_setup
-    notebooks/mne/1-mne_pipeline_trigger_count_sanity_check_single-channel
+    notebooks/mne/0-mne_pipeline_kit_meg160_calm
+    notebooks/mne/1-mne_pipeline_trigger_count_sanity_check
     notebooks/mne/2-mne_pipeline_kit2fiff
     notebooks/mne/mne_manual-usage_kit2fiff
     notebooks/mne/3-mne_pipeline_kit_sensor_alignment
@@ -251,12 +263,14 @@ stages. Every stage has its own page; the page number is the stage number.
     notebooks/mne/5-mne_pipeline_kit_detect_bad_channels
     notebooks/mne/6-mne_pipeline_kit_ica
     notebooks/mne/7-mne_pipeline_kit_apply_filters
-    notebooks/mne/8-mne_pipeline_compute-events_single-channel
+    notebooks/mne/8-mne_pipeline_compute-events
     notebooks/mne/9-mne_pipeline_kit_evoked_responses
     notebooks/mne/10-mne_pipeline_freesurfer_reconstruction
     notebooks/mne/11-mne_pipeline_freesurfer_qc
     notebooks/mne/12-mne_pipeline_kit_mri_coreg
     notebooks/mne/14-mne_pipeline_kit_source_analysis
+    notebooks/mne/22-mne_pipeline_kit_time_frequency
+    notebooks/mne/results-python-access
 
 
 

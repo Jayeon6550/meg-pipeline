@@ -1,6 +1,6 @@
------------------------------------------------------
-Stage 1: trigger count sanity check (single channel)
------------------------------------------------------
+---------------------------------------------------------------
+Stage 1: trigger count sanity check (single and multi channel)
+---------------------------------------------------------------
 
 Author: Hadi Zaatiti <hadi.zaatiti@nyu.edu>
 
@@ -147,7 +147,8 @@ Outputs
        sub-<id>[_ses-<id>]_task-<task>[_run-<n>]_desc-sanitycheck_log.txt
 
 The multi-channel variant writes to
-``derivatives/1-kit_count_sanity_check_multi_channel/`` with the same layout.
+``derivatives/1-kit_count_sanity_check_multi_channel/`` with the same layout
+(its summary columns differ, see the multi-channel section below).
 
 Per-run log
 """""""""""
@@ -209,6 +210,89 @@ Troubleshooting
 - **Too many or too few pulses**: the pulses may not start within the first
   10 s used as baseline, or their amplitude may be below 0.3 V; adjust the
   call in the script for that dataset and document it in the config copy.
+
+Multi-channel (binary-coded) variant
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``1-kit_count_sanity_check_multi_channel.py`` is the same check for datasets
+acquired in **binary-coded trigger mode**: one event is encoded as a
+combination of the eight trigger lines rising together, and the code is the
+sum of the bit weights of the lines that are high (KIT channel 224 = bit 0,
+weight 1; 225 = bit 1, weight 2; ... 231 = bit 7, weight 128). Where the
+single-channel script counts pulses per line, this one groups the rising
+edges of all lines into events and compares the number of events with the
+number of rows of the events table.
+
+Inputs and selection are the same as above. The run is skipped unless the
+events JSON declares a multi-channel ``TriggerMode``; the accepted spellings
+are ``multi_channel``, ``multi_channel_trigger_mode``, ``multiple_channels``,
+``binary_coded``, ``binary_coded_trigger_mode`` and their variants without
+underscores (case and punctuation are ignored). The events table needs no
+``channel`` column: only its number of non-empty rows is used.
+
+Configuration:
+
+.. code-block:: yaml
+
+   events:
+     multi_channel:
+       max_onset_skew_ms: 2.0   # lines rising within this delay belong to the same event
+
+What the script does, per recording:
+
+1. Detects the high intervals of every trigger line (``MISC 001`` to
+   ``MISC 008``) with the same robust threshold as the single-channel script
+   (baseline from the first 10 s, median + MAD, hysteresis, minimum width
+   3 ms). A missing line is kept as an empty slot so that the bit weights
+   stay tied to the KIT channel numbers.
+2. Builds the code at every sample from the lines that are high and splits
+   the occupied stretches into events: every rising edge that comes more
+   than ``max_onset_skew_ms`` after the first rising edge of the current
+   event **starts a new event**, even if other lines are still high; rising
+   edges within the delay are the same event (the lines of one code never
+   rise on exactly the same sample). A falling edge never starts an event. A
+   gap of up to 2 ms where every line is low is tolerated inside an
+   event.
+3. Records, per event, the onset sample and time, the width, the code, the
+   number of active lines, whether an earlier line was still high at the
+   onset (``held_channels_at_onset``), whether the grouped lines were ever
+   high together (``grouped_bits_never_coactive``) and whether the code
+   changed without a new rising edge (``late_falling_code_transitions``).
+4. Compares the number of events with the number of table rows and writes
+   the log and the summary row.
+
+PASS requires all of: at least one table row and one detected event, equal
+counts, all eight trigger lines present, no non-finite samples, no event
+starting while another line was held high, no grouped code whose lines were
+never simultaneously high, and no late code transition. Any of these
+produces a warning in the log and FAIL. A recording in which every event
+has a single active line is flagged as a possible single-channel dataset
+labelled as multi-channel.
+
+The summary ``sanity_check_overview.csv`` of this variant has the columns
+``subject``, ``file``, ``trigger_mode``, ``expected_events``,
+``detected_events``, ``max_onset_skew_ms``, ``held_onset_events``,
+``noncoactive_event_codes``, ``late_falling_code_transitions``,
+``count_match``, ``pass``, ``warnings``, ``comments``, ``log_file`` and
+``mne_version``; the per-run log lists the threshold per line and every
+detected event with its code.
+
+Interpretation:
+
+- **Fewer events than rows** with ``held_onset_events`` above zero: two
+  stimuli were presented while the lines of the first were still high; the
+  second was absorbed. Check the stimulus script's pulse duration.
+- **More events than rows** with ``late_falling_code_transitions``: the
+  lines of one code fell at different times and the intermediate codes were
+  counted; raise ``max_onset_skew_ms`` slightly only if the lines also rise
+  with that skew, otherwise fix the trigger wiring or the script.
+- ``grouped_bits_never_coactive``: lines grouped into one event never
+  overlapped in time, so the code is a guess; the onset delay between the
+  lines is longer than their pulses.
+
+Stage 8's ``8-kit_compute_events_multi_channel.py`` uses the same grouping
+rule and the same ``max_onset_skew_ms``, so a PASS here means stage 8 will
+produce one event per table row.
 
 Summary
 ^^^^^^^

@@ -15,6 +15,13 @@
 # filtered is reported, not epoched). epoching.input: raw epochs the stage-2
 # FIF instead (bad channels still applied, no ICA, no filter) for explicit
 # unfiltered analyses.
+#
+# Sensor-level figures and peaks (epoching.plots, on by default), per event code:
+#   figures/<recording>_ev<code>_desc-evokedjoint.png   butterfly of every sensor + topographies at the peaks
+#   figures/<recording>_ev<code>_desc-epochsimage.png   single epochs as an image (GFP) with the average below
+#   figures/<recording>_ev<code>_desc-droplog.png       why epochs were dropped (only when some were)
+# and in the summary / record: the largest absolute peak (sensor, time, fT) and
+# the global-field-power peak (time, fT) of the evoked response.
 
 import argparse
 import csv
@@ -36,6 +43,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     build_fif_output_name_from_entities,
     current_summary_output_paths,
     file_identity,
+    same_identity,
     filter_provenance_for_output,
     final_bad_channels_for_recording,
     merge_summary_rows,
@@ -51,14 +59,109 @@ INPUT_KINDS = ("filtered", "raw")
 SUMMARY_COLUMNS = [
     "timestamp", "subject", "session", "task", "run", "split", "proc",
     "input_kind", "raw_in", "eve_in", "bad_channels", "ica_excluded",
-    "ev_code", "tmin", "tmax", "baseline",
+    "ev_code", "tmin", "tmax", "baseline", "window_source",
     "n_events", "n_epochs", "n_dropped", "drop_reasons",
+    "peak_channel", "peak_time_s", "peak_ft", "gfp_peak_time_s", "gfp_peak_ft",
     "epochs_out", "evoked_out", "status", "message", "mne_version",
 ]
 
 # ------------------------------- helpers -------------------------------
 def _ts():
     return datetime.now().isoformat(timespec="seconds")
+
+
+def _plot_settings(ep_cfg: dict) -> dict:
+    """``epoching.plots``: figures and peaks of every evoked response (on by default)."""
+    plots = ep_cfg.get("plots")
+    if plots is None or plots is True:
+        plots = {}
+    elif plots is False:
+        plots = {"enabled": False}
+    plots = plots or {}
+    times = plots.get("topomap_times", "peaks")
+    if isinstance(times, (list, tuple)):
+        times = [float(t) for t in times]
+    elif times not in ("peaks", "auto"):
+        times = "peaks"
+    return {
+        "enabled": bool(plots.get("enabled", True)),
+        "joint": bool(plots.get("joint", True)),
+        "image": bool(plots.get("image", True)),
+        "drop_log": bool(plots.get("drop_log", True)),
+        "topomap_times": times,
+        "ch_type": str(plots.get("ch_type", "mag")),
+        "dpi": int(plots.get("dpi", 110)),
+    }
+
+
+def _evoked_peaks(evoked: "mne.Evoked", ch_type: str = "mag") -> dict:
+    """Largest absolute peak over the sensors and the global-field-power peak, in fT and seconds.
+
+    The KIT axial gradiometers are typed ``mag`` in MNE (tesla); the reference
+    magnetometers (``ref_meg``) are left out. Bad channels are left out too.
+    """
+    picks = mne.pick_types(evoked.info, meg=ch_type, ref_meg=False, exclude="bads")
+    out = {"peak_channel": "", "peak_time_s": "", "peak_ft": "", "gfp_peak_time_s": "", "gfp_peak_ft": ""}
+    if len(picks) == 0:
+        return out
+    data = evoked.data[picks]
+    flat = np.abs(data)
+    index = np.unravel_index(int(np.argmax(flat)), flat.shape)
+    out["peak_channel"] = evoked.ch_names[picks[index[0]]]
+    out["peak_time_s"] = round(float(evoked.times[index[1]]), 4)
+    out["peak_ft"] = round(float(data[index]) * 1e15, 2)
+    gfp = data.std(axis=0)               # MNE's GFP for MEG: the standard deviation across sensors
+    k = int(np.argmax(gfp))
+    out["gfp_peak_time_s"] = round(float(evoked.times[k]), 4)
+    out["gfp_peak_ft"] = round(float(gfp[k]) * 1e15, 2)
+    return out
+
+
+def _evoked_figures(evoked: "mne.Evoked", epochs: "mne.Epochs", figure_dir: Path, prefix: str,
+                    settings: dict, n_dropped: int) -> dict:
+    """Save the sensor-level figures of one condition; returns {kind: path}."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    figure_dir.mkdir(parents=True, exist_ok=True)
+    paths: dict = {}
+    ch_type = settings["ch_type"]
+    picks = mne.pick_types(evoked.info, meg=ch_type, ref_meg=False, exclude="bads")
+    if len(picks) == 0:
+        return paths
+
+    def _save(fig, name):
+        path = figure_dir / f"{prefix}_desc-{name}.png"
+        fig.savefig(path, dpi=settings["dpi"], bbox_inches="tight")
+        plt.close(fig)
+        paths[name] = str(path)
+
+    if settings["joint"]:
+        try:
+            times = settings["topomap_times"]
+            fig = evoked.plot_joint(times=times, picks=ch_type, show=False,
+                                    title=f"{prefix}: evoked response ({evoked.nave} epochs)",
+                                    ts_args=dict(gfp=True, spatial_colors=True),
+                                    topomap_args=dict(time_unit="ms"))
+            fig = fig[0] if isinstance(fig, (list, tuple)) else fig
+            _save(fig, "evokedjoint")
+        except Exception as exc:  # noqa: BLE001  (figures never stop the stage)
+            print(f"  joint figure failed: {type(exc).__name__}: {exc}")
+    if settings["image"]:
+        try:
+            figs = epochs.plot_image(picks=ch_type, combine="gfp", show=False, colorbar=True,
+                                     title=f"{prefix}: single epochs (GFP over sensors)")
+            fig = figs[0] if isinstance(figs, (list, tuple)) else figs
+            _save(fig, "epochsimage")
+        except Exception as exc:  # noqa: BLE001
+            print(f"  epochs image failed: {type(exc).__name__}: {exc}")
+    if settings["drop_log"] and n_dropped:
+        try:
+            fig = epochs.plot_drop_log(show=False, subject=prefix)
+            _save(fig, "droplog")
+        except Exception as exc:  # noqa: BLE001
+            print(f"  drop-log figure failed: {type(exc).__name__}: {exc}")
+    return paths
 
 def _append_subject_log(sub_log_path: Path, lines: list[str]):
     sub_log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -101,19 +204,107 @@ def _recording_key(ent: dict) -> tuple:
     return tuple(str(ent.get(key) or "") for key in _RECORDING_ENTITIES)
 
 
+def _threshold_dict(value, what: str):
+    """``reject`` / ``flat`` as {channel type: float}. PyYAML reads ``5e-12`` as the
+    string '5e-12' (YAML 1.1 wants ``5.0e-12``), which mne.Epochs refuses."""
+    if value in (None, "", {}, "null", "none"):
+        return None
+    if not isinstance(value, dict):
+        raise ValueError(f"epoching.{what} must be a mapping of channel type to threshold, got {value!r}")
+    out = {}
+    for key, item in value.items():
+        try:
+            out[str(key)] = float(item)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"epoching.{what}.{key} must be a number (write 5.0e-12, not 5e-12): {item!r}") from exc
+    return out
+
+
+def _baseline_value(value, default):
+    """``None`` for an explicit "no baseline", ``default`` when the key is absent."""
+    if value is _MISSING:
+        return default
+    if value in (None, "", [], "null", "none"):
+        return None
+    # MNE's form: None for the start (end) of the epoch, e.g. [null, 0]
+    return tuple(None if v in (None, "null", "none", "") else float(v) for v in value[:2])
+
+
+_MISSING = object()
+
+
 def _normalize_windows_dict(wins_cfg):
-    """Return a dict {event_code_str: {'tmin': float, 'tmax': float, 'baseline': (a,b)|None}}"""
+    """
+    Return {event_code_str: {'tmin', 'tmax', 'baseline'}} where a key that the
+    YAML does not give is ``_MISSING`` (resolved against the next level by
+    ``_window_for``).
+    """
     if not wins_cfg:
         return {}
     out = {}
-    for k, v in wins_cfg.items():
-        code_str = str(k)
-        tmin = float(v.get("tmin"))
-        tmax = float(v.get("tmax"))
-        bl = v.get("baseline", None)
-        baseline = None if bl in (None, "", [], "null") else (float(bl[0]), float(bl[1]))
-        out[code_str] = {"tmin": tmin, "tmax": tmax, "baseline": baseline}
+    for k, v in (wins_cfg or {}).items():
+        v = v or {}
+        out[str(k)] = {
+            "tmin": float(v["tmin"]) if "tmin" in v else _MISSING,
+            "tmax": float(v["tmax"]) if "tmax" in v else _MISSING,
+            "baseline": _baseline_value(v["baseline"], _MISSING) if "baseline" in v else _MISSING,
+            "reject": _threshold_dict(v["reject"], f"windows.{k}.reject") if "reject" in v else _MISSING,
+            "flat": _threshold_dict(v["flat"], f"windows.{k}.flat") if "flat" in v else _MISSING,
+            "decim": (v["decim"] or 1) if "decim" in v else _MISSING,
+            "picks": (v["picks"] or None) if "picks" in v else _MISSING,
+        }
     return out
+
+
+def _normalize_tasks_dict(tasks_cfg):
+    """
+    ``epoching.tasks``: per BIDS task label, its own tmin / tmax / baseline,
+    per-code ``windows`` and optionally reject / flat / decim / picks. Keys the
+    YAML does not give fall back to the global values.
+    """
+    out = {}
+    for task, v in (tasks_cfg or {}).items():
+        v = v or {}
+        out[str(task)] = {
+            "tmin": float(v["tmin"]) if "tmin" in v else _MISSING,
+            "tmax": float(v["tmax"]) if "tmax" in v else _MISSING,
+            "baseline": _baseline_value(v["baseline"], _MISSING) if "baseline" in v else _MISSING,
+            "windows": _normalize_windows_dict(v.get("windows")),
+            "reject": _threshold_dict(v["reject"], f"tasks.{task}.reject") if "reject" in v else _MISSING,
+            "flat": _threshold_dict(v["flat"], f"tasks.{task}.flat") if "flat" in v else _MISSING,
+            "decim": (v["decim"] or 1) if "decim" in v else _MISSING,
+            "picks": (v["picks"] or None) if "picks" in v else _MISSING,
+        }
+    return out
+
+
+def _window_for(task: str, code_str: str, defaults: dict, windows: dict, tasks: dict) -> dict:
+    """
+    The epoch window of one event code in one task. Precedence, per field, from
+    the most specific level: ``epoching.tasks.<task>.windows.<code>`` >
+    ``epoching.windows.<code>`` > ``epoching.tasks.<task>`` > ``epoching``
+    (global). A window given for a code applies in every task (a task block
+    only supplies the fields the code's window leaves out); a task that needs
+    another window for that code gives it in its own ``windows`` block.
+    ``source`` names the most specific level that supplied any field.
+    """
+    task_cfg = tasks.get(task or "", {})
+    levels = [
+        (f"tasks.{task}.windows.{code_str}", task_cfg.get("windows", {}).get(code_str, {})),
+        (f"windows.{code_str}", windows.get(code_str, {})),
+        (f"tasks.{task}", task_cfg),
+        ("epoching", defaults),
+    ]
+    resolved, used = {}, set()
+    for field in ("tmin", "tmax", "baseline", "reject", "flat", "decim", "picks"):
+        for name, level in levels:
+            value = level.get(field, _MISSING)
+            if value is not _MISSING:
+                resolved[field] = value
+                used.add(name)
+                break
+    resolved["source"] = next(name for name, _ in levels if name in used)
+    return resolved
 
 
 def _drop_statistics(epochs, n_events: int) -> tuple[int, dict]:
@@ -162,6 +353,7 @@ def main():
         "--overwrite", action="store_true",
         help="Overwrite existing epochs/evoked files."
     )
+    parser.add_argument("--no-plots", action="store_true", help="Skip the evoked figures (epoching.plots).")
     args = parser.parse_args()
 
     cfg_path = Path(args.config).expanduser()
@@ -214,22 +406,29 @@ def main():
     # Global defaults (used when code not in windows)
     tmin_def = float(ep_cfg.get("tmin", -0.2))
     tmax_def = float(ep_cfg.get("tmax", 0.8))
-    bl_def   = ep_cfg.get("baseline", [-0.2, 0.0])
-    baseline_def = None if bl_def in (None, "", [], "null") else (float(bl_def[0]), float(bl_def[1]))
+    baseline_def = _baseline_value(ep_cfg.get("baseline", [-0.2, 0.0]), None)
     preload = bool(ep_cfg.get("preload", True))
     decim = ep_cfg.get("decim") or 1
-    reject = ep_cfg.get("reject", None)
-    flat = ep_cfg.get("flat", None)
+    reject = _threshold_dict(ep_cfg.get("reject", None), "reject")
+    flat = _threshold_dict(ep_cfg.get("flat", None), "flat")
     picks = ep_cfg.get("picks") or None  # An empty YAML list means MNE's default data picks.
     epoch_settings = {
         "input": input_kind, "tmin": tmin_def, "tmax": tmax_def,
         "baseline": None if baseline_def is None else list(baseline_def),
         "decim": decim, "reject": reject, "flat": flat, "picks": picks,
         "windows": ep_cfg.get("windows", {}) or {},
+        "tasks": ep_cfg.get("tasks", {}) or {},
     }
+    plot_settings = _plot_settings(ep_cfg)
+    save_plots = plot_settings["enabled"] and not args.no_plots
 
-    # Per-event windows
+    # Per-event windows (all tasks) and per-task overrides, see _window_for.
     windows_cfg = _normalize_windows_dict(ep_cfg.get("windows", {}))
+    tasks_cfg = _normalize_tasks_dict(ep_cfg.get("tasks", {}))
+    window_defaults = {"tmin": tmin_def, "tmax": tmax_def, "baseline": baseline_def,
+                       "reject": reject, "flat": flat, "decim": decim, "picks": picks}
+    if tasks_cfg:
+        print(f"Per-task epoch settings for: {', '.join(sorted(tasks_cfg))}")
 
     # Input roots
     SRC_FILTERED = Path(bids_root) / "derivatives" / "7-kit_apply_filters"
@@ -448,7 +647,33 @@ def main():
             evoked_fname = build_fif_output_name_from_entities(ent_for_names, DESC_EVOKED).replace(".fif", "_ave.fif")
             evoked_out = out_dir / evoked_fname
             record_path = evoked_out.with_suffix(".json")
-            if evoked_out.exists() and not args.overwrite:
+            saved_record = {}
+            if evoked_out.exists() and not args.overwrite and record_path.is_file():
+                try:
+                    saved_record = json.loads(record_path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    saved_record = {}
+            # Recompute when the epoch settings, the input FIF or the events
+            # file changed since the existing output was made (records written
+            # before these were stored are trusted).
+            changed = []
+            if saved_record.get("epoch_settings") is not None and saved_record["epoch_settings"] != json.loads(
+                    json.dumps(epoch_settings, sort_keys=True, default=str)):
+                changed.append("epoch settings")
+            if saved_record.get("events_identity") is not None and not same_identity(
+                    saved_record["events_identity"], file_identity(eve_path, digest=False)):
+                changed.append("events file")
+            if saved_record.get("input") is not None and not same_identity(
+                    saved_record["input"], file_identity(fif_path, digest=False)):
+                changed.append("input FIF (stage 7 rewrote it)")
+            if saved_record.get("plot_settings") is not None and save_plots and saved_record["plot_settings"] != plot_settings:
+                changed.append("plot settings")
+            # An existing output whose inputs or settings changed is replaced
+            # (as with --overwrite); the record is written after the files.
+            replace_existing = args.overwrite or bool(changed)
+            if evoked_out.exists() and not args.overwrite and changed:
+                print(f"  {', '.join(changed)} changed since {evoked_out.name} was made; recomputing.")
+            if evoked_out.exists() and not args.overwrite and not changed:
                 print(f"Existing evoked output for {fif_path.name}; skipping (use --overwrite).")
                 summary_rows.append({
                     **_base_row(ent, sub, input_kind, fif_path, eve_path, provenance),
@@ -490,12 +715,27 @@ def main():
             for code in codes_present:
                 code_str = str(int(code))
 
-                # Window for this code
-                if code_str in windows_cfg:
-                    cfg = windows_cfg[code_str]
-                    tmin = cfg["tmin"]; tmax = cfg["tmax"]; baseline = cfg["baseline"]
-                else:
-                    tmin = tmin_def; tmax = tmax_def; baseline = baseline_def
+                # Window for this code in this task (per-task settings win)
+                window = _window_for(str(ent.get("task") or ""), code_str, window_defaults, windows_cfg, tasks_cfg)
+                tmin, tmax, baseline = window["tmin"], window["tmax"], window["baseline"]
+                message = ""
+                if tmax <= tmin:
+                    message = f"epoch window for code {code_str} ({window['source']}): tmax {tmax} <= tmin {tmin}"
+                elif baseline is not None:
+                    b0 = tmin if baseline[0] is None else baseline[0]
+                    b1 = tmax if baseline[1] is None else baseline[1]
+                    if b0 < tmin - 1e-9 or b1 > tmax + 1e-9 or b1 <= b0:
+                        message = (f"baseline {list(baseline)} of code {code_str} ({window['source']}) is not inside "
+                                   f"its epoch [{tmin}, {tmax}]")
+                if message:
+                    print(f"  {message}; code skipped")
+                    summary_rows.append({
+                        **_base_row(ent, sub, input_kind, fif_path, eve_path, provenance),
+                        "ev_code": code_str, "tmin": tmin, "tmax": tmax,
+                        "baseline": "" if baseline is None else f"{baseline}", "window_source": window["source"],
+                        "status": "failed_epoching", "message": message,
+                    })
+                    continue
 
                 # Select events for this code
                 ev_code = events_all[events_all[:, 2] == code]
@@ -514,10 +754,10 @@ def main():
                         tmax=tmax,
                         baseline=baseline,
                         preload=True if preload else False,
-                        picks=picks,
-                        decim=decim,
-                        reject=reject,
-                        flat=flat,
+                        picks=window["picks"],
+                        decim=window["decim"],
+                        reject=window["reject"],
+                        flat=window["flat"],
                         verbose=False,
                     )
                     # MNE applies the configured baseline in the Epochs constructor.
@@ -529,6 +769,7 @@ def main():
                             **_base_row(ent, sub, input_kind, fif_path, eve_path, provenance),
                             "ev_code": code_str, "tmin": tmin, "tmax": tmax,
                             "baseline": "" if baseline is None else f"{baseline}",
+                            "window_source": window["source"],
                             "n_events": n_events, "n_epochs": 0, "n_dropped": n_dropped,
                             "drop_reasons": _reasons_text(drop_reasons),
                             "status": "no_usable_epochs",
@@ -547,20 +788,32 @@ def main():
                     # Append _ev<code> before _epo.fif
                     epochs_fname = base_epochs_fname.replace("_epo.fif", f"_ev{code_str}_epo.fif")
                     epochs_out = out_dir / epochs_fname
-                    if epochs_out.exists() and not args.overwrite:
+                    if epochs_out.exists() and not replace_existing:
                         print(f"  Exists → {epochs_out.name} (skip; use --overwrite)")
                     else:
                         epochs.save(str(epochs_out), overwrite=True)
                         print(f"✓ Saved epochs: {epochs_out}  (n={len(epochs)} of {n_events} events"
                               + (f"; dropped {n_dropped}: {_reasons_text(drop_reasons)}" if n_dropped else "") + ")")
 
+                    peaks = _evoked_peaks(evk, plot_settings["ch_type"])
+                    figures = {}
+                    if save_plots:
+                        prefix = epochs_fname.replace("_desc-epo_raw", "").replace("_epo.fif", "")
+                        figures = _evoked_figures(evk, epochs, out_dir / "figures", prefix, plot_settings, n_dropped)
+                        if figures:
+                            print(f"  figures: {', '.join(Path(p).name for p in figures.values())}")
+                    print(f"  peak: {peaks['peak_channel']} at {peaks['peak_time_s']} s ({peaks['peak_ft']} fT); "
+                          f"GFP peak at {peaks['gfp_peak_time_s']} s ({peaks['gfp_peak_ft']} fT)")
                     per_code_info.append({
                         "code": code_str, "tmin": tmin, "tmax": tmax,
                         "baseline": "" if baseline is None else f"{baseline}",
                         "baseline_value": None if baseline is None else list(baseline),
+                        "window_source": window["source"],
+                        "reject": window["reject"], "flat": window["flat"], "decim": window["decim"],
                         "n_events": n_events, "n_epochs": int(len(epochs)),
                         "n_dropped": n_dropped, "drop_reasons": drop_reasons,
                         "epochs_out": str(epochs_out),
+                        "peaks": peaks, "figures": figures,
                     })
 
                 except Exception as e:
@@ -574,7 +827,7 @@ def main():
             # Save all evokeds (one file containing multiple conditions)
             evoked_error = ""
             if evokeds_for_file:
-                if evoked_out.exists() and not args.overwrite:
+                if evoked_out.exists() and not replace_existing:
                     print(f"Exists → {evoked_out.name} (skip; use --overwrite)")
                     evoked_error = "Evoked output appeared during processing and was not overwritten"
                 else:
@@ -586,7 +839,8 @@ def main():
                         print(f"Failed to save evoked for {fif_path.name}: {exc}")
 
             # Provenance record next to the evoked file: what went in, what came out
-            if per_code_info:
+            # (only when the evoked file was written: a record must describe the files)
+            if per_code_info and not evoked_error:
                 try:
                     record = {
                         "stage": script_name, "timestamp": _ts(),
@@ -594,6 +848,7 @@ def main():
                         "entities": {key: value for key, value in ent.items() if value not in (None, "")},
                         "input_kind": input_kind,
                         "input": file_identity(fif_path), "events": str(eve_path),
+                        "events_identity": file_identity(eve_path),
                         "bad_channels_in_data": bads_in_data,
                         "bad_channel_source": provenance["bad_channel_source"],
                         "ica_excluded": provenance["ica_excluded"], "ica_source": provenance["ica_source"],
@@ -603,12 +858,16 @@ def main():
                         "conditions": [
                             {
                                 "code": info["code"], "tmin": info["tmin"], "tmax": info["tmax"],
-                                "baseline": info["baseline_value"], "n_events": info["n_events"],
+                                "baseline": info["baseline_value"], "window_source": info["window_source"],
+                                "reject": info["reject"], "flat": info["flat"], "decim": info["decim"],
+                                "n_events": info["n_events"],
                                 "n_epochs": info["n_epochs"], "n_dropped": info["n_dropped"],
                                 "drop_reasons": info["drop_reasons"], "epochs_out": info["epochs_out"],
+                                "peaks": info["peaks"], "figures": info["figures"],
                             }
                             for info in per_code_info
                         ],
+                        "plot_settings": plot_settings,
                         "evoked_out": str(evoked_out), "evoked_error": evoked_error,
                         "mne_version": mne.__version__,
                     }
@@ -624,10 +883,12 @@ def main():
                     "tmin": info["tmin"],
                     "tmax": info["tmax"],
                     "baseline": info["baseline"],
+                    "window_source": info["window_source"],
                     "n_events": info["n_events"],
                     "n_epochs": info["n_epochs"],
                     "n_dropped": info["n_dropped"],
                     "drop_reasons": _reasons_text(info["drop_reasons"]),
+                    **info["peaks"],
                     "epochs_out": info["epochs_out"],
                     "evoked_out": str(evoked_out),
                     "status": "failed_evoked" if evoked_error else "created",

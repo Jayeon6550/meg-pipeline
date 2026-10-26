@@ -11,9 +11,15 @@
 #   - otherwise the subject is skipped with the reason (recon incomplete,
 #     verdict pending/stale, fail_needs_edit).
 #
-# In the GUI: set or check the MRI fiducials and press "Save MRI fiducials"
-# (individual MRIs; written to bem/<subject>-fiducials.fif), fit the head shape
-# (Fit Fid., then ICP), then "Save" the transform to the path printed below.
+# In the GUI (the steps are printed in the console and shown in a help window
+# beside the GUI, with the exact transform path and live save status):
+#   individual MRI: unlock fiducials, place LPA / Nasion / RPA, lock them and
+#     press "Save MRI Fid." (written to bem/<subject>-fiducials.fif);
+#   fsaverage: keep the template fiducials and leave the scaling mode at None
+#     (the transform file stores rotation and translation only);
+#   then "Fit fiducials", "Fit ICP" (repeat until stable) and, under
+#   "HEAD <> MRI Transform", "Save..." (the dialog is pre-filled with
+#   <derivatives>/12-kit_mri_coreg/sub-XX/sub-XX-trans.fif), and close the GUI.
 # A transform is reused (no GUI) while its provenance matches: the coreg
 # instance FIF, the MRI (T1.mgz), recon-all.done, the scalp surface and the
 # 11 verdict. --redo opens the GUI anyway.
@@ -61,6 +67,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.freesurfer_common import (
 )
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    replace_file,
     config_copy_dir,
     BidsSelection,
     current_summary_output_paths,
@@ -161,7 +168,7 @@ def _write_sidecar(sidecar_path, payload):
     temporary = sidecar_path.with_name(f"{sidecar_path.name}.{uuid4().hex}.tmp")
     try:
         temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-        os.replace(temporary, sidecar_path)
+        replace_file(temporary, sidecar_path)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -178,6 +185,200 @@ def _temporary_subjects_dir_env(subjects_dir):
             os.environ.pop("SUBJECTS_DIR", None)
         else:
             os.environ["SUBJECTS_DIR"] = previous
+
+
+def _coreg_steps(sub, mri_subject, use_fsaverage, trans_path, fid_path):
+    """Ordered (title, detail) steps for the coregistration GUI of one subject."""
+    if use_fsaverage:
+        anatomy = [(
+            "Template MRI (fsaverage)",
+            "Keep the template fiducials: do not press 'Save MRI Fid.' and do not save a scaled "
+            "subject. Leave 'Scaling Mode' at None: the transform file stores rotation and "
+            "translation only, so a scaled fit would not be used downstream.",
+        )]
+    else:
+        state = "found and loaded" if fid_path.is_file() else "not saved yet (MNE estimated them)"
+        anatomy = [
+            (
+                "Place the MRI fiducials",
+                f"MRI fiducials for {mri_subject}: {state}. In 'MRI Fiducials', untick 'Lock fiducials', "
+                "pick LPA, Nasion and RPA in turn and click on the scalp at the landmark used during "
+                "head digitisation (LPA and RPA in front of the ears, Nasion at the bridge of the "
+                "nose). Rotate and zoom to check each point.",
+            ),
+            (
+                "Lock and save the fiducials",
+                f"Tick 'Lock fiducials', then press 'Save MRI Fid.'. It writes {fid_path}. "
+                "Fitting stays disabled while the fiducials are unlocked.",
+            ),
+        ]
+    fitting = [
+        (
+            "Fit the head shape",
+            "In 'Fit', press 'Fit fiducials', then 'Fit ICP'; press 'Fit ICP' again until the "
+            "parameters stop changing. Optional: set 'Omit Distance (mm)' (e.g. 10) and press 'Omit' "
+            "to drop stray points far from the scalp, then 'Fit ICP' again. Omit as few as possible.",
+        ),
+        (
+            "Check the fit",
+            "Most head-shape points should touch the scalp (the status bar shows the mean distance; "
+            "a few mm is good), the nose and ears should line up, and the MEG helmet should surround "
+            "the head without crossing it.",
+        ),
+        (
+            "Save the head-to-MRI transform",
+            f"Under 'HEAD <> MRI Transform' press 'Save...'. The file name is pre-filled; keep it: "
+            f"{trans_path}",
+        ),
+        (
+            "Close the GUI window",
+            "The pipeline then checks the transform, computes the fit quality (distances and "
+            "fiducial errors), writes the provenance file and the summary row, and moves to the next subject.",
+        ),
+    ]
+    return anatomy + fitting
+
+
+def _print_coreg_steps(sub, steps):
+    print(f"\n--- Coregistration steps for sub-{sub} (also shown in the help window) ---")
+    for index, (title, detail) in enumerate(steps, 1):
+        print(f"{index}. {title}: {detail}")
+    print("---")
+
+
+def _show_coreg_help(parent, sub, steps, trans_path, fid_path, use_fsaverage):
+    """Non-modal help window beside the coregistration GUI, with live save status."""
+    from html import escape
+
+    from qtpy import QtCore, QtGui, QtWidgets
+
+    dialog = QtWidgets.QDialog(parent)
+    dialog.setWindowTitle(f"Coregistration help: sub-{sub}")
+    dialog.setModal(False)
+    layout = QtWidgets.QVBoxLayout(dialog)
+    items = "".join(f"<li><b>{escape(title)}</b><br>{escape(detail)}</li>" for title, detail in steps)
+    browser = QtWidgets.QTextBrowser(dialog)
+    browser.setHtml(f"<h3>sub-{sub}: MEG-MRI coregistration</h3><ol>{items}</ol>")
+    layout.addWidget(browser)
+
+    status = QtWidgets.QLabel(dialog)
+    status.setTextFormat(QtCore.Qt.RichText)
+    layout.addWidget(status)
+
+    row = QtWidgets.QHBoxLayout()
+    copy_button = QtWidgets.QPushButton("Copy transform path", dialog)
+    copy_button.clicked.connect(lambda: QtWidgets.QApplication.clipboard().setText(str(trans_path)))
+    row.addWidget(copy_button)
+    row.addStretch(1)
+    layout.addLayout(row)
+
+    def _mtime(path):
+        try:
+            return path.stat().st_mtime_ns
+        except OSError:
+            return None
+
+    start = {"trans": _mtime(trans_path), "fid": _mtime(fid_path)}
+
+    def _refresh():
+        trans_now, fid_now = _mtime(trans_path), _mtime(fid_path)
+        if trans_now is None:
+            trans_text = "<span style='color:#b00'>transform: not saved yet</span>"
+        elif trans_now != start["trans"]:
+            trans_text = "<span style='color:#070'>transform: saved in this session</span>"
+        else:
+            trans_text = "transform: an earlier file exists (save again to replace it)"
+        if use_fsaverage:
+            fid_text = "fiducials: template"
+        elif fid_now is None:
+            fid_text = "<span style='color:#b00'>MRI fiducials: not saved</span>"
+        elif fid_now != start["fid"]:
+            fid_text = "<span style='color:#070'>MRI fiducials: saved in this session</span>"
+        else:
+            fid_text = "MRI fiducials: saved earlier"
+        status.setText(f"{trans_text}<br>{fid_text}")
+
+    _refresh()
+    timer = QtCore.QTimer(dialog)
+    timer.timeout.connect(_refresh)
+    timer.start(1000)
+
+    dialog.resize(460, 620)
+    try:
+        geometry = parent.frameGeometry()
+        screen = QtGui.QGuiApplication.screenAt(geometry.center()) or QtGui.QGuiApplication.primaryScreen()
+        available = screen.availableGeometry()
+        x = min(geometry.right() + 8, available.right() - dialog.width())
+        dialog.move(max(available.left(), x), max(available.top(), geometry.top()))
+    except Exception:  # placement is cosmetic
+        pass
+    dialog.show()
+    return dialog
+
+
+@contextmanager
+def _prefilled_transform_dialogs(trans_path):
+    """Pre-fill the GUI's transform Save/Load dialogs with the pipeline's file name.
+
+    MNE's coregistration GUI opens its file dialogs next to the MEG file with an
+    empty name; the file name the pipeline reads is put in instead (Qt selects
+    it when the directory argument is a file path).
+    """
+    try:
+        from mne.viz.backends import _qt as qt_backend
+        original = qt_backend.QFileDialog
+    except Exception as exc:  # GUI still works, only without the pre-filled name
+        print(f"(Could not pre-fill the transform file name: {exc})")
+        yield
+        return
+    target = str(trans_path)
+
+    def _with_target(kwargs, must_exist):
+        if "trans" in str(kwargs.get("filter") or "") and (not must_exist or Path(target).is_file()):
+            kwargs["directory"] = target
+        return kwargs
+
+    class _PrefilledFileDialog(original):
+        @staticmethod
+        def getSaveFileName(*args, **kwargs):
+            return original.getSaveFileName(*args, **_with_target(kwargs, must_exist=False))
+
+        @staticmethod
+        def getOpenFileName(*args, **kwargs):
+            return original.getOpenFileName(*args, **_with_target(kwargs, must_exist=True))
+
+    qt_backend.QFileDialog = _PrefilledFileDialog
+    try:
+        yield
+    finally:
+        qt_backend.QFileDialog = original
+
+
+def _run_coreg_gui(coreg_kwargs, sub, steps, trans_path, fid_path, use_fsaverage):
+    """Open the MNE coregistration GUI with the help window; return when it closes."""
+    _print_coreg_steps(sub, steps)
+    with _prefilled_transform_dialogs(trans_path):
+        ui = mne.gui.coregistration(**{**coreg_kwargs, "block": False})
+        renderer = getattr(ui, "_renderer", None)
+        window = getattr(getattr(renderer, "plotter", None), "app_window", None)
+        if getattr(renderer, "_kind", None) != "qt" or window is None:
+            # Non-Qt backend: no help window; block the way MNE does.
+            if window is not None:
+                from mne.viz.backends._utils import _qt_block
+                _qt_block(window)
+            return
+        help_window = None
+        try:
+            help_window = _show_coreg_help(window, sub, steps, trans_path, fid_path, use_fsaverage)
+        except Exception as exc:  # the console steps above remain
+            print(f"(Help window unavailable: {exc})")
+        from mne.viz.backends._utils import _qt_block
+        try:
+            _qt_block(window)
+        finally:
+            if help_window is not None:
+                help_window.close()
+                help_window.deleteLater()
 
 
 def _remove_staging_dir(staging_dir, subjects_dir):
@@ -332,7 +533,7 @@ def _coreg_figure(info, head_to_mri, mri_subject, subjects_dir, figure_path):
     temporary = figure_path.with_name(figure_path.stem + ".pending.png")
     plotter.screenshot(str(temporary))
     plotter.close()
-    os.replace(temporary, figure_path)
+    replace_file(temporary, figure_path)
     return figure_path
 
 
@@ -353,7 +554,7 @@ def _write_summary(path, rows):
         writer.writeheader()
         for subject in sorted(rows):
             writer.writerow(rows[subject])
-    os.replace(temporary, path)
+    replace_file(temporary, path)
 
 
 def main():
@@ -603,24 +804,20 @@ def main():
             open_gui = not args.qa_only and (args.redo or not verified)
 
             if open_gui:
+                gui_fid_path = mri_fiducials_path(gui_subjects_dir, mri_subject)
                 if use_fsaverage:
                     print(
                         f"sub-{sub} uses fsaverage ({'stage 11 verdict' if qc['verdict'] == 'use_fsaverage' else 'no T1w MRI'}). "
-                        "Fit this participant's digitised head to the template (scaling allowed); "
+                        "Fit this participant's digitised head to the template without scaling; "
                         "keep the template fiducials and do not overwrite fsaverage files."
                     )
                 else:
-                    fid_note = ("saved MRI fiducials will be loaded" if mri_fiducials_path(subjects_dir, mri_subject).is_file()
-                                else "no saved MRI fiducials yet: MNE estimates them from the Talairach transform")
-                    print(f"MRI: {mri_subject} ({fid_note}).")
-                    print("In the GUI: check/place LPA, Nasion, RPA on the MRI and press 'Save MRI fiducials'; "
-                          "then 'Fit Fid.', 'Fit ICP', inspect, and save the transform.")
+                    print(f"MRI: {mri_subject}.")
                 print(f"Save the head-MRI transform as: {trans_path}")
                 coreg_kwargs = {
                     "inst": str(inst_path),
                     "subject": mri_subject,
                     "subjects_dir": str(gui_subjects_dir),
-                    "block": True,
                 }
                 if existing_ready and (verified or args.redo):
                     coreg_kwargs["trans"] = str(trans_path)
@@ -630,13 +827,15 @@ def main():
                         f"({existing_issue if not existing_ready else 'input provenance changed or is missing'}). "
                         "Save a new transform in the GUI."
                     )
+                steps = _coreg_steps(sub, mri_subject, use_fsaverage, trans_path, gui_fid_path)
                 with _temporary_subjects_dir_env(gui_subjects_dir):
-                    mne.gui.coregistration(**coreg_kwargs)
+                    _run_coreg_gui(coreg_kwargs, sub, steps, trans_path, gui_fid_path, use_fsaverage)
                 print(f"Coregistration GUI closed for sub-{sub}.")
                 saved_ready, saved_issue = _transform_status(trans_path)
                 after_transform = _file_identity(trans_path, hash_content=True)
                 if not saved_ready:
-                    skip(f"sub-{sub}: participant transform at {trans_path} is incomplete ({saved_issue})")
+                    skip(f"sub-{sub}: participant transform at {trans_path} is incomplete ({saved_issue}). "
+                         "Save it under exactly that name (the GUI's Save dialog is pre-filled) and rerun.")
                     continue
                 if current_inputs() != inputs:
                     skip(f"sub-{sub}: coregistration inputs changed while the GUI was open")

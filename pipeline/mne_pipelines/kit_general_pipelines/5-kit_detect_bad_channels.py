@@ -107,7 +107,8 @@ import yaml  # noqa: E402
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import (  # noqa: E402
     render_pipeline_report,
 )
-from pipeline.mne_pipelines.kit_general_pipelines.utilities import (  # noqa: E402
+from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    replace_file,  # noqa: E402
     config_copy_dir,
     BAD_CHANNELS_DESC,
     BAD_CHANNELS_STAGE,
@@ -117,6 +118,8 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (  # noqa: E4
     build_fif_output_name_from_entities,
     current_summary_output_paths,
     file_identity,
+    same_identity,
+    load_summary_rows,
     parse_bids_entities_from_name,
     resolve_kit2fiff_derivative_root,
 )
@@ -166,15 +169,13 @@ def _summary_key(row: dict) -> tuple:
 
 
 def _load_summary_rows(summary_csv: Path) -> list[dict]:
-    """Rows already in bad_channels_summary.csv (earlier runs, other subjects)."""
-    if not summary_csv.is_file():
-        return []
-    try:
-        frame = pd.read_csv(summary_csv, dtype=str, keep_default_na=False)
-    except Exception as exc:
-        print(f"Existing summary unreadable ({exc}); starting a new one.")
-        return []
-    return frame.to_dict("records")
+    """Rows already in bad_channels_summary.csv (earlier runs, other subjects).
+
+    Strict: the summary is rewritten after every recording, so a file that is
+    momentarily unreadable (a Box lock) must stop the run rather than be
+    replaced by a table holding this run's rows only.
+    """
+    return load_summary_rows(summary_csv, strict=True)
 
 
 def _write_summary(summary_csv: Path, rows: list[dict], row: dict | None = None) -> None:
@@ -187,7 +188,7 @@ def _write_summary(summary_csv: Path, rows: list[dict], row: dict | None = None)
     frame = pd.DataFrame(rows, columns=list(SUMMARY_COLUMNS))
     tmp_path = summary_csv.with_suffix(".csv.tmp")
     frame.to_csv(tmp_path, index=False)
-    os.replace(tmp_path, summary_csv)
+    replace_file(tmp_path, summary_csv)
 
 
 class _ReportRefresher:
@@ -631,10 +632,17 @@ def _neighbours(info, picks, target: str, k: int = 3) -> list[str]:
 
 def _save_figures(raw, picks, table: pd.DataFrame, segments: list[dict],
                   final_bads: list[str], figure_dir: Path, prefix: str,
-                  settings: dict, keys=("psd", "metrics", "sensors", "traces")) -> dict:
-    """PSD, metric scatter, sensor map and example traces; returns the paths."""
+                  settings: dict, keys=("psd", "metrics", "sensors", "traces"),
+                  marked: list[str] | None = None) -> dict:
+    """PSD, metric scatter, sensor map and example traces; returns the paths.
+
+    ``final_bads``: the channels to highlight (candidates and human marks);
+    ``marked``: the subset a human marked (legend "marked" vs "candidate";
+    defaults to ``final_bads`` when the figures show a final decision).
+    """
     figure_dir.mkdir(parents=True, exist_ok=True)
     names = list(table["ch_name"])
+    marked = set(final_bads if marked is None else marked)
     highlight = [name for name in names if name in final_bads or table.loc[
         table["ch_name"] == name, "detected"
     ].iloc[0]]
@@ -659,7 +667,7 @@ def _save_figures(raw, picks, table: pd.DataFrame, segments: list[dict],
         for j, name in enumerate(highlight):
             index = names.index(name)
             is_flat = bool(table.loc[table["ch_name"] == name, "flag_flat"].iloc[0])
-            label = f"{name} ({'marked' if name in final_bads else 'candidate'}"
+            label = f"{name} ({'marked' if name in marked else 'candidate'}"
             label += ", flat: below axis)" if is_flat else ")"
             ax.plot(freqs, db[index], color=colors[j % 10], linewidth=1.4, label=label)
         ax.axvspan(float(C.LINE_FREQUENCY) - 1, float(C.LINE_FREQUENCY) + 1,
@@ -1291,18 +1299,25 @@ def main():
                         print(f"  Existing record unreadable ({exc}).")
                         saved = {}
                 previous_review = None
+                review_on_other_input = False
                 if not args.reset_review and isinstance(saved.get("review"), dict):
                     previous_review = saved["review"]
-                    if saved.get("input") != identity:
+                    if not same_identity(saved.get("input"), identity):
+                        # The FIF content changed since the review (a stage-2 re-save; a
+                        # synced copy with a new mtime still matches): the decision is
+                        # shown to the reviewer again, preloaded, and is not applied
+                        # unconfirmed in a --no-gui run.
+                        review_on_other_input = True
                         print("  NOTE: the saved review was made on a different version of this FIF; "
-                              "it is kept but worth redoing (--review-all).")
+                              "it is reopened for confirmation" + (" (pending until confirmed: --no-gui)."
+                                                                   if args.no_gui else "."))
                 unknown_manual = sorted(set(manual) - set(names))
                 if unknown_manual:
                     print(f"  WARNING: manual bad channels not found in this recording: {unknown_manual}")
                 human_marks = sorted((set(pre_existing) | set(manual)) & set(names))
 
                 # Which passes run for this recording
-                do_review = (not args.no_gui) and (previous_review is None or args.review_all)
+                do_review = (not args.no_gui) and (previous_review is None or args.review_all or review_on_other_input)
                 inspection = None
                 review_raw = None
                 review_info = {}
@@ -1311,7 +1326,7 @@ def main():
                 if saved and metrics_path.is_file() and not args.overwrite:
                     try:
                         if (
-                            saved.get("input") == identity
+                            same_identity(saved.get("input"), identity)
                             and saved.get("detection_settings") == detection
                         ):
                             table = pd.read_csv(metrics_path, sep="\t", dtype={"ch_name": str})
@@ -1431,6 +1446,7 @@ def main():
                     highlight = sorted(set(candidates) | set(human_marks))
                     figure_paths = _save_figures(
                         raw, picks, table, segments, highlight, figure_dir, prefix, settings,
+                        marked=human_marks,
                     )
 
                 # ---- Pass 3: human confirmation of the candidates
@@ -1486,9 +1502,16 @@ def main():
                 elif unseen:
                     print(f"  NOTE: {len(unseen)} new candidate(s) since the last review are NOT applied "
                           f"until a reviewer sees them (run without --no-gui): {unseen}")
-                if review is not None and review.get("status") == "reviewed":
+                if review is not None and review.get("status") == "reviewed" and not (
+                        review_on_other_input and not do_review and not unseen):
                     final_bads = sorted(set(review["bads"]) | set(manual))
                     review_status = "reviewed"
+                elif review is not None and review_on_other_input:
+                    # kept for the next GUI session, not applied: the data changed
+                    final_bads = human_marks
+                    review_status = "pending"
+                    print("  PENDING REVIEW: the saved decision was made on another version of this FIF; "
+                          "run without --no-gui to confirm it.")
                 else:
                     # No human decision yet: only human-provided channels are bad.
                     final_bads = human_marks

@@ -7,7 +7,11 @@ format:
     theme: cosmo
     toc: true
     toc-location: right
-    toc-depth: 3
+    toc-depth: 2
+    toc-title: "Contents"
+    # The title block as a coloured banner (the lab's navy; white text).
+    title-block-banner: "#1f3a5f"
+    title-block-banner-color: "#ffffff"
     # Use the whole browser width for the body (the default "article" layout
     # keeps a ~800 px column, under which wide figures and tables ran into
     # the table of contents).
@@ -16,21 +20,225 @@ format:
       body-width: 1300px
       margin-width: 260px
     code-fold: true
+    # Every "Reproduce in Python" block gets a copy button (always visible).
+    code-copy: true
     embed-resources: true
     include-in-header:
       - text: |
           <style>
+            /* ---- Palette and typography ------------------------------------
+               Navy headings on white, a soft grey for secondary surfaces, one
+               accent for links and interactive elements, and the three status
+               colours used by the badges. */
+            :root {
+              --nw-navy: #1f3a5f; --nw-navy-soft: #2d5283; --nw-accent: #2a6fd6;
+              --nw-ok: #1f7a4d; --nw-ok-bg: #e4f3ea; --nw-warn: #8a6300; --nw-warn-bg: #fbf1d4;
+              --nw-bad: #b3261e; --nw-bad-bg: #fbe2e0; --nw-muted: #5f6b7a; --nw-muted-bg: #eef1f4;
+              --nw-border: #dfe3e8; --nw-surface: #f6f8fa;
+            }
+            body { color: #1f2328; }
+            h1, h2, h3, h4 { color: var(--nw-navy); font-weight: 600; letter-spacing: -0.01em; }
+            a { color: var(--nw-accent); }
+            .quarto-title-banner .subtitle, .quarto-title-banner .quarto-title .subtitle { color: #d8e1ee; font-size: 1rem; }
+            .quarto-title-banner { padding-top: 1.6rem; padding-bottom: 1.6rem; }
+            #title-block-header .quarto-title-meta-heading { color: var(--nw-muted); }
+            #title-block-header .quarto-title-meta-contents { color: #1f2328; }
+            code:not(pre code) { color: #2f3b4c; background: #eef1f4; padding: 0.05rem 0.3rem; border-radius: 3px; font-size: 0.86em; }
+            a code:not(pre code) { color: var(--nw-accent); }
+            /* Section headings: level-1 stage headings as bars, level-2 with a rule. */
+            main section.level1 > h1 { font-size: 1.45rem; margin-top: 2.2rem; padding: 0.45rem 0.7rem;
+              background: var(--nw-surface); border-left: 5px solid var(--nw-navy); border-radius: 4px; }
+            main section.level2 > h2 { font-size: 1.15rem; margin-top: 1.6rem; padding-bottom: 0.25rem;
+              border-bottom: 1px solid var(--nw-border); }
+            main section.level3 > h3 { font-size: 1.02rem; color: var(--nw-navy-soft); }
+            main section.level4 > h4 { font-size: 0.95rem; color: var(--nw-navy-soft); }
             /* Keep every figure and table inside the body column: images scale
                down to the column, tables never push into the table of contents. */
             .cell-output-display img, .quarto-figure img, figure img,
             .callout img, p img { max-width: 100%; height: auto; }
+            p img, figure img, .callout img { border: 1px solid var(--nw-border); border-radius: 4px;
+              padding: 3px; background: #fff; }
+            figcaption, .figure-caption { color: var(--nw-muted); font-size: 0.86rem; }
             section table { max-width: 100%; }
+            /* Tables: compact, striped, with a tinted sticky header. */
+            table { font-size: 0.88rem; border-collapse: collapse; }
+            table thead th { background: var(--nw-surface); color: var(--nw-navy); border-bottom: 2px solid var(--nw-border) !important;
+              position: sticky; top: 0; z-index: 1; }
+            table tbody tr:nth-child(even) { background: #fafbfc; }
+            table tbody td { border-top: 1px solid #eceff2; vertical-align: top; }
             /* Wide tables (`.wide-table`, added by `_md_table` in report.qmd for
                tables with many columns): one line per row, horizontal scrolling
                instead of wrapped cells, and Pandoc's percentage column widths
                are ignored so columns take their natural width. */
-            .wide-table { overflow-x: auto; max-width: 100%; margin-bottom: 1rem; }
+            .wide-table { overflow-x: auto; max-width: 100%; margin-bottom: 1rem; border: 1px solid var(--nw-border); border-radius: 4px; }
             .wide-table table { width: auto; max-width: none; margin-bottom: 0; }
             .wide-table col { width: auto !important; }
             .wide-table th, .wide-table td { white-space: nowrap; }
+            /* Status badges (script below): the status words of the summary tables. */
+            .nw-badge { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: 0.8rem;
+              font-weight: 600; line-height: 1.4; white-space: nowrap; }
+            .nw-badge-ok { color: var(--nw-ok); background: var(--nw-ok-bg); }
+            .nw-badge-warn { color: var(--nw-warn); background: var(--nw-warn-bg); }
+            .nw-badge-bad { color: var(--nw-bad); background: var(--nw-bad-bg); }
+            .nw-badge-muted { color: var(--nw-muted); background: var(--nw-muted-bg); }
+            /* Callouts: the folded tables and the Python blocks. */
+            .callout { border-radius: 4px; }
+            .callout.nw-snippet { border-left-color: var(--nw-accent) !important; }
+            .callout.nw-snippet .callout-title-container { font-size: 0.9rem; font-weight: 600; color: var(--nw-accent); }
+            .callout.nw-snippet .callout-title-container::before { content: "\2039/\203a  "; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; opacity: 0.7; }
+            .callout.nw-snippet pre { font-size: 0.8rem; margin-bottom: 0.4rem; }
+            div.sourceCode { border: 1px solid var(--nw-border); border-radius: 4px; background: var(--nw-surface); }
+            /* Collapsible report sections (script below): every top-level
+               section except "Pipeline Information", and every sub-section,
+               folds under its heading. */
+            section.nw-collapsible > .nw-toggle { cursor: pointer; user-select: none; }
+            section.nw-collapsible > .nw-toggle::before { content: "\25BE"; display: inline-block;
+              width: 1.1em; color: var(--nw-muted); font-size: 0.8em; vertical-align: 0.1em; }
+            section.nw-collapsible.nw-collapsed > .nw-toggle::before { content: "\25B8"; }
+            section.nw-collapsible.nw-collapsed > .nw-section-body { display: none; }
+            section.nw-collapsible > .nw-toggle:hover { color: var(--nw-accent); }
+            section.nw-collapsible.nw-collapsed { margin-bottom: 0.4rem; }
+            .nw-section-controls { margin: 0.5rem 0 1rem 0; font-size: 0.9em; }
+            .nw-section-controls button, #nw-top { margin-right: 0.5rem; padding: 0.2rem 0.8rem; color: var(--nw-navy);
+              border: 1px solid var(--nw-border); border-radius: 4px; background: var(--nw-surface); cursor: pointer; }
+            .nw-section-controls button:hover, #nw-top:hover { background: #e9eef4; }
+            #nw-top { position: fixed; right: 1.2rem; bottom: 1.2rem; z-index: 50; display: none; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+            /* Table of contents */
+            #TOC .nav-link.active, #quarto-margin-sidebar .nav-link.active { color: var(--nw-navy); font-weight: 600; }
+            @media print {
+              section.nw-collapsible.nw-collapsed > .nw-section-body { display: block; }
+              .nw-section-controls, #nw-top, .code-copy-button { display: none !important; }
+              main section.level1 > h1 { break-before: page; }
+            }
           </style>
+          <script>
+          // Fold the report's sections under their headings, collapsed by
+          // default: every top-level section from "Dataset Report" to the end
+          // and every sub-section inside them ("What this step does", "Trigger-
+          // encoding conventions", ...). Click a heading (or press Enter on it)
+          // to open or close it; links and the table of contents open the
+          // sections they point into; Expand all / Collapse all buttons sit
+          // above the first section. Status words in tables become badges and
+          // a "Back to top" button appears once the page is scrolled.
+          (function () {
+            var KEEP_OPEN = ["pipeline-information"];  // section ids that stay plain
+            var LEVELS = [1, 2];                        // h1 sections and their h2 sub-sections
+            var OK = /^(ok|pass|passed|created|success|complete|completed|reviewed|computed|done|verified|current|good)$/i;
+            var WARN = /^(skipped.*|no_events|pending.*|not_required|not_saved|single_marker|unavailable|undefined|unknown|too_few_subjects|existing_output_unverified|reused|stale.*|warning|partial|unreviewed|template_fsaverage)$/i;
+            var BAD = /^(fail|failed.*|error|errors|blocked.*|missing.*|invalid.*|incomplete|ambiguous.*|no_(usable|triggers|scalp|meg|conditions).*|recon_incomplete)$/i;
+            function headingOf(sec) { return sec.querySelector(":scope > h1, :scope > h2, :scope > h3"); }
+            function setOpen(sec, open) {
+              sec.classList.toggle("nw-collapsed", !open);
+              var h = headingOf(sec);
+              if (h) { h.setAttribute("aria-expanded", open ? "true" : "false"); }
+            }
+            function openAround(el) {
+              var sec = el && el.closest ? el.closest("section.nw-collapsible") : null;
+              while (sec) {
+                setOpen(sec, true);
+                sec = sec.parentElement ? sec.parentElement.closest("section.nw-collapsible") : null;
+              }
+            }
+            function badge(text) {
+              var t = text.trim();
+              if (!t || t.length > 40) { return null; }
+              var cls = OK.test(t) ? "nw-badge-ok" : BAD.test(t) ? "nw-badge-bad" : WARN.test(t) ? "nw-badge-warn" : null;
+              if (!cls) { return null; }
+              var span = document.createElement("span");
+              span.className = "nw-badge " + cls; span.textContent = t;
+              return span;
+            }
+            function badgeCells(root) {
+              var cells = root.querySelectorAll("table td");
+              for (var i = 0; i < cells.length; i++) {
+                var td = cells[i];
+                if (td.children.length) { continue; }       // links, code, images: leave alone
+                var text = td.textContent || "";
+                // "created: 12, failed: 1" (the processing overview) first: a
+                // status pattern such as skipped.* would otherwise swallow the list
+                var parts = text.split(/,\s+/);
+                if (parts.length < 1 || !/^[\w.-]+: \d+$/.test(parts[0])) {
+                  var one = badge(text);
+                  if (one) { td.textContent = ""; td.appendChild(one); }
+                  continue;
+                }
+                var frag = document.createDocumentFragment(), okAll = true;
+                for (var k = 0; k < parts.length; k++) {
+                  var m = /^([\w.-]+): (\d+)$/.exec(parts[k]);
+                  if (!m) { okAll = false; break; }
+                  var b = badge(m[1]);
+                  if (!b) { b = document.createElement("span"); b.className = "nw-badge nw-badge-muted"; b.textContent = m[1]; }
+                  b.textContent = m[1] + " " + m[2];
+                  if (k) { frag.appendChild(document.createTextNode(" ")); }
+                  frag.appendChild(b);
+                }
+                if (okAll) { td.textContent = ""; td.appendChild(frag); }
+              }
+            }
+            function init() {
+              var root = document.querySelector("main") || document.body;
+              var selector = LEVELS.map(function (l) { return "section.level" + l; }).join(", ");
+              var list = Array.prototype.slice.call(root.querySelectorAll(selector)).filter(function (sec) {
+                if (!headingOf(sec) || sec.classList.contains("keep-open")) { return false; }
+                for (var i = 0; i < KEEP_OPEN.length; i++) {
+                  var kept = document.getElementById(KEEP_OPEN[i]);
+                  if (kept && (kept === sec || kept.contains(sec))) { return false; }
+                }
+                return true;
+              });
+              list.forEach(function (sec) {
+                var h = headingOf(sec);
+                var body = document.createElement("div");
+                body.className = "nw-section-body";
+                while (h.nextSibling) { body.appendChild(h.nextSibling); }
+                sec.appendChild(body);
+                sec.classList.add("nw-collapsible", "nw-collapsed");
+                h.classList.add("nw-toggle");
+                h.setAttribute("role", "button");
+                h.setAttribute("tabindex", "0");
+                h.setAttribute("aria-expanded", "false");
+                h.title = "Click to show or hide this section";
+                function toggle(e) {
+                  if (e && e.target && e.target.closest && e.target.closest("a")) { return; }  // the heading's anchor link
+                  setOpen(sec, sec.classList.contains("nw-collapsed"));
+                }
+                h.addEventListener("click", toggle);
+                h.addEventListener("keydown", function (e) {
+                  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+                });
+              });
+              var top = list.filter(function (sec) { return sec.classList.contains("level1"); });
+              if (top.length) {
+                var bar = document.createElement("div");
+                bar.className = "nw-section-controls";
+                var expand = document.createElement("button"); expand.type = "button"; expand.textContent = "Expand all sections";
+                var collapse = document.createElement("button"); collapse.type = "button"; collapse.textContent = "Collapse all sections";
+                expand.addEventListener("click", function () { list.forEach(function (sec) { setOpen(sec, true); }); });
+                collapse.addEventListener("click", function () { list.forEach(function (sec) { setOpen(sec, false); }); });
+                bar.appendChild(expand); bar.appendChild(collapse);
+                top[0].parentNode.insertBefore(bar, top[0]);
+              }
+              // links (table of contents, cross references) open their target first
+              document.addEventListener("click", function (e) {
+                var a = e.target && e.target.closest ? e.target.closest("a[href^='#']") : null;
+                if (!a) { return; }
+                var id = decodeURIComponent(a.getAttribute("href").slice(1));
+                if (id) { openAround(document.getElementById(id)); }
+              }, true);
+              function openHash() {
+                if (!location.hash) { return; }
+                var target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+                if (target) { openAround(target); target.scrollIntoView(); }
+              }
+              window.addEventListener("hashchange", openHash);
+              openHash();
+              try { badgeCells(root); } catch (err) { /* cosmetics only */ }
+              var up = document.createElement("button"); up.id = "nw-top"; up.type = "button"; up.textContent = "↑ Top";
+              up.title = "Back to the top of the report";
+              up.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
+              document.body.appendChild(up);
+              window.addEventListener("scroll", function () { up.style.display = window.scrollY > 600 ? "block" : "none"; });
+            }
+            if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", init); } else { init(); }
+          })();
+          </script>

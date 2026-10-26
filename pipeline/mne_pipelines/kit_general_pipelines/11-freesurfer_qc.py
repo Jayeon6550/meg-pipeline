@@ -6,9 +6,10 @@
 #   1. checks recon-all completion (same evidence as stage 10) and the scalp
 #      surface surf/lh.seghead (FreeSurfer mkheadsurf, made by stage 10);
 #   2. builds MNE's scalp tessellations bem/<subject>-head-{dense,medium,sparse}.fif
-#      with mne.bem.make_scalp_surfaces (it reuses lh.seghead, so FreeSurfer is
-#      not needed on Windows); the coregistration GUI and
-#      mne.dig_mri_distances read these files;
+#      from lh.seghead with MNE's surface tools (the steps of
+#      mne.bem.make_scalp_surfaces after mkheadsurf, without its FREESURFER_HOME
+#      check, so FreeSurfer is not needed on Windows); the coregistration GUI
+#      and mne.dig_mri_distances read these files;
 #   3. computes QC metrics from the FreeSurfer outputs:
 #        surface holes before topology fixing (aseg.stats; Euler = 2 - 2*holes),
 #        Talairach QA (talairach_avi_QA.log; FreeSurfer's own z-score against
@@ -28,11 +29,15 @@
 #   5. draws the evidence: white/pial/scalp contours on T1 in coronal, axial and
 #      sagittal mosaics, full-FOV head coverage, brain mask, aseg overlay and a
 #      3-D scalp/pial rendering;
-#   6. (GUI, default) shows every subject to a reviewer with the figures, the
-#      metrics and the flags, and buttons to open an interactive 3-D view or
-#      freeview (in WSL). The reviewer records a verdict:
+#   6. (GUI, default) walks the reviewer through the checks in order, each
+#      with its figures and written instructions: head coverage and brain
+#      mask, surfaces on the T1, segmentation and 3-D surfaces, metrics and
+#      flags, then a visual check in freeview (opened automatically, WSL on
+#      Windows; "All good" / "Not good" + comment, recorded as visual_check),
+#      then the verdict:
 #         pass | pass_with_note | fail_needs_edit | use_fsaverage
-#      and a note (required for everything but pass).
+#      and a note (required for everything but pass). A failed visual check
+#      forces fail_needs_edit. The time each step was confirmed is recorded.
 #
 # The verdict is valid only for the files it was given on: recon-all.done,
 # T1.mgz, lh.seghead and the dense head surface. If any of them changes the
@@ -57,6 +62,7 @@ import os
 import re
 import shlex
 import subprocess
+import time
 import sys
 import threading
 import warnings
@@ -83,7 +89,8 @@ from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.patches import Rectangle  # noqa: E402
 import mne  # noqa: E402
 import nibabel as nib  # noqa: E402
-from mne.bem import make_scalp_surfaces  # noqa: E402
+from mne.bem import write_bem_surfaces  # noqa: E402
+from mne.surface import decimate_surface  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import yaml  # noqa: E402
@@ -91,6 +98,7 @@ from scipy import ndimage  # noqa: E402
 from scipy.spatial import cKDTree  # noqa: E402
 
 from pipeline.mne_pipelines.kit_general_pipelines.freesurfer_common import (  # noqa: E402
+    replace_file,
     MRI_QC_DESC,
     MRI_QC_STAGE,
     QC_ACCEPTED,
@@ -158,7 +166,8 @@ METRICS = {
 
 SUMMARY_COLUMNS = (
     "timestamp", "subject", "mri_source", "status", "review_status", "verdict",
-    "verdict_note", "reviewed_at", "review_source", "n_flags", "flags",
+    "verdict_note", "visual_check", "visual_check_comment", "reviewed_at", "review_source",
+    "n_flags", "flags",
     "used_cw256", "surface_holes", "lh_euler", "rh_euler", "talairach_qa",
     "talairach_qa_z_fs", "etiv_cm3", "lh_thickness_mm", "rh_thickness_mm",
     "lh_wg_contrast", "rh_wg_contrast", "wm_snr", "scalp_brain_min_mm",
@@ -322,6 +331,8 @@ def _qc_settings(cfg: dict) -> dict:
         "min_scalp_brain_mm": _as_float(qc.get("min_scalp_brain_mm"), 3.0),
         "mosaic_slices": int(_as_float(qc.get("mosaic_slices"), 12)),
         "freeview": _truthy(qc.get("freeview"), True),
+        "visual_check_auto": _truthy(qc.get("freeview_auto_open"), True),
+        "freeview_executable": str(qc.get("freeview_executable") or ""),
         "wsl_distro": str(qc.get("wsl_distro") or os.environ.get("FREESURFER_WSL_DISTRO") or "Ubuntu-22.04"),
         "freesurfer_home": str(fs.get("freesurfer_home") or ""),
         "missing_anat": str(fs.get("missing_anat") or "fsaverage").strip().lower(),
@@ -559,8 +570,40 @@ def _scalp_notes(metrics: dict, scalp_warnings: list[str]) -> list[str]:
 # -------------------------------
 # Scalp files for MNE
 # -------------------------------
+# Triangle counts of MNE's medium and sparse scalp tessellations (mne.bem._tri_levels).
+_SCALP_LEVELS = (("medium", 30000), ("sparse", 2500))
+
+
+def _write_scalp_surfaces(subjects_dir: Path, subject: str) -> None:
+    """
+    Write bem/<subject>-head-{dense,medium,sparse}.fif from the existing
+    surf/lh.seghead, the same steps as ``mne.bem.make_scalp_surfaces`` after
+    its ``mkheadsurf`` call (dense surface from lh.seghead, then decimation to
+    30000 and 2500 triangles). ``make_scalp_surfaces`` itself insists on
+    ``FREESURFER_HOME`` even when it reuses lh.seghead, which stage 10 already
+    made with mkheadsurf; this version needs no FreeSurfer, so it runs on the
+    Windows workstation.
+    """
+    from mne.bem import _surfaces_to_bem
+    try:
+        from mne._fiff.constants import FIFF
+    except ImportError:  # MNE < 1.6
+        from mne.io.constants import FIFF
+    paths = head_surface_paths(subjects_dir, subject)
+    paths["dense"].parent.mkdir(exist_ok=True)
+    seghead = mne.read_surface(str(seghead_path(subjects_dir / subject)), return_dict=True)[-1]
+    dense = _surfaces_to_bem([seghead], [FIFF.FIFFV_BEM_SURF_ID_HEAD], [1], incomplete="warn")[0]
+    write_bem_surfaces(str(paths["dense"]), dense, overwrite=True)
+    for level, n_tri in _SCALP_LEVELS:
+        points, tris = decimate_surface(points=dense["rr"], triangles=dense["tris"], n_triangles=n_tri)
+        surf = _surfaces_to_bem(
+            [dict(rr=points, tris=tris)], [FIFF.FIFFV_BEM_SURF_ID_HEAD], [1], rescale=False, incomplete="warn",
+        )
+        write_bem_surfaces(str(paths[level]), surf, overwrite=True)
+
+
 def _ensure_mne_scalp(subjects_dir: Path, subject: str) -> tuple[str, list[str]]:
-    """make_scalp_surfaces from the existing lh.seghead when the .fif files are missing/older."""
+    """Scalp tessellations from the existing lh.seghead when the .fif files are missing/older."""
     paths = head_surface_paths(subjects_dir, subject)
     seghead_mtime = seghead_path(subjects_dir / subject).stat().st_mtime
     stale = [level for level, path in paths.items() if not path.is_file() or path.stat().st_mtime < seghead_mtime]
@@ -569,9 +612,8 @@ def _ensure_mne_scalp(subjects_dir: Path, subject: str) -> tuple[str, list[str]]
     print(f"  Building MNE scalp surfaces ({', '.join(stale)} missing or older than lh.seghead)...")
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        make_scalp_surfaces(
-            subject, subjects_dir=str(subjects_dir), force=True, overwrite=True, verbose="warning",
-        )
+        with mne.use_log_level("warning"):
+            _write_scalp_surfaces(subjects_dir, subject)
     messages = sorted({str(item.message).strip() for item in caught if str(item.message).strip()})
     return "created", messages
 
@@ -666,7 +708,7 @@ def _save(fig, path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.stem + ".pending.png")
     fig.savefig(temporary, dpi=100, facecolor=fig.get_facecolor())
-    os.replace(temporary, path)
+    replace_file(temporary, path)
     return path
 
 
@@ -817,7 +859,7 @@ def _render_3d(subject: str, surf: dict, path: Path) -> Path:
     temporary = path.with_name(path.stem + ".pending.png")
     plotter.screenshot(str(temporary))
     plotter.close()
-    os.replace(temporary, path)
+    replace_file(temporary, path)
     return path
 
 
@@ -847,26 +889,223 @@ def _open_3d_view(subject: str, subject_dir: Path) -> None:
         plotter.show()
 
 
-def _freeview_command(subject_dir: Path, settings: dict) -> list[str]:
-    volumes = ("mri/T1.mgz mri/brainmask.mgz:colormap=heat:opacity=0.25:visible=0 "
-               "mri/aseg.mgz:colormap=lut:opacity=0.25:visible=0")
-    surfaces = ("surf/lh.white:edgecolor=blue surf/rh.white:edgecolor=blue "
-                "surf/lh.pial:edgecolor=red surf/rh.pial:edgecolor=red surf/lh.seghead:edgecolor=yellow")
+FREEVIEW_VOLUMES = ("mri/T1.mgz mri/brainmask.mgz:colormap=heat:opacity=0.25:visible=0 "
+                    "mri/aseg.mgz:colormap=lut:opacity=0.25:visible=0")
+FREEVIEW_SURFACES = ("surf/lh.white:edgecolor=blue surf/rh.white:edgecolor=blue "
+                     "surf/lh.pial:edgecolor=red surf/rh.pial:edgecolor=red surf/lh.seghead:edgecolor=yellow")
+FREEVIEW_ARGS = f"-v {FREEVIEW_VOLUMES} -f {FREEVIEW_SURFACES} -viewport coronal"
+# Where a native FreeSurfer usually lives (Linux, macOS); the newest version wins.
+FREESURFER_SEARCH_GLOBS = ("/usr/local/freesurfer/*/", "/usr/local/freesurfer/", "/opt/freesurfer/*/",
+                           "/opt/freesurfer/", "/Applications/freesurfer/*/", "/Applications/freesurfer/",
+                           "$HOME/freesurfer/*/", "$HOME/freesurfer/")
+
+
+def _freeview_script(subject_dir: Path, settings: dict, *, in_wsl: bool) -> str:
+    """
+    Bash script that opens freeview on the subject: T1 with the white (blue)
+    and pial (red) surfaces, the scalp (yellow), and the brain mask and aseg as
+    hidden layers to toggle.
+
+    FreeSurfer is found, in this order: ``freesurfer_qc.freeview_executable``
+    (used as is, nothing sourced), ``freeview`` already on PATH (a shell whose
+    profile sourced SetUpFreeSurfer.sh), ``freesurfer.freesurfer_home``,
+    ``FREESURFER_HOME``, then the usual install folders (FREESURFER_SEARCH_GLOBS).
+    The script holds no ``%`` or other characters the Windows command line
+    rewrites: it is fed to bash through stdin (see _launch_freeview).
+    """
+    subject_path = _wsl_path(subject_dir) if in_wsl else str(subject_dir)
+    executable = settings.get("freeview_executable") or ""
+    lines = [f"cd {shlex.quote(subject_path)} || exit 3"]
+    if executable:
+        lines.append(f"exec {shlex.quote(executable)} {FREEVIEW_ARGS}")
+        return "\n".join(lines)
     fs_home = shlex.quote(settings["freesurfer_home"]) if settings["freesurfer_home"] else '""'
-    script = (
-        f'FS={fs_home}; FS="${{FS:-$FREESURFER_HOME}}"; '
-        'if [ -z "$FS" ]; then for d in /usr/local/freesurfer/*/; do '
-        '[ -f "$d/SetUpFreeSurfer.sh" ] && FS="${d%/}"; done; fi; '
-        'export FREESURFER_HOME="$FS"; source "$FS/SetUpFreeSurfer.sh" >/dev/null; '
-        f"cd {shlex.quote(_wsl_path(subject_dir))} && freeview -v {volumes} -f {surfaces} -viewport coronal"
-    )
+    lines += [
+        'if command -v freeview >/dev/null 2>&1; then',
+        '  echo "freeview on PATH: $(command -v freeview)"',
+        f"  exec freeview {FREEVIEW_ARGS}",
+        'fi',
+        f"FS={fs_home}",
+        'if [ -z "$FS" ]; then FS="$FREESURFER_HOME"; fi',
+        'if [ -z "$FS" ]; then for d in ' + " ".join(FREESURFER_SEARCH_GLOBS) + '; do',
+        '  if [ -f "$d/SetUpFreeSurfer.sh" ]; then FS=$(cd "$d" && pwd); fi',
+        'done; fi',
+        'if [ -z "$FS" ] || [ ! -f "$FS/SetUpFreeSurfer.sh" ]; then',
+        '  echo "FreeSurfer not found: put freeview on PATH, or set freesurfer.freesurfer_home in the YAML'
+        ' or FREESURFER_HOME in the environment" >&2; exit 2',
+        'fi',
+        'export FREESURFER_HOME="$FS"',
+        'source "$FS/SetUpFreeSurfer.sh" >/dev/null',
+        'echo "FREESURFER_HOME=$FREESURFER_HOME DISPLAY=$DISPLAY WAYLAND_DISPLAY=$WAYLAND_DISPLAY"',
+        f"exec freeview {FREEVIEW_ARGS}",
+    ]
+    return "\n".join(lines)
+
+
+def _freeview_command(settings: dict) -> list[str]:
+    """The shell that runs the script: bash in WSL on Windows, the local bash elsewhere."""
     if os.name == "nt":
-        return ["wsl.exe", "-d", settings["wsl_distro"], "--", "bash", "-c", script]
-    return ["bash", "-c", script]
+        return ["wsl.exe", "-d", settings["wsl_distro"], "--", "bash", "-s"]
+    return ["bash", "-s"]
 
 
-def _review_dialog(subject: str, subject_dir: Path, entry: dict, settings: dict, previous: dict | None) -> dict:
-    """One non-modal Qt window per subject; returns {'action', 'verdict', 'note'}."""
+# wsl.exe errors worth a retry (the service was busy or shutting down); a
+# missing distribution or a FreeSurfer problem is not.
+_WSL_TRANSIENT = ("Wsl/Service/E_UNEXPECTED", "Catastrophic failure", "Wsl/Service/CreateInstance",
+                  "WSL_E_VM_MODE", "HCS_E_")
+
+
+def _launch_freeview(subject_dir: Path, settings: dict, log_path: Path, attempts: int = 3):
+    """
+    Start freeview and return the process. Its output goes to ``log_path`` so
+    a failure can be read (``_freeview_failure``). On Windows the WSL service
+    occasionally refuses a new session for a second or two (``Wsl/Service/
+    E_UNEXPECTED``, typically right after another WSL process ended); such a
+    start is retried up to ``attempts`` times.
+    """
+    command = _freeview_command(settings)
+    script = _freeview_script(subject_dir, settings, in_wsl=os.name == "nt")
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    env["WSL_UTF8"] = "1"  # wsl.exe otherwise writes UTF-16 into a redirected stdout
+    for attempt in range(1, attempts + 1):
+        log = log_path.open("w", encoding="utf-8")
+        log.write(f"$ {' '.join(command)}  (attempt {attempt})\n--- script ---\n{script}\n--- output ---\n")
+        log.flush()
+        process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT,
+                                   env=env, cwd=str(log_path.parent))
+        process._nw_log = log  # closed by _freeview_failure / _stop_freeview
+        try:
+            process.stdin.write(script.encode("utf-8"))
+            process.stdin.close()
+        except OSError:
+            pass
+        print(f"  freeview: {' '.join(command)} (attempt {attempt}, log: {log_path})")
+        # Give wsl.exe a moment: a session that is refused dies within a second.
+        try:
+            process.wait(timeout=2.0)
+        except subprocess.TimeoutExpired:
+            return process
+        error = _freeview_failure(process, log_path)
+        if process.returncode == 0 or not any(marker in error for marker in _WSL_TRANSIENT) or attempt == attempts:
+            return process
+        print(f"  freeview: {error}; retrying in 3 s")
+        time.sleep(3.0)
+    return process
+
+
+def _freeview_failure(process, log_path: Path) -> str:
+    """'' while freeview runs or exited cleanly; otherwise the error text from its log."""
+    if process is None:
+        return "freeview was not started"
+    if process.poll() is None:
+        return ""
+    try:
+        process._nw_log.close()
+    except Exception:
+        pass
+    if process.returncode == 0:
+        return ""
+    try:
+        text = log_path.read_bytes()
+        try:
+            decoded = text.decode("utf-8")
+        except UnicodeDecodeError:
+            decoded = text.decode("utf-8", errors="replace")
+        if "\x00" in decoded:  # UTF-16 output of wsl.exe mixed into a UTF-8 log
+            head, _, tail = text.partition(b"--- output ---")
+            decoded = head.decode("utf-8", errors="replace") + "--- output ---" + tail.decode("utf-16-le", errors="replace")
+        output = decoded.split("--- output ---", 1)[-1]
+        lines = [line.strip() for line in output.splitlines() if line.strip()]
+    except OSError:
+        lines = []
+    code = process.returncode if process.returncode < 2 ** 31 else process.returncode - 2 ** 32
+    return f"freeview exited with code {code}: " + (" | ".join(lines[-4:]) or f"see {log_path}")
+
+
+def _stop_freeview(process, settings: dict) -> None:
+    """End a freeview started by this stage (when the window closes or is relaunched)."""
+    if process is None or process.poll() is not None:
+        return
+    try:
+        process.terminate()
+    except OSError:
+        pass
+    if os.name == "nt":
+        try:  # terminating wsl.exe does not always end the Linux process
+            subprocess.run(["wsl.exe", "-d", settings["wsl_distro"], "--", "pkill", "-x", "freeview"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15,
+                           env={**os.environ, "WSL_UTF8": "1"})
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    try:
+        process._nw_log.close()
+    except Exception:
+        pass
+
+
+# Review steps: (key, title, which figures, instructions). The reviewer goes
+# through them in order; the window records when each step was confirmed.
+REVIEW_STEPS = (
+    ("coverage", "1. Head coverage and brain mask", ("coverage", "skullstrip"),
+     "<b>What to check.</b> In the coverage view the whole head must be inside the volume: "
+     "nose, chin and vertex should not touch the edges. A cut vertex or nose (recon-all -cw256 "
+     "crops to 256 mm) biases the head-shape fit of stage 12.<br><br>"
+     "In the brain mask view the coloured mask must include all cortex and the cerebellum and "
+     "exclude skull, eyes, neck and dura. Missing cortex at the top or the temporal poles, or "
+     "skull left in the mask, means the surfaces of the next step will be wrong there.<br><br>"
+     "<b>When done</b> press <i>Checked, next</i>. The flags on the right are candidates only."),
+    ("surfaces", "2. Surfaces on the T1", ("surfaces_coronal", "surfaces_axial", "surfaces_sagittal"),
+     "<b>Colours.</b> <span style='color:#3d9bff'>blue</span> = white surface (grey/white boundary), "
+     "<span style='color:#ff4040'>red</span> = pial surface (outer cortex), "
+     "<span style='color:#c8a000'>yellow</span> = scalp.<br><br>"
+     "<b>What to check</b>, slice by slice in the three mosaics: the blue line must sit on the "
+     "grey/white boundary everywhere (not cutting into white matter, not bulging into grey "
+     "matter); the red line must follow the outer cortex without including dura, vessels or "
+     "skull, and without skipping gyri (look at the temporal poles, the orbitofrontal cortex "
+     "and the occipital pole); the yellow line must follow the skin and be closed.<br><br>"
+     "Dark or bright patches between the lines (motion, signal dropout) are worth a note."),
+    ("segmentation", "3. Subcortical segmentation and 3-D surfaces", ("aseg", "scalp_3d"),
+     "<b>What to check.</b> In the aseg view the ventricles, hippocampi, thalami and the "
+     "cerebellum must each carry their own colour and not run into their neighbours; lesions, "
+     "large dropouts or a cyst show as mislabelled patches.<br><br>"
+     "In the 3-D view look for holes, spikes or folds in the scalp (yellow) and in the pial "
+     "surface, and for a scalp that touches the brain. <i>Open 3-D view</i> gives the same scene "
+     "interactively."),
+    ("metrics", "4. Metrics and automatic flags", (),
+     "<b>What to check.</b> The table lists the subject's metrics and, when the cohort is "
+     "large enough, its robust z against the other subjects. Flagged rows are highlighted. "
+     "A Talairach z below the limit, many surface holes, a low grey/white contrast or a low "
+     "white-matter SNR usually go with something visible in steps 2 and 3; if nothing was "
+     "visible, say so in the note.<br><br>"
+     "Flags never decide: they tell you where to look. Your verdict in the last step does."),
+    ("freeview", "5. Visual check in freeview", (),
+     "<b>freeview</b> opens the T1 with the white (blue) and pial (red) surfaces, the scalp "
+     "(yellow), and the brain mask and aseg as hidden layers.<br><br>"
+     "<b>What to do.</b> Scroll through the coronal slices (Page Up / Page Down or the arrow "
+     "keys), switch to the axial and sagittal views (View menu or the layout buttons), zoom "
+     "with the mouse wheel, and toggle the brainmask and aseg layers in the layer panel. Check "
+     "the same things as in steps 1 to 3, now on every slice.<br><br>"
+     "<b>Then</b> close freeview, answer <i>All good</i> or <i>Not good</i> below and add a "
+     "comment (required for <i>Not good</i>, optional otherwise). <i>Not good</i> fails the QC."),
+    ("verdict", "6. Verdict", (),
+     "<b>pass</b>: the reconstruction is usable as it is. <b>pass_with_note</b>: usable, with a "
+     "remark worth keeping (a small clipped region, a minor dura inclusion). "
+     "<b>fail_needs_edit</b>: not usable without FreeSurfer edits or a new T1w; stage 12 will "
+     "not use it. <b>use_fsaverage</b>: coregister this subject to the template instead.<br><br>"
+     "A failed visual check sets <b>fail_needs_edit</b>. A note is required for everything "
+     "but <b>pass</b>. The verdict is tied to the current reconstruction files and is asked "
+     "again if they change."),
+)
+
+
+def _review_dialog(subject: str, subject_dir: Path, entry: dict, settings: dict, previous: dict | None,
+                   freeview_log: Path | None = None) -> dict:
+    """
+    One guided window per subject: the review steps of REVIEW_STEPS in order,
+    each with its figures and written instructions, the freeview visual check,
+    then the verdict. Returns {'action', 'verdict', 'note', 'visual_check', 'checks'}.
+    """
     from matplotlib.backends.qt_compat import QtCore, QtGui, QtWidgets
 
     def flag(group, name):
@@ -893,124 +1132,305 @@ def _review_dialog(subject: str, subject_dir: Path, entry: dict, settings: dict,
                     flag("TransformationMode", "SmoothTransformation")))
             super().resizeEvent(event)
 
+    def instruction_label(html):
+        label = QtWidgets.QLabel(html)
+        label.setWordWrap(True)
+        label.setTextFormat(flag("TextFormat", "RichText"))
+        label.setStyleSheet("background: #fff8dc; border: 1px solid #e0c060; padding: 8px;")
+        return label
+
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
     dialog = QtWidgets.QDialog()
     dialog.setWindowTitle(f"Stage 11 reconstruction QC: {subject}")
-    dialog.resize(1600, 980)
+    screen = app.primaryScreen().availableGeometry() if app.primaryScreen() else None
+    if screen is not None:
+        dialog.resize(int(screen.width() * 0.92), int(screen.height() * 0.9))
+        dialog.move(screen.x() + int(screen.width() * 0.04), screen.y() + int(screen.height() * 0.04))
+    else:
+        dialog.resize(1400, 900)
     dialog.setModal(False)
-    layout = QtWidgets.QHBoxLayout(dialog)
+    outer = QtWidgets.QVBoxLayout(dialog)
 
-    tabs = QtWidgets.QTabWidget()
-    for key, title in FIGURES:
-        path = entry.get("figures", {}).get(key)
-        if path and Path(path).is_file():
-            tabs.addTab(ScaledImage(path), title)
-    if tabs.count() == 0:
-        tabs.addTab(QtWidgets.QLabel("No figures (run without --no-plots)."), "Figures")
-    layout.addWidget(tabs, 3)
-
-    side = QtWidgets.QVBoxLayout()
     metrics = entry.get("metrics", {})
+    flags = entry.get("flags", [])
+    figures = entry.get("figures", {})
+    titles = dict(FIGURES)
     header = QtWidgets.QLabel(
-        f"<b>{subject}</b><br>recon-all -cw256: {'yes' if metrics.get('used_cw256') else 'no'}; "
-        f"source FOV {_fmt(metrics.get('source_fov_mm'))} mm<br>"
-        f"Scalp files: {entry.get('scalp_files_status', '')}"
+        f"<b>{subject}</b> &nbsp; recon-all -cw256: {'yes' if metrics.get('used_cw256') else 'no'}; "
+        f"source FOV {_fmt(metrics.get('source_fov_mm'))} mm; scalp files: {entry.get('scalp_files_status', '')}; "
+        f"{len(flags)} automatic flag(s)"
         + "".join(f"<br><i>Decimated scalp note: {note}</i>" for note in entry.get("scalp_notes", []))
     )
     header.setWordWrap(True)
-    side.addWidget(header)
-    flags = entry.get("flags", [])
-    flag_text = "<br>".join(
-        f"&bull; <b>{item['metric']}</b> = {_fmt(item.get('value'))}"
-        + (f" (z {item['z']:.1f})" if item.get("z") is not None else "")
-        + f": {item['rule']}" for item in flags
-    ) or "No automatic flags. The figures still need a look."
-    flag_label = QtWidgets.QLabel(f"<b>Automatic flags (candidates only)</b><br>{flag_text}")
-    flag_label.setWordWrap(True)
-    flag_label.setStyleSheet("color: #b00000;" if flags else "")
-    side.addWidget(flag_label)
+    outer.addWidget(header)
 
-    table = QtWidgets.QTableWidget()
-    rows = [key for key in METRICS if key in metrics]
-    table.setColumnCount(3)
-    table.setRowCount(len(rows))
-    table.setHorizontalHeaderLabels(["metric", "value", "cohort z"])
-    flagged_metrics = {item["metric"] for item in flags}
-    for index, key in enumerate(rows):
-        label, unit, _ = METRICS[key]
-        cells = [f"{label}{f' ({unit})' if unit else ''}", _fmt(metrics.get(key), 4),
-                 _fmt(entry.get("cohort_z", {}).get(key), 2)]
-        for column, text in enumerate(cells):
-            item = QtWidgets.QTableWidgetItem(text)
-            if key in flagged_metrics:
-                item.setBackground(QtGui.QColor("#ffd6d6"))
-            table.setItem(index, column, item)
-    table.resizeColumnsToContents()
-    table.verticalHeader().setVisible(False)
-    side.addWidget(table, 1)
+    progress = QtWidgets.QLabel()
+    progress.setStyleSheet("font-weight: bold;")
+    outer.addWidget(progress)
 
-    tools = QtWidgets.QHBoxLayout()
-    button_3d = QtWidgets.QPushButton("Open 3-D view")
-    button_3d.clicked.connect(lambda: _safe_call(_open_3d_view, subject, subject_dir))
-    tools.addWidget(button_3d)
-    if settings["freeview"]:
-        button_fv = QtWidgets.QPushButton("Open in freeview (WSL)")
+    stack = QtWidgets.QStackedWidget()
+    outer.addWidget(stack, 1)
 
-        def launch_freeview():
-            command = _freeview_command(subject_dir, settings)
-            print(f"  freeview: {' '.join(command[:5])} ...")
-            try:
-                subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            except OSError as exc:
-                QtWidgets.QMessageBox.warning(dialog, "freeview", f"Could not start freeview: {exc}")
+    result = {"action": "skip", "verdict": "", "note": "", "visual_check": None, "checks": {}}
+    state = {"freeview": None, "visual": (previous or {}).get("visual_check") if previous else None}
+    freeview_log = freeview_log or (subject_dir / "freeview_log.txt")
 
-        button_fv.clicked.connect(launch_freeview)
-        tools.addWidget(button_fv)
-    side.addLayout(tools)
+    # --- per-step pages -----------------------------------------------------
+    pages = {}
+    for key, title, figure_keys, instructions in REVIEW_STEPS:
+        page = QtWidgets.QWidget()
+        layout = QtWidgets.QHBoxLayout(page)
+        side = QtWidgets.QVBoxLayout()
+        side.addWidget(QtWidgets.QLabel(f"<h3>{title}</h3>"))
+        side.addWidget(instruction_label(instructions))
 
-    verdict_box = QtWidgets.QGroupBox("Verdict")
-    verdict_layout = QtWidgets.QVBoxLayout(verdict_box)
-    descriptions = {
-        "pass": "pass: surfaces, mask and scalp look right",
-        "pass_with_note": "pass_with_note: usable, with a remark",
-        "fail_needs_edit": "fail_needs_edit: needs FreeSurfer edits / rerun",
-        "use_fsaverage": "use_fsaverage: coregister to the template instead",
-    }
-    buttons = {}
-    for verdict in QC_VERDICTS:
-        buttons[verdict] = QtWidgets.QRadioButton(descriptions[verdict])
-        verdict_layout.addWidget(buttons[verdict])
-    note = QtWidgets.QPlainTextEdit()
-    note.setPlaceholderText("Note (required except for pass): what you checked, what is wrong, where.")
-    note.setMaximumHeight(90)
-    verdict_layout.addWidget(note)
-    if previous:
-        if previous.get("verdict") in buttons:
-            buttons[previous["verdict"]].setChecked(True)
-        note.setPlainText(previous.get("note", ""))
-    side.addWidget(verdict_box)
+        if figure_keys:
+            tabs = QtWidgets.QTabWidget()
+            for fkey in figure_keys:
+                path = figures.get(fkey)
+                if path and Path(path).is_file():
+                    tabs.addTab(ScaledImage(path), titles.get(fkey, fkey))
+            if tabs.count() == 0:
+                tabs.addTab(QtWidgets.QLabel("No figure for this step (run without --no-plots)."), "Figures")
+            layout.addWidget(tabs, 3)
+            if key == "segmentation":
+                button_3d = QtWidgets.QPushButton("Open 3-D view")
+                button_3d.clicked.connect(lambda: _safe_call(_open_3d_view, subject, subject_dir))
+                side.addWidget(button_3d)
 
-    actions = QtWidgets.QHBoxLayout()
+        if key == "coverage" or key == "metrics":
+            flag_text = "<br>".join(
+                f"&bull; <b>{item['metric']}</b> = {_fmt(item.get('value'))}"
+                + (f" (z {item['z']:.1f})" if item.get("z") is not None else "")
+                + f": {item['rule']}" for item in flags
+            ) or "No automatic flags. The figures still need a look."
+            flag_label = QtWidgets.QLabel(f"<b>Automatic flags (candidates only)</b><br>{flag_text}")
+            flag_label.setWordWrap(True)
+            flag_label.setStyleSheet("color: #b00000;" if flags else "")
+            side.addWidget(flag_label)
+
+        if key == "metrics":
+            table = QtWidgets.QTableWidget()
+            rows = [mkey for mkey in METRICS if mkey in metrics]
+            table.setColumnCount(3)
+            table.setRowCount(len(rows))
+            table.setHorizontalHeaderLabels(["metric", "value", "cohort z"])
+            flagged_metrics = {item["metric"] for item in flags}
+            for index, mkey in enumerate(rows):
+                label, unit, _ = METRICS[mkey]
+                cells = [f"{label}{f' ({unit})' if unit else ''}", _fmt(metrics.get(mkey), 4),
+                         _fmt(entry.get("cohort_z", {}).get(mkey), 2)]
+                for column, text in enumerate(cells):
+                    item = QtWidgets.QTableWidgetItem(text)
+                    if mkey in flagged_metrics:
+                        item.setBackground(QtGui.QColor("#ffd6d6"))
+                    table.setItem(index, column, item)
+            table.resizeColumnsToContents()
+            table.verticalHeader().setVisible(False)
+            layout.addWidget(table, 3)
+
+        if key == "freeview":
+            box = QtWidgets.QGroupBox("Visual check")
+            box_layout = QtWidgets.QVBoxLayout(box)
+            status = QtWidgets.QLabel("freeview has not been opened yet.")
+            status.setWordWrap(True)
+            box_layout.addWidget(status)
+            open_button = QtWidgets.QPushButton("Open freeview" + (" (WSL)" if os.name == "nt" else ""))
+            box_layout.addWidget(open_button)
+            good = QtWidgets.QRadioButton("All good: white and pial surfaces follow the anatomy on every slice")
+            bad = QtWidgets.QRadioButton("Not good: the reconstruction needs edits or a new T1w (fails the QC)")
+            box_layout.addWidget(good)
+            box_layout.addWidget(bad)
+            comment = QtWidgets.QPlainTextEdit()
+            comment.setPlaceholderText("Comment on the visual check (required for 'Not good'): what, where.")
+            comment.setMaximumHeight(90)
+            box_layout.addWidget(comment)
+            box_layout.addStretch(1)
+            previous_visual = state["visual"] or {}
+            if previous_visual.get("result") == "pass":
+                good.setChecked(True)
+            elif previous_visual.get("result") == "fail":
+                bad.setChecked(True)
+            comment.setPlainText(previous_visual.get("comment", ""))
+            layout.addWidget(box, 3)
+            pages["_freeview_widgets"] = (status, open_button, good, bad, comment)
+
+            timer = QtCore.QTimer(dialog)
+
+            def poll():
+                process = state["freeview"]
+                if process is None:
+                    return
+                error = _freeview_failure(process, freeview_log)
+                if process.poll() is None:
+                    status.setText("freeview is running. Inspect the slices, close freeview, then answer below.")
+                elif error:
+                    status.setText(f"<span style='color:#b00000'>{error}</span><br>Log: {freeview_log}")
+                    timer.stop()
+                else:
+                    status.setText("freeview was closed. Answer below.")
+                    timer.stop()
+
+            timer.timeout.connect(poll)
+
+            def launch():
+                process = state["freeview"]
+                if process is not None and process.poll() is None:
+                    status.setText("freeview is already running (look for its window).")
+                    return
+                try:
+                    state["freeview"] = _launch_freeview(subject_dir, settings, freeview_log)
+                except OSError as exc:
+                    status.setText(f"<span style='color:#b00000'>Could not start freeview: {exc}</span>")
+                    return
+                status.setText("Starting freeview...")
+                timer.start(1000)
+
+            open_button.clicked.connect(launch)
+            pages["_freeview_launch"] = launch
+
+        if key == "verdict":
+            box = QtWidgets.QGroupBox("Verdict")
+            box_layout = QtWidgets.QVBoxLayout(box)
+            summary = QtWidgets.QLabel()
+            summary.setWordWrap(True)
+            box_layout.addWidget(summary)
+            descriptions = {
+                "pass": "pass: surfaces, mask and scalp look right",
+                "pass_with_note": "pass_with_note: usable, with a remark",
+                "fail_needs_edit": "fail_needs_edit: needs FreeSurfer edits / rerun",
+                "use_fsaverage": "use_fsaverage: coregister to the template instead",
+            }
+            buttons = {}
+            for verdict in QC_VERDICTS:
+                buttons[verdict] = QtWidgets.QRadioButton(descriptions[verdict])
+                box_layout.addWidget(buttons[verdict])
+            note = QtWidgets.QPlainTextEdit()
+            note.setPlaceholderText("Note (required except for pass): what you checked, what is wrong, where.")
+            note.setMaximumHeight(90)
+            box_layout.addWidget(note)
+            box_layout.addStretch(1)
+            if previous:
+                if previous.get("verdict") in buttons:
+                    buttons[previous["verdict"]].setChecked(True)
+                note.setPlainText(previous.get("note", ""))
+            layout.addWidget(box, 3)
+            pages["_verdict_widgets"] = (summary, buttons, note)
+
+        side.addStretch(1)
+        side_widget = QtWidgets.QWidget()
+        side_widget.setLayout(side)
+        side_widget.setMinimumWidth(380)
+        side_widget.setMaximumWidth(520)
+        layout.addWidget(side_widget, 0)
+        pages[key] = page
+        stack.addWidget(page)
+
+    # --- navigation ---------------------------------------------------------
+    nav = QtWidgets.QHBoxLayout()
+    back = QtWidgets.QPushButton("Back")
+    nxt = QtWidgets.QPushButton("Checked, next")
     save = QtWidgets.QPushButton("Save verdict and continue")
-    skip = QtWidgets.QPushButton("Skip (leave pending)")
+    skip = QtWidgets.QPushButton("Skip subject (leave pending)")
     stop = QtWidgets.QPushButton("Stop reviewing")
-    for widget in (save, skip, stop):
-        actions.addWidget(widget)
-    side.addLayout(actions)
-    layout.addLayout(side, 2)
+    for widget in (back, nxt, save, skip, stop):
+        nav.addWidget(widget)
+    outer.addLayout(nav)
+    steps = [key for key, *_ in REVIEW_STEPS]
+    checks = {}
 
-    result = {"action": "skip", "verdict": "", "note": ""}
+    def visual_answer():
+        status, _open, good, bad, comment = pages["_freeview_widgets"]
+        text = comment.toPlainText().strip()
+        process = state["freeview"]
+        error = _freeview_failure(process, freeview_log) if process is not None else "freeview was not opened"
+        if good.isChecked():
+            return {"result": "pass", "comment": text, "checked_at": _ts(), "tool": "freeview",
+                    "reviewer": getpass.getuser(), "error": ""}
+        if bad.isChecked():
+            return {"result": "fail", "comment": text, "checked_at": _ts(), "tool": "freeview",
+                    "reviewer": getpass.getuser(), "error": ""}
+        return {"result": "not_performed", "comment": text, "checked_at": _ts(), "tool": "freeview",
+                "reviewer": getpass.getuser(), "error": error}
+
+    def show(index):
+        key = steps[index]
+        stack.setCurrentIndex(index)
+        progress.setText(f"Step {index + 1} of {len(steps)}: {REVIEW_STEPS[index][1]}   "
+                         f"(checked: {', '.join(k for k in steps if k in checks) or 'none yet'})")
+        back.setEnabled(index > 0)
+        nxt.setVisible(index < len(steps) - 1)
+        save.setVisible(index == len(steps) - 1)
+        if key == "freeview" and settings["freeview"] and state["freeview"] is None and settings.get("visual_check_auto", True):
+            pages["_freeview_launch"]()
+        if key == "verdict":
+            summary, buttons, note = pages["_verdict_widgets"]
+            visual = visual_answer()
+            lines = [f"Steps checked: {', '.join(k for k in steps if k in checks)}."]
+            if visual["result"] == "pass":
+                lines.append("Visual check in freeview: <b>all good</b>"
+                             + (f" ({visual['comment']})" if visual["comment"] else "") + ".")
+                if not any(b.isChecked() for b in buttons.values()):
+                    buttons["pass_with_note" if visual["comment"] else "pass"].setChecked(True)
+                    if visual["comment"] and not note.toPlainText().strip():
+                        note.setPlainText(visual["comment"])
+                for b in buttons.values():
+                    b.setEnabled(True)
+            elif visual["result"] == "fail":
+                lines.append("Visual check in freeview: <b style='color:#b00000'>not good</b>"
+                             + (f" ({visual['comment']})" if visual["comment"] else "")
+                             + ". The verdict is fail_needs_edit.")
+                buttons["fail_needs_edit"].setChecked(True)
+                for v, b in buttons.items():
+                    b.setEnabled(v == "fail_needs_edit")
+                if visual["comment"] and not note.toPlainText().strip():
+                    note.setPlainText(visual["comment"])
+            else:
+                lines.append("Visual check in freeview: <b style='color:#b00000'>not performed</b>"
+                             + (f" ({visual['error']})" if visual["error"] else "")
+                             + ". Go back and answer it, or explain in the note why it was skipped.")
+                for b in buttons.values():
+                    b.setEnabled(True)
+            summary.setText("<br>".join(lines))
+
+    def on_next():
+        index = stack.currentIndex()
+        key = steps[index]
+        if key == "freeview":
+            _status, _open, good, bad, comment = pages["_freeview_widgets"]
+            if settings["freeview"] and not (good.isChecked() or bad.isChecked()) and not comment.toPlainText().strip():
+                QtWidgets.QMessageBox.warning(dialog, "Visual check", "Answer 'All good' or 'Not good' first. "
+                                              "If freeview could not be used, write why in the comment; "
+                                              "the verdict step will then ask for a note.")
+                return
+            if bad.isChecked() and not comment.toPlainText().strip():
+                QtWidgets.QMessageBox.warning(dialog, "Visual check", "A comment is required for 'Not good'.")
+                return
+        checks[key] = _ts()
+        show(index + 1)
+
+    def on_back():
+        show(max(0, stack.currentIndex() - 1))
 
     def on_save():
+        _summary, buttons, note = pages["_verdict_widgets"]
         chosen = next((verdict for verdict, button in buttons.items() if button.isChecked()), "")
         text = note.toPlainText().strip()
+        visual = visual_answer()
         if not chosen:
             QtWidgets.QMessageBox.warning(dialog, "Verdict", "Choose a verdict first.")
+            return
+        if visual["result"] == "fail" and chosen != "fail_needs_edit":
+            QtWidgets.QMessageBox.warning(dialog, "Verdict", "The visual check failed: the verdict is fail_needs_edit.")
+            return
+        if visual["result"] == "not_performed" and settings["freeview"] and not text:
+            QtWidgets.QMessageBox.warning(dialog, "Verdict", "The visual check was not performed: say why in the note.")
             return
         if chosen != "pass" and not text:
             QtWidgets.QMessageBox.warning(dialog, "Verdict", f"A note is required for '{chosen}'.")
             return
-        result.update(action="save", verdict=chosen, note=text)
+        checks["verdict"] = _ts()
+        result.update(action="save", verdict=chosen, note=text, visual_check=visual, checks=dict(checks))
         dialog.close()
 
     def on_skip():
@@ -1021,9 +1441,13 @@ def _review_dialog(subject: str, subject_dir: Path, entry: dict, settings: dict,
         result.update(action="stop")
         dialog.close()
 
+    back.clicked.connect(on_back)
+    nxt.clicked.connect(on_next)
     save.clicked.connect(on_save)
     skip.clicked.connect(on_skip)
     stop.clicked.connect(on_stop)
+    show(0)
+
     loop = QtCore.QEventLoop()
     dialog.finished.connect(loop.quit)
     dialog.destroyed.connect(loop.quit)
@@ -1031,6 +1455,7 @@ def _review_dialog(subject: str, subject_dir: Path, entry: dict, settings: dict,
     dialog.raise_()
     dialog.activateWindow()
     (getattr(loop, "exec", None) or loop.exec_)()
+    _stop_freeview(state["freeview"], settings)
     app.processEvents()
     return result
 
@@ -1057,7 +1482,7 @@ def _write_json(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".json.tmp")
     temporary.write_text(json.dumps(_clean(payload), indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    os.replace(temporary, path)
+    replace_file(temporary, path)
 
 
 def _load_summary(path: Path) -> list[dict]:
@@ -1077,7 +1502,7 @@ def _write_summary(path: Path, rows: list[dict], row: dict | None = None) -> Non
     rows.sort(key=lambda item: str(item.get("subject")))
     temporary = path.with_suffix(".csv.tmp")
     pd.DataFrame(rows, columns=list(SUMMARY_COLUMNS)).to_csv(temporary, index=False)
-    os.replace(temporary, path)
+    replace_file(temporary, path)
 
 
 def _summary_row(subject: str, entry: dict, record_path: Path) -> dict:
@@ -1088,6 +1513,8 @@ def _summary_row(subject: str, entry: dict, record_path: Path) -> dict:
         "timestamp": _ts(), "subject": subject, "mri_source": entry.get("mri_source", ""),
         "status": entry.get("status", ""), "review_status": entry.get("review_status", ""),
         "verdict": entry.get("verdict", ""), "verdict_note": entry.get("verdict_note", ""),
+        "visual_check": (review.get("visual_check") or {}).get("result", ""),
+        "visual_check_comment": (review.get("visual_check") or {}).get("comment", ""),
         "reviewed_at": review.get("reviewed_at", ""), "review_source": review.get("source", ""),
         "n_flags": len(entry.get("flags", [])),
         "flags": ";".join(sorted({item["metric"] for item in entry.get("flags", [])})),
@@ -1214,7 +1641,7 @@ def main():
         try:
             entry["scalp_files_status"], entry["scalp_warnings"] = _ensure_mne_scalp(subjects_dir, subject)
             for message in entry["scalp_warnings"]:
-                print(f"  make_scalp_surfaces warning: {message}")
+                print(f"  scalp surface warning: {message}")
             entry["inputs"] = qc_inputs(subjects_dir, subject)
             reusable = (
                 not args.overwrite and saved.get("metrics")
@@ -1305,6 +1732,20 @@ def main():
             entry["review_status"] = "not_applicable"
             if entry.get("status") == "template_fsaverage":
                 entry["verdict"] = "use_fsaverage"
+            elif previous:
+                # The QC could not be computed this run (an unreadable file, a
+                # Box hiccup). Nothing here invalidates the saved verdict, so
+                # keep it in the record and the summary instead of overwriting
+                # it with an empty review; the next good run checks it against
+                # the reconstruction files as usual.
+                entry["review"] = previous
+                entry["verdict"] = previous.get("verdict", "")
+                entry["verdict_note"] = previous.get("note", "")
+                # keep the inputs the verdict was given on: recording the new
+                # files here would make the old verdict look valid for them
+                entry["inputs"] = saved.get("inputs")
+                print(f"[{subject}] QC not computed this run ({entry.get('status')}); "
+                      f"the saved verdict ({previous.get('verdict')}) is kept.")
         elif override:
             review = {"verdict": override["verdict"], "note": override["note"], "source": "yaml_override",
                       "reviewed_at": previous.get("reviewed_at") if previous and previous.get("source") == "yaml_override"
@@ -1320,12 +1761,16 @@ def main():
             if needs_review and not args.no_gui and not stop_review:
                 print(f"[{subject}] Opening the review window "
                       f"({len(entry['flags'])} automatic flag(s)).")
-                answer = _review_dialog(subject, subject_dir, entry, settings, previous)
+                answer = _review_dialog(subject, subject_dir, entry, settings, previous,
+                                        freeview_log=record_path.parent / "freeview_log.txt")
                 if answer["action"] == "save":
                     review = {"verdict": answer["verdict"], "note": answer["note"], "source": "gui",
-                              "reviewed_at": _ts(), "reviewer": getpass.getuser()}
+                              "reviewed_at": _ts(), "reviewer": getpass.getuser(),
+                              "visual_check": answer.get("visual_check"), "checks": answer.get("checks", {})}
+                    visual = answer.get("visual_check") or {}
                     print(f"[{subject}] Verdict: {review['verdict']}"
-                          + (f" ({review['note']})" if review["note"] else ""))
+                          + (f" ({review['note']})" if review["note"] else "")
+                          + (f"; visual check in freeview: {visual.get('result')}" if visual else ""))
                 elif answer["action"] == "stop":
                     stop_review = True
                     print("Review stopped; the remaining subjects keep their current state.")
@@ -1351,6 +1796,7 @@ def main():
             "metrics": entry.get("metrics", {}), "cohort_z": entry.get("cohort_z", {}),
             "flags": entry.get("flags", []), "figures": entry.get("figures", {}),
             "review": entry.get("review"), "previous_review": entry.get("previous_review"),
+            "visual_check": (entry.get("review") or {}).get("visual_check"),
             "review_status": entry.get("review_status", ""), "verdict": entry.get("verdict", ""),
             "verdict_note": entry.get("verdict_note", ""), "accepted_verdicts": list(QC_ACCEPTED),
             "rule_settings": _rule_settings(settings), "mne_version": mne.__version__,

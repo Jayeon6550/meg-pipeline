@@ -15,7 +15,7 @@ The config file is an input to run a number of scripts found under
 This page explains how to create the
 Python environment, how to run each stage, and where the outputs land. The
 following pages describe the individual stages in detail, one page per
-stage, in the order they run (the source analysis stages 13 to 18 share one
+stage, in the order they run (the source analysis stages 13 to 19 share one
 page).
 
 Preparing the BIDS dataset and its YAML config is described in
@@ -36,16 +36,22 @@ stages run and the prefix of the folder they write under ``derivatives/``.
 Stages 1 to 9 operate on the MEG recordings, stage 10 reconstructs the
 anatomy with FreeSurfer and builds the scalp surface, stage 11 puts every
 reconstruction in front of a reviewer, stage 12 performs the manual MEG-MRI
-coregistration, and stages 13 to 18 take the analysis into source space and
+coregistration, and stages 13 to 19 take the analysis into source space and
 to the group level.
 
 The stages were renumbered on 2026-10-20: the lettered scripts (``2-a``,
 ``2-b``, ``3-a``, ``3-b``, ``5-a``, ``7-a``, ``8-a``) became plain numbers,
 the automatic CON-to-FIF conversion was removed (stage 2 is the manual GUI
 only), and the stages after it shifted accordingly. Derivatives folders
-written with the old names are still read; rename them in one go with
-``python -m pipeline.mne_pipelines.kit_general_pipelines.rename_legacy_derivatives
--c <config.yml> --apply``.
+written with the old names are still read. Migrate a dataset in one go with
+``python pipeline/mne_pipelines/kit_general_pipelines/rename_legacy_derivatives.py
+-c <config.yml>`` (dry run, prints the plan) then ``--apply``: it renames the
+folders and rewrites the old folder names inside the summary tables,
+provenance sidecars, logs and config snapshots, which store absolute paths
+(stage 7 compares them before reusing a filtered FIF, stage 9 and the source
+stages open them). A folder that Box Drive or a running process refuses to
+rename is left in place and reported; rerun later. Stop the report watcher
+before migrating.
 
 .. list-table::
    :header-rows: 1
@@ -55,6 +61,13 @@ written with the old names are still read; rename them in one go with
      - Script
      - Reads
      - Writes (under ``<bids_root>/derivatives/``)
+   * - 0
+     - ``0-kit_meg160_calm_noise_reduction.py`` (MEG160, Windows)
+     - raw ``.con`` (no ``proc``)
+     - the CALM recording **in the dataset**, next to the original:
+       ``sub-*/[ses-*/]meg/*_proc-CALMnoisereduction_*meg.con``; under
+       ``0-kit_meg160_calm_noise_reduction/``: ``calm_summary.csv``,
+       per-recording ``*_calm.json`` and ``*_calmweights.txt``
    * - 1
      - ``1-kit_count_sanity_check_single_channel.py`` or
        ``1-kit_count_sanity_check_multi_channel.py``
@@ -159,6 +172,26 @@ written with the old names are still read; rename them in one go with
      - stage-15/16 estimates or stage-9 evoked (RSA), stage-9 epochs (decoding)
      - ``18-kit_rsa_decoding/sub-*/`` RDM, RSA and decoding results and
        figures, ``group/``, ``rsa_decoding_summary.csv``
+   * - 19
+     - ``19-kit_source_movie.py``
+     - stage-15 estimates (individual), stage-16 averages and contrasts (group)
+     - ``19-kit_source_movie/sub-*/*_movie.{gif,html,mp4}``, ``group/*``,
+       ``source_movie_summary.csv``
+   * - 20
+     - ``20-kit_dipole_fit.py``
+     - stage-9 evoked, stage-15 covariance, stage-12/13 transform, stage-14 BEM
+     - ``20-kit_dipole_fit/sub-*/*_desc-dipole.{dip,json}``, figures,
+       ``dipole_fit_summary.csv``
+   * - 21
+     - ``21-kit_sleep_spectra.py``
+     - stage-7 filtered FIF of ``spectra.tasks``
+     - ``21-kit_sleep_spectra/sub-*/*_desc-psd.tsv``, band-power tables,
+       figures, ``spectra_summary.csv``
+   * - 22
+     - ``22-kit_time_frequency.py``
+     - stage-9 epochs
+     - ``22-kit_time_frequency/sub-*/*_cond-*_desc-{power,itc}_tfr.npz``,
+       band-power tables, figures, ``time_frequency_summary.csv``
 
 Run stages 1 to 9 in order against the same YAML. For the anatomy run 10,
 then 11, then 12: coregistration needs the reconstruction and its scalp
@@ -171,16 +204,19 @@ workstation. After every successful stage the pipeline re-renders an
 incremental Quarto report under
 ``<bids_root>/derivatives/pipeline_report/_output/report.html``.
 
-Stages 13 to 18 take the analysis into source space and to the group level:
+Stages 13 to 19 take the analysis into source space and to the group level:
 automatic template coregistration (13), forward model (14), inverse solution
 and source estimates (15), group averages and contrasts (16),
 spatio-temporal cluster permutation tests (17), representational similarity
-and decoding (18). They are described in
+and decoding (18), movies of the source estimates at the individual and group
+level (19), dipole fits of the evoked components (20) and spectra of the long
+recordings (21). They are described in
 :doc:`14-mne_pipeline_kit_source_analysis`.
 
 Page per stage:
 
-- :doc:`1-mne_pipeline_trigger_count_sanity_check_single-channel` (stage 1)
+- :doc:`0-mne_pipeline_kit_meg160_calm` (stage 0)
+- :doc:`1-mne_pipeline_trigger_count_sanity_check` (stage 1, single and multi channel)
 - :doc:`2-mne_pipeline_kit2fiff` (stage 2) and the GUI walkthrough
   :doc:`mne_manual-usage_kit2fiff`
 - :doc:`3-mne_pipeline_kit_sensor_alignment` (stage 3)
@@ -188,12 +224,12 @@ Page per stage:
 - :doc:`5-mne_pipeline_kit_detect_bad_channels` (stage 5)
 - :doc:`6-mne_pipeline_kit_ica` (stage 6)
 - :doc:`7-mne_pipeline_kit_apply_filters` (stage 7)
-- :doc:`8-mne_pipeline_compute-events_single-channel` (stage 8, three variants)
+- :doc:`8-mne_pipeline_compute-events` (stage 8, three variants)
 - :doc:`9-mne_pipeline_kit_evoked_responses` (stage 9)
 - :doc:`10-mne_pipeline_freesurfer_reconstruction` (stage 10)
 - :doc:`11-mne_pipeline_freesurfer_qc` (stage 11)
 - :doc:`12-mne_pipeline_kit_mri_coreg` (stage 12)
-- :doc:`14-mne_pipeline_kit_source_analysis` (stages 13 to 18)
+- :doc:`14-mne_pipeline_kit_source_analysis` (stages 13 to 21)
 
 Two conventions hold across the stages:
 
@@ -297,20 +333,12 @@ With ``neurowaves`` activated, from the repository root:
    # (2) Quarto is on PATH (1.4 or newer)
    quarto --version
 
-   # (3) Report toolchain self-check (kernel, LaTeX)
-   quarto check
+   # (3) Quarto finds the Python kernel
+   quarto check jupyter
 
-.. _kit_setup_pdf_reports:
-
-Optional: PDF reports
-^^^^^^^^^^^^^^^^^^^^^
-
-HTML reports work out of the box. PDF rendering needs a LaTeX distribution.
-Let Quarto install a small one, once per machine:
-
-.. code-block:: bash
-
-   quarto install tinytex
+The report is HTML only: one self-contained ``report.html`` (figures and
+the source movies embedded), so no LaTeX is needed. ``pdf`` in the
+``reports.formats`` of an older config is ignored with a notice.
 
 .. _kit_setup_freesurfer:
 
@@ -358,7 +386,7 @@ The pipeline console
 ``python pipeline/mne_pipelines/kit_general_pipelines/pipeline_console.py -c
 <config.yml>``) is one window for the whole pipeline. It reads the summary
 tables the stages write and shows, per recording (stages 1 to 9, 14 and
-15), per subject (10 to 13) and for the group stages (16 to 18), what is
+15), per subject (10 to 13) and for the group stages (16 to 19), what is
 done, what a person still has to review, what carries a warning and what
 failed; double-clicking a cell
 opens the summary rows behind it. The **Run a stage** panel runs the chosen
@@ -387,6 +415,7 @@ required):
    MODULE=pipeline.mne_pipelines.kit_general_pipelines
    CONFIG=pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml
 
+   python -m $MODULE.0-kit_meg160_calm_noise_reduction -c $CONFIG   # Windows (MEG160)
    python -m $MODULE.1-kit_count_sanity_check_single_channel -c $CONFIG
    python -m $MODULE.2-kit_con_to_fif -c $CONFIG
    python -m $MODULE.3-kit_fif_plot_headshape_sensor_alignment -c $CONFIG
@@ -458,7 +487,7 @@ The KidLang configuration
 - ``freesurfer.auto_cw256: true`` retries subjects whose field of view exceeds
   256 with ``-cw256`` (stage 11 checks the crop); ``missing_anat: fsaverage`` lets stage 12 use the
   template for subjects without a T1w.
-- ``reports.formats: ["html"]`` so no LaTeX is needed.
+- ``reports.formats: ["html"]`` (the only format).
 - There is no ``filters`` or ``epoching`` block, so stages 7 and 9 use their
   built-in defaults (notch at 50 Hz harmonics, band-pass 1 to 40 Hz, epochs
   from -0.2 s to 0.8 s with a baseline of -0.2 to 0 s). Add those blocks to
@@ -467,12 +496,18 @@ The KidLang configuration
 Where the outputs land
 ----------------------
 
-The scripts write only under ``<bids_root>/derivatives/``; the source tree is
-never modified.
+The scripts write only under ``<bids_root>/derivatives/``, with one exception:
+stage 0 saves each noise-reduced recording in the dataset itself, next to its
+raw file, as ``..._proc-CALMnoisereduction_..._meg.con`` (the raw file is not
+changed). The source tree is never modified.
 
 .. code-block:: text
 
    <bids_root>/derivatives/
+     0-kit_meg160_calm_noise_reduction/
+       calm_summary.csv
+       sub-*/[ses-*/]sub-*_..._proc-CALMnoisereduction_..._meg_calm.json   # provenance
+       sub-*/[ses-*/]sub-*_..._proc-CALMnoisereduction_..._meg_calmweights.txt
      1-kit_count_sanity_check_single_channel/
        sanity_check_overview.csv
        sub-*/sub-*_..._desc-sanitycheck_log.txt
@@ -526,7 +561,7 @@ never modified.
        sub-*/sub-*-trans.json               # provenance and QA distances
        subjects/fsaverage/                  # template copy when needed
      pipeline_report/
-       _output/report.html [report.pdf]       # + source/report.qmd, _quarto.yml
+       _output/report.html                    # + source/report.qmd, _quarto.yml
        logs/render_log_<timestamp>.txt        # newest 30 kept
        state/render.lock, report_refresh.json
        staging/                               # transient, empty between renders
@@ -580,9 +615,6 @@ Troubleshooting
      - Not on PATH and not in the configured Conda env
      - ``conda run -n neurowaves quarto --version``; set ``reports.quarto_env``
        or ``reports.quarto_path``
-   * - ``tlmgr: command not found`` while rendering PDF
-     - No LaTeX
-     - ``quarto install tinytex`` or set ``reports.formats: ["html"]``
    * - GUI cannot initialise Qt / OpenGL
      - No desktop session or wrong interpreter
      - Select the ``neurowaves`` interpreter and run on a machine with a display

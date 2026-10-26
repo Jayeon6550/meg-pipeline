@@ -35,6 +35,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.freesurfer_common import (
     default_subjects_dir,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    replace_file,
     BidsSelection,
     RECORDING_KEY_COLUMNS,
     file_identity,
@@ -102,6 +103,18 @@ def select_subjects(cfg: Mapping, candidates) -> list[str]:
     return BidsSelection.from_config(cfg).filter_subjects(labels)
 
 
+def select_available_subjects(cfg: Mapping, available, what: str = "outputs") -> list[str]:
+    """``select_subjects`` restricted to the subjects that have ``what`` (``available``); the
+    others are listed on the console instead of raising later (a subject in
+    ``subjects.include`` whose earlier stage has not run)."""
+    available = {strip_sub(s) for s in available}
+    chosen = select_subjects(cfg, sorted(available, key=natural_key))
+    missing = [s for s in chosen if s not in available]
+    if missing:
+        print(f"Subjects without {what} (left out): {', '.join(f'sub-{s}' for s in missing)}")
+    return [s for s in chosen if s in available]
+
+
 def strip_sub(label) -> str:
     label = str(label)
     return label[4:] if label.startswith("sub-") else label
@@ -132,7 +145,7 @@ def snapshot_config(cfg: Mapping, stage_dir: Path, config_path: Path) -> Path:
 
 
 def subjects_dir_from_config(cfg: Mapping, bids_root: Path) -> Path:
-    """FreeSurfer SUBJECTS_DIR of stages 10/11/8 (``freesurfer.subjects_dir`` or the stage-10 default)."""
+    """FreeSurfer SUBJECTS_DIR of stages 10/11/12 (``freesurfer.subjects_dir`` or the stage-10 default)."""
     fs_cfg = cfg.get("freesurfer", {}) or {}
     value = fs_cfg.get("subjects_dir") or os.environ.get("FREESURFER_SUBJECTS_DIR")
     if value:
@@ -169,7 +182,7 @@ def write_json(path: Path, payload: Mapping) -> Path:
     try:
         temporary.write_text(json.dumps(payload, indent=2, sort_keys=True, default=_json_default) + "\n",
                              encoding="utf-8")
-        os.replace(temporary, path)
+        replace_file(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
     return path
@@ -186,41 +199,235 @@ def read_json(path: Path) -> dict | None:
 # ---------------------------------------------------------------------------
 # Conditions: events.conditions maps an event code to a name and factor levels
 # ---------------------------------------------------------------------------
+def _norm_code(code) -> str:
+    text = str(code).strip()
+    return str(int(text)) if text.isdigit() else text
+
+
+def _parse_condition_spec(code: str, spec) -> dict:
+    if isinstance(spec, str):
+        spec = {"name": spec}
+    spec = dict(spec or {})
+    name = str(spec.get("name") or f"code-{code}")
+    factors = {str(k): str(v) for k, v in spec.items() if k != "name" and v not in (None, "")}
+    return {"name": name, "factors": factors}
+
+
+_KIT_KEY_RE = re.compile(r"^\s*(?:KIT)?\s*0*(\d+)\s*$", re.I)
+
+
+def _events_json_for(bids_root: Path, entities: Mapping) -> Path | None:
+    """The ``*_events.json`` sidecar of a recording: the run's own file (run
+    numbers matched with or without leading zeros), else a sidecar without
+    run, else the dataset-level ``task-<task>_events.json`` (BIDS inheritance)."""
+    sub = strip_sub(entities.get("subject") or "")
+    ses = str(entities.get("session") or "")
+    task = entities.get("task")
+    base = {"subject": sub, "session": ses, "task": task, "run": entities.get("run"),
+            "acquisition": entities.get("acquisition") or entities.get("acq")}
+    folder = Path(bids_root) / f"sub-{sub}"
+    if ses:
+        folder = folder / f"ses-{ses}"
+    meg = folder / "meg"
+    path = meg / f"{recording_stem(base)}_events.json"
+    if path.is_file():
+        return path
+    if not task or not meg.is_dir():
+        root_file = Path(bids_root) / f"task-{task}_events.json"
+        return root_file if task and root_file.is_file() else None
+
+    def _run_of(name: str) -> str:
+        m = re.search(r"_run-(\d+)", name)
+        return str(int(m.group(1))) if m else ""
+
+    want_run = str(int(base["run"])) if str(base.get("run") or "").isdigit() else ""
+    found = [c for c in meg.glob(f"sub-{sub}_*task-{task}_*events.json") if _run_of(c.name) == want_run]
+    if len(found) == 1:
+        return found[0]
+    no_run = [c for c in meg.glob(f"sub-{sub}_*task-{task}_events.json") if "_run-" not in c.name]
+    if len(no_run) == 1:
+        return no_run[0]
+    root_file = Path(bids_root) / f"task-{task}_events.json"
+    return root_file if root_file.is_file() else None
+
+
+def events_json_trial_types(bids_root: Path | None, entities: Mapping | None) -> dict[str, str]:
+    """``{code: TrialType}`` from the recording's ``*_events.json``
+    (``TriggerChannels.KIT<n>.TrialType``). Only for single-channel coding,
+    where the event code is the KIT channel number; empty otherwise or when
+    the file or the block is missing."""
+    if not bids_root or not entities:
+        return {}
+    path = _events_json_for(Path(bids_root), entities)
+    data = read_json(path) if path is not None else None
+    if not isinstance(data, Mapping):
+        return {}
+    mode = str(data.get("TriggerMode") or "single_channel").strip().lower().replace("-", "_").replace(" ", "_")
+    channels = data.get("TriggerChannels")
+    out: dict[str, str] = {}
+    if mode == "single_channel" and isinstance(channels, Mapping):
+        for key, spec in channels.items():
+            match = _KIT_KEY_RE.match(str(key))
+            trial_type = (spec or {}).get("TrialType") if isinstance(spec, Mapping) else None
+            if match and trial_type:
+                out[_norm_code(match.group(1))] = re.sub(r"[^A-Za-z0-9_+-]+", "-", str(trial_type).strip())
+    return out
+
+
 class ConditionCatalog:
     """
-    ``events.conditions`` in the YAML::
+    ``events.conditions`` in the YAML, flat (one catalogue for every task)::
 
         events:
           conditions:
             "18": {name: dialogue_phrase, task: dialogue, condition: phrase}
 
+    or per task, when the tasks reuse the codes for different events::
+
+        events:
+          conditions:
+            twotones:       {"224": tone_low, "225": tone_high}
+            flippedsquares: {"224": {name: reversal_to_a, kind: reversal}, "225": reversal_to_b}
+
     Every key other than ``name`` is a factor (used for RSA model RDMs and
-    for contrasts written with factor levels). A code that is not listed is
-    named ``code-<code>`` and has no factors.
+    for contrasts written with factor levels).
+
+    ``name(code, rec)`` names a condition of a recording. With
+    ``events.name_conditions_by_task: auto`` (default) the naming depends on
+    the catalogue:
+
+    - a flat catalogue only (KidLang): the flat name, else ``code-<code>``,
+      no task prefix (the names stages 15 to 19 always used);
+    - per-task blocks, or no catalogue at all: the per-task entry, else the
+      flat entry, else the ``TrialType`` of the recording's ``events.json``
+      (single-channel coding), else ``code-<code>``; every name not from the
+      flat catalogue is prefixed with the task (``twotones_tone_low``), so
+      two tasks that reuse a code never pool in stages 16 to 19.
+
+    ``true`` always uses the second scheme and prefixes flat names too;
+    ``false`` never prefixes. Two different (task, code) pairs that would get
+    the same name are told apart with ``_code-<code>``.
+
+    With ``bids_root``, the names stage 15 already wrote
+    (``inverse_summary.csv``: condition, code, task) are known from the start,
+    so condition lists and contrasts in the YAML may use them in any stage.
     """
 
-    def __init__(self, cfg: Mapping | None):
+    def __init__(self, cfg: Mapping | None, bids_root: Path | None = None):
         events_cfg = (cfg or {}).get("events", {}) or {}
         raw = events_cfg.get("conditions") or {}
         if not isinstance(raw, Mapping):
             raise ValueError("events.conditions must be a mapping of event code -> {name, factors...}")
         self.entries: dict[str, dict] = {}
+        self.by_task: dict[str, dict[str, dict]] = {}
         for code, spec in raw.items():
-            code = str(int(code)) if str(code).strip().isdigit() else str(code)
-            if isinstance(spec, str):
-                spec = {"name": spec}
-            spec = dict(spec or {})
-            name = str(spec.get("name") or f"code-{code}")
-            factors = {str(k): str(v) for k, v in spec.items() if k != "name" and v not in (None, "")}
-            self.entries[code] = {"name": name, "factors": factors}
-        self._by_name = {entry["name"]: code for code, entry in self.entries.items()}
-        if len(self._by_name) != len(self.entries):
+            is_task_block = (not str(code).strip().isdigit() and isinstance(spec, Mapping) and spec
+                             and all(str(k).strip().isdigit() for k in spec))
+            if is_task_block:
+                block = {_norm_code(c): _parse_condition_spec(_norm_code(c), s) for c, s in spec.items()}
+                names = [entry["name"] for entry in block.values()]
+                if len(set(names)) != len(names):
+                    raise ValueError(f"events.conditions.{code}: condition names must be unique within the task")
+                self.by_task[str(code)] = block
+                continue
+            code = _norm_code(code)
+            self.entries[code] = _parse_condition_spec(code, spec)
+        flat_names = [entry["name"] for entry in self.entries.values()]
+        if len(set(flat_names)) != len(flat_names):
             raise ValueError("events.conditions: condition names must be unique")
+        mode = str(events_cfg.get("name_conditions_by_task", "auto")).strip().lower()
+        if mode not in ("auto", "true", "false", "yes", "no", "on", "off"):
+            raise ValueError("events.name_conditions_by_task must be auto, true or false")
+        self.prefix_mode = {"yes": "true", "on": "true", "no": "false", "off": "false"}.get(mode, mode)
+        # auto: keep the historical code-based naming for a flat-only catalogue
+        self.task_naming = self.prefix_mode == "true" or (
+            self.prefix_mode == "auto" and (bool(self.by_task) or not self.entries))
+        self.bids_root = Path(bids_root) if bids_root else None
+        self._trial_types: dict[str, dict[str, str]] = {}
+        # name -> (owner, code); owner is the task, or "" for the flat catalogue
+        self._owners: dict[str, tuple[str, str]] = {}
+        self._factors_by_name: dict[str, dict] = {}
+        self._by_name: dict[str, str] = {}
+        for code, entry in self.entries.items():
+            self._register(entry["name"], "", code, dict(entry["factors"]))
+        if self.task_naming:
+            for task, block in self.by_task.items():
+                for code, entry in block.items():
+                    name = self._prefixed(task, entry["name"], from_flat=False)
+                    self._register(name, task, code, {"task": task, **entry["factors"]})
+        if self.bids_root is not None:
+            self._register_written()
 
-    def name(self, code) -> str:
-        code = str(int(code)) if str(code).strip().isdigit() else str(code)
-        entry = self.entries.get(code)
-        return entry["name"] if entry else f"code-{code}"
+    # -- bookkeeping --------------------------------------------------------
+    def _prefixed(self, task: str, base: str, *, from_flat: bool) -> str:
+        if not task or self.prefix_mode == "false" or not self.task_naming:
+            return base
+        if from_flat and self.prefix_mode != "true":
+            return base
+        return base if base.startswith(f"{task}_") else f"{task}_{base}"
+
+    def _register(self, name: str, owner: str, code: str, factors: dict) -> str:
+        """Record who owns ``name``; a different (owner, code) gets ``_code-<code>``."""
+        key = (owner, str(code))
+        current = self._owners.get(name)
+        if current is not None and current != key:
+            name = f"{name}_code-{code}"
+            current = self._owners.get(name)
+        if current is None:
+            self._owners[name] = key
+            self._by_name[name] = str(code)
+            self._factors_by_name[name] = dict(factors)
+        return name
+
+    def _register_written(self) -> None:
+        """Names stage 15 already wrote (so YAML lists can use them in stages 16 to 19)."""
+        try:
+            rows = load_summary_rows(stage_root(self.bids_root, STAGE_INVERSE, create=False) / "inverse_summary.csv")
+        except Exception:  # noqa: BLE001
+            return
+        for row in rows:
+            name, code, task = str(row.get("condition") or ""), _norm_code(row.get("code") or ""), str(row.get("task") or "")
+            if not name or not code or name in self._owners:
+                continue
+            flat = self.entries.get(code)
+            owner = "" if flat and flat["name"] == name else task
+            factors = dict(flat["factors"]) if owner == "" and flat else {**({"task": task} if task else {})}
+            scoped = self.by_task.get(task, {}).get(code)
+            if scoped:
+                factors.update(scoped["factors"])
+            self._register(name, owner, code, factors)
+
+    def _trial_types_for(self, rec: Mapping | None) -> dict[str, str]:
+        entities = (rec or {}).get("entities") if rec else None
+        if not entities or not self.bids_root:
+            return {}
+        key = recording_stem(entities)
+        if key not in self._trial_types:
+            self._trial_types[key] = events_json_trial_types(self.bids_root, entities)
+        return self._trial_types[key]
+
+    # -- naming -----------------------------------------------------------
+    def name(self, code, rec: Mapping | None = None) -> str:
+        """Condition name of ``code``; ``rec`` (a ``stage6_recordings`` entry, or a mapping
+        with ``entities``) gives the task and the recording's events.json."""
+        code = _norm_code(code)
+        task = str(((rec or {}).get("entities") or {}).get("task") or "") if rec else ""
+        flat = self.entries.get(code)
+        if not self.task_naming:
+            base = flat["name"] if flat else f"code-{code}"
+            return self._register(base, "", code, dict(flat["factors"]) if flat else {})
+        scoped = self.by_task.get(task, {}).get(code) if task else None
+        if scoped:
+            base, factors, from_flat = scoped["name"], dict(scoped["factors"]), False
+        elif flat:
+            base, factors, from_flat = flat["name"], dict(flat["factors"]), True
+        else:
+            base, factors, from_flat = self._trial_types_for(rec).get(code, f"code-{code}"), {}, False
+        name = self._prefixed(task, base, from_flat=from_flat)
+        owner = "" if from_flat and name == base else task
+        if owner and task:
+            factors = {"task": task, **factors}
+        return self._register(name, owner, code, factors)
 
     def code(self, name_or_code) -> str:
         value = str(name_or_code)
@@ -231,36 +438,56 @@ class ConditionCatalog:
         return str(int(value)) if value.strip().isdigit() else value
 
     def factors(self, name_or_code) -> dict:
+        value = str(name_or_code)
+        if value in self._factors_by_name:
+            return dict(self._factors_by_name[value])
         entry = self.entries.get(self.code(name_or_code))
         return dict(entry["factors"]) if entry else {}
 
     def factor_names(self) -> list[str]:
         names: list[str] = []
-        for entry in self.entries.values():
-            for key in entry["factors"]:
+        for factors in self._factors_by_name.values():
+            for key in factors:
                 if key not in names:
                     names.append(key)
         return names
 
     def names(self) -> list[str]:
-        return [entry["name"] for entry in self.entries.values()]
+        return list(self._owners)
 
     def expand(self, items) -> list[str]:
         """
-        Condition names from a YAML list that may hold names, codes or factor
-        selectors (``{task: dialogue}`` selects every condition of that task).
+        Condition names from a YAML list that may hold names (as stage 15 wrote
+        them, or as written in events.conditions), codes (every condition with
+        that code) or factor selectors (``{task: twotones}`` selects every
+        condition of that task).
         """
         out: list[str] = []
+
+        def add(name):
+            if name not in out:
+                out.append(name)
+
         for item in items or []:
             if isinstance(item, Mapping):
-                for code, entry in self.entries.items():
-                    if all(entry["factors"].get(str(k)) == str(v) for k, v in item.items()):
-                        if entry["name"] not in out:
-                            out.append(entry["name"])
-            else:
-                name = self.name(self.code(item))
-                if name not in out:
-                    out.append(name)
+                for name, factors in self._factors_by_name.items():
+                    if all(factors.get(str(k)) == str(v) for k, v in item.items()):
+                        add(name)
+                continue
+            value = str(item).strip()
+            if value in self._owners:
+                add(value)
+                continue
+            bare = value[5:] if value.startswith("code-") else value
+            if bare.isdigit():
+                matches = [n for n, (_owner, c) in self._owners.items() if c == _norm_code(bare)]
+                for name in matches or [self.name(bare)]:
+                    add(name)
+                continue
+            # a per-task name written without its task prefix (tone_low)
+            matches = [n for n, (owner, _c) in self._owners.items() if owner and n == f"{owner}_{value}"]
+            for name in matches or [value]:
+                add(name)
         return out
 
 
@@ -344,9 +571,10 @@ def stage6_recordings(bids_root: Path, cfg: Mapping, subject: str) -> list[dict]
 
 
 def stage6_subjects(bids_root: Path) -> list[str]:
+    """Subjects with stage-9 outputs (the statuses ``stage6_recordings`` accepts)."""
     rows = load_summary_rows(stage_root(bids_root, STAGE_EPOCHS, create=False) / "epochs_evoked_summary.csv")
-    return sorted({strip_sub(row.get("subject", "")) for row in rows if row.get("status") == "created"},
-                  key=natural_key)
+    return sorted({strip_sub(row.get("subject", "")) for row in rows
+                   if row.get("status") in ("created", "skipped_existing_output")}, key=natural_key)
 
 
 def read_evokeds_by_code(evoked_fif: Path) -> dict[str, mne.Evoked]:
@@ -528,7 +756,7 @@ def stage8_coreg(bids_root: Path, cfg: Mapping, subject: str) -> dict | None:
         else:
             subjects_dir = subjects_dir_from_config(cfg, bids_root)
         return {
-            "source": "stage8", "stage": COREG_STAGE, "trans_fif": trans, "mri_subject": mri_subject,
+            "source": "manual", "stage": COREG_STAGE, "trans_fif": trans, "mri_subject": mri_subject,
             "subjects_dir": subjects_dir, "mri_source": row.get("mri_source") or "", "reviewed": True,
             "qa": sidecar.get("qa") or {k: row.get(k) for k in ("dist_median_mm", "dist_p95_mm", "n_headshape_points")},
             "message": row.get("message") or "",
@@ -560,19 +788,25 @@ def auto_coreg(bids_root: Path, subject: str) -> dict | None:
 def coreg_for_subject(bids_root: Path, cfg: Mapping, subject: str) -> tuple[dict | None, str]:
     """
     The transform the source stages use for a subject, following
-    ``source.coregistration``: ``stage8_then_auto`` (default; the reviewed stage-12
-    transform when complete, otherwise stage 13), ``stage8`` or ``auto``.
+    ``source.coregistration``: ``manual_then_auto`` (default; the reviewed stage-12
+    transform when complete, otherwise stage 13), ``manual`` or ``auto``. The
+    pre-renumbering spellings ``stage8_then_auto`` / ``stage8`` (and
+    ``stage12_then_auto`` / ``stage12``) are accepted.
     Returns ``(coreg, message)``; ``coreg`` is None when nothing usable exists.
     """
-    policy = str(((cfg.get("source") or {}).get("coregistration") or "stage8_then_auto")).strip().lower()
-    if policy not in {"stage8_then_auto", "stage8", "auto"}:
-        raise ValueError("source.coregistration must be stage8_then_auto, stage8 or auto")
-    if policy in {"stage8_then_auto", "stage8"}:
+    policy = str(((cfg.get("source") or {}).get("coregistration") or "manual_then_auto")).strip().lower()
+    # "stage8*" are the names from before the 2026-10-20 renumbering (stage 8 is now stage 12).
+    aliases = {"stage8_then_auto": "manual_then_auto", "stage12_then_auto": "manual_then_auto",
+               "stage8": "manual", "stage12": "manual"}
+    policy = aliases.get(policy, policy)
+    if policy not in {"manual_then_auto", "manual", "auto"}:
+        raise ValueError("source.coregistration must be manual_then_auto (alias stage12_then_auto), manual (alias stage12) or auto")
+    if policy in {"manual_then_auto", "manual"}:
         coreg = stage8_coreg(bids_root, cfg, subject)
         if coreg:
             return coreg, "reviewed stage-12 transform"
-        if policy == "stage8":
-            return None, "no complete stage-12 transform (coregistration: stage8)"
+        if policy == "manual":
+            return None, "no complete stage-12 transform (coregistration: manual)"
     coreg = auto_coreg(bids_root, subject)
     if coreg:
         return coreg, "automatic stage 13 transform (not reviewed)"
@@ -713,6 +947,16 @@ def combine_evokeds_nave(evokeds: list[mne.Evoked], *, interpolate_bads: bool = 
         union = sorted(set().union(*(set(e.info["bads"]) for e in prepared)))
         for evoked in prepared:
             evoked.info["bads"] = union
+    # Evoked responses of different epoch windows (per-code or per-task
+    # windows) are combined over the window they share.
+    if len({(len(e.times), round(float(e.times[0]), 6)) for e in prepared}) > 1:
+        sfreqs = {round(float(e.info["sfreq"]), 6) for e in prepared}
+        if len(sfreqs) > 1:
+            raise ValueError(f"the evoked responses to combine have different sampling rates {sorted(sfreqs)}")
+        tmin, tmax = common_time_window([e.times for e in prepared])
+        prepared = [e.crop(tmin, tmax, include_tmax=True) for e in prepared]
+        n = min(len(e.times) for e in prepared)
+        prepared = [e if len(e.times) == n else e.crop(e.times[0], e.times[n - 1], include_tmax=True) for e in prepared]
     return mne.combine_evoked(prepared, weights="nave")
 
 
@@ -742,7 +986,7 @@ def save_figure(fig, path: Path, dpi: int = 110) -> Path:
     temporary = path.with_name(path.stem + ".pending.png")
     fig.savefig(temporary, dpi=dpi, bbox_inches="tight")
     plt.close(fig)
-    os.replace(temporary, path)
+    replace_file(temporary, path)
     return path
 
 
@@ -755,19 +999,42 @@ def figure_to_array(fig) -> np.ndarray:
 
 
 def stc_brain_views(stc, subject: str, subjects_dir: Path, *, initial_time: float, clim=None,
-                    hemis=("lh", "rh"), views=("lat", "med"), title: str = "", colormap="hot",
-                    time_label: str | None = None) -> "matplotlib.figure.Figure":
+                    hemis=("lh", "rh"), views=("lat", "med"), title: str = "", colormap="auto",
+                    time_label: str | None = None, prefer_3d: bool = True,
+                    spacing: str = "ico4") -> "matplotlib.figure.Figure":
     """
-    A grid of cortical surface views, one panel per hemisphere and view,
-    rendered with MNE's matplotlib backend (``SourceEstimate.plot(backend='matplotlib')``
-    on the ico-4 mesh of the inflated surface). No window, no GPU and no
-    display are needed, which is what a stage running unattended on Windows
-    requires: MNE's 3-D Brain needs an exposed Qt window and returns an empty
-    buffer when rendered hidden (tried on 2026-10-12). The colour scale is the
-    same in every panel (``clim='auto'``: percentiles of the whole estimate).
+    A grid of cortical surface views, one panel per hemisphere and view.
+
+    By default drawn like MNE's 3-D Brain (inflated surface, curvature shading,
+    MNE's colour table) off-screen with PyVista (``brain_render.BrainFrames``):
+    MNE's own Brain needs an exposed Qt window and returns an empty buffer when
+    hidden (tried on 2026-10-12). Without a working PyVista, or with
+    ``prefer_3d=False``, MNE's matplotlib backend is used (``backend='matplotlib'``
+    on the ``spacing`` mesh of the estimate: ico4 for the stage-15 morph
+    default, ``f"ico{source.inverse.morph.spacing}"`` otherwise). The colour
+    scale is the same in every panel (``clim='auto'``: MNE's percentiles of the
+    whole estimate); ``colormap='auto'`` is one-sided for magnitude estimates
+    and divergent for signed ones.
     """
     import warnings
     plt = use_agg()
+    if prefer_3d:
+        try:
+            from pipeline.mne_pipelines.kit_general_pipelines import brain_render
+            if brain_render.available()[0]:
+                with brain_render.BrainFrames(stc, subject, subjects_dir, clim=clim if clim is not None else "auto",
+                                              colormap=colormap, hemis=tuple(hemis), views=tuple(views),
+                                              panel_size=(420, 320), time_label=False) as brain:
+                    image = brain.frame(float(initial_time))
+                fig = plt.figure(figsize=(image.shape[1] / 100.0, image.shape[0] / 100.0 + (0.35 if title else 0.0)), dpi=100)
+                ax = fig.add_axes([0, 0, 1, image.shape[0] / (image.shape[0] + (35 if title else 0))])
+                ax.imshow(image)
+                ax.axis("off")
+                if title:
+                    fig.suptitle(title, fontsize=9, y=0.995)
+                return fig
+        except Exception as exc:  # noqa: BLE001  (fall back to the flat rendering)
+            print(f"    3-D surface rendering failed ({type(exc).__name__}: {exc}); using MNE's matplotlib backend")
     panels = []
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # the matplotlib backend is deprecated for MNE 1.15; the PC runs 1.13
@@ -776,7 +1043,7 @@ def stc_brain_views(stc, subject: str, subjects_dir: Path, *, initial_time: floa
                 fig = stc.plot(
                     subject=subject, subjects_dir=str(subjects_dir), hemi=hemi, views=view, initial_time=initial_time,
                     backend="matplotlib", colormap=colormap, clim=clim if clim is not None else "auto",
-                    time_viewer=False, time_label=time_label, colorbar=True, spacing="ico4", verbose=False,
+                    time_viewer=False, time_label=time_label, colorbar=True, spacing=spacing, verbose=False,
                 )
                 panels.append((f"{hemi} {view}", figure_to_array(fig)))
     n_cols = len(views)
@@ -839,12 +1106,17 @@ def cluster_rng_kwargs(seed: int) -> dict:
 
 
 def t_threshold(p_value: float, n_subjects: int, tail: int) -> float:
-    """Cluster-forming t threshold for a one-sample test with ``n_subjects - 1`` df."""
+    """Cluster-forming t threshold for a one-sample test with ``n_subjects - 1`` df.
+
+    MNE wants the threshold with the sign of the tail (negative for ``tail=-1``:
+    clusters of values below it); two-sided tests use p/2.
+    """
     from scipy import stats
     df = max(int(n_subjects) - 1, 1)
     if tail == 0:
         return float(stats.t.ppf(1.0 - float(p_value) / 2.0, df))
-    return float(stats.t.ppf(1.0 - float(p_value), df))
+    sign = -1.0 if int(tail) < 0 else 1.0
+    return sign * float(stats.t.ppf(1.0 - float(p_value), df))
 
 
 def fsaverage_ico_vertices(subjects_dir: Path, grade: int = 4) -> list[np.ndarray]:

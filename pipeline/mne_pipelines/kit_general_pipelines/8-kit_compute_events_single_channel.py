@@ -1,8 +1,9 @@
-# kit_make_events_from_triggers.py
+# 8-kit_compute_events_single_channel.py
 # Create MNE events (N x 3) from detected trigger pulses and save with mne.write_events
 
 import argparse
 import os
+import re
 from pathlib import Path
 import json
 import numpy as np
@@ -26,6 +27,8 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     bids_name_from_entities,
+    parse_bids_entities_from_name,
+    merge_summary_rows,
     resolve_events_pair_with_joint_fallback,
     detect_pulses_on_channel, resolve_events_json_with_fallback,
 )
@@ -56,6 +59,92 @@ if not config_path.exists():
 with open(config_path, "r") as f:
     CFG = yaml.safe_load(f) or {}
 args.desc = args.desc or str((CFG.get("events") or {}).get("desc") or "autopulses")
+# BIDS events.tsv files of the lab's stimulus scripts carry, per event, the
+# delay between the event (sound start, button read) and the video frame
+# that carried its trigger (column trigger_delay, s; the events.json
+# OnsetRule: onset = pulse time - trigger_delay). Applied when present.
+APPLY_TRIGGER_DELAY = str((CFG.get("events") or {}).get("apply_trigger_delay", True)).strip().lower() not in (
+    "false", "0", "no", "off")
+
+
+_DERIVED_ENTITIES = re.compile(r"_(proc|rec|space|desc)-[^_]+")
+
+
+def _events_tsv_for(raw_path) -> Path | None:
+    """The BIDS ``*_events.tsv`` of a ``*_meg.<ext>`` recording.
+
+    A derived variant of the recording (stage 0's ``proc-CALMnoisereduction``
+    CON) shares the events table of the original: ``proc``/``rec``/``space``/
+    ``desc`` are dropped from the name before looking next to the file, then
+    in the raw dataset folder of the same subject/session.
+    """
+    raw_path = Path(raw_path)
+    stem = raw_path.name.split(".")[0]
+    if stem.endswith("_meg"):
+        stem = stem[: -len("_meg")]
+    base = _DERIVED_ENTITIES.sub("", stem)
+    candidates = [raw_path.with_name(stem + "_events.tsv"), raw_path.with_name(base + "_events.tsv")]
+    # a derived CON lives under derivatives/...: look in the dataset's own meg folder as well
+    ent = parse_bids_entities_from_name(raw_path)
+    if ent.get("subject"):
+        folder = Path(bids_root) / f"sub-{ent['subject']}"   # bids_root: module global, set before any call
+        if ent.get("session"):
+            folder = folder / f"ses-{ent['session']}"
+        candidates.append(folder / C.DATATYPE / (base + "_events.tsv"))
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _apply_trigger_delays(detail_rows, raw_path, sfreq):
+    """Move every detected pulse to the event it marks (pulse - trigger_delay).
+
+    Pulses of one trigger channel are matched in order with the events.tsv
+    rows of that channel (``channel`` column, else ``value``); a channel whose
+    counts differ is left uncorrected and reported. Returns a note for the
+    index table ('' when nothing applied)."""
+    if not APPLY_TRIGGER_DELAY:
+        return "trigger_delay correction disabled (events.apply_trigger_delay: false)"
+    tsv = _events_tsv_for(raw_path)
+    if tsv is None:
+        return "no events.tsv for this recording; trigger_delay not applied"
+    try:
+        table = pd.read_csv(tsv, sep="\t", dtype=str, keep_default_na=False)
+    except Exception as exc:  # noqa: BLE001
+        return f"events.tsv unreadable ({type(exc).__name__}); no trigger_delay correction"
+    if "trigger_delay" not in table.columns:
+        return ""
+    key_col, detail_key = ("channel", "channel_kit") if "channel" in table.columns else ("value", "event_id")
+    keys = table[key_col].astype(str).str.replace("KIT", "", regex=False).str.strip()
+    by_key = {}
+    for row in sorted(detail_rows, key=lambda r: r["sample"]):
+        by_key.setdefault(str(row[detail_key]).replace("KIT", "").strip(), []).append(row)
+    corrected, mismatched, shifts = 0, [], []
+    for key, rows in by_key.items():
+        delays = table.loc[keys == key, "trigger_delay"].tolist()
+        if len(delays) != len(rows):
+            mismatched.append(f"{key}: {len(rows)} pulses vs {len(delays)} events.tsv rows")
+            continue
+        for row, text in zip(rows, delays):
+            try:
+                delay = float(text)
+            except ValueError:
+                delay = 0.0  # n/a: no measured delay (treated as 0, as the events.json says)
+            shift = int(round(delay * sfreq))
+            row["sample_pulse"] = row["sample"]
+            row["trigger_delay_ms"] = round(delay * 1000.0, 3)
+            row["sample"] = int(row["sample"]) - shift
+            row["onset_s"] = float(row["onset_s"]) - shift / sfreq
+            corrected += 1
+            shifts.append(delay * 1000.0)
+    parts = []
+    if corrected:
+        parts.append(f"trigger_delay applied to {corrected} events (median {np.median(shifts):.1f} ms, "
+                     f"range {min(shifts):.1f} to {max(shifts):.1f} ms)")
+    if mismatched:
+        parts.append("not corrected: " + "; ".join(mismatched))
+    return "; ".join(parts)
 
 proj_cfg = CFG.get("project", {}) or {}
 root_override = proj_cfg.get("root_override")
@@ -311,7 +400,11 @@ for sub in subjects:
             raw.close()
             continue
 
-        events = np.asarray(sorted(events_list, key=lambda r: r[0]), dtype=int)
+        delay_note = _apply_trigger_delays(detail_rows, raw_path, sfreq)
+        if delay_note:
+            print("  " + delay_note)
+        events = np.asarray(sorted(([int(r["sample"]), 0, int(r["event_id"])] for r in detail_rows),
+                                   key=lambda r: r[0]), dtype=int)
 
 
         # --- Build a fully disambiguating entity set for the output basename
@@ -430,17 +523,19 @@ for sub in subjects:
             "detail_tsv": str(tsv_path),
             "n_events": int(len(events)),
             "stim_plot": str(stim_plot_path) if stim_plot_path and stim_plot_path.is_file() else "",
+            "comments": delay_note,
         })
         raw.close()
 
-# Write an index file
-idx = pd.DataFrame(index_rows, columns=[
-    "subject", "file", "status", "events_eve", "detail_tsv", "n_events",
-    "stim_plot", "comments",
-])
+# Write the index: the recordings processed now replace their rows, every other
+# recording keeps its row (a run on one subject does not drop the others).
 idx_path = DERIV_ROOT / "auto_events_index.csv"
-idx["mne_version"] = mne.__version__
-idx.to_csv(idx_path, index=False)
-print(f"\nWrote events index: {idx_path} ({len(index_rows)} rows)")
+for record in index_rows:
+    record["mne_version"] = mne.__version__
+merged = merge_summary_rows(idx_path, index_rows, ("subject", "file"), [
+    "subject", "file", "status", "events_eve", "detail_tsv", "n_events",
+    "stim_plot", "comments", "mne_version",
+])
+print(f"\nWrote events index: {idx_path} ({len(merged)} rows, {len(index_rows)} from this run)")
 
 render_pipeline_report(CFG, config_path, Path(__file__).stem)

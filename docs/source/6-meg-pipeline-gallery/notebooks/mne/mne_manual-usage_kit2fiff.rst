@@ -86,15 +86,21 @@ and digitisation source for each subject. A subject with a T1w uses its own
 reconstruction once stage 11 recorded ``pass`` or ``pass_with_note``; the
 scalp surface the GUI shows is ``bem/sub-<id>-head-dense.fif`` (from
 ``mkheadsurf`` in stage 10 and ``make_scalp_surfaces`` in stage 11).
+The steps are printed in the console and shown in a help window beside the
+GUI, with the transform path and a live save status.
 
-1. In the MRI fiducials panel, check LPA, nasion and RPA on the MRI (MNE
-   estimates them from the Talairach transform until they are saved), correct
-   them by clicking on the head, then press **Save MRI fiducials**
-   (``bem/sub-<id>-fiducials.fif``).
-2. Press **Fit Fid.**, then **Fit (ICP)**. Do not scale an individual MRI.
+1. In the MRI fiducials panel, untick *Lock fiducials*, check LPA, nasion
+   and RPA on the MRI (MNE estimates them from the Talairach transform until
+   they are saved) and correct them by clicking on the head; tick *Lock
+   fiducials* and press **Save MRI Fid.** (``bem/sub-<id>-fiducials.fif``).
+2. Press **Fit fiducials**, then **Fit ICP** (again until stable). Do not
+   scale an individual MRI.
 3. Check the fit by rotating the head; omit points that are far from the
    surface only when they are clearly digitisation errors.
-4. Save the transform to the path stage 12 prints, then close the GUI.
+4. Under *HEAD <> MRI Transform* press **Save...**; the dialog is pre-filled
+   with the path stage 12 reads (``derivatives/12-kit_mri_coreg/sub-<id>/
+   sub-<id>-trans.fif``). Keep it, then close the GUI. The fiducials file
+   alone is not the transform.
 
 Stage 12 then reports the distance of every head-shape point to the scalp, the
 distance between the digitised and MRI fiducials, and a 3-D QA figure.
@@ -103,7 +109,10 @@ Coreg without native MRI
 ------------------------
 
 Subjects without a T1w (or with a ``use_fsaverage`` verdict in stage 11) are
-coregistered to ``fsaverage``. To open it by hand,
+coregistered to ``fsaverage``. In stage 12 keep *Scaling Mode* at *None*
+(the saved transform holds no scaling and the later stages use the unscaled
+template); use stage 13 for a scaled template. The scaling steps below
+apply only to a hand-run session outside the pipeline. To open it by hand,
 run ``mne coreg`` in the activated environment; the interface looks like this:
 
 .. image:: graphic/kit2fif3.png

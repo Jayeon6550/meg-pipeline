@@ -20,7 +20,9 @@
 # Outputs, under derivatives/17-kit_cluster_stats/group/<level>/contrast-<name>/:
 #   clusters.json                 every cluster: p, extent in time and space, peak; per-subject effects
 #   tobs.npz                      the t map (times x locations) and the axes
-#   clusters_desc-summary_space-fsaverage-{lh,rh}.stc   (source) significant clusters' signed durations
+#   clusters_desc-summary_space-fsaverage-{lh,rh}.stc   (source) MNE's summarize_clusters_stc: one column
+#                                 per significant cluster (its duration at every vertex), their sum first;
+#                                 the figure's signed-duration map is drawn from clusters.json
 #   cluster_subjects.tsv          per subject: a, b and a - b averaged over the largest cluster
 #   figures/*.png                 cluster map, the a/b time courses on the cluster, per-subject effects
 #   cluster_stats_summary.csv     one row per (level, contrast)
@@ -56,6 +58,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.source_common import (
     resolve_bids_root,
     save_figure,
     select_subjects,
+    select_available_subjects,
     snapshot_config,
     stage10_subject_conditions,
     stage6_recordings,
@@ -73,7 +76,8 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import merge_summary
 
 SUMMARY_COLUMNS = [
     "timestamp", "level", "contrast", "definition", "status", "n_subjects", "subjects", "n_times", "n_locations",
-    "sfreq", "tmin", "tmax", "threshold_t", "n_permutations", "tail", "n_clusters", "n_significant", "min_p",
+    "sfreq", "tmin", "tmax", "threshold_t", "n_permutations", "n_permutations_effective", "min_attainable_p", "tail",
+    "n_clusters", "n_significant", "min_p",
     "cluster_p", "cluster_tmin", "cluster_tmax", "cluster_size", "cluster_peak_t", "cluster_peak_location",
     "n_subjects_same_sign", "figure", "message", "mne_version",
 ]
@@ -111,12 +115,12 @@ def _window(settings, times) -> tuple[float, float]:
 
 def _subject_sensor_conditions(bids_root, cfg, subject, settings) -> dict[str, mne.Evoked]:
     """{condition name: Evoked} of one subject, recordings combined (nave weights, bads interpolated)."""
-    catalog = ConditionCatalog(cfg)
+    catalog = ConditionCatalog(cfg, bids_root)
     collected: dict[str, list] = {}
     for rec in stage6_recordings(bids_root, cfg, subject):
         for code, evoked in read_evokeds_by_code(rec["evoked_fif"]).items():
             evoked.pick("meg", exclude=[])  # KIT gradiometers only (reference channels are not in the forward either)
-            collected.setdefault(catalog.name(code), []).append(evoked)
+            collected.setdefault(catalog.name(code, rec), []).append(evoked)
     return {name: combine_evokeds_nave(evs, interpolate_bads=settings["interpolate_bads"]) for name, evs in collected.items()}
 
 
@@ -296,8 +300,8 @@ def main():
         print("stats.cluster.enabled is false; nothing to do.")
         return
     gsettings = group_settings(cfg)
-    catalog = ConditionCatalog(cfg)
     bids_root = resolve_bids_root(cfg, config_path)
+    catalog = ConditionCatalog(cfg, bids_root)
     out_root = stage_root(bids_root, STAGE_CLUSTER)
     snapshot_config(cfg, out_root, config_path)
     save_plots = settings["save_plots"] and not args.no_plots
@@ -317,7 +321,7 @@ def main():
     # ------------------------------------------------------------------ source level
     if "source" in settings["levels"]:
         per_subject = stage10_subject_conditions(bids_root, cfg)
-        subjects = select_subjects(cfg, list(per_subject))
+        subjects = select_available_subjects(cfg, list(per_subject), "stage-15 estimates")
         per_subject = {sub: per_subject[sub] for sub in subjects}
         available = sorted({name for conds in per_subject.values() for name in conds})
         contrasts = contrasts_from_config(cfg, catalog, available, settings["contrasts"] or None)
@@ -354,7 +358,7 @@ def _same_sign_text(subject_effects) -> str:
     return f"{sum(rec['same_sign_as_group'] for rec in subject_effects)}/{len(subject_effects)}"
 
 
-def _finish_row(row, records, settings, extra):
+def _finish_row(row, records, settings, extra, H0=None):
     significant = [r for r in records if r["significant"]]
     row.update(n_clusters=len(records), n_significant=len(significant),
                min_p=(min(r["p"] for r in records) if records else ""), **extra)
@@ -362,6 +366,15 @@ def _finish_row(row, records, settings, extra):
         top = records[0]
         row.update(cluster_p=top["p"], cluster_tmin=round(top["tmin"], 4), cluster_tmax=round(top["tmax"], 4), cluster_size=top["n_locations"],
                    cluster_peak_t=round(top["peak_t"], 3), cluster_peak_location=top["peak_location"])
+    if H0 is not None and len(H0):
+        # With few subjects MNE enumerates every sign flip (2**n, half for a
+        # two-sided test): the smallest p a cluster can reach is 1/len(H0).
+        row.update(n_permutations_effective=int(len(H0)), min_attainable_p=round(1.0 / len(H0), 5))
+        if 1.0 / len(H0) > settings["cluster_alpha"]:
+            note = (f"underpowered: {len(H0)} distinct permutations, smallest attainable p {1.0 / len(H0):.3g} > "
+                    f"cluster_alpha {settings['cluster_alpha']}; no cluster can be significant with this many subjects")
+            row["message"] = "; ".join(m for m in (row.get("message", ""), note) if m)
+            print(f"  WARNING {note}")
     row["status"] = "created"
     return row
 
@@ -382,6 +395,14 @@ def _sensor_contrast(contrast, sensor_data, settings, gsettings, out_root, save_
     try:
         first = sensor_data[subs[0]][contrast["a"][0]]
         ch_names = [first.ch_names[p] for p in mne.pick_types(first.info, meg=True, ref_meg=False, exclude=[])]
+        if not settings["interpolate_bads"]:
+            # bad channels are not interpolated: the union over subjects and
+            # conditions leaves the test (their data is noise, not signal)
+            union_bads = sorted({name for sub in subs for c in contrast["a"] + contrast["b"]
+                                 for name in sensor_data[sub][c].info["bads"]})
+            if union_bads:
+                ch_names = [name for name in ch_names if name not in union_bads]
+                row["message"] = f"{len(union_bads)} bad channel(s) left out (interpolate_bads: false): {';'.join(union_bads)}"
         windows = [(e.times[0], e.times[-1]) for sub in subs for e in (sensor_data[sub][c] for c in contrast["a"] + contrast["b"])]
         tmin, tmax = max(w[0] for w in windows), min(w[1] for w in windows)
         window = _window(settings, np.array([tmin, tmax]))
@@ -440,7 +461,7 @@ def _sensor_contrast(contrast, sensor_data, settings, gsettings, out_root, save_
             "n_times": len(times), "n_locations": len(ch_names), "sfreq": float(info["sfreq"]), "tmin": round(float(times[0]), 4),
             "tmax": round(float(times[-1]), 4), "threshold_t": round(threshold, 3), "figure": figures.get("map", ""),
             "n_subjects_same_sign": _same_sign_text(subject_effects),
-        })
+        }, H0=H0)
         print(f"  {contrast['name']} (sensor): {len(subs)} subjects, {len(records)} clusters, "
               f"{row['n_significant']} significant (min p {row['min_p'] if records else 'n/a'})")
     except Exception as exc:
@@ -598,7 +619,7 @@ def _source_contrast(contrast, per_subject, settings, gsettings, fs_src, templat
             "n_times": len(times), "n_locations": int(X.shape[2]), "sfreq": round(1.0 / tstep, 3), "tmin": round(float(times[0]), 4),
             "tmax": round(float(times[-1]), 4), "threshold_t": round(threshold, 3), "figure": figures.get("map", ""),
             "n_subjects_same_sign": _same_sign_text(subject_effects),
-        })
+        }, H0=H0)
         print(f"  {contrast['name']} (source): {len(subs)} subjects, {len(records)} clusters, "
               f"{row['n_significant']} significant (min p {row['min_p'] if records else 'n/a'})")
     except Exception as exc:

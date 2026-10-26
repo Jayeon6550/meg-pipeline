@@ -12,7 +12,12 @@ from typing import Mapping, Sequence
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator
+from pipeline.mne_pipelines.kit_general_pipelines.utilities import replace_file
 
+
+# Reasons a recording has no measured displacement because one marker file bounds it
+# (the second spelling is what records written before 2026-10-23 carry, with 0 mm).
+SINGLE_MARKER_REASONS = ("single_marker_source_no_displacement", "single_marker_source_zero_by_convention")
 
 OVERVIEW_COLUMNS = (
     "subject",
@@ -60,7 +65,7 @@ def _atomic_figure_save(fig, destination: Path, image_format: str):
         temporary, format=image_format, dpi=300, bbox_inches="tight",
         facecolor="white",
     )
-    os.replace(temporary, destination)
+    replace_file(temporary, destination)
 
 
 def _atomic_csv_save(destination: Path, columns: Sequence[str], rows: Sequence[Mapping]):
@@ -70,7 +75,7 @@ def _atomic_csv_save(destination: Path, columns: Sequence[str], rows: Sequence[M
         writer.writeheader()
         for row in rows:
             writer.writerow({key: row.get(key, "") for key in columns})
-    os.replace(temporary, destination)
+    replace_file(temporary, destination)
 
 
 def _displacement_mm(row: Mapping) -> float | None:
@@ -132,8 +137,7 @@ def _subject_rows(rows: Sequence[Mapping]) -> list[dict]:
                 else round(weighted_displacement, 3)
             ),
             "n_single_marker_recordings": sum(
-                row.get("prepost_marker_displacement_reason")
-                == "single_marker_source_zero_by_convention"
+                row.get("prepost_marker_displacement_reason") in SINGLE_MARKER_REASONS
                 for row, _, _ in recordings
             ),
             "n_unmeasured_displacement_recordings": unmeasured_count,
@@ -175,11 +179,12 @@ def group_statistics(subjects: Sequence[Mapping], rows: Sequence[Mapping]) -> li
     appear as points in the overview plot (one value per participant), so the
     mean +/- SD describes the spread between participants. ``recording`` rows
     use the raw per-recording values. Displacement statistics only include
-    recordings or subjects with a known displacement; the
-    ``measured_only`` variant also drops single-marker recordings, whose 0 mm
-    is a plotting convention rather than a measurement.
+    recordings or subjects with a measured displacement: a recording bounded
+    by one marker measurement has none (records written before 2026-10-23
+    stored 0 mm for them "by convention"; the ``measured_only`` variant drops
+    those too).
     """
-    single_marker = "single_marker_source_zero_by_convention"
+    single_marker = SINGLE_MARKER_REASONS
     subject_rms = [row["_rms_mm"] for row in subjects]
     subject_disp = [
         row["_displacement_mm"] for row in subjects
@@ -193,7 +198,7 @@ def group_statistics(subjects: Sequence[Mapping], rows: Sequence[Mapping]) -> li
     measured_disp = [
         value for row, value in zip(rows, (_displacement_mm(row) for row in rows))
         if value is not None
-        and row.get("prepost_marker_displacement_reason") != single_marker
+        and row.get("prepost_marker_displacement_reason") not in single_marker
     ]
     specs = (
         ("final_fit_rms", "subject", subject_rms,
@@ -203,9 +208,9 @@ def group_statistics(subjects: Sequence[Mapping], rows: Sequence[Mapping]) -> li
         ("prepost_marker_displacement", "subject", subject_disp,
          "duration-weighted mean per subject; subjects with unknown displacement excluded"),
         ("prepost_marker_displacement", "recording", recording_disp,
-         "one value per recording with a known displacement; single-marker recordings count as 0 mm"),
+         "one value per recording with a measured displacement (single-marker recordings have none)"),
         ("prepost_marker_displacement_measured_only", "recording", measured_disp,
-         "recordings with two valid marker sources only"),
+         "recordings with two valid marker sources only (also drops the 0 mm of pre-2026-10-23 single-marker records)"),
     )
     table = []
     for metric, level, values, note in specs:
@@ -286,7 +291,7 @@ def _draw_overview(rows: Sequence[Mapping], destination: Path, stats: Sequence[M
         ),
     )
     ax.set_xlabel(
-        "Final-fit RMS of laser scan headshape to MEG-sensor space coregistration (mm)",
+        "RMS of the HPI marker-coil fit: coils measured by the MEG vs their digitised positions (mm)",
         fontsize=11,
     )
     ax.set_ylabel(

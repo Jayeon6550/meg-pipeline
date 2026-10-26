@@ -88,7 +88,8 @@ import yaml  # noqa: E402
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import (  # noqa: E402
     render_pipeline_report,
 )
-from pipeline.mne_pipelines.kit_general_pipelines.utilities import (  # noqa: E402
+from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    replace_file,  # noqa: E402
     ICA_DESC,
     config_copy_dir,
     ICA_STAGE,
@@ -96,6 +97,8 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (  # noqa: E4
     build_fif_output_name_from_entities,
     current_summary_output_paths,
     file_identity,
+    same_identity,
+    load_summary_rows,
     final_bad_channels_for_recording,
     ica_record_path,
     parse_bids_entities_from_name,
@@ -194,14 +197,9 @@ def _summary_key(row: dict) -> tuple:
 
 
 def _load_summary_rows(summary_csv: Path) -> list[dict]:
-    if not summary_csv.is_file():
-        return []
-    try:
-        frame = pd.read_csv(summary_csv, dtype=str, keep_default_na=False)
-    except Exception as exc:
-        print(f"Existing summary unreadable ({exc}); starting a new one.")
-        return []
-    return frame.to_dict("records")
+    """Strict: the summary is rewritten after every recording, so a momentarily
+    unreadable file (a Box lock) stops the run instead of losing its rows."""
+    return load_summary_rows(summary_csv, strict=True)
 
 
 def _write_summary(summary_csv: Path, rows: list[dict], row: dict | None = None) -> None:
@@ -213,7 +211,7 @@ def _write_summary(summary_csv: Path, rows: list[dict], row: dict | None = None)
     frame = pd.DataFrame(rows, columns=list(SUMMARY_COLUMNS))
     tmp_path = summary_csv.with_suffix(".csv.tmp")
     frame.to_csv(tmp_path, index=False)
-    os.replace(tmp_path, summary_csv)
+    replace_file(tmp_path, summary_csv)
 
 
 class _ReportRefresher:
@@ -1164,17 +1162,32 @@ def main():
                 saved = {}
         reusable = (
             bool(saved) and not args.overwrite and info["ica_path"].is_file() and info["scores_path"].is_file()
-            and saved.get("input") == identity
+            and same_identity(saved.get("input"), identity)
             and saved.get("detection_settings") == _detection_settings(settings)
             and sorted(saved.get("bad_channels", {}).get("names", [])) == sorted(bads)
         )
         return (not reusable), saved
 
+    def _refit_needed(index: int, saved: dict, identity: dict, bads: list[str]) -> bool:
+        """Must the ICA be fitted again (new components)? Only then is a saved review invalid.
+
+        A change of the ECG/EOG/muscle thresholds recomputes the proposals on
+        the same solution and keeps the reviewer's decision (its component
+        indices are still the same components).
+        """
+        info = prepared[index]
+        return (args.overwrite or not info["ica_path"].is_file()
+                or not same_identity(saved.get("input"), identity)
+                or saved.get("fit_settings") != settings["fit"]
+                or sorted(saved.get("bad_channels", {}).get("names", [])) != sorted(bads))
+
     def _recording_inputs(index: int):
         sub, fif_path, ent = jobs[index]
         raw = mne.io.read_raw_fif(fif_path, preload=False, verbose=False)
         bads, bads_status, bads_record = final_bad_channels_for_recording(bids_root, ent, fif_path)
-        bads = [name for name in bads if name in raw.ch_names]
+        # The FIF's own info['bads'] are human marks (stage 2 or stage 5 wrote them)
+        # and stay out of the decomposition whatever the stage-5 record says.
+        bads = sorted({name for name in bads if name in raw.ch_names} | set(raw.info["bads"]))
         picks, names = _fit_picks(raw, bads)
         aux = _aux_channels(raw, settings)
         raw.close()
@@ -1215,9 +1228,18 @@ def main():
                         "bad_channel_status": bads_status})
 
             needs_auto, saved = _needs_automatic(index, identity, bads)
+            refit = needs_auto and _refit_needed(index, saved, identity, bads)
             previous_review = None
-            if not args.reset_review and isinstance(saved.get("review"), dict) and not needs_auto:
-                previous_review = saved["review"]
+            if not args.reset_review and isinstance(saved.get("review"), dict):
+                if refit:
+                    print("  The ICA is fitted again (new input, fit settings or bad channels): the saved "
+                          "review refers to other components and is set aside" +
+                          (" (pending until a reviewer confirms the new proposals: --no-gui)." if args.no_gui else "."))
+                else:
+                    previous_review = saved["review"]
+                    if needs_auto:
+                        print("  Proposals recomputed on the same solution; the saved review is kept "
+                              "(new proposals are put to the reviewer).")
             manual = list(info["manual"])
 
             # ---- Automatic part: background result, or inline now
@@ -1225,10 +1247,7 @@ def main():
             if index in background:
                 result = _collect_automatic(background.pop(index))
             if needs_auto and result is None:
-                refit = args.overwrite or not info["ica_path"].is_file() or saved.get("input") != identity \
-                    or saved.get("fit_settings") != settings["fit"] \
-                    or sorted(saved.get("bad_channels", {}).get("names", [])) != sorted(bads)
-                print("  Automatic part (fit, proposals, figures)...")
+                print("  Automatic part (" + ("fit, " if refit else "") + "proposals, figures)...")
                 result = _automatic_part(**_automatic_kwargs(index, names, aux, refit))
             elif not needs_auto and result is None:
                 print("  ICA solution, proposals and figures reused from the existing record "
@@ -1250,9 +1269,7 @@ def main():
                     identity_n = file_identity(jobs[index + 1][1])
                     needs_n, saved_n = _needs_automatic(index + 1, identity_n, bads_n)
                     if needs_n:
-                        refit_n = args.overwrite or not prepared[index + 1]["ica_path"].is_file() \
-                            or saved_n.get("input") != identity_n or saved_n.get("fit_settings") != settings["fit"] \
-                            or sorted(saved_n.get("bad_channels", {}).get("names", [])) != sorted(bads_n)
+                        refit_n = _refit_needed(index + 1, saved_n, identity_n, bads_n)
                         worker = _start_automatic_process(_automatic_kwargs(index + 1, names_n, aux_n, refit_n))
                         if worker is not None:
                             background[index + 1] = worker

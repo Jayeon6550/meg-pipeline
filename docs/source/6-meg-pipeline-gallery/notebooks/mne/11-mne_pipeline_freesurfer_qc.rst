@@ -24,8 +24,11 @@ verdict. Flags never decide; the verdict does. A verdict is tied to the
 files it was given on and is asked again when they change.
 
 It runs on the Windows workstation in the ``neurowaves`` environment:
-FreeSurfer is not needed, the scalp tessellations are made by MNE from the
-``lh.seghead`` that stage 10 built.
+FreeSurfer is not needed, the scalp tessellations are made with MNE's
+surface tools from the ``lh.seghead`` that stage 10 built (the steps of
+``mne.bem.make_scalp_surfaces`` after its ``mkheadsurf`` call;
+``make_scalp_surfaces`` itself refuses to run without ``FREESURFER_HOME``
+even when it reuses an existing ``lh.seghead``).
 
 What you need to provide
 ------------------------
@@ -55,8 +58,10 @@ Configuration file
      fov_clip_tolerance_mm: 3.0
      min_scalp_brain_mm: 3.0   # flag when the scalp comes closer than this to the pial surface
      mosaic_slices: 12
-     freeview: true            # "Open in freeview (WSL)" button in the review window
-     wsl_distro: null          # null -> FREESURFER_WSL_DISTRO or Ubuntu-22.04
+     freeview: true            # visual check in freeview (step 5 of the review); false removes the step
+     freeview_auto_open: true  # open freeview when step 5 is reached; false waits for the button
+     freeview_executable: null # a freeview binary to run as is (no FreeSurfer setup), any OS
+     wsl_distro: null          # Windows only: null -> FREESURFER_WSL_DISTRO or Ubuntu-22.04
      override: {}              # verdicts given in the YAML, e.g. {0989: {verdict: pass_with_note, note: "..."}}
 
 Cohort z-scores are computed within this dataset only, with the median and
@@ -100,10 +105,14 @@ Per subject with an individual reconstruction:
    presence of ``surf/lh.seghead``; a subject failing either is reported
    (``recon_incomplete``, ``no_scalp_surface``) and not reviewed.
 2. **MNE scalp tessellations**: write
-   ``bem/<subject>-head-{dense,medium,sparse}.fif`` with
-   ``mne.bem.make_scalp_surfaces`` from ``lh.seghead``, into the subject's
-   FreeSurfer folder. The coregistration GUI of stage 12 and
-   ``mne.dig_mri_distances`` read these files.
+   ``bem/<subject>-head-{dense,medium,sparse}.fif`` from ``lh.seghead``
+   into the subject's FreeSurfer folder: the dense surface is the
+   ``lh.seghead`` mesh in metres, the medium and sparse ones its decimation
+   to 30000 and 2500 triangles (``mne.surface.decimate_surface``). The
+   decimated meshes usually have a few dozen vertices with fewer than three
+   triangles; they are written anyway, as MNE does, and the coregistration
+   GUI of stage 12 and ``mne.dig_mri_distances`` read them with
+   ``on_defects="warn"``.
 3. **Metrics** from the FreeSurfer outputs: surface holes before topology
    fixing and the Euler number (``aseg.stats``), Talairach QA and
    FreeSurfer's z against buckner40 (``talairach_avi_QA.log``), eTIV, brain
@@ -125,16 +134,69 @@ Per subject with an individual reconstruction:
    on the T1 in coronal, axial and sagittal mosaics, the brain mask
    (skull strip), the ``aseg`` overlay, and a 3-D rendering of the scalp
    and the pial surface.
-6. **Review window** (default): one window per subject with the figures in
-   tabs, the metrics with their cohort z, the flags, and buttons to open an
-   interactive 3-D view or freeview (WSL). The reviewer records one of
-   ``pass``, ``pass_with_note``, ``fail_needs_edit``, ``use_fsaverage``
-   and a note (required for everything but ``pass``).
+6. **Review window** (default): one guided window per subject, see
+   *The review window* below. The reviewer confirms each check in order,
+   answers the visual check in freeview, and records one of ``pass``,
+   ``pass_with_note``, ``fail_needs_edit``, ``use_fsaverage`` with a note
+   (required for everything but ``pass``).
 7. **Provenance**: the verdict is saved with the identities of
    ``recon-all.done``, ``T1.mgz``, ``lh.seghead`` and the dense head
    surface. When any of them changes (a ``--force`` rerun of stage 10, a
    manual edit followed by ``recon-all``), the verdict becomes ``stale`` and
    the subject is reviewed again.
+
+The review window
+^^^^^^^^^^^^^^^^^
+
+The window walks through six steps with **Checked, next** / **Back**; every
+step shows its figures on the left and, on the right, written instructions
+on what to look at and what counts as a problem, plus the automatic flags
+where they matter. The header line shows which steps have been confirmed.
+
+1. **Head coverage and brain mask** (coverage and skull-strip figures): the
+   whole head inside the volume, no clipped vertex or nose; the mask covers
+   all cortex and cerebellum and no skull, eyes or dura.
+2. **Surfaces on the T1** (coronal, axial and sagittal mosaics): the white
+   surface (blue) on the grey/white boundary, the pial surface (red) on the
+   outer cortex without dura, vessels or missing gyri, the scalp (yellow) on
+   the skin and closed.
+3. **Subcortical segmentation and 3-D surfaces** (aseg and 3-D figures,
+   *Open 3-D view* for the interactive scene): structures labelled and not
+   merged; no holes, spikes or folds in the scalp and pial meshes.
+4. **Metrics and automatic flags**: the metric table with the cohort z and
+   the flagged rows highlighted; flags tell where to look, they decide
+   nothing.
+5. **Visual check in freeview**: freeview opens by itself (WSL on Windows)
+   on ``mri/T1.mgz`` with ``lh/rh.white`` (blue), ``lh/rh.pial`` (red),
+   ``lh.seghead`` (yellow) and the brain mask and aseg as hidden layers;
+   the instructions say how to scroll, switch views and toggle layers. After
+   closing freeview the reviewer answers **All good** or **Not good** with a
+   comment (required for *Not good*). This answer is stored as the
+   ``visual_check`` of the review (``result``: ``pass`` | ``fail`` |
+   ``not_performed``, ``comment``, ``checked_at``, ``reviewer``, and the
+   error text when freeview could not start). The step cannot be passed
+   without an answer; if freeview cannot be used, the reason goes in the
+   comment and the verdict step then requires a note.
+6. **Verdict**: a summary of the steps and of the visual check, the verdict
+   buttons and the note. *All good* preselects ``pass`` (``pass_with_note``
+   when a comment was given); *Not good* locks the verdict to
+   ``fail_needs_edit`` and copies the comment into the note. The time each
+   step was confirmed is saved with the review (``checks``).
+
+**How freeview is started.** On Linux and macOS the stage runs it in the
+local ``bash``; on Windows in the WSL distribution named by ``wsl_distro``
+through WSLg (the subject folder is addressed as ``/mnt/<drive>/...``). In
+both cases freeview is found in this order: ``freesurfer_qc.freeview_executable``
+when set (run as is); ``freeview`` already on ``PATH`` (a shell whose profile
+sources ``SetUpFreeSurfer.sh``); ``freesurfer.freesurfer_home``;
+``FREESURFER_HOME``; then the usual install folders
+(``/usr/local/freesurfer[/<version>]``, ``/opt/freesurfer[/<version>]``,
+``/Applications/freesurfer[/<version>]``, ``~/freesurfer[/<version>]``), whose
+``SetUpFreeSurfer.sh`` is sourced first. freeview's output goes to
+``11-freesurfer_qc/sub-<id>/freeview_log.txt``; a start failure is shown in
+the window with the last lines of that log. On Windows a WSL session that the
+service refuses for a moment (``Wsl/Service/E_UNEXPECTED``, typically right
+after another WSL process ended) is retried up to three times.
 
 What the verdicts mean downstream
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -161,7 +223,8 @@ subject folders for the scalp surfaces):
    freesurfer_qc_metrics.tsv            # cohort metrics with robust z-scores
    configs/config_<timestamp>.yml
    sub-<id>/
-     sub-<id>_desc-reconqc.json         # metrics, flags, verdict, note, provenance
+     sub-<id>_desc-reconqc.json         # metrics, flags, verdict, note, visual check, provenance
+     freeview_log.txt                   # output of the last freeview launch
      figures/
        sub-<id>_desc-reconqc_coverage.png
        sub-<id>_desc-reconqc_surfaces_{coronal,axial,sagittal}.png
@@ -174,7 +237,9 @@ subject folders for the scalp surfaces):
 ``status`` (``ok`` | ``recon_incomplete`` | ``no_scalp_surface`` |
 ``template_fsaverage`` | ``error``), ``review_status`` (``reviewed`` |
 ``pending`` | ``not_applicable``), ``verdict``, ``verdict_note``,
-``reviewed_at``, ``review_source`` (``gui`` | ``yaml_override``), ``n_flags``,
+``visual_check`` (``pass`` | ``fail`` | ``not_performed``),
+``visual_check_comment``, ``reviewed_at``, ``review_source`` (``gui`` |
+``yaml_override``), ``n_flags``,
 ``flags``, the headline metrics (``used_cw256``, ``surface_holes``,
 ``lh_euler``, ``rh_euler``, ``talairach_qa``, ``talairach_qa_z_fs``,
 ``etiv_cm3``, thickness, contrast, ``wm_snr``, ``scalp_brain_min_mm``,
@@ -186,9 +251,11 @@ Report
 ------
 
 The report's stage-11 section explains the step, shows the review status
-of the cohort (verdicts, notes, flags), the per-subject QC table with the
-headline metrics, cohort statistics of the metrics, and the evidence per
-subject: the figures with the verdict and its note. The pipeline console
+of the cohort (verdicts, notes, visual checks, flags), the per-subject QC
+table with the headline metrics, cohort statistics of the metrics, and the
+evidence per subject: the figures with the verdict, its note, the visual
+check result and the times the review steps were confirmed. The pipeline
+console
 shows the verdict per subject in its stage-11 column (``pass`` in the done
 colour, other verdicts in the warning colour, ``pending verdict`` with the
 number of flags while no verdict exists).
@@ -214,11 +281,20 @@ Edge cases & safeguards
 Troubleshooting
 ---------------
 
-- **freeview button does nothing**: WSLg not available or FreeSurfer not in
-  the distribution named by ``wsl_distro``; open freeview from a WSL
-  terminal instead.
-- **``make_scalp_surfaces`` fails**: ``lh.seghead`` is missing or empty;
-  rerun stage 10 (it rebuilds the scalp surface for complete subjects).
+- **freeview does not open**: the window shows the error and
+  ``sub-<id>/freeview_log.txt`` has freeview's output. ``FreeSurfer not
+  found``: set ``freesurfer.freesurfer_home`` (on Windows the WSL path, for
+  example ``/usr/local/freesurfer/7.4.1``), ``FREESURFER_HOME``, or
+  ``freesurfer_qc.freeview_executable``; ``There is no distribution with the
+  supplied name``: set ``freesurfer_qc.wsl_distro`` or
+  ``FREESURFER_WSL_DISTRO``; ``Wsl/Service/E_UNEXPECTED`` after the retries:
+  run ``wsl --shutdown`` in a terminal and press *Open freeview* again; no
+  window although the log is clean: WSLg is not available (``wsl --update``,
+  then ``wsl --shutdown``). On macOS freeview needs XQuartz only for old
+  FreeSurfer versions; 7.x runs natively.
+- **Scalp surfaces fail** (``no_scalp_surface``): ``lh.seghead`` is missing
+  or empty; rerun stage 10 (it rebuilds the scalp surface for complete
+  subjects).
 - **No figures in the window**: the stage ran with ``--no-plots``; rerun
   with figures.
 - **A subject is missing from the table**: it is not in ``subjects.include``

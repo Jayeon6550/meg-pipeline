@@ -12,7 +12,9 @@ every selected subject with a T1-weighted MRI it runs FreeSurfer's
 ``recon-all -all`` (skull stripping, white and pial surfaces, cortical
 parcellation, subcortical segmentation) and then builds the **scalp
 surface** ``surf/lh.seghead`` with FreeSurfer's ``mkheadsurf``, the same
-call MNE's ``make_scalp_surfaces`` makes.
+call MNE's ``make_scalp_surfaces`` makes, and the **BEM surfaces** (brain,
+inner skull, outer skull, outer skin) with ``mri_watershed``, the call
+MNE's ``make_watershed_bem`` makes.
 
 Both products are needed later: the manual MEG-MRI coregistration of stage
 12 fits the digitised head shape onto the scalp surface, and the forward
@@ -137,6 +139,13 @@ What the script does
 5. After every verified reconstruction, including skipped ones, create
    ``surf/lh.seghead`` with ``mkheadsurf -subjid <subject> -srcvol T1.mgz
    -thresh1 20 -thresh2 20`` when it is missing or older than ``mri/T1.mgz``.
+   Then, when missing or older than ``mri/T1.mgz`` (``freesurfer.bem_surfaces:
+   true``), run ``mri_watershed -useSRAS -surf bem/watershed/<subject>
+   mri/T1.mgz bem/watershed/ws.mgz``. The last step of MNE's
+   ``make_watershed_bem`` (the T1 volume header written into each surface
+   and the copy to ``bem/<name>.surf``) needs MNE, which the FreeSurfer
+   environment does not have; stage 14 does it the first time it needs
+   ``bem/inner_skull.surf``.
 6. Record each subject in the run summary with the FreeSurfer version of the
    run and the build stamps found in its ``recon-all.log``, so a subject
    reconstructed with an older version keeps its true version history; copy
@@ -154,6 +163,8 @@ Under ``<bids_root>/derivatives/10-freesurfer_reconstruction/``:
      sub-<id>/
        mri/, surf/, label/, stats/, scripts/   # recon-all
        surf/lh.seghead                         # scalp surface (mkheadsurf)
+       bem/watershed/sub-<id>_{brain,inner_skull,outer_skull,outer_skin}_surface   # mri_watershed
+       bem/{brain,inner_skull,outer_skull,outer_skin}.surf   # finalized by stage 14
        bem/sub-<id>-head-{dense,medium,sparse}.fif   # written later by stage 11
    freesurfer_summary.csv               # latest run, one row per subject
    runs/<run-id>/

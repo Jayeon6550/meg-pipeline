@@ -36,7 +36,7 @@ import csv
 import os
 import sys
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -45,6 +45,7 @@ import mne
 
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    replace_file,
     BidsSelection,
     config_copy_dir,
     load_summary_rows,
@@ -61,7 +62,7 @@ STAGE_NAME = Path(__file__).stem
 SUMMARY_NAME = "head_movement_summary.csv"
 MARKERS_NAME = "head_movement_markers.csv"
 SUMMARY_COLUMNS = [
-    "timestamp", "subject", "session", "task", "run", "split", "con_path",
+    "timestamp", "subject", "session", "task", "run", "split", "proc", "con_path",
     "recording_start", "recording_end", "duration_s", "marker_before", "marker_after",
     "displacement_rms_mm", "displacement_mean_mm", "displacement_max_coil_mm",
     "translation_mm", "rotation_deg", "position_after_vs_first_marker_mm", "coils_used",
@@ -91,6 +92,12 @@ def _read_mrk(path: Path) -> np.ndarray:
     return points
 
 
+# Every time in this stage is on the UTC clock, naive: scans.tsv acq_time values
+# (mne-bids and the stage-2 draft write UTC with a trailing Z; a value without a
+# zone is taken as UTC as well), marker-file modification times and the KIT
+# header stamp (which MNE reads as a UTC epoch). Stage 21 uses the same
+# convention, so the session clocks of the two stages agree. The figure axis is
+# minutes from the first marker, so the zone only has to be the same everywhere.
 def _parse_time(text: str) -> datetime | None:
     text = (text or "").strip()
     if not text or text.lower() in ("n/a", "nan"):
@@ -100,20 +107,20 @@ def _parse_time(text: str) -> datetime | None:
     except ValueError:
         return None
     if value.tzinfo is not None:
-        value = value.astimezone().replace(tzinfo=None)  # local clock, naive, like scans.tsv
+        value = value.astimezone(timezone.utc).replace(tzinfo=None)
     return value
 
 
 def _mtime(path: Path) -> datetime:
-    return datetime.fromtimestamp(path.stat().st_mtime)
+    return datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).replace(tzinfo=None)
 
 
 def _con_header(path: Path) -> tuple[datetime | None, float | None]:
-    """Start time (local, naive) and duration in seconds from the KIT header."""
+    """Start time (UTC, naive) and duration in seconds from the KIT header."""
     raw = mne.io.read_raw_kit(str(path), preload=False, verbose="ERROR")
     try:
         meas = raw.info.get("meas_date")
-        start = meas.astimezone().replace(tzinfo=None) if meas else None
+        start = meas.astimezone(timezone.utc).replace(tzinfo=None) if meas else None
         duration = float(raw.n_times) / float(raw.info["sfreq"])
     finally:
         try:
@@ -215,7 +222,7 @@ def main():
 
     def finish():
         merged = merge_summary_rows(summary_path, summary_rows,
-                                    ("subject", "session", "task", "run", "split"), SUMMARY_COLUMNS)
+                                    ("subject", "session", "task", "run", "split", "proc"), SUMMARY_COLUMNS)
         print(f"Wrote {summary_path} ({len(merged)} rows, {len(summary_rows)} from this run)")
         render_pipeline_report(CFG, config_path, STAGE_NAME)
 
@@ -296,7 +303,7 @@ def main():
                 summary_rows.append({
                     "timestamp": datetime.now().isoformat(timespec="seconds"), "subject": subject,
                     "session": session or "", "task": ent.get("task", ""), "run": ent.get("run", ""),
-                    "split": ent.get("split", ""), "con_path": row["con_path"], "status": "error",
+                    "split": ent.get("split", ""), "proc": ent.get("proc", ""), "con_path": row["con_path"], "status": "error",
                     "error": "no_marker_files_in_session", "mne_version": mne.__version__,
                 })
             continue
@@ -363,7 +370,7 @@ def main():
             entry = {
                 "timestamp": datetime.now().isoformat(timespec="seconds"), "subject": subject,
                 "session": session or "", "task": ent.get("task", ""), "run": ent.get("run", ""),
-                "split": ent.get("split", ""), "con_path": str(con),
+                "split": ent.get("split", ""), "proc": ent.get("proc", ""), "con_path": str(con),
                 "recording_start": start.strftime(TIME_FORMAT) if start else "",
                 "recording_end": (start + timedelta(seconds=duration)).strftime(TIME_FORMAT)
                 if (start and duration is not None) else "",
@@ -424,8 +431,9 @@ def main():
                         entry["plot"] = ""
                         entry["warning"] = " | ".join(w for w in (entry["warning"], "figure_failed") if w)
 
-    # Marker table: rows of the sessions processed now replace their previous rows.
-    existing = load_summary_rows(markers_path)
+    # Marker table: rows of the sessions processed now replace their previous rows
+    # (strict: a momentarily unreadable table must not be rewritten without its rows).
+    existing = load_summary_rows(markers_path, strict=True)
     done = {(r["subject"], r["session"]) for r in marker_rows}
     kept = [r for r in existing if (r.get("subject", ""), r.get("session", "")) not in done]
     with open(markers_path.with_name(markers_path.name + ".tmp"), "w", encoding="utf-8", newline="") as handle:
@@ -433,7 +441,7 @@ def main():
         writer.writeheader()
         for r in kept + marker_rows:
             writer.writerow({c: r.get(c, "") for c in MARKERS_COLUMNS})
-    os.replace(markers_path.with_name(markers_path.name + ".tmp"), markers_path)
+    replace_file(markers_path.with_name(markers_path.name + ".tmp"), markers_path)
     print(f"\nWrote {markers_path} ({len(kept) + len(marker_rows)} rows)")
     finish()
     print("Done.")

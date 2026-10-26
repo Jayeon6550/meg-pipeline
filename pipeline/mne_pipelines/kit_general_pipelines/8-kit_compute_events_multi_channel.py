@@ -27,7 +27,9 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
     render_pipeline_report,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    replace_file,
     config_copy_dir,
+    merge_summary_rows,
     BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     resolve_events_json_with_fallback,
@@ -545,8 +547,8 @@ def main():
                 try:
                     mne.write_events(str(temp_eve), events_array, overwrite=True)
                     detail_df.to_csv(temp_tsv, sep="\t", index=False)
-                    os.replace(temp_eve, eve_path)
-                    os.replace(temp_tsv, tsv_path)
+                    replace_file(temp_eve, eve_path)
+                    replace_file(temp_tsv, tsv_path)
                 finally:
                     for temp_path in (temp_eve, temp_tsv):
                         if temp_path.exists():
@@ -595,11 +597,12 @@ def main():
                 index_rows.append(record)
 
     index_path = derivative_root / "auto_events_index.csv"
-    index_df = pd.DataFrame(index_rows)
-    index_df["configured_max_onset_skew_ms"] = max_onset_skew_ms
-    index_df["mne_version"] = mne.__version__
-    index_df.to_csv(index_path, index=False)
-    print(f"\nWrote events index: {index_path}")
+    for record in index_rows:
+        record["configured_max_onset_skew_ms"] = max_onset_skew_ms
+        record["mne_version"] = mne.__version__
+    # The recordings processed now replace their rows; every other recording keeps its row.
+    merged = merge_summary_rows(index_path, index_rows, ("subject", "file"))
+    print(f"\nWrote events index: {index_path} ({len(merged)} rows, {len(index_rows)} from this run)")
     render_pipeline_report(cfg, config_path, script_name)
     print("Done.")
 

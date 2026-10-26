@@ -45,9 +45,13 @@ What you need to provide
   not only the paired ones.
 - Recording times: the session ``scans.tsv`` with ``acq_time`` and
   ``duration`` when present; otherwise the ``.con`` header (``meas_date`` and
-  number of samples). Marker measurement times come from the ``.mrk`` file
-  header. These times only place the bars and points on the session clock;
-  the displacements do not depend on them.
+  number of samples). Marker measurement times come from the ``.mrk`` file's
+  modification time. Every time is put on the UTC clock (an ``acq_time``
+  without a time zone is read as UTC, which is what mne-bids and the stage-2
+  draft write; the KIT header stamp is a UTC epoch in MNE), the same clock
+  stage 21 uses, so the two session clocks agree. These times only place the
+  bars and points on the session clock; the displacements do not depend on
+  them.
 
 Configuration file
 ------------------

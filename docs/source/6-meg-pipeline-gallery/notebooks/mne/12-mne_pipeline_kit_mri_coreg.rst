@@ -93,16 +93,20 @@ GUI)`` and ``... QA figures only``.
 The GUI in practice
 ^^^^^^^^^^^^^^^^^^^
 
-The stage prints, before each window, the MRI subject, whether saved MRI
-fiducials will be loaded, and the path the transform must be saved to.
+Before each window the stage prints the MRI subject, the numbered steps
+below and the path the transform must be saved to. The same steps open in a
+**help window** beside the GUI, with a *Copy transform path* button and a
+live status line (transform and MRI fiducials: not saved / saved earlier /
+saved in this session). The GUI's transform **Save...** dialog is pre-filled
+with the file name the pipeline reads, so accepting it is enough.
 In the window:
 
-1. **MRI fiducials** (individual MRIs): click *Lock fiducials* off, place
+1. **MRI fiducials** (individual MRIs): untick *Lock fiducials*, place
    the nasion, LPA and RPA on the scalp surface (the depressions at the
-   preauricular points, the bridge of the nose), then **Save MRI
-   fiducials**; they are written to ``bem/<subject>-fiducials.fif`` and
-   reloaded on the next run. For ``fsaverage`` the template fiducials are
-   used; do not overwrite them.
+   preauricular points, the bridge of the nose), tick *Lock fiducials*
+   again, then press **Save MRI Fid.**; they are written to
+   ``bem/<subject>-fiducials.fif`` and reloaded on the next run. For
+   ``fsaverage`` the template fiducials are used; do not overwrite them.
 2. **Fit fiducials**: aligns the three digitised fiducials with the three
    MRI fiducials.
 3. **Fit ICP**: refines the alignment with the digitised head-shape points.
@@ -110,11 +114,14 @@ In the window:
    distance; refit.
 4. Inspect from several sides: the head-shape points should sit on the
    scalp surface, the fiducials close to their MRI counterparts, the
-   sensors around the head. For a child on the ``fsaverage`` template,
-   scaling the MRI (*Scaling mode*) is often necessary; the stage records
-   the scaled subject.
-5. **Save** the transform to the printed path (``sub-<id>-trans.fif`` in
-   the stage folder). Closing the window without saving records nothing.
+   sensors around the head. Leave *Scaling Mode* at *None*: the transform
+   file stores rotation and translation only, and the later stages use the
+   unscaled MRI named in the summary. A scaled template is made by the
+   automatic coregistration (stage 13) instead.
+5. Under *HEAD <> MRI Transform* press **Save...** and keep the pre-filled
+   name (``<derivatives>/12-kit_mri_coreg/sub-<id>/sub-<id>-trans.fif``).
+   Saving the MRI fiducials does not save the transform; both are needed.
+   Closing the window without saving records nothing.
 
 The manual walkthrough page (:doc:`mne_manual-usage_kit2fiff`) shows the
 controls of this GUI.
@@ -189,12 +196,14 @@ Edge cases & safeguards
   ``bids_selection``).
 - **Template subjects**: save a distinct ``sub-<id>-trans.fif`` per MEG
   subject; never reuse one subject's transform for another, and never
-  overwrite the ``fsaverage`` fiducials. The scaled template written by the
-  GUI is what the later stages use for that subject.
+  overwrite the ``fsaverage`` fiducials. Do not scale the template in this
+  GUI: a scaled subject saved from it is not used by the later stages
+  (use stage 13 for scaled templates).
 - **Large head-shape distances** (median well above 3 mm, many points over
   5 mm): the fit is poor or the scalp surface is clipped (stage 11
-  coverage figure). Omit the outlying points and refit, or scale the
-  template for a child; the QA does not block, the reviewer decides.
+  coverage figure). Omit the outlying points and refit; for a child on the
+  template, prefer the scaled automatic coregistration (stage 13). The QA
+  does not block, the reviewer decides.
 - **Verdict given after the transform**: a transform saved while the
   stage-11 verdict was pending is marked for redo when the verdict is
   recorded, since the verdict is part of the provenance.
@@ -210,8 +219,9 @@ Troubleshooting
   from Windows (WSL path); the stage copies ``fsaverage`` but an individual
   reconstruction must be reachable, for example through ``\\wsl$\...`` or
   a ``freesurfer.subjects_dir`` on a Windows drive.
-- **No transform after closing**: the window was closed without **Save**;
-  rerun the stage (``action`` stays ``gui_kept`` or ``incomplete``).
+- **No transform after closing**: the window was closed without **Save...**
+  or the file was saved under another name or folder (the status line in
+  the help window shows whether the expected file was written); rerun the stage (``action`` stays ``gui_kept`` or ``incomplete``).
 - **Fiducials not saved**: ``mri_fiducials: estimated (not saved)``; open
-  with ``--redo`` and press **Save MRI fiducials** before saving the
+  with ``--redo`` and press **Save MRI Fid.** before saving the
   transform, so the next run reloads them.

@@ -13,7 +13,8 @@
 #
 # Outputs, under derivatives/16-kit_group_source/:
 #   subjects_manifest.json          per subject and condition: the recordings,
-#                                   their nave and STC files (stages 17-18 read it)
+#                                   their nave and STC files (for the reader; stages 17-18
+#                                   read inverse_summary.csv themselves)
 #   group/cond-<name>_desc-<method>_space-fsaverage-{lh,rh}.stc   grand averages
 #   group/contrast-<name>_desc-<method>_space-fsaverage-{lh,rh}.stc
 #   group/cond-<name>_desc-labels_mean.tsv (+ _sem.tsv)     ROI time courses
@@ -51,6 +52,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.source_common import (
     resolve_bids_root,
     save_figure,
     select_subjects,
+    select_available_subjects,
     snapshot_config,
     stage10_subject_conditions,
     stage_root,
@@ -76,12 +78,37 @@ def _grand_average(subject_stcs: list) -> mne.SourceEstimate:
 
 
 def _peak(stc, window) -> tuple[float, str, float]:
+    """(time, hemisphere, signed value) of the largest |value| inside the peak window.
+
+    The value is the one at the reported time (not the vertex's maximum over
+    every sample), and keeps its sign so a contrast says which way it goes.
+    """
     tmin_p, tmax_p = max(window[0], stc.tmin), min(window[1], stc.times[-1])
     if tmax_p <= tmin_p:
         tmin_p, tmax_p = stc.tmin, stc.times[-1]
-    vertex, peak_time = stc.get_peak(tmin=tmin_p, tmax=tmax_p, vert_as_index=True, time_as_index=False, mode="abs")
+    vertex, time_index = stc.get_peak(tmin=tmin_p, tmax=tmax_p, vert_as_index=True, time_as_index=True, mode="abs")
     hemi = "lh" if vertex < len(stc.vertices[0]) else "rh"
-    return float(peak_time), hemi, float(np.abs(stc.data[vertex]).max())
+    return float(stc.times[time_index]), hemi, float(stc.data[vertex, time_index])
+
+
+def _label_mode_problems(per_subject: dict, method: str) -> list[str]:
+    """Subjects whose stage-15 ROI courses were extracted with a sign-flipping mode from
+    magnitude estimates (records before INVERSE_VERSION 3): their ROI curves are not means."""
+    problems = []
+    for subject, conditions in per_subject.items():
+        for entry in conditions.values():
+            for rec in entry["recordings"]:
+                stc = Path(str(rec.get("stc") or ""))
+                stem = stc.name.split("_cond-")[0]
+                record = read_json(stc.parent / f"{stem}_desc-{method}_inverse.json") or {}
+                mode = str((record.get("labels") or {}).get("mode") or "")
+                settings = ((record.get("inputs") or {}).get("settings") or {})
+                signed = bool(settings.get("fixed")) or settings.get("pick_ori") == "normal" or bool(settings.get("signed"))
+                if mode in ("mean_flip", "pca_flip") and not signed:
+                    problems.append(f"sub-{subject} {stem}")
+                break
+            break
+    return sorted(set(problems))
 
 
 def _labels_grid(courses: dict, label_names, path, title, unit):
@@ -172,8 +199,8 @@ def main():
 
     cfg, config_path = load_config(args.config)
     settings = group_settings(cfg)
-    catalog = ConditionCatalog(cfg)
     bids_root = resolve_bids_root(cfg, config_path)
+    catalog = ConditionCatalog(cfg, bids_root)
     out_root = stage_root(bids_root, STAGE_GROUP)
     snapshot_config(cfg, out_root, config_path)
     save_plots = settings["save_plots"] and not args.no_plots
@@ -184,9 +211,15 @@ def main():
 
     # ---- Per subject: which recordings carry which condition (nave-weighted later)
     per_subject = stage10_subject_conditions(bids_root, cfg)
-    subjects = select_subjects(cfg, list(per_subject))
+    subjects = select_available_subjects(cfg, list(per_subject), "stage-15 estimates")
     per_subject = {sub: per_subject[sub] for sub in subjects}
     print(f"Subjects with stage-15 estimates ({len(subjects)}): {subjects}")
+    label_problems = _label_mode_problems(per_subject, method)
+    if label_problems:
+        print("WARNING: the stage-15 ROI time courses of " + ", ".join(label_problems) + " were extracted with a "
+              "sign-flipping mode (mean_flip/pca_flip) from magnitude estimates: they are geometry-dependent "
+              "cancellations, not label means. Rerun 15-kit_inverse_solution.py (its records are now version 3) "
+              "before using the ROI curves of this stage.")
     manifest = {"stage": STAGE_GROUP, "timestamp": now_iso(), "method": method, "subjects": per_subject,
                 "conditions": catalog.entries, "mne_version": mne.__version__}
     write_json(out_root / "subjects_manifest.json", manifest)

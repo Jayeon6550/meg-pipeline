@@ -308,11 +308,25 @@ class ConsoleWindow(QMainWindow):
             self.header_label.setText(f"Config not found: {config}")
             return
         self.settings.setValue("config_path", config)
+        worker = getattr(self, "worker", None)
+        if worker is not None and worker.isRunning():
+            # A reload is already reading the dataset (slow network drive); ask it
+            # to run once more when done rather than dropping a running QThread.
+            self._reload_pending = True
+            self.statusBar().showMessage("Reading the dataset (a reload is queued)...")
+            return
+        self._reload_pending = False
         self.statusBar().showMessage("Reading the dataset...")
         self.worker = BoardWorker(config)
         self.worker.finished_board.connect(self._board_ready)
         self.worker.failed.connect(self._board_failed)
+        self.worker.finished.connect(self._worker_done)
         self.worker.start()
+
+    def _worker_done(self):
+        if getattr(self, "_reload_pending", False):
+            self._reload_pending = False
+            self.reload_board()
 
     def _board_failed(self, text: str):
         self.statusBar().showMessage("Could not read the dataset")
@@ -326,7 +340,7 @@ class ConsoleWindow(QMainWindow):
         pending = sum(c[cs.PENDING] for c in counts.values()) + sum(
             cs.board_counts(board, s)[cs.PENDING] for s in cs.SUBJECT_STAGES)
         lines = [f"<b>{project}</b>  |  {board.bids_root}  |  {len(board.subjects)} subjects, "
-                 f"{len(board.recordings)} recordings  |  stage 2 mode: {mode}  |  human reviews pending "
+                 f"{len(board.recordings)} recordings  |  human reviews pending "
                  f"(5, 6, 11, 12): {pending}"]
         if board.report_html.is_file():
             stamp = datetime.fromtimestamp(board.report_html.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
@@ -405,7 +419,7 @@ class ConsoleWindow(QMainWindow):
             for c, value in enumerate(values[:6]):
                 item = QTableWidgetItem(str(value))
                 if c == 4:
-                    state = cs.DONE if str(value) in ("created", "success", "ok") else (
+                    state = cs.DONE if str(value) in ("created", "success", "ok", "skipped_existing_output") else (
                         cs.ERROR if str(value) in ("error", "failed") else cs.WARNING)
                     item.setBackground(QBrush(STATE_COLOURS[state]))
                 table.setItem(r, c, item)

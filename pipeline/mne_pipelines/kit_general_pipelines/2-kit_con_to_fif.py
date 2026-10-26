@@ -1,8 +1,11 @@
 """Convert KIT recordings to FIF with manual sensor/head coregistration.
 
-The script mirrors the BIDS discovery and CON/MRK pairing policy used by
-``2-kit_con_to_fif.py``. For each recording it opens the unmodified MNE
-KIT-to-FIFF GUI with the CON, marker, edited ELP, and HSP files already loaded.
+The script discovers the BIDS recordings, pairs each CON with its marker (.mrk)
+files (scans.tsv first, otherwise the chain of acquisition times) and, for each
+recording, opens the unmodified MNE KIT-to-FIFF GUI with the CON, marker,
+edited ELP, and HSP files already loaded and the ``kit2fiff`` stim settings of
+the YAML applied to its model (the settings that build the ``STI 014`` channel:
+they are also written to the marker-selection sidecar and the summary).
 The GUI's existing ``Save FIFF...`` dialog starts at the pipeline's intended
 output path, every ``Browse`` dialog opens in the folder of the file currently
 loaded in that field, and the marker ``Save as`` dialogs start in the
@@ -47,8 +50,13 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
     render_pipeline_report,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
+    replace_file,
     config_copy_dir,
     merge_summary_rows,
+    file_identity,
+    same_identity,
+    content_digest,
+    SUCCESS_STATUSES,
     KIT2FIFF_SUMMARY_KEY,
     BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
@@ -67,7 +75,7 @@ MANUAL_SUMMARY_COLUMNS = [
     "error", "warning", "source_marker_1_file", "source_marker_1_checked",
     "source_marker_1_unchecked", "source_marker_2_file",
     "source_marker_2_checked", "source_marker_2_unchecked",
-    "marker_combination_method", "selection_captured_at",
+    "marker_combination_method", "selection_captured_at", "stim_settings",
     "coreg_decision", "coreg_used", "coreg_dropped",
     "coreg_all_rms_mm", "coreg_chosen_rms_mm", "coreg_improvement_mm",
     "coreg_improvement_rel", "coreg_plot", "coreg_plot_all", "coreg_info",
@@ -144,6 +152,37 @@ def _append_subject_log(path: Path, lines: Sequence[str]):
     with open(path, "a", encoding="utf-8") as log_file:
         for line in lines:
             log_file.write(line.rstrip() + "\n")
+
+
+def _apply_stim_settings(model, settings: Mapping) -> dict:
+    """Set the stim settings on a (Qt) KIT GUI model and return what the model now holds.
+
+    mne-kit-gui 2.x reads ``MNE_KIT2FIFF_*`` through ``mne.get_config()``, which
+    ignores environment variables whose keys are not already in the user's
+    ``mne-python.json``; on a fresh machine the YAML values were therefore lost
+    and the GUI built ``STI 014`` with its defaults (slope ``-``: inverted
+    codes, events at the pulse offsets). Setting the model attributes is what
+    the GUI's own controls do, so the observers recompute the stim channel.
+    """
+    applied = {}
+    for name in ("stim_chs", "stim_coding", "stim_slope", "stim_threshold"):
+        try:
+            setattr(model, name, settings[name])
+            applied[name] = getattr(model, name)
+        except Exception as exc:  # noqa: BLE001  (an older/newer GUI without the attribute)
+            print(f"[manual] could not set {name} on the GUI model: {type(exc).__name__}: {exc}")
+    return applied
+
+
+def _stim_settings_text(model) -> str:
+    """The stim settings a GUI model holds, as one summary cell."""
+    parts = []
+    for name, label in (("stim_chs", "chs"), ("stim_coding", "coding"), ("stim_slope", "slope"),
+                        ("stim_threshold", "threshold")):
+        value = getattr(model, name, None)
+        if value is not None:
+            parts.append(f"{label}={value}")
+    return "; ".join(parts)
 
 
 def _stim_gui_settings(kit_cfg: Mapping) -> dict:
@@ -420,8 +459,9 @@ def _run_manual_gui(
         with _temporary_gui_config(settings):
             frame = kit2fiff(block=False)
         model = frame.model
+        applied = _apply_stim_settings(model, settings)
         _populate_gui_model(model, con_file, mrk_files, fid_file, hsp_file)
-        print("[manual] GUI input fields loaded.", flush=True)
+        print(f"[manual] GUI input fields loaded; stim settings {applied or settings}.", flush=True)
         app = QApplication.instance()
         if app is None:
             raise RuntimeError("mne-kit-gui did not initialize a Qt application")
@@ -488,11 +528,9 @@ def _prepost_marker_displacement(markers, expected_files, pairing_warning):
         source for source in (before, after) if source.enabled and source.file
     ]
     if len(active_sources) == 1:
-        result["prepost_marker_displacement_mm"] = 0.0
-        result["prepost_marker_displacement_reason"] = (
-            "single_marker_source_zero_by_convention"
-        )
-        return result
+        # One marker measurement bounds the recording: the displacement is not
+        # measurable (it is not zero). Kept out of every mean and plotted hollow.
+        return unavailable("single_marker_source_no_displacement")
     if pairing_warning:
         return unavailable("nonideal_con_mrk_pairing")
     if len(expected_files) != 2:
@@ -539,6 +577,7 @@ def _manual_selection_snapshot(model, raw, expected_files, pairing_warning):
     result = {
         "selection_captured_at": _timestamp(),
         "recording_duration_s": duration_s,
+        "stim_settings": _stim_settings_text(model),
     }
     for source_number, source in enumerate((markers.mrk1, markers.mrk2), start=1):
         prefix = f"source_marker_{source_number}"
@@ -647,11 +686,8 @@ def _capture_gui_saves(
                     raise
                 try:
                     if expected_save:
-                        stat = expected_path.stat()
                         saved["fields"] = fields
-                        saved["file_identity"] = (
-                            stat.st_size, stat.st_mtime_ns
-                        )
+                        saved["file_identity"] = file_identity(expected_path)
                         saved["sidecar_written"] = False
                         try:
                             _write_marker_selection_sidecar(expected_path, fields)
@@ -706,12 +742,13 @@ def _write_marker_selection_sidecar(out_path: Path, fields: Mapping):
     payload = {
         "fif_size_bytes": stat.st_size,
         "fif_mtime_ns": stat.st_mtime_ns,
+        "fif_digest": content_digest(out_path, stat.st_size),
         "selection": dict(fields),
     }
     with open(temporary, "w", encoding="utf-8") as sidecar_file:
         json.dump(payload, sidecar_file, indent=2)
         sidecar_file.write("\n")
-    os.replace(temporary, sidecar)
+    replace_file(temporary, sidecar)
 
 
 def _read_marker_selection_sidecar(out_path: Path):
@@ -721,11 +758,9 @@ def _read_marker_selection_sidecar(out_path: Path):
     try:
         with open(sidecar, "r", encoding="utf-8") as sidecar_file:
             payload = json.load(sidecar_file)
-        stat = out_path.stat()
-        if (
-            payload.get("fif_size_bytes") != stat.st_size
-            or payload.get("fif_mtime_ns") != stat.st_mtime_ns
-        ):
+        saved_identity = {"size": payload.get("fif_size_bytes"), "mtime_ns": payload.get("fif_mtime_ns"),
+                          "digest": payload.get("fif_digest")}
+        if not same_identity(saved_identity, file_identity(out_path, digest=False)):
             return None, "marker_selection_sidecar_does_not_match_fif"
         fields = payload["selection"]
         if not isinstance(fields, dict) or fields.get("coreg_decision") != "MANUAL":
@@ -862,24 +897,16 @@ def _refresh_coreg_rms_overview(derivative_root: Path):
             ) == 1
             if one_source and displacement_reason in (
                 "", "single_marker_source_zero_by_convention",
+                "single_marker_source_no_displacement",
                 "both_marker_sources_must_be_enabled",
                 "two_distinct_prepost_markers_required",
                 "nonideal_con_mrk_pairing",
             ):
-                displacement_mm = 0.0
-                displacement_reason = "single_marker_source_zero_by_convention"
-                selection["prepost_marker_displacement_mm"] = displacement_mm
-                selection["prepost_marker_displacement_reason"] = (
-                    displacement_reason
-                )
-                try:
-                    _write_marker_selection_sidecar(fif_path, selection)
-                except OSError as exc:
-                    print(
-                        f"[manual] Could not cache single-marker zero for "
-                        f"{fif_path}: {exc}",
-                        flush=True,
-                    )
+                # One marker measurement: no displacement can be measured
+                # (records written before 2026-10-23 stored 0 mm "by convention";
+                # that value is not used any more).
+                displacement_mm = ""
+                displacement_reason = "single_marker_source_no_displacement"
             else:
                 displacement_mm = ""
                 if not displacement_reason:
@@ -930,6 +957,7 @@ def _empty_coreg_fields():
         "source_marker_2_unchecked": "",
         "marker_combination_method": "",
         "selection_captured_at": "",
+        "stim_settings": "",
         "coreg_decision": "",
         "coreg_used": "",
         "coreg_dropped": "",
@@ -1122,14 +1150,11 @@ def _process_subject(
                 kit_cfg,
                 pairing_warning,
             )
-            current_output = None
-            if out_path.exists():
-                stat = out_path.stat()
-                current_output = (stat.st_size, stat.st_mtime_ns)
+            current_output = file_identity(out_path, digest=False) if out_path.exists() else None
 
             if (
                 saved["fields"] is not None
-                and current_output == saved["file_identity"]
+                and same_identity(saved["file_identity"], current_output)
             ):
                 base_row.update(
                     status="success",
@@ -1376,7 +1401,11 @@ def main():
         row["mne_version"] = mne.__version__
     # The recordings handled now replace their previous rows, the others keep
     # theirs (every later stage only accepts FIFs listed here).
-    merged = merge_summary_rows(summary_csv, rows, KIT2FIFF_SUMMARY_KEY, MANUAL_SUMMARY_COLUMNS)
+    # "not_saved" (the GUI was closed without Save FIFF) and "skipped" (an
+    # existing FIF reused) are placeholders: the row that describes how the
+    # existing FIF was made survives them.
+    merged = merge_summary_rows(summary_csv, rows, KIT2FIFF_SUMMARY_KEY, MANUAL_SUMMARY_COLUMNS,
+                                placeholder_statuses=("skipped", "skipped_existing_output", "not_saved"))
     print(f"Wrote summary table: {summary_csv} ({len(merged)} rows, {len(rows)} from this run)")
 
     try:

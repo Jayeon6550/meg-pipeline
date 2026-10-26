@@ -150,7 +150,7 @@ epoching: # Used when executing kit_evoked_response_single_channel.py
   preload: true
   picks: [] # e.g., ["meg"], ["mag"]; leave empty for all MEG
   decim:
-  reject: # e.g., {"mag": 4e-12}
+  reject: # e.g., {mag: 4.0e-12}  (write floats with a decimal point: YAML reads 4e-12 as text)
   flat:
 
   # Per-event-type overrides (keys are event codes as written in .eve)
@@ -211,7 +211,7 @@ reports:
     11-freesurfer_qc: true
     12-kit_mri_coreg: true
     report_template_refresh: true # refresh command/watch trigger
-  formats: ["html", "pdf"] # any subset of ["html", "pdf"]
+  formats: ["html"] # the report is HTML only
   fail_on_error: false # if true, a failing quarto raises in the pipeline script
   # Where the rendered report and render logs get written.
   # If null (default), the workspace is <bids_root>/derivatives/pipeline_report/

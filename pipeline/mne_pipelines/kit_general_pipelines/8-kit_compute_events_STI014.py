@@ -1,6 +1,7 @@
-# kit_compute_events_generic.py
-# Generic script to compute events from FIF files using MNE's find_events.
-# Reads settings from YAML config (under `events` -> `find_events`).
+# 8-kit_compute_events_STI014.py
+# Stage 8, binary-coded branch: events from the composite STI 014 channel of
+# the stage-2 FIF files with MNE's find_events. Reads its settings from the
+# YAML config (under `events` -> `find_events`).
 
 import argparse
 import os

@@ -5,7 +5,7 @@
 # Inputs
 #   - the head -> MRI transform of the subject: the reviewed stage-12 transform
 #     when its coregistration is complete, otherwise the automatic stage 13
-#     transform (``source.coregistration``: stage8_then_auto | stage8 | auto);
+#     transform (``source.coregistration``: manual_then_auto | manual | auto);
 #   - the anatomy that transform refers to (``mri_subject`` in the subject's
 #     SUBJECTS_DIR: the FreeSurfer reconstruction, fsaverage, or the scaled
 #     fsaverage copy stage 13 wrote);
@@ -43,6 +43,7 @@ import numpy as np
 import mne
 
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import render_pipeline_report
+from pipeline.mne_pipelines.kit_general_pipelines.freesurfer_common import finalize_watershed_bem
 from pipeline.mne_pipelines.kit_general_pipelines.source_common import (
     STAGE_FORWARD,
     coreg_for_subject,
@@ -64,12 +65,13 @@ from pipeline.mne_pipelines.kit_general_pipelines.source_common import (
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     RECORDING_KEY_COLUMNS,
     file_identity,
+    identities_match,
     merge_summary_rows,
 )
 
 SUMMARY_COLUMNS = [
     "timestamp", "subject", "session", "task", "run", "split", "proc", "status", "action", "coreg_source",
-    "mri_subject", "trans_fif", "src_fif", "bem_fif", "fwd_fif", "spacing", "n_sources", "n_channels",
+    "mri_subject", "subjects_dir", "trans_fif", "src_fif", "bem_fif", "fwd_fif", "spacing", "n_sources", "n_channels",
     "bad_channels", "sensitivity_median", "sensitivity_min", "qa_figure", "message", "mne_version",
 ]
 
@@ -90,13 +92,22 @@ def _settings(cfg) -> dict:
 
 def _anatomy_status(subjects_dir: Path, mri_subject: str) -> tuple[bool, str]:
     needed = ["surf/lh.white", "surf/rh.white", "surf/lh.sphere.reg", "surf/rh.sphere.reg", "bem/inner_skull.surf"]
+    if (subjects_dir / mri_subject / "bem" / "watershed").is_dir():
+        # stage 10 ran mri_watershed in the FreeSurfer environment; MNE's last
+        # step of make_watershed_bem (T1 header, bem/<name>.surf) is done here
+        try:
+            written = finalize_watershed_bem(subjects_dir, mri_subject)
+            if written:
+                print(f"  {mri_subject}: BEM surfaces finalized from bem/watershed ({', '.join(written)})")
+        except Exception as exc:  # noqa: BLE001
+            return False, f"{mri_subject}: could not finalize the watershed BEM surfaces: {type(exc).__name__}: {exc}"
     missing = [name for name in needed if not (subjects_dir / mri_subject / name).is_file()]
     if not missing:
         return True, ""
     hint = ""
     if "bem/inner_skull.surf" in missing:
-        hint = (" (an individual reconstruction needs the watershed BEM surfaces: run "
-                "`mne watershed_bem -s <subject> -d <subjects_dir>` in the FreeSurfer environment (WSL))")
+        hint = (" (an individual reconstruction needs the watershed BEM surfaces: rerun "
+                "10-freesurfer_reconstruction.py, which runs mri_watershed for complete reconstructions)")
     return False, f"{mri_subject} lacks {', '.join(missing)}{hint}"
 
 
@@ -107,7 +118,7 @@ def _source_space(subjects_dir, mri_subject, out_path, settings, redo) -> tuple[
               "spacing": settings["spacing"]}
     sidecar = out_path.with_suffix(".json")
     saved = read_json(sidecar) or {}
-    if not redo and out_path.is_file() and saved.get("inputs") == inputs:
+    if not redo and out_path.is_file() and identities_match(saved.get("inputs"), inputs):
         return mne.read_source_spaces(str(out_path), verbose=False), saved, "reused"
     src = mne.setup_source_space(mri_subject, spacing=settings["spacing"], add_dist="patch",
                                  subjects_dir=str(subjects_dir), n_jobs=settings["n_jobs"], verbose=False)
@@ -124,7 +135,7 @@ def _bem(subjects_dir, mri_subject, out_path, settings, redo) -> tuple[object, d
               "ico": settings["bem_ico"], "conductivity": settings["conductivity"]}
     sidecar = out_path.with_suffix(".json")
     saved = read_json(sidecar) or {}
-    if not redo and out_path.is_file() and saved.get("inputs") == inputs:
+    if not redo and out_path.is_file() and identities_match(saved.get("inputs"), inputs):
         return mne.read_bem_solution(str(out_path), verbose=False), saved, "reused"
     model = mne.make_bem_model(mri_subject, ico=settings["bem_ico"], conductivity=settings["conductivity"],
                                subjects_dir=str(subjects_dir), verbose=False)
@@ -137,11 +148,20 @@ def _bem(subjects_dir, mri_subject, out_path, settings, redo) -> tuple[object, d
 
 
 def _qa_figure(fwd, info, trans, sens, path, title):
-    """Sources (grey), sensors (blue) and head-shape points (orange) in head coordinates; sensitivity."""
+    """Sources (grey), sensors (blue) and head-shape points (orange) in head coordinates; sensitivity.
+
+    ``mne.make_forward_solution`` returns its source space already in head
+    coordinates (``fwd["src"][i]["coord_frame"] == FIFFV_COORD_HEAD``), so the
+    positions are used as they are; applying the MRI-to-head transform again
+    drew the sources centimetres away from the sensors.
+    """
+    from mne.io.constants import FIFF
     from mne.transforms import apply_trans, invert_transform
     plt = use_agg()
     mri_to_head = invert_transform(head_to_mri(trans))
-    sources = np.concatenate([apply_trans(mri_to_head, s["rr"][s["vertno"]]) for s in fwd["src"]]) * 1000.0
+    sources = np.concatenate([
+        (apply_trans(mri_to_head, s["rr"][s["vertno"]]) if int(s["coord_frame"]) == FIFF.FIFFV_COORD_MRI
+         else s["rr"][s["vertno"]]) for s in fwd["src"]]) * 1000.0
     picks = mne.pick_types(info, meg=True, ref_meg=False, exclude=[])
     sensors = apply_trans(info["dev_head_t"], np.array([info["chs"][p]["loc"][:3] for p in picks])) * 1000.0
     dig = np.array([d["r"] for d in (info["dig"] or []) if int(d["kind"]) == 4]) * 1000.0
@@ -196,7 +216,8 @@ def main():
                              "message": coreg_message})
             print(f"  {coreg_message}")
             continue
-        base.update(coreg_source=coreg["source"], mri_subject=coreg["mri_subject"], trans_fif=str(coreg["trans_fif"]))
+        base.update(coreg_source=coreg["source"], mri_subject=coreg["mri_subject"], trans_fif=str(coreg["trans_fif"]),
+                    subjects_dir=str(coreg["subjects_dir"]))
         print(f"  transform: {coreg_message} ({coreg['trans_fif'].name}); anatomy {coreg['mri_subject']} in {coreg['subjects_dir']}")
         subjects_dir, mri_subject = Path(coreg["subjects_dir"]), coreg["mri_subject"]
         ok, problem = _anatomy_status(subjects_dir, mri_subject)
@@ -238,7 +259,7 @@ def main():
                     "mindist_mm": settings["mindist_mm"], "bads": sorted(info["bads"]),
                 }
                 saved = read_json(sidecar_path) or {}
-                if (not args.overwrite and fwd_path.is_file() and saved.get("inputs") == inputs
+                if (not args.overwrite and fwd_path.is_file() and identities_match(saved.get("inputs"), inputs)
                         and (not save_plots or Path(saved.get("qa_figure", "")).is_file())):
                     row.update(status="skipped_existing_output", action="reused", message="forward up to date")
                     row.update({k: saved.get(k) for k in ("n_sources", "n_channels", "sensitivity_median",

@@ -97,6 +97,8 @@ SUMMARY_FIELDS = (
     "head_surface",
     "head_surface_status",
     "head_surface_message",
+    "bem_surfaces_status",
+    "bem_surfaces_message",
 )
 
 _ACTIVE_PROCESSES: set[subprocess.Popen[Any]] = set()
@@ -557,6 +559,7 @@ class RunSettings:
     missing_anat: str
     scalp_surface: bool
     scalp_threshold: int
+    bem_surfaces: bool
     subjects: tuple[str, ...]
     hostname: str
     slurm_job_id: str
@@ -701,6 +704,7 @@ def _load_settings(args: argparse.Namespace) -> tuple[RunSettings | None, bool]:
             auto_cw256=_truthy(freesurfer.get("auto_cw256"), False),
             missing_anat=missing_anat,
             scalp_surface=_truthy(freesurfer.get("scalp_surface"), True),
+            bem_surfaces=_truthy(freesurfer.get("bem_surfaces"), True),
             scalp_threshold=_positive_int(
                 "freesurfer.scalp_threshold",
                 freesurfer.get("scalp_threshold"),
@@ -730,7 +734,7 @@ def _freesurfer_command(command: list[str], settings: RunSettings) -> list[str]:
         "bash",
         "-c",
         shell_code,
-        "kidlang-freesurfer",
+        "kit-pipeline-freesurfer",  # $0 of the bash -c wrapper (shown in error messages)
         str(settings.freesurfer_home),
         str(settings.subjects_dir),
         *command,
@@ -1076,6 +1080,48 @@ def _ensure_scalp_surface(
     return "failed", f"mkheadsurf exited {exit_code}: {reason}; see {pipeline_log}"
 
 
+def _ensure_bem_surfaces(
+    subject: str,
+    fs_subject_dir: Path,
+    settings: RunSettings,
+    env: dict[str, str],
+    pipeline_log: Path,
+) -> tuple[str, str]:
+    """Create the watershed BEM surfaces when missing or older than T1.mgz.
+
+    Same FreeSurfer call as ``mne.bem.make_watershed_bem``: ``mri_watershed
+    -useSRAS -surf bem/watershed/<subject> mri/T1.mgz bem/watershed/ws.mgz``,
+    which writes ``bem/watershed/<subject>_{brain,inner_skull,outer_skull,
+    outer_skin}_surface``. The forward model (stage 14) needs the inner skull.
+    MNE's last step (copying the surfaces to ``bem/<name>.surf`` with the T1
+    volume header) runs on the MNE side (``freesurfer_common.finalize_watershed_bem``,
+    called by stage 14), because the FreeSurfer environment has no MNE.
+    """
+    if not settings.bem_surfaces:
+        return "disabled", "freesurfer.bem_surfaces is false"
+    t1 = fs_subject_dir / "mri" / "T1.mgz"
+    ws_dir = fs_subject_dir / "bem" / "watershed"
+    ready, reason = FS_COMMON.watershed_status(fs_subject_dir, subject)
+    if ready:
+        return "existing", reason
+    command = ["mri_watershed", "-useSRAS", "-surf", str(ws_dir / subject), str(t1), str(ws_dir / "ws.mgz")]
+    if settings.dry_run:
+        return "would_create", f"{reason}; would run {shlex.join(command)}"
+    print(f"[{subject}] Creating the BEM surfaces: {shlex.join(command)}", flush=True)
+    try:
+        ws_dir.mkdir(parents=True, exist_ok=True)
+        with pipeline_log.open("a", encoding="utf-8") as log_stream:
+            log_stream.write(f"\nbem_command={shlex.join(command)}\n")
+            log_stream.flush()
+            exit_code = _run_logged(command, env, log_stream, settings, subject)
+    except OSError as exc:
+        return "failed", f"Could not start mri_watershed: {exc}"
+    ready, reason = FS_COMMON.watershed_status(fs_subject_dir, subject)
+    if exit_code == 0 and ready:
+        return "created", "mri_watershed wrote the BEM surfaces (bem/watershed)"
+    return "failed", f"mri_watershed exited {exit_code}: {reason}; see {pipeline_log}"
+
+
 def _csv_row(path: Path, row: dict[str, Any]) -> None:
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=SUMMARY_FIELDS, extrasaction="ignore")
@@ -1279,10 +1325,15 @@ def _process_subject(
         head_surface = str(FS_COMMON.seghead_path(fs_subject_dir))
         if head_surface_status == "failed":
             exit_code = exit_code or 1
+        bem_status, bem_message = _ensure_bem_surfaces(subject, fs_subject_dir, settings, env, pipeline_log)
+        if bem_status == "failed":
+            exit_code = exit_code or 1
     elif status == "dry_run":
         head_surface_status, head_surface_message = "would_create_after_recon", "scalp surface follows a verified reconstruction"
+        bem_status, bem_message = "would_create_after_recon", "BEM surfaces follow a verified reconstruction"
     else:
         head_surface_status, head_surface_message = "not_applicable", ""
+        bem_status, bem_message = "not_applicable", ""
     with pipeline_log.open("a", encoding="utf-8") as log_stream:
         log_stream.write(f"head_surface_status={head_surface_status}\nhead_surface_message={head_surface_message}\n")
 
@@ -1330,26 +1381,87 @@ def _process_subject(
         "head_surface": head_surface,
         "head_surface_status": head_surface_status,
         "head_surface_message": head_surface_message,
+        "bem_surfaces_status": bem_status,
+        "bem_surfaces_message": bem_message,
     }
     _csv_row(result_csv, row)
     print(
-        f"[{subject}] status={status} action={action} scalp={head_surface_status} elapsed={elapsed:g}s",
+        f"[{subject}] status={status} action={action} scalp={head_surface_status} bem={bem_status} elapsed={elapsed:g}s",
         flush=True,
     )
     if head_surface_status == "failed":
         print(f"[{subject}] {head_surface_message}", flush=True)
+    if bem_status == "failed":
+        print(f"[{subject}] {bem_message}", flush=True)
     if status in {"failed", "template_fsaverage"} or "cw256" in action:
         print(f"[{subject}] {message}", flush=True)
     return row
 
 
 def _atomic_csv(path: Path, rows: list[dict[str, Any]]) -> None:
-    temporary = path.with_suffix(path.suffix + ".tmp")
+    # per-process name: parallel runs (SLURM array tasks) never share a temporary file
+    temporary = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
     with temporary.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=SUMMARY_FIELDS, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
-    temporary.replace(path)
+    FS_COMMON.replace_file(temporary, path)
+
+
+def _merge_latest_csv(path: Path, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Update the stage-level summary per subject: a run on a subset of the
+    subjects (``--subjects``, a retry of one failed reconstruction) replaces
+    the rows of those subjects and keeps the others, so the summary the
+    report and stage 11 read always lists every reconstruction."""
+    # a dry run only plans: it never replaces a subject's real row
+    rows = [row for row in rows if str(row.get("status")) != "dry_run"]
+    if not rows:
+        return []
+    lock = path.with_suffix(path.suffix + ".lock")
+    deadline = time.monotonic() + 120.0
+    while True:  # one writer at a time (parallel array tasks finish together)
+        try:
+            descriptor = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.close(descriptor)
+            break
+        except FileExistsError:
+            try:
+                if time.time() - lock.stat().st_mtime > 600:  # left by a killed run
+                    lock.unlink(missing_ok=True)
+                    continue
+            except OSError:
+                pass
+            if time.monotonic() > deadline:
+                print(f"Warning: {lock} held for 2 minutes; writing anyway.")
+                break
+            time.sleep(1.0)
+    try:
+        existing: list[dict[str, Any]] = []
+        if path.is_file():
+            last_error = None
+            for attempt in range(6):
+                try:
+                    with path.open("r", encoding="utf-8", newline="") as stream:
+                        existing = [dict(row) for row in csv.DictReader(stream)]
+                    last_error = None
+                    break
+                except (OSError, csv.Error) as exc:
+                    last_error = exc
+                    time.sleep(0.5 * (attempt + 1))
+            if last_error is not None:
+                # never rewrite it from this run only: its other subjects would be lost
+                raise RuntimeError(f"could not read {path} ({last_error}); the run summary of this run is in "
+                                   "runs/<run-id>/freesurfer_summary.csv")
+        replaced = {str(row.get("subject")) for row in rows}
+        merged = [row for row in existing if str(row.get("subject")) not in replaced] + list(rows)
+        merged.sort(key=lambda row: _natural_key(str(row.get("subject", ""))))
+        _atomic_csv(path, merged)
+        return merged
+    finally:
+        try:
+            lock.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def _write_metadata(path: Path, settings: RunSettings, run_id: str, config_snapshot: Path, version: str, argv: list[str]) -> None:
@@ -1374,6 +1486,7 @@ def _write_metadata(path: Path, settings: RunSettings, run_id: str, config_snaps
         "missing_anat": settings.missing_anat,
         "scalp_surface": settings.scalp_surface,
         "scalp_threshold": settings.scalp_threshold,
+        "bem_surfaces": settings.bem_surfaces,
         "hostname": settings.hostname,
         "slurm_job_id": settings.slurm_job_id,
         "slurm_array_task_id": settings.slurm_array_task_id,
@@ -1479,7 +1592,7 @@ def _run(args: argparse.Namespace, original_argv: list[str]) -> int:
     run_summary = run_root / "freesurfer_summary.csv"
     latest_summary = stage_root / "freesurfer_summary.csv"
     _atomic_csv(run_summary, rows)
-    _atomic_csv(latest_summary, rows)
+    _merge_latest_csv(latest_summary, rows)
     failed = [row for row in rows if int(row["exit_code"]) != 0]
     scalp_failed = sum(row.get("head_surface_status") == "failed" for row in rows)
     status_counts = {status: sum(row["status"] == status for row in rows) for status in (
