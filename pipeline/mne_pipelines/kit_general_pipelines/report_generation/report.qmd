@@ -2694,6 +2694,26 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
         except Exception as e:
             display(Markdown(f"Error reading filter logs: {e}"))
 
+        # ---------- Browse the filtered data ----------
+        if RESULTS is not None and _results is not None:
+            try:
+                _browse = _results.browse_filtered_snippet(RESULTS)
+                display(Markdown(
+                    "\n\n## Browse the filtered data in MNE {#stage-7-browse}\n\n"
+                    "The filtered recordings are the input of every later stage, so it is worth scrolling through "
+                    "them: the code below opens one in MNE's interactive browser (`raw.plot`), with the stage-8 "
+                    "events drawn as markers named after their conditions and the bad channels of stage 5 in grey. "
+                    "The loop prints every filtered recording; change the `res.recording(...)` line to open "
+                    "another. Run it in a Python with MNE and a display (not inside this report); `block=True` "
+                    "keeps the window open until it is closed. The commented lines show the same recording before "
+                    "stage 7 and its spectrum after filtering.\n\n"
+                    "```python\n" + _browse.code.rstrip("\n") + "\n```\n\n"
+                    + ("**Files:** " + ", ".join(f"`{_portable_report_text(f)}`" for f in _browse.files) + "\n\n"
+                       if _browse.files else "")
+                ))
+            except Exception as exc:  # noqa: BLE001
+                display(Markdown(f"\n\n*Browse code unavailable: `{type(exc).__name__}: {exc}`*\n\n"))
+
     # ---------------------------------------------------------
     # Stage 8: event extraction variants, in script-name order
     # ---------------------------------------------------------

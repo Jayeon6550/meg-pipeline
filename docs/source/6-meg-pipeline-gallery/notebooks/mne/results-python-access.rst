@@ -61,6 +61,7 @@ Recordings
    raw = rec.raw("filtered")        # mne.io.Raw of stage 7 (bad channels marked, ICA applied, filtered)
    raw = rec.raw("converted")       # the stage-2 FIF
    events, event_id = rec.events()  # stage-8 events (sample, 0, code) and the condition names
+   rec.raw("filtered").plot(events=events, event_id=event_id, block=True)   # MNE's browser (full block: report, stage 7)
    rec.events_table()               # the per-event detail table of stage 8
    epochs = rec.epochs("224")       # mne.Epochs of one code
    evoked = rec.evoked("224")       # mne.Evoked of a code or of a condition name

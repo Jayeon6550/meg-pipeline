@@ -151,6 +151,43 @@ separated), ``bad_channel_source``, ``ica_excluded``, ``ica_source``,
 ``status`` (``success`` | ``skipped`` | ``error``) and ``error``. Rows of
 recordings outside the run's selection are kept.
 
+Browsing the filtered data in MNE
+---------------------------------
+
+The report's stage-7 section ends with this code, filled in with one of the
+dataset's recordings: it opens a filtered recording in MNE's interactive
+browser with the stage-8 events as markers (named after their conditions,
+``events.conditions``) and the stage-5 bad channels in grey. Run it in a
+Python with MNE and a display; ``block=True`` keeps the window open.
+
+.. code-block:: python
+
+   import os
+   from pathlib import Path
+   import mne
+   from pipeline.mne_pipelines.kit_general_pipelines.results import Results
+   res = Results(bids_root=Path(os.environ["MEG_DATA"]) / "epilepsy-project")   # the dataset under $MEG_DATA
+
+   for r in res.recordings(7):                 # every filtered recording
+       print(r.stem)
+   rec = res.recording("0989", task="flippedsquares", run="01", session="01")
+
+   raw = rec.raw("filtered", preload=True)     # bad channels marked, ICA applied, notch and band-pass
+   try:
+       events, event_id = rec.events()         # stage-8 events with their condition names
+   except FileNotFoundError:
+       events, event_id = None, None           # a recording without events (sleep, rest)
+
+   mne.viz.set_browser_backend("qt")           # mne-qt-browser; "matplotlib" works too
+   raw.plot(events=events, event_id=event_id, duration=20.0, n_channels=40,
+            scalings=dict(mag=2e-12), title=rec.stem, block=True)
+
+   # before stage 7, to compare:   rec.raw("converted", preload=True).plot(...)
+   # spectrum after filtering:     raw.compute_psd(fmax=60).plot(picks="mag", exclude="bads")
+
+A channel marked bad by clicking in the browser stays in that Python session:
+the pipeline's bad channels come from the stage-5 review.
+
 How later stages use the result
 -------------------------------
 

@@ -88,7 +88,12 @@ _ENTITY_NAMES = {"sub": "subject", "ses": "session", "task": "task", "run": "run
 # not cut at "_" unless a known key follows).
 _ENTITY_START = re.compile(r"(?:^|_)(" + "|".join(_ENTITY_NAMES) + r")-")
 _SUFFIXES = (".fif.json", ".nii.gz", ".fif", ".png", ".jpg", ".jpeg", ".svg", ".pdf", ".tsv", ".csv", ".json",
-             ".eve", ".dip", ".npz", ".h5", ".stc", ".html", ".gif", ".mp4", ".txt", ".yml", ".log")
+             ".eve", ".dip", ".npz", ".h5", ".stc", ".html", ".gif", ".mp4", ".txt", ".yml", ".log",
+             ".con", ".sqd", ".mrk", ".elp", ".hsp", ".nii")
+# BIDS labels of these entities are alphanumeric, so their value ends at the first "_"
+# ("run-01_meg.con" -> run 01); the pipeline's own entities (cond, fit, contrast, desc)
+# may contain underscores and run to the next entity.
+_BIDS_LABEL_KEYS = {"sub", "ses", "task", "run", "acq", "split", "proc", "space", "hemi"}
 _RECORDING_KEYS = ("subject", "session", "task", "run", "split", "proc")
 _FAILED_STATUS = (r"^(error|fail|missing|blocked|no_|invalid|ambiguous|too_few|undefined|unavailable|not_saved|"
                   r"skipped_wrong|skipped_missing|recon_incomplete|incomplete|pending)")
@@ -161,6 +166,8 @@ def entities_of(path: str | Path) -> dict[str, str]:
         value = name[match.end():end]
         if match.group(1) == "ev":
             value = re.match(r"\d*", value).group(0)   # "_ev224_epo": the code only
+        elif match.group(1) in _BIDS_LABEL_KEYS:
+            value = value.split("_", 1)[0]
         if value:
             out[_ENTITY_NAMES[match.group(1)]] = value
     return out
@@ -406,6 +413,13 @@ class Results:
             self._template_dir = source_common.template_subjects_dir(self.config, self.bids_root)
         return self._template_dir
 
+    def _condition_catalog(self):
+        """The condition names of the stages (``events.conditions``), built once."""
+        if getattr(self, "_catalog", None) is None:
+            from . import source_common
+            self._catalog = source_common.ConditionCatalog(self.config, self.bids_root)
+        return self._catalog
+
     def group_stc(self, name: str, kind: str = "condition"):
         """Grand average (kind='condition') or contrast (kind='contrast') of stage 16, on fsaverage."""
         import mne
@@ -538,19 +552,34 @@ class Recording:
         return mne.io.read_raw_fif(str(path), preload=preload, verbose=False)
 
     def events(self) -> tuple[np.ndarray, dict[str, int]]:
-        """Stage-8 events (sample, 0, code) and the condition names of the codes as event_id."""
+        """Stage-8 events (sample, 0, code) and the condition names of the codes as event_id.
+
+        Names follow the stages (``events.conditions`` of the config through
+        ``source_common.ConditionCatalog``, then the names stage 15 wrote); a
+        code without a name keeps its number.
+        """
         import mne
         events = mne.read_events(str(self.events_eve))
+        present = {int(c) for c in np.unique(events[:, 2])} if len(events) else set()
         names = {}
+        try:
+            catalog = self.results._condition_catalog()
+            for code in sorted(present):
+                name = catalog.name(str(code), {"entities": dict(self.entities)})
+                if name and not name.startswith("code-") and not name.endswith(f"code-{code}"):
+                    names[name] = code
+        except Exception:  # noqa: BLE001  (no catalogue: fall back to stage 15)
+            pass
         try:
             for _, row in self.rows(15).iterrows():
                 code, name = _norm(row.get("code")), _norm(row.get("condition"))
-                if code.isdigit() and name:
+                if code.isdigit() and name and int(code) not in names.values():
                     names[name] = int(code)
         except FileNotFoundError:
             pass
-        if not names:
-            names = {str(c): int(c) for c in np.unique(events[:, 2])}
+        names = {name: code for name, code in names.items() if code in present}
+        named = set(names.values())
+        names.update({str(c): c for c in sorted(present - named)})   # codes without a condition name: their number
         return events, names
 
     def events_table(self) -> pd.DataFrame:
@@ -926,10 +955,11 @@ def _stage3(path, ent, desc, name, pre, rec, sub, res):
 
 
 def _stage4(path, ent, desc, name, pre, rec, sub, res):
-    code = (pre + f"sub = res.subject({sub!r})\n"
+    code = (pre + "import pandas as pd\n" + f"sub = res.subject({sub!r})\n"
             "table = sub.head_movement()      # one row per recording: displacement between its two marker measurements\n"
             "fig, ax = plt.subplots(figsize=(7, 3))\n"
-            "ax.bar(table['task'] + ' ' + table['run'], table['displacement_rms_mm'].astype(float))\n"
+            "values = pd.to_numeric(table['displacement_rms_mm'], errors='coerce')   # empty for a single marker set\n"
+            "ax.bar(table['task'] + ' ' + table['run'], values)\n"
             "ax.set_ylabel('marker displacement RMS (mm)'); ax.tick_params(axis='x', rotation=45)\n" + _SAVE)
     return _sn("Head movement between marker measurements (stage 4)", code, [res.summary_path(4)])
 
@@ -1080,7 +1110,8 @@ def _stage14(path, ent, desc, name, pre, rec, sub, res):
             "sens = mne.sensitivity_map(fwd, ch_type='mag', mode='fixed')\n"
             "brain = sens.plot(subject=coreg['mri_subject'], subjects_dir=str(coreg['subjects_dir']), hemi='both',\n"
             "                  clim=dict(kind='value', lims=[0, 0.5, 1]), time_viewer=False)\n"
-            "fig = mne.viz.plot_alignment(fwd['info'], trans=str(coreg['trans_fif']), subject=coreg['mri_subject'],\n"
+            "info = rec.raw('converted').info            # sensors and digitised head points (the forward keeps no digitisation)\n"
+            "fig = mne.viz.plot_alignment(info, trans=str(coreg['trans_fif']), subject=coreg['mri_subject'],\n"
             "                             subjects_dir=str(coreg['subjects_dir']), src=fwd['src'], bem=None,\n"
             "                             surfaces='inner_skull', dig=True, meg='sensors')\n")
     files = []
@@ -1311,26 +1342,37 @@ def _stage20(path, ent, desc, name, pre, rec, sub, res):
                 "fig = dip[best].plot_locations(str(coreg['trans_fif']), coreg['mri_subject'], str(coreg['subjects_dir']),\n"
                 "                               mode='orthoview', show=False)\n" + _SAVE)
     elif desc == "dipolegof":
-        body = (f"course = sub.dipole_timecourse({fit!r}, {hemi!r})   # time_s, gof_percent, amplitude_nam, position\n"
-                "fig, ax = plt.subplots(figsize=(6, 3)); ax.plot(course['time_s'] * 1000, course['gof_percent'])\n"
-                "ax.set_xlabel('time (ms)'); ax.set_ylabel('goodness of fit (%)')\n" + _SAVE)
+        body = (f"hemis = list(res.rows(20, subject=sub.label, fit={fit!r})['hemi'])   # 'all', or one row per dipole\n"
+                "fig, ax = plt.subplots(figsize=(6, 3))\n"
+                "for hemi in hemis:\n"
+                f"    course = sub.dipole_timecourse({fit!r}, hemi)   # time_s, gof_percent, amplitude, position\n"
+                "    ax.plot(course['time_s'] * 1000, course['gof_percent'], label=hemi)\n"
+                "ax.set_xlabel('time (ms)'); ax.set_ylabel('goodness of fit (%)'); ax.legend()\n" + _SAVE)
     elif desc == "topomaps":
         body = (f"evoked = sub.dipole_evoked({fit!r})          # the pooled evoked the fit used\n"
                 "fig = evoked.plot_topomap(times=np.linspace(evoked.times[0], evoked.times[-1], 8), ch_type='mag', show=False)\n" + _SAVE)
     else:  # dipolefield
-        body = (f"dip, record = sub.dipole({fit!r}, {hemi if hemi != 'all' else 'all'!r})\n"
-                f"evoked = sub.dipole_evoked({fit!r})\n"
+        body = (f"evoked = sub.dipole_evoked({fit!r})               # the pooled evoked the fit used\n"
                 "coreg = sub.coreg()\n"
                 "bem = res.stage_dir(14) / f'sub-{sub.label}' / f'sub-{sub.label}_bem-sol.fif'\n"
-                "best = int(np.argmax(dip.gof))\n"
-                "fwd, stc = mne.make_forward_dipole(dip[best], str(bem), evoked.info, str(coreg['trans_fif']))\n"
-                "pred = mne.simulation.simulate_evoked(fwd, stc, evoked.info, cov=None, nave=np.inf)   # the dipole's field\n"
-                "t = dip.times[best]\n"
-                "fig, axes = plt.subplots(1, 3, figsize=(9, 3))\n"
-                "evoked.plot_topomap(times=t, ch_type='mag', axes=axes[0], colorbar=False, show=False); axes[0].set_title('measured')\n"
-                "pred.plot_topomap(times=t, ch_type='mag', axes=axes[1], colorbar=False, show=False); axes[1].set_title('dipole')\n"
-                "resid = evoked.copy(); resid.data -= pred.data\n"
-                "resid.plot_topomap(times=t, ch_type='mag', axes=axes[2], colorbar=False, show=False); axes[2].set_title('residual')\n" + _SAVE)
+                f"hemis = list(res.rows(20, subject=sub.label, fit={fit!r})['hemi'])   # 'all', or one row per dipole\n"
+                f"t = sub.dipole({fit!r}, hemis[0])[1]['explained_variance_percent']['time_s']   # the instant the stage drew\n"
+                "measured = evoked.copy().crop(t, t)\n"
+                "panels, total = [('measured', measured.data[:, 0])], 0\n"
+                "for hemi in hemis:\n"
+                f"    dip, record = sub.dipole({fit!r}, hemi)\n"
+                "    i = int(np.argmin(np.abs(dip.times - t)))\n"
+                "    fwd, stc = mne.make_forward_dipole(dip[i], str(bem), measured.info, str(coreg['trans_fif']))\n"
+                "    field = (fwd['sol']['data'] @ stc.data)[:, 0]            # the dipole's field on the sensors\n"
+                "    panels.append((f'dipole {hemi}', field)); total = total + field\n"
+                "panels.append(('residual', measured.data[:, 0] - total))\n"
+                "vmax = np.abs(measured.data).max() * 1e15                    # fT, one colour scale for every panel\n"
+                "fig, axes = plt.subplots(1, len(panels), figsize=(3.2 * len(panels), 3.4))\n"
+                "for ax, (label, values) in zip(axes, panels):\n"
+                "    mne.viz.plot_topomap(values * 1e15, measured.info, axes=ax, vlim=(-vmax, vmax), cmap='RdBu_r',\n"
+                "                         sensors=False, contours=6, show=False)\n"
+                "    ax.set_title(label)\n"
+                "# the stage also projects out the ICA components removed in stage 7 (not done here)\n" + _SAVE)
     head = head.replace("import mne\n", "import mne\nimport numpy as np\n", 1)
     files = []
     try:
@@ -1467,6 +1509,57 @@ def snippet_for_table(csv_path: str | Path, results: Results) -> Snippet | None:
     sep = "'\\t'" if path.suffix.lower() == ".tsv" else "','"
     code = pre + "import pandas as pd\n" f"table = pd.read_csv(res.bids_root / {rel!r}, sep={sep})\n"
     return _sn("Table", code, [path])
+
+
+def browse_filtered_snippet(results: Results, recording: "Recording | None" = None) -> Snippet:
+    """Code that opens a stage-7 filtered recording in MNE's interactive browser, with its events."""
+    if recording is None:
+        # an example with events: a recording stage 9 epoched (its failed rows are left out)
+        candidates = []
+        for stage in (9, 7):
+            try:
+                candidates = results.recordings(stage)
+            except FileNotFoundError:
+                candidates = []
+            if candidates:
+                break
+        recording = candidates[0] if candidates else None
+    rec_line = _rec_call(recording.entities) if recording is not None else "rec = res.recording('<subject>', task='<task>', run='<run>')"
+    code = (_preamble(results.config_path, results.bids_root, results.config).replace(
+                "import matplotlib.pyplot as plt\n", "import mne\n") +
+            "\n"
+            "for r in res.recordings(7):                 # every filtered recording of the table above\n"
+            "    print(r.stem)\n"
+            f"{rec_line}\n"
+            "\n"
+            "raw = rec.raw('filtered', preload=True)     # stage 7: bad channels marked, ICA applied, notch and band-pass\n"
+            "try:\n"
+            "    events, event_id = rec.events()         # stage-8 events, drawn as markers with their condition names\n"
+            "except FileNotFoundError:\n"
+            "    events, event_id = None, None           # a recording without events (sleep, rest)\n"
+            "\n"
+            "try:\n"
+            "    mne.viz.set_browser_backend('qt')       # the interactive browser (mne-qt-browser)\n"
+            "except Exception:\n"
+            "    mne.viz.set_browser_backend('matplotlib')\n"
+            "raw.plot(events=events, event_id=event_id, duration=20.0, n_channels=40,\n"
+            "         scalings=dict(mag=2e-12), title=rec.stem, block=True)\n"
+            "# arrows: scroll time and channels; +/-: amplitude; Home/End: window length; press ? for every key.\n"
+            "# Bad channels are grey. Clicking a channel marks it bad in this session only: the\n"
+            "# pipeline's bad channels come from the stage-5 review.\n"
+            "\n"
+            "# The same recording before stage 7, to compare:\n"
+            "# rec.raw('converted', preload=True).plot(events=events, event_id=event_id, duration=20.0,\n"
+            "#                                         scalings=dict(mag=2e-12), title=rec.stem + ' (stage 2)', block=True)\n"
+            "# Its spectrum after filtering (notch and band-pass visible):\n"
+            "# raw.compute_psd(fmax=min(raw.info['lowpass'] + 20, raw.info['sfreq'] / 2)).plot(picks='mag', exclude='bads')\n")
+    files = []
+    try:
+        if recording is not None:
+            files = [recording.filtered_fif, recording.events_eve]
+    except Exception:  # noqa: BLE001
+        pass
+    return _sn("Browse the filtered data in MNE (stage 7)", code, files)
 
 
 def quick_start(results: Results) -> str:

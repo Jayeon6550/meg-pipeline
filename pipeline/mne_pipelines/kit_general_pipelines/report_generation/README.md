@@ -95,7 +95,7 @@ python -m pipeline.mne_pipelines.kit_general_pipelines.report_generation.refresh
 An explicit config must point to an existing dataset, but its report does not
 need to exist yet. Automatic discovery only refreshes existing reports and
 skips disabled configs. The command compares fingerprints of `report.qmd`,
-`_quarto.yml`, the dataset config, visible stage summaries, stage configuration
+`_quarto.yml`, `results.py` (it writes the code blocks), the dataset config, visible stage summaries, stage configuration
 snapshots, and saved plots. Plot size and modification time are used so a watch
 poll does not reread every image. It records a freshness stamp only after a successful render with
 all configured output formats present. `--watch` checks every two seconds,
