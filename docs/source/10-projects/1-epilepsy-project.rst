@@ -1,8 +1,8 @@
 .. _project-epilepsy:
 
-================
-Epilepsy project
-================
+=====================================================================
+Epilepsy project: NYUAD collaboration with Cleveland Clinic Abu Dhabi
+=====================================================================
 
 .. contents::
    :local:
@@ -404,3 +404,66 @@ First session (fill in subject, session and date):
    Still to complete for this project: principal investigator, ethics
    approval number, inclusion/exclusion criteria, the clinical contact and
    the procedure if a seizure occurs during the session.
+
+
+
+
+Data analysis
+=============
+
+The 'American Clinical Magnetoencephalography Society (ACMS)
+Clinical Practice Guideline 1: Recording and
+Analysis of Spontaneous Cerebral Activity' provide a set of recommendations and obligations followed in the US when acquiring data from participant's with Epilepsy and has been a basis used in this project.
+
+
+Filtering
+^^^^^^^^^
+
+We follow the recommendation of the ACMS with applying a high-pass filter at 1 Hz and low-pass filter at 40 Hz. 
+
+
+
+Epileptic Activity
+^^^^^^^^^^^^^^^^^^
+
+While this project is intended for research only, epileptic activity may appear on the MEG scan, as a change of rhytms or IIEDS (Interictal Epileptiform Discharges).
+Today, IIEDS are the main form of abnormal activity used in localizing the epileptic focus of the seizures.
+
+
+If a seizure happens during an MEG scan (an ictal MEG scan), the onset of the seizure can be used to localize the focus of the Epilepsy. Since a seizure can spread fast to other areas of the brain, only the beginning
+ of the seizure activity is relevant for localizing the focus.
+
+The localization technique of on the ictal onset should be well considered as it is not the same as for inter-ictal spikes.
+
+Interictal spikes are also used to localize the focus of the epilepsy, these can be measured by MEG. Interictal spikes are averaged together to achieve a higher SNR then localized.
+
+- Spikes last 20-70 ms typically
+- Sharp waves last 70-200 milliseconds
+Both are equivalently significant according to the ACMEG.
+
+PCA and ICA can be used to estimate the number of signals participating in the signal that is not noise.
+
+is IIEDS both spikes and sharp waves?
+
+Choice of the specific points for source analysis
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+- For source analysing of the IIEDS, 
+
+
+
+What we are missing on
+^^^^^^^^^^^^^^^^^^^^^^
+
+- A note-taking synchronised with the MEG data recording: the acquisition member can take notes in real-time as the data is being acquired in synch with the recording 
+
+
+
+Questions
+^^^^^^^^^
+
+- What is a good GOF when dipole fitting spikes?
+
+
+
+
