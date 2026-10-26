@@ -240,12 +240,13 @@ epoching:
   reject:
   flat:
   windows:
-    # run_start (228) and run_end (229) pulses are not experimental events
-    "228": {tmin: -0.1, tmax: 0.1}
-    "229": {tmin: -0.1, tmax: 0.1}
+    # run_start (228) and run_end (229) pulses are not experimental events: a
+    # short window in every task (a per-code window beats the task defaults)
+    "228": {tmin: -0.1, tmax: 0.1, baseline: [-0.1, 0.0]}
+    "229": {tmin: -0.1, tmax: 0.1, baseline: [-0.1, 0.0]}
   # Per-task epoch settings (BIDS task label). Each key falls back to the
   # global value above; a task may also carry its own `windows` per code.
-  # Precedence: tasks.<task>.windows.<code> > tasks.<task> > windows.<code> > global.
+  # Precedence: tasks.<task>.windows.<code> > windows.<code> > tasks.<task> > global.
   tasks:
     twotones:          # auditory ERF: short window around the tone
       tmin: -0.1
@@ -309,7 +310,7 @@ source:
     labels:
       parc: aparc
       names: []
-      mode: mean_flip
+      mode: mean   # magnitude estimates (pick_ori null): a sign-flipping mode is wrong for them
     save_plots: true
   group:
     conditions: []
@@ -408,10 +409,10 @@ dipoles:
     # Motor field (MF): the activity of the primary motor cortex opposite the
     # hand that builds up before the press and peaks just before it. One
     # dipole on the sensors over that hemisphere, reported at the peak of the
-    # field in the window. Times are relative to the press trigger, which
-    # comes 7 to 15 ms (median 11) after the press was read (events.tsv
-    # trigger_delay; stage 8 does not subtract it), so -0.09 to 0.0 is about
-    # -100 to -11 ms before the press.
+    # field in the window. Stage 8 moves every press event to the press itself
+    # (events.apply_trigger_delay subtracts the events.tsv trigger_delay, 7 to
+    # 15 ms), so the times are relative to the press: -0.09 to 0.0 s is the
+    # last 90 ms before it.
     - name: motor_press_left         # left hand -> right motor cortex
       task: buttonlr
       codes: ["226"]
@@ -443,6 +444,29 @@ spectra:
   save_plots: true
   n_jobs: 1
 
+# Stage 22: time-frequency power and inter-trial coherence of the stage-9 epochs
+# (Morlet wavelets, mne.Epochs.compute_tfr). Oscillatory activity that is not
+# phase-locked to the event (alpha suppression, beta rebound) averages out in
+# the evoked response; the trial-wise power keeps it.
+time_frequency:
+  enabled: true
+  tasks: []               # BIDS task labels; [] = every task with stage-9 epochs
+  conditions: []          # condition names or codes; [] = all
+  freqs: {fmin: 4, fmax: 40, n_freqs: 20, spacing: log}   # Morlet centre frequencies
+  cycles_per_hz: 0.5      # n_cycles = cycles_per_hz x frequency (freqs / 2): the wavelet envelope is
+                          # then 0.08 s wide (sigma_t) at every frequency; the first and last 3 sigma_t
+                          # of the epoch (0.24 s) are edge, hatched in the figures (edge_s)
+  min_cycles: 2           # ... but at least this many; or set n_cycles to a fixed number
+  n_cycles: null
+  decim: 4                # keep every 4th sample of the result
+  baseline: {mode: logratio, window: null}   # logratio | percent | ratio | zscore | mean | null; window null = the epoch's baseline
+  bands: {theta: [4, 8], alpha: [8, 13], beta: [15, 30]}
+  itc: true               # also the inter-trial coherence
+  max_epochs: 0           # 0 = all trials; a cap per condition for speed
+  min_epochs: 5           # fewer trials (run_start, run_end): the condition is skipped
+  save_plots: true
+  n_jobs: 1
+
 reports:
   enabled: true
   quarto_env: neurowaves
@@ -470,6 +494,10 @@ reports:
     16-kit_group_source: true
     17-kit_cluster_stats: true
     18-kit_rsa_decoding: true
+    19-kit_source_movie: true
+    20-kit_dipole_fit: true
+    21-kit_sleep_spectra: true
+    22-kit_time_frequency: true
     report_template_refresh: true
   formats: ["html"] # the report is HTML only
   fail_on_error: false

@@ -1,13 +1,13 @@
-"""Shared FreeSurfer conventions for stages 10, 11 and 8.
+"""Shared FreeSurfer conventions for stages 10, 11 and 12, and the file-identity helpers of every stage.
 
 Standard library only. Stage 10 runs inside WSL/Linux where neither MNE nor
-the pipeline package is installed, so it loads this file by path; stages 11
-and 12 import it normally.
+the pipeline package is installed, so it loads this file by path; the other
+stages import it normally (``utilities`` re-exports the identity helpers).
 
 Stage order (anatomy first, coregistration last):
-    7    10-freesurfer_reconstruction.py  recon-all + mkheadsurf scalp (Linux/WSL)
-    11  11-freesurfer_qc.py            reconstruction QC, human verdict (Windows/MNE)
-    8    12-kit_mri_coreg.py              manual MEG-MRI coregistration (Windows/MNE)
+    10  10-freesurfer_reconstruction.py  recon-all + mkheadsurf scalp (Linux/WSL)
+    11  11-freesurfer_qc.py              reconstruction QC, human verdict (Windows/MNE)
+    12  12-kit_mri_coreg.py              manual MEG-MRI coregistration (Windows/MNE)
 """
 
 from __future__ import annotations
@@ -235,8 +235,41 @@ def mri_fiducials_path(subjects_dir: str | Path, subject: str) -> Path:
     return Path(subjects_dir) / subject / "bem" / f"{subject}-fiducials.fif"
 
 
-def file_identity(path: str | Path) -> dict | None:
-    """Path, size and mtime of a file (None when it does not exist)."""
+# ---------------------------------------------------------------------------
+# File identity (shared by every stage; `utilities.file_identity` delegates here
+# because this module has no MNE dependency and is also loaded by path in WSL)
+# ---------------------------------------------------------------------------
+# A stage records the identity of the files it read ({"path", "size",
+# "mtime_ns", "digest"}) and later decides whether an output is still current
+# by comparing it with the file on disk. The modification time alone is not a
+# safe key: Box Drive (and other sync clients) rewrite mtimes when they sync a
+# file whose content did not change, which used to drop ICA reviews and flag
+# filtered outputs as unverified. The digest covers the size and the first and
+# last MiB of the content (cheap on a multi-GB FIF, and the same on every
+# machine); ``same_identity`` takes the mtime as a fast path and falls back to
+# the digest, so a synced copy still matches and a rewritten file does not.
+IDENTITY_SAMPLE_BYTES = 1 << 20
+
+
+def content_digest(path: str | Path, size: int | None = None) -> str:
+    """sha256 (32 hex chars) of the size and the first and last MiB of a file."""
+    import hashlib
+    path = Path(path)
+    if size is None:
+        size = path.stat().st_size
+    digest = hashlib.sha256(str(size).encode("ascii"))
+    with open(path, "rb") as stream:
+        digest.update(stream.read(IDENTITY_SAMPLE_BYTES))
+        if size > 2 * IDENTITY_SAMPLE_BYTES:
+            stream.seek(size - IDENTITY_SAMPLE_BYTES)
+            digest.update(stream.read(IDENTITY_SAMPLE_BYTES))
+        elif size > IDENTITY_SAMPLE_BYTES:
+            digest.update(stream.read())
+    return digest.hexdigest()[:32]
+
+
+def file_identity(path: str | Path, *, digest: bool = True) -> dict | None:
+    """Path, size, mtime and content digest of a file (None when it does not exist)."""
     path = Path(path)
     try:
         stat = path.stat()
@@ -244,14 +277,54 @@ def file_identity(path: str | Path) -> dict | None:
         return None
     if not path.is_file():
         return None
-    return {"path": str(path.resolve()), "size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
+    identity = {"path": str(path.resolve()), "size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
+    if digest:
+        try:
+            identity["digest"] = content_digest(path, stat.st_size)
+        except OSError:
+            pass
+    return identity
 
 
 def same_identity(saved: dict | None, current: dict | None) -> bool:
-    """Size and mtime equality; paths may differ between Windows and WSL."""
+    """Whether a recorded identity still describes the file.
+
+    Same size and mtime: yes (fast path). Same size, other mtime: compare the
+    content digests, reading the file now when ``current`` has none; a record
+    written before digests existed cannot be verified and counts as changed.
+    Paths are not compared (they differ between Windows and WSL views).
+    """
     if not saved or not current:
         return saved == current
-    return saved.get("size") == current.get("size") and saved.get("mtime_ns") == current.get("mtime_ns")
+    if saved.get("size") != current.get("size"):
+        return False
+    if saved.get("mtime_ns") == current.get("mtime_ns"):
+        return True
+    saved_digest = saved.get("digest")
+    if not saved_digest:
+        return False
+    current_digest = current.get("digest")
+    if not current_digest and current.get("path"):
+        try:
+            current_digest = content_digest(current["path"], current.get("size"))
+        except OSError:
+            return False
+    return current_digest == saved_digest
+
+
+def identities_match(saved, current) -> bool:
+    """``same_identity`` applied through nested dicts and lists of identities (plain values compare equal)."""
+    if isinstance(saved, dict) and isinstance(current, dict):
+        if "size" in current and "mtime_ns" in current:
+            return same_identity(saved, current)
+        if set(saved) != set(current):
+            return False
+        return all(identities_match(saved[key], current[key]) for key in current)
+    if isinstance(saved, (list, tuple)) and isinstance(current, (list, tuple)):
+        return len(saved) == len(current) and all(identities_match(a, b) for a, b in zip(saved, current))
+    if saved is None or current is None:
+        return saved is None and current is None
+    return saved == current
 
 
 def qc_inputs(subjects_dir: str | Path, subject: str) -> dict:

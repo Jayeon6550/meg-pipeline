@@ -13,6 +13,9 @@ from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner impor
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     config_copy_dir,
     merge_summary_rows,
+    replace_file,
+    file_identity,
+    same_identity,
     BidsSelection,
     parse_bids_entities_from_name,
     resolve_kit2fiff_derivative_root,
@@ -211,11 +214,15 @@ def main():
             metadata = {}
         if not isinstance(metadata, dict):
             metadata = {}
+        # The saved image is current when the source FIF is the same file (size and
+        # mtime, else the content digest: a synced copy with a new mtime still counts)
+        # and it was drawn by this MNE and plot version.
+        saved_identity = {"size": metadata.get("source_size"), "mtime_ns": metadata.get("source_mtime_ns"),
+                          "digest": metadata.get("source_digest")}
         if (
             save_path.is_file()
             and metadata.get("input_fif") == source_path
-            and metadata.get("source_size") == source_stat.st_size
-            and metadata.get("source_mtime_ns") == source_stat.st_mtime_ns
+            and same_identity(saved_identity, file_identity(fif_path, digest=False))
             and metadata.get("mne_version") == mne.__version__
             and metadata.get("plot_version") == PLOT_VERSION
         ):
@@ -230,12 +237,11 @@ def main():
                 raise RuntimeError(backend_error)
             raw = mne.io.read_raw_fif(fif_path, preload=False, verbose=False)
 
-            # Audit the device->head transform stored in the FIF.
-            # This is the SAME transform written by the selected step-2 coreg
-            # optimizer wrote (or, if the optimizer failed, MNE's own
-            # read_raw_kit fit). plot_alignment with trans=None uses this
-            # transform to position the headshape relative to the sensors,
-            # so the alignment shown below reflects the optimized fit.
+            # Audit the device->head transform stored in the FIF: the fit of the
+            # HPI marker coils made in the KIT GUI of stage 2 (or MNE's own
+            # read_raw_kit fit when the GUI was not used). plot_alignment with
+            # trans=None uses this transform to position the head shape
+            # relative to the sensors, so the picture shows that fit.
             dev_head_t = raw.info.get("dev_head_t")
             if dev_head_t is not None:
                 import numpy as _np
@@ -262,11 +268,10 @@ def main():
 
             # Render the alignment.
             # `trans=None` (default) -> plot_alignment uses raw.info['dev_head_t'],
-            # i.e. the automatic or manually accepted transform from step 2.
-            # `coord_frame='meg'` -> render in the MEG device frame; the headshape
-            # gets pushed into device space via inv(dev_head_t), so any drift
-            # between headshape and sensors here is the residual of the optimized
-            # fit (not a re-computation).
+            # the device-to-head transform of the marker-coil fit (stage 2).
+            # `coord_frame='meg'` -> render in the MEG device frame; the head shape
+            # is pushed into device space via inv(dev_head_t), so any drift
+            # between head shape and sensors here is the residual of that fit.
             fig = mne.viz.plot_alignment(
                 raw.info,
                 meg=["helmet", "sensors"],
@@ -300,18 +305,20 @@ def main():
 
             if not temporary_path.is_file():
                 raise RuntimeError(f"Plot was not saved: {temporary_path}")
-            temporary_path.replace(save_path)
+            replace_file(temporary_path, save_path)   # retried: a Box/antivirus lock is not an error
 
             # Store the source signature so a later stage-2 rerun invalidates
             # this image even when its output path is unchanged.
+            identity = file_identity(fif_path)
             metadata_path.write_text(
                 json.dumps({
                     "mne_version": mne.__version__,
                     "plot_version": PLOT_VERSION,
                     "input_fif": source_path,
                     "input_fif_relative": rel_path.as_posix(),
-                    "source_size": source_stat.st_size,
-                    "source_mtime_ns": source_stat.st_mtime_ns,
+                    "source_size": identity["size"],
+                    "source_mtime_ns": identity["mtime_ns"],
+                    "source_digest": identity.get("digest", ""),
                 }, indent=2) + "\n",
                 encoding="utf-8",
             )

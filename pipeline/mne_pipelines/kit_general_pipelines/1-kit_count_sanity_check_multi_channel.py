@@ -32,6 +32,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     _glyph,
+    merge_summary_rows,
     resolve_events_pair_with_joint_fallback,
     write_run_log,
 )
@@ -521,14 +522,16 @@ def main():
         "late_falling_code_transitions", "count_match", "pass", "warnings", "comments",
         "log_file", "mne_version",
     ]
-    summary_df = pd.DataFrame(summary_records).reindex(columns=summary_columns)
-    for column in ("expected_events", "detected_events"):
-        summary_df[column] = pd.to_numeric(summary_df[column], errors="coerce").astype("Int64")
     summary_out = derivative_root / "sanity_check_overview.csv"
-    summary_df["max_onset_skew_ms"] = max_onset_skew_ms
-    summary_df["mne_version"] = mne.__version__
-    summary_df.to_csv(summary_out, index=False)
-    print(f"\nWrote summary table: {summary_out}")
+    for record in summary_records:
+        record["max_onset_skew_ms"] = max_onset_skew_ms
+        record["mne_version"] = mne.__version__
+        for column in ("expected_events", "detected_events"):   # whole numbers, blank when not counted
+            value = pd.to_numeric(pd.Series([record.get(column)]), errors="coerce").iloc[0]
+            record[column] = "" if pd.isna(value) else int(value)
+    # The recordings checked now replace their rows; every other recording keeps its row.
+    merged = merge_summary_rows(summary_out, summary_records, ("subject", "file"), summary_columns)
+    print(f"\nWrote summary table: {summary_out} ({len(merged)} rows, {len(summary_records)} from this run)")
     render_pipeline_report(cfg, config_path, script_name)
     print("Done.")
 

@@ -18,10 +18,14 @@ after its summary CSV has been written. This module then:
    directory beside the workspace.
 4. Sets the env var ``KIT_PIPELINE_CONFIG_PATH=<abs config path>`` for the
    subprocess. The qmd reads its config path from this env var, so we don't
-   need ``-P`` and we don't depend on ``papermill``.
+   need ``-P`` and we don't depend on ``papermill``. ``KIT_PIPELINE_REPO_ROOT``
+   (also prepended to ``PYTHONPATH``) lets the report import the pipeline
+   package, whose ``results`` module writes the "Reproduce in Python" blocks.
 5. Runs ``quarto render report.qmd`` from that temporary directory, then
-   publishes ``_output/`` only after all requested formats succeed. A failed
-   render leaves the previous report available.
+   publishes ``_output/`` with the formats that succeeded (the HTML is
+   published even when another requested format failed; which formats were
+   rendered is recorded in the freshness stamp). A render that produces
+   nothing leaves the previous report available.
 6. Writes a timestamped log at ``<workspace>/logs/render_log_<YYYYMMDD_HHMMSS_microseconds>.txt``
    (the newest ``MAX_RENDER_LOGS`` are kept).
 
@@ -116,6 +120,11 @@ REMOVED_FORMATS = frozenset({"pdf"})
 # The env var name the qmd reads its config path from. Documented in
 # report.qmd's first cell; do not change one without changing the other.
 CONFIG_PATH_ENV = "KIT_PIPELINE_CONFIG_PATH"
+# The repository root, so the report's kernel can import the pipeline package
+# (`results.py` writes the "Reproduce in Python" blocks) whatever the Jupyter
+# kernel's working directory is. Also prepended to PYTHONPATH.
+REPO_ROOT_ENV = "KIT_PIPELINE_REPO_ROOT"
+REPO_ROOT = REPORT_DIR.resolve().parents[3]   # report_generation -> kit_general_pipelines -> mne_pipelines -> pipeline -> root
 QUARTO_PATH_ENV = "KIT_PIPELINE_QUARTO"
 DEFAULT_QUARTO_ENV = "neurowaves"
 
@@ -372,6 +381,10 @@ def _render_once(
         cmds = [base_cmd + ["--to", fmt] for fmt in sorted(formats)]
         env = dict(os.environ)
         env[CONFIG_PATH_ENV] = str(config_abs)
+        env[REPO_ROOT_ENV] = str(REPO_ROOT)
+        env["PYTHONPATH"] = os.pathsep.join(
+            [str(REPO_ROOT)] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p and p != str(REPO_ROOT)]
+        )
         # The report has no fixed Jupyter kernelspec. Quarto can use the same
         # Python interpreter that ran the pipeline, which already has MNE and
         # the other report dependencies installed. Respect an explicit choice.

@@ -32,6 +32,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     resolve_events_pair_with_joint_fallback,
     _glyph,
     bids_name_from_entities,
+    merge_summary_rows,
     write_run_log )
 
 
@@ -257,6 +258,15 @@ for sub in subjects:
             RAW_DATA.close()
             continue
 
+        # The channel column may spell the KIT index as 224, "KIT224" or "224.0", and
+        # rows that carry no trigger (channel n/a: a response read without a pulse)
+        # are not events to count. Normalise once; membership is tested on the rest.
+        channel_text = events_data["channel"].astype(str).str.strip().str.replace("KIT", "", regex=False)
+        events_data["channel"] = pd.to_numeric(channel_text, errors="coerce").astype("Int64")
+        n_no_channel = int(events_data["channel"].isna().sum())
+        if n_no_channel:
+            print(f"{n_no_channel} events table row(s) without a trigger channel (n/a) are not counted.")
+            events_data = events_data[events_data["channel"].notna()].copy()
         ok_channels = bool(events_data["channel"].isin(C.trigger_channels_KIT).all())
         if not ok_channels:
             print("Events table contains a channel outside the configured KIT trigger channels.")
@@ -511,12 +521,15 @@ summary_columns = [
     "counts_match", "row_order_match", "reference_channels_valid", "pass",
     "log_file", "comments", "mne_version",
 ]
-summary_df = pd.DataFrame(summary_records).reindex(columns=summary_columns)
-for column in ("csv_events", "detected_events"):
-    summary_df[column] = summary_df[column].astype("Int64")  # whole numbers, blank when not counted
 summary_out = DERIV_ROOT / "sanity_check_overview.csv"
-summary_df["mne_version"] = mne.__version__
-summary_df.to_csv(summary_out, index=False)
-print(f"\nWrote summary table: {summary_out}")
+for record in summary_records:
+    record["mne_version"] = mne.__version__
+    for column in ("csv_events", "detected_events"):   # whole numbers, blank when not counted
+        value = record.get(column)
+        record[column] = "" if value is None or value == "" or (isinstance(value, float) and value != value) else int(value)
+# The recordings checked now replace their rows; every other recording keeps its row,
+# so a run on one subject does not drop the others from the table.
+merged = merge_summary_rows(summary_out, summary_records, ("subject", "file"), summary_columns)
+print(f"\nWrote summary table: {summary_out} ({len(merged)} rows, {len(summary_records)} from this run)")
 render_pipeline_report(CFG, config_path, Path(__file__).stem)
 print("Done.")

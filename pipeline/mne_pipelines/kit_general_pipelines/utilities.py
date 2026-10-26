@@ -14,6 +14,13 @@ import mne
 from mne_bids import find_matching_paths
 import numpy as np
 
+from pipeline.mne_pipelines.kit_general_pipelines.freesurfer_common import (  # noqa: E402
+    file_identity as _fs_file_identity,
+    same_identity,
+    identities_match,
+    content_digest,
+)
+
 
 def _console_utf8_tolerant():
     """Never let a progress message kill a stage.
@@ -138,6 +145,15 @@ def parse_bids_entities_from_name(path: str | Path) -> dict[str, str]:
     return entities
 
 
+def _selection_contains(values, value) -> bool:
+    """Whether a selector list holds ``value``; ``runs: [1]`` matches the label ``01`` (same integer)."""
+    if value in values:
+        return True
+    if value is None or not str(value).isdigit():
+        return False
+    return any(item is not None and str(item).isdigit() and int(item) == int(value) for item in values)
+
+
 def _selection_values(value) -> tuple[str | None, ...] | None:
     if value is None or value == "":
         return None
@@ -227,9 +243,9 @@ class BidsSelection:
             value = None if value in (None, "") else str(value)
             included = getattr(self, key)
             excluded = self.exclude.get(key)
-            if included is not None and value not in included:
+            if included is not None and not _selection_contains(included, value):
                 return False
-            if excluded is not None and value in excluded:
+            if excluded is not None and _selection_contains(excluded, value):
                 return False
         return True
 
@@ -534,7 +550,7 @@ def write_scans_draft(out_path: str | Path, rows: list[Mapping], *, subject_root
     out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     sidecar = out_path.with_suffix(".json")
     sidecar.write_text(json.dumps({
-        "acq_time": {"Description": "Start of the recording from the KIT file header (ISO 8601, local clock of the acquisition computer)."},
+        "acq_time": {"Description": "Start of the recording from the KIT file header, in UTC (ISO 8601 with a trailing Z, as mne-bids writes it); stages 4 and 21 read naive values as UTC too."},
         "marker_before": {"Description": "HPI marker coil measurement (.mrk) taken before this recording; path relative to the subject or session folder; n/a when none."},
         "marker_after": {"Description": "HPI marker coil measurement (.mrk) taken after this recording; the same file may serve as marker_after of one recording and marker_before of the next; n/a when none."},
     }, indent=2) + "\n", encoding="utf-8")
@@ -549,16 +565,22 @@ class _EveryRecording:
 
 
 def con_acquisition_time(con_path: str | Path) -> str:
-    """Start of a KIT recording from its header (ISO 8601, no time zone), or ``n/a``."""
+    """Start of a KIT recording from its header, UTC with a trailing ``Z`` (ISO 8601), or ``n/a``.
+
+    MNE reads the KIT header stamp as a UTC epoch (``info['meas_date']`` is
+    timezone-aware UTC); the draft keeps that clock and says so, so stage 4
+    (markers, header times) and stage 21 (session clock) read every time on UTC.
+    """
     try:
         import warnings
+        from datetime import timezone
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             raw = mne.io.read_raw_kit(str(con_path), preload=False, verbose=False)
         meas_date = raw.info.get("meas_date")
         if meas_date is None:
             return "n/a"
-        return meas_date.replace(tzinfo=None).isoformat(timespec="seconds")
+        return meas_date.astimezone(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
     except Exception:
         return "n/a"
 
@@ -811,12 +833,14 @@ def resolve_events_pair_with_joint_fallback(raw_match, bids_root):
         dict(subject=subj, session=sess, task=task, run=run, acquisition=acq),
         dict(subject=subj, session=sess, task=task, run=None, acquisition=None),
         dict(subject=subj, session=sess, task=None, run=None, acquisition=None),
+        dict(subject=None, session=None, task=task, run=None, acquisition=None),  # <root>/task-<label>_events.*
         dict(subject=None, session=None, task=None, run=None, acquisition=None),  # dataset root
     ]
 
     for scope in scopes:
         at_root = all(scope.get(k) is None for k in ("subject","session","task","run","acquisition"))
-        dtype = None if at_root else NYUAD_KIT_CONSTANTS.DATATYPE  # search whole dataset at root
+        # root-level sidecars (with or without a task label) sit outside the meg/ folders
+        dtype = None if scope["subject"] is None else NYUAD_KIT_CONSTANTS.DATATYPE
 
         # Table. Query one extension at a time because MNE-BIDS sorts a
         # multi-extension result lexically; that would otherwise make legacy
@@ -899,13 +923,14 @@ def resolve_events_json_with_fallback(raw_match, bids_root):
         dict(subject=subj, session=sess, task=task, run=run, acquisition=acq),
         dict(subject=subj, session=sess, task=task, run=None, acquisition=None),
         dict(subject=subj, session=sess, task=None, run=None, acquisition=None),
+        dict(subject=None, session=None, task=task, run=None, acquisition=None),  # <root>/task-<label>_events.json
         dict(subject=None, session=None, task=None, run=None, acquisition=None),  # dataset root
     ]
 
     for scope in scopes:
         at_root = all(scope.get(k) is None for k in ("subject", "session", "task", "run", "acquisition"))
-        # Match the original logic: at dataset root, search without constraining datatype.
-        dtype = None if at_root else NYUAD_KIT_CONSTANTS.DATATYPE
+        # root-level sidecars (with or without a task label) sit outside the meg/ folders
+        dtype = None if scope["subject"] is None else NYUAD_KIT_CONSTANTS.DATATYPE
 
         # Look for JSON at this exact scope
         js = _first_matching_path_exact(
@@ -1026,7 +1051,9 @@ def detect_pulses_on_channel(
     last_accept = -10**9
 
     while i < n:
-        if (i == 0 or signal[i - 1] < thr_hi) and signal[i] >= thr_hi:
+        # a NaN (annotated) sample before the crossing counts as "below": a pulse that
+        # starts right after an annotated segment is still a rising edge
+        if (i == 0 or not (signal[i - 1] >= thr_hi)) and signal[i] >= thr_hi:
             start_i = i
             while i < n and signal[i] >= thr_lo:
                 i += 1
@@ -1072,14 +1099,18 @@ BAD_CHANNELS_STAGE = "5-kit_detect_bad_channels"
 BAD_CHANNELS_DESC = "badchannels"  # BIDS desc label of the per-recording record
 
 
-def file_identity(path: str | Path) -> dict:
-    """Size and modification time used by stages to verify an input file."""
+def file_identity(path: str | Path, *, digest: bool = True) -> dict:
+    """Path, size, mtime and content digest used by the stages to verify a file (raises when it is missing).
+
+    Compare with ``same_identity`` / ``identities_match`` rather than ``==``: the
+    modification time is only a fast path (sync clients rewrite it), the digest
+    decides. See ``freesurfer_common.file_identity``.
+    """
     path = Path(path)
-    stat = path.stat()
-    return {
-        "path": str(path.resolve()), "size": stat.st_size,
-        "mtime_ns": stat.st_mtime_ns,
-    }
+    identity = _fs_file_identity(path, digest=digest)
+    if identity is None:
+        raise OSError(f"not a file: {path}")
+    return identity
 
 
 def bad_channel_record_path(bids_root: str | Path, entities: Mapping) -> Path:
@@ -1131,12 +1162,8 @@ def final_bad_channels_for_recording(
         status = "pending_review"
     if source_fif is not None:
         try:
-            current = file_identity(source_fif)
-            saved = record.get("input") or {}
-            if (
-                saved.get("size") != current["size"]
-                or saved.get("mtime_ns") != current["mtime_ns"]
-            ):
+            current = file_identity(source_fif, digest=False)
+            if not same_identity(record.get("input") or {}, current):
                 status = "stale_input"
         except OSError:
             status = "stale_input"
@@ -1205,9 +1232,8 @@ def final_ica_for_recording(
         status = "pending_review"
     if source_fif is not None:
         try:
-            current = file_identity(source_fif)
-            saved = record.get("input") or {}
-            if saved.get("size") != current["size"] or saved.get("mtime_ns") != current["mtime_ns"]:
+            current = file_identity(source_fif, digest=False)
+            if not same_identity(record.get("input") or {}, current):
                 status = "stale_input"
         except OSError:
             status = "stale_input"
@@ -1272,6 +1298,15 @@ def latest_config_copy(stage_root: str | Path) -> Path | None:
 # the recordings it processed earlier. Stages 5 and 6 always worked this
 # way; since 2026-10-11 the other stages merge their rows the same way.
 PLACEHOLDER_STATUSES = ("skipped", "skipped_existing_output")
+# Statuses that describe a usable output. A placeholder row ("an existing output
+# was reused") replaces an existing row with any other status: the output is
+# there and current, so a failure, a block or a "missing input" recorded by an
+# earlier run (a transient Box lock, an input that has since appeared) no longer
+# describes it. The success statuses of every stage are listed here.
+SUCCESS_STATUSES = frozenset({
+    "success", "created", "complete", "completed", "ok", "pass", "reviewed", "computed", "up_to_date",
+    "created_review_required", "pending_review", "single_marker", "no_events", "not_required",
+})
 
 
 def load_summary_rows(summary_csv: str | Path, *, strict: bool = False) -> list[dict]:
@@ -1343,11 +1378,14 @@ def merge_summary_rows(
         return tuple(str(row.get(column, "") or "") for column in key_columns)
 
     # A placeholder (an existing output reused) fills in where the summary has
-    # nothing for the recording, or only failed rows: the output is there and
-    # current, so a failure recorded by an earlier run no longer describes it.
-    failed_marks = ("fail", "error")
+    # nothing for the recording, or only rows that do not describe a usable
+    # output (failed, blocked, missing input, ...): the output is there and
+    # current, so what an earlier run recorded no longer describes it. A row
+    # with a success status (or a placeholder: it says how the output was made)
+    # survives.
     good_keys = {key(row) for row in existing
-                 if not any(mark in str(row.get("status", "")).lower() for mark in failed_marks)}
+                 if str(row.get("status", "")).strip().lower() in SUCCESS_STATUSES
+                 or str(row.get("status", "")) in placeholder_statuses}
     real_rows = [row for row in rows if str(row.get("status", "")) not in placeholder_statuses]
     placeholders = [
         row for row in rows

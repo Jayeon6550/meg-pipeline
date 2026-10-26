@@ -230,7 +230,8 @@ stages. Every stage has its own page; the page number is the stage number.
 - **Stage 8, compute events**: write the ``.eve`` files from the analog
   trigger lines or from the ``STI 014`` channel; stage 9 epochs from them.
 - **Stage 9, epochs and evoked responses**: one epochs file and one evoked
-  response per event code, from the stage-7 FIF and the stage-8 events.
+  response per event code, from the stage-7 FIF and the stage-8 events, with
+  the sensor-level figures (joint plot, single epochs, drop log) and peaks.
 - **Stage 10, FreeSurfer reconstruction**: ``recon-all`` and the scalp
   surface for every subject with a T1w (Linux, HPC or WSL).
 - **Stage 11, FreeSurfer QC**: metrics, flags, figures and a reviewer's
@@ -238,13 +239,16 @@ stages. Every stage has its own page; the page number is the stage number.
 - **Stage 12, manual MEG-MRI coregistration**: the MNE coregistration GUI
   per subject, on the approved reconstruction or on ``fsaverage``, with QA
   distances.
-- **Stages 13 to 21, source analysis, statistics and multivariate**:
+- **Stages 13 to 22, source analysis, statistics and multivariate**:
   automatic template coregistration, forward model, inverse solution, group
   averages and contrasts, cluster permutation tests, RSA and decoding,
   movies of the source estimates (individual and group), equivalent current
   dipole fits of the evoked components (with the variance they explain and
-  the field topographies), and spectra and band powers over time for long
-  recordings without events (sleep, rest).
+  the field topographies), spectra and band powers over time for long
+  recordings without events (sleep, rest), and time-frequency power and
+  inter-trial coherence of the epochs.
+- **The results in Python**: every figure and table of the report carries
+  the code that reproduces it (``results.py``); see the last page below.
 
 .. nbgallery::
     :glob:
@@ -265,6 +269,8 @@ stages. Every stage has its own page; the page number is the stage number.
     notebooks/mne/11-mne_pipeline_freesurfer_qc
     notebooks/mne/12-mne_pipeline_kit_mri_coreg
     notebooks/mne/14-mne_pipeline_kit_source_analysis
+    notebooks/mne/22-mne_pipeline_kit_time_frequency
+    notebooks/mne/results-python-access
 
 
 

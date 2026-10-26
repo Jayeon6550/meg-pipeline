@@ -116,11 +116,17 @@ keys used by stage 2:
      stimthresh: 1.0
      stim_code: "binary"         # or 'channel'
 
-The ``stim`` / ``slope`` / ``stimthresh`` / ``stim_code`` values are passed to
-``mne.io.read_raw_kit``; set ``slope`` according to the polarity of the
-trigger pulses sent by the experiment-control software (``"+"`` for 0 to 5 V
-peaks, ``"-"`` for 5 to 0 V troughs; the KidLang config uses ``"+"``). Check
-the stim plots of stage 8 or the GUI's "Find Events" if unsure.
+The ``stim`` / ``slope`` / ``stimthresh`` / ``stim_code`` values are set on
+the GUI's model (its stim panel) before the window opens, so the ``STI 014``
+channel of the saved FIF is built with them; the values the model held at
+the save are written to the marker-selection sidecar and the summary
+(``stim_settings``). Set ``slope`` according to the polarity of the trigger
+pulses sent by the experiment-control software (``"+"`` for 0 to 5 V peaks,
+``"-"`` for 5 to 0 V troughs; the KidLang and epilepsy configs use ``"+"``).
+With the wrong slope ``STI 014`` holds the inverted code and
+``mne.find_events`` places events at the pulse offsets with the wrong value
+(``events.source: sti014`` projects). Check the stim plots of stage 8 or the
+GUI's "Find Events" if unsure.
 
 How to run
 ----------
@@ -171,9 +177,13 @@ After every GUI window the manual script rebuilds a cumulative coregistration
 overview from the saved FIFs: ``coreg_rms_overview.csv`` (one row per
 subject), ``coreg_rms_recordings.csv`` (one row per recording),
 ``coreg_rms_group_stats.csv`` (cohort mean, SD, median and range of both
-quantities at subject and recording level) plus a PNG/SVG plot of final-fit
-RMS against pre/post HPI coil displacement with the subject-level mean and
-± 1 SD band drawn in. The console prints the mean ± SD after every refresh and
+quantities at subject and recording level) plus a PNG/SVG plot of the RMS
+residual of the HPI marker-coil fit (the coils measured by the MEG against
+their digitised positions; the laser head shape does not enter it) against
+the pre/post HPI coil displacement, with the subject-level mean and ± 1 SD
+band drawn in. A recording bounded by one marker measurement has no
+measurable displacement and is left out of the displacement averages
+(drawn hollow). The console prints the mean ± SD after every refresh and
 the report shows the plot and the statistics table.
 
 What the script does

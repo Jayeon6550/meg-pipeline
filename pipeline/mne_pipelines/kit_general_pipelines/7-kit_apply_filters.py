@@ -1,5 +1,5 @@
-# kit_filter_from_config.py
-# Load FIFF from derivatives/kit2fiff, apply line-notch (C.LINE_FREQUENCY and harmonics) and band-pass,
+# 7-kit_apply_filters.py
+# Load the stage-2 FIF, apply the reviewed ICA, a line-notch (C.LINE_FREQUENCY and harmonics) and a band-pass,
 # save to <BIDS_ROOT>/derivatives/7-kit_apply_filters with desc-filtered.
 #
 # Bad channels: when stage 5 (5-kit_detect_bad_channels.py) has audited the
@@ -31,6 +31,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     build_fif_output_name_from_entities,
     current_summary_output_paths,
     file_identity as _file_identity,
+    same_identity,
     final_bad_channels_for_recording,
     final_ica_for_recording,
     read_ica_record,
@@ -289,8 +290,8 @@ def main():
                         raise ValueError("file is missing or empty")
                     provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
                     if (
-                        provenance.get("input") != _file_identity(fif_path)
-                        or provenance.get("output") != _file_identity(out_path)
+                        not same_identity(provenance.get("input"), _file_identity(fif_path, digest=False))
+                        or not same_identity(provenance.get("output"), _file_identity(out_path, digest=False))
                         or provenance.get("settings") != filter_settings
                     ):
                         raise ValueError("filter provenance differs from current input or settings")

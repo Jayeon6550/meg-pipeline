@@ -19,6 +19,24 @@ import mne_bids
 from html import escape as html_escape
 from IPython.display import display, Markdown
 import warnings
+import sys
+
+# The `results` module of the pipeline (pipeline/mne_pipelines/kit_general_pipelines/
+# results.py) opens any output from Python and writes the "Reproduce in Python"
+# code shown under every figure and table of this report. The runner exports the
+# repository root as KIT_PIPELINE_REPO_ROOT; a manual `quarto render` finds it
+# relative to this file.
+_results = None
+for _candidate in (os.environ.get("KIT_PIPELINE_REPO_ROOT"),
+                   os.path.abspath(os.path.join(os.getcwd(), "..", "..", "..", ".."))):
+    try:
+        if _candidate and _candidate not in sys.path:
+            sys.path.insert(0, _candidate)
+        from pipeline.mne_pipelines.kit_general_pipelines import results as _results  # noqa: E402
+        break
+    except Exception:  # noqa: BLE001
+        _results = None
+RESULTS = None   # set once the dataset root is known (results.Results)
 
 # Keep library chatter out of the raw-markdown ("asis") cells. The cell option
 # `message: false` is an R-only knob: on the Jupyter engine it makes Quarto keep
@@ -64,10 +82,11 @@ try:
 except FileNotFoundError:
     config = {"Error": "Config file not found at " + str(config_path)}
 
-def _md_table(df) -> str:
+def _md_table(df, collapse: bool = True) -> str:
     """
     Render a DataFrame as a Pipe-table Markdown string, padded with leading
     and trailing blank lines so Pandoc treats it as its own block.
+    ``collapse=False`` shows a long table in full instead of folding it.
 
     Without these blank lines, a `display(Markdown(df.to_markdown(...)))`
     call that immediately follows another `display(Markdown(...))` lets the
@@ -88,11 +107,12 @@ def _md_table(df) -> str:
     if df.shape[1] > WIDE_TABLE_COLUMNS:
         # Fenced div: Pandoc keeps the class in the HTML.
         table = "::: {.wide-table}\n\n" + table + "\n\n:::"
-    if len(df) > COLLAPSIBLE_TABLE_ROWS:
+    snippet = _snippet_md(df.attrs.get("source_csv", ""), kind="table") if hasattr(df, "attrs") else ""
+    if collapse and len(df) > COLLAPSIBLE_TABLE_ROWS:
         return _collapsible_block(
             table, f"Table with {len(df)} rows (click to expand)"
-        )
-    return "\n\n" + table + "\n\n"
+        ) + snippet
+    return "\n\n" + table + "\n\n" + snippet
 
 
 def _escape_md_inline(text: str) -> str:
@@ -116,6 +136,55 @@ def _collapsible_block(body: str, title: str) -> str:
         f'\n\n::: {{.callout-note collapse="true" appearance="minimal" '
         f'title="{safe_title}"}}\n\n{body}\n\n:::\n\n'
     )
+
+def _code_block(code: str, title: str, files=()) -> str:
+    """A folded block holding Python code (highlighted, with Quarto's copy button) and the files it reads."""
+    body = "```python\n" + str(code).rstrip("\n") + "\n```"
+    files = [str(f) for f in files if str(f).strip()]
+    if files:
+        # inside a code span Pandoc prints $ literally; the \$ escape would show
+        body += "\n\n**Files:** " + ", ".join(f"`{_portable_report_text(f)}`" for f in files)
+    safe_title = str(title).replace('"', "'")
+    return (
+        f'\n\n::: {{.callout-note .nw-snippet collapse="true" appearance="minimal" '
+        f'title="{safe_title}"}}\n\n{body}\n\n:::\n\n'
+    )
+
+
+def _snippet_md(path, kind="figure") -> str:
+    """The "Reproduce in Python" block of a figure (or the "Load in Python" block of a table), or ''."""
+    if RESULTS is None or _results is None or not path:
+        return ""
+    try:
+        if kind == "figure":
+            snippet = _results.snippet_for_file(_local_artifact_path(path), RESULTS)
+        else:
+            snippet = _results.snippet_for_table(_local_artifact_path(path), RESULTS)
+    except Exception:  # noqa: BLE001  (a snippet is a convenience: never break the report)
+        return ""
+    if snippet is None:
+        return ""
+    label = "Reproduce this figure in Python" if kind == "figure" else "Load this table in Python"
+    return _code_block(snippet.code, f"{label}: {snippet.title}", snippet.files)
+
+
+def _image_md(path, caption: str) -> str:
+    """Markdown of a figure with its reproduce block; '' when the file is missing."""
+    local = _local_artifact_path(path) if path else ""
+    if not local or not os.path.isfile(local):
+        return ""
+    return f"![{_escape_md_inline(caption)}](<{_report_image_path(local)}>)\n\n" + _snippet_md(local)
+
+
+def _read_csv(path, **kwargs):
+    """pd.read_csv that remembers the file, so a table shown later can carry its load snippet."""
+    frame = pd.read_csv(path, **kwargs)
+    try:
+        frame.attrs["source_csv"] = str(path)
+    except Exception:  # noqa: BLE001
+        pass
+    return frame
+
 
 def _local_artifact_path(path):
     """Translate a shared Windows/WSL data path for the rendering machine."""
@@ -203,9 +272,9 @@ def _report_image_path(path):
 def display_processing_mne_version(summary_path, stage_label):
     """Report the version recorded by a stage, never the rendering kernel's."""
     try:
-        columns = pd.read_csv(summary_path, nrows=0).columns
+        columns = _read_csv(summary_path, nrows=0).columns
         if "mne_version" in columns:
-            recorded = pd.read_csv(
+            recorded = _read_csv(
                 summary_path,
                 usecols=["mne_version"],
                 dtype={"mne_version": "string"},
@@ -362,6 +431,11 @@ def _make_report_recordings_only(root):
     afterwards) holds the JSON / TSV sidecars and empty placeholders named
     like the data files; make_report reads only names and sidecars. Returns
     (report text, number of rows left out).
+
+    make_report also reads handedness from a participants.tsv column named
+    ``hand`` (MNE-BIDS's own convention), while the BIDS specification names it
+    ``handedness`` (left / right / ambidextrous, or L / R / A): the copy adds a
+    ``hand`` column from ``handedness`` so the summary counts it.
     """
     import csv
     import tempfile
@@ -375,7 +449,20 @@ def _make_report_recordings_only(root):
             os.makedirs(os.path.join(tmp, rel), exist_ok=True)
             for name in filenames:
                 src, dst = os.path.join(dirpath, name), os.path.join(tmp, rel, name)
-                if name.endswith("_scans.tsv"):
+                if rel == "." and name == "participants.tsv":
+                    with open(src, encoding="utf-8-sig", newline="") as handle:
+                        rows = list(csv.reader(handle, delimiter="\t"))
+                    header = [h.strip() for h in rows[0]] if rows else []
+                    if "handedness" in header and "hand" not in header:
+                        index = header.index("handedness")
+                        letters = {"left": "L", "l": "L", "right": "R", "r": "R", "ambidextrous": "A", "a": "A"}
+                        rows[0] = header + ["hand"]
+                        for row in rows[1:]:
+                            value = row[index].strip() if index < len(row) else "n/a"
+                            row.append(letters.get(value.lower(), "n/a"))
+                    with open(dst, "w", encoding="utf-8", newline="") as handle:
+                        csv.writer(handle, delimiter="\t", lineterminator="\n").writerows(rows)
+                elif name.endswith("_scans.tsv"):
                     with open(src, encoding="utf-8-sig", newline="") as handle:
                         rows = list(csv.reader(handle, delimiter="\t"))
                     keep = rows[:1] + [r for r in rows[1:] if r and not _NON_RECORDING_SCANS.search(r[0])]
@@ -618,18 +705,24 @@ if bids_root and os.path.exists(bids_root):
     report_md = None
     mne_err = None
     left_out = 0
+    # Through a metadata-only copy (recordings only in *_scans.tsv, BIDS
+    # `handedness` also given as MNE-BIDS's `hand`); the dataset itself if the
+    # copy cannot be made or summarised.
     try:
-        report_md = mne_bids.make_report(bids_root, verbose=False)
+        report_md, left_out = _make_report_recordings_only(bids_root)
+        if left_out:
+            try:
+                mne_bids.make_report(bids_root, verbose=False)
+                left_out = 0  # the dataset reads as it is: nothing to explain
+            except Exception as e:
+                mne_err = e
     except Exception as e:
         mne_err = e
-        # Usually the non-recording rows of *_scans.tsv (KIT marker files):
-        # summarise the recordings only.
         try:
-            report_md, left_out = _make_report_recordings_only(bids_root)
-            if not left_out:
-                report_md = None
-        except Exception:
-            report_md = None
+            report_md = mne_bids.make_report(bids_root, verbose=False)
+            mne_err, left_out = None, 0
+        except Exception as e2:
+            mne_err, report_md = e2, None
 
     if report_md:
         display(Markdown(_portable_report_text(_portable_markdown(report_md))))
@@ -825,7 +918,7 @@ def display_summary_stage(deriv_root, script_name, title, csv_name,
     if not os.path.isfile(summary_path):
         return
     number = int(script_name.split("-", 1)[0])
-    display(Markdown(f"\n\n# {number}. {title}\n\n"))
+    display(Markdown(f"\n\n# {number}. {title} {{#stage-{number}}}\n\n"))
     display(Markdown(f"*Generated by script: `{script_name}.py`*"))
     display_processing_mne_version(summary_path, f"Stage {number}")
     display(Markdown(f"\n\n## What this step does\n\n{description}\n\n"))
@@ -836,8 +929,9 @@ def display_summary_stage(deriv_root, script_name, title, csv_name,
             filename, saved_config, relevant_keys=relevant_keys,
             config_dir=stage_dir,
         )
+    display(Markdown("\n\n## Results\n\n"))
     try:
-        summary = pd.read_csv(summary_path, dtype=str)
+        summary = _read_csv(summary_path, dtype=str)
         if summary.empty:
             display(Markdown("\n\nThe latest run selected no recordings.\n\n"))
         else:
@@ -849,6 +943,113 @@ def display_summary_stage(deriv_root, script_name, title, csv_name,
 
 if bids_root and os.path.exists(bids_root):
     deriv_root = os.path.join(bids_root, "derivatives")
+    if _results is not None:
+        try:
+            RESULTS = _results.Results(config_path, bids_root=bids_root)
+        except Exception as exc:  # noqa: BLE001
+            RESULTS = None
+            display(Markdown(f"\n\n*The results module could not open the dataset: `{type(exc).__name__}: {exc}`; "
+                             "the Python snippets are left out of this report.*\n\n"))
+
+    # ---------------------------------------------------------
+    # Processing overview: which stages ran, with their row statuses
+    # ---------------------------------------------------------
+    if RESULTS is not None:
+        try:
+            _overview = RESULTS.stages()
+            if len(_overview):
+                display(Markdown("\n\n# Processing overview {#processing-overview}\n\n"))
+                display(Markdown(
+                    "One row per pipeline stage that has written outputs for this dataset: the number of rows in "
+                    "its summary table (recordings, conditions or fits), the statuses of those rows and the time of "
+                    "the last run. Click a stage to jump to its section.\n\n"
+                ))
+                _rows = []
+                for _, _st in _overview.iterrows():
+                    _n = int(_st["stage"])
+                    try:
+                        _frame = RESULTS.table(_n)
+                        _counts = _frame["status"].map(lambda v: str(v).strip() or "(blank)").value_counts().to_dict() \
+                            if "status" in _frame.columns else {}
+                    except Exception:  # noqa: BLE001
+                        _counts = {}
+                    _status = ", ".join(f"{k}: {v}" for k, v in sorted(_counts.items(), key=lambda kv: (-kv[1], kv[0])))
+                    _anchor = f"#stage-{_n}"
+                    _rows.append({
+                        "stage": f"[{_n}. {_st['analysis']}]({_anchor})",
+                        "folder": f"`{_st['folder']}`",
+                        "rows": int(_st["rows"]),
+                        "statuses": _status or "(no status column)",
+                        "last run": str(_st["last_run"])[:19].replace("T", " "),
+                    })
+                display(Markdown(_md_table(pd.DataFrame(_rows), collapse=False)))
+        except Exception as exc:  # noqa: BLE001
+            display(Markdown(f"\n\nThe processing overview could not be built: `{type(exc).__name__}: {exc}`\n\n"))
+
+    # ---------------------------------------------------------
+    # Working with the results in Python
+    # ---------------------------------------------------------
+    if RESULTS is not None and _results is not None:
+        display(Markdown("\n\n# Working with the results in Python {#python-access}\n\n"))
+        display(Markdown(
+            "Every figure and table below carries a folded **Reproduce in Python** (or **Load in Python**) block: "
+            "the code that loads the same files with the pipeline's `results` module and draws the same thing with "
+            "MNE-Python and matplotlib, ending with a `savefig` to a vector file for a manuscript. Copy it with the "
+            "button in its corner, change colours, sizes or time windows, and run it in any Python that has MNE "
+            "installed with the repository on `PYTHONPATH` (the one that ran the pipeline does).\n\n"
+            "The module is `pipeline/mne_pipelines/kit_general_pipelines/results.py`. `Results(config)` resolves the "
+            "dataset exactly as the stages do (`project.root_override` or `$MEG_DATA`, joined with `project.name`); "
+            "everything is located through the stages' own summary tables, never by guessing file names.\n\n"
+        ))
+        try:
+            _example = None
+            try:
+                _example = RESULTS.recordings(9)[0]
+            except Exception:  # noqa: BLE001
+                try:
+                    _example = RESULTS.recordings(7)[0]
+                except Exception:  # noqa: BLE001
+                    _example = None
+            _quick = _results.quick_start(RESULTS)
+            if _example is not None:
+                _quick = _quick.replace("'<subject>'", repr(_example.subject)).replace(
+                    "task='<task>'", f"task={_example.entities.get('task', '')!r}")
+                if _example.entities.get("run"):
+                    _quick = _quick.replace("run='01'", f"run={_example.entities['run']!r}")
+                try:
+                    _codes = sorted(RESULTS.rows(9, **{k: v for k, v in _example.entities.items()})["ev_code"].unique())
+                    if _codes and _codes[0]:
+                        _quick = _quick.replace("'<code>'", repr(str(_codes[0])))
+                        _cond = RESULTS.rows(15, code=str(_codes[0]))
+                        _name = str(_cond.iloc[0]["condition"]) if len(_cond) else str(_codes[0])
+                        _quick = _quick.replace("'<code or condition>'", repr(_name)).replace("'<condition>'", repr(_name))
+                except Exception:  # noqa: BLE001
+                    pass
+                try:
+                    _fit = RESULTS.rows(20).iloc[0]
+                    _quick = _quick.replace("'<fit>'", repr(str(_fit["fit"]))).replace("'left'", repr(str(_fit["hemi"])))
+                except Exception:  # noqa: BLE001
+                    pass
+            display(Markdown("```python\n" + _quick.rstrip("\n") + "\n```\n\n"))
+        except Exception as exc:  # noqa: BLE001
+            display(Markdown(f"\n\n*Quick start unavailable: `{type(exc).__name__}: {exc}`*\n\n"))
+        display(Markdown(
+            "**What the objects give you**\n\n"
+            "| Call | Returns |\n|---|---|\n"
+            "| `res.stages()`, `res.table(n)`, `res.rows(n, subject=..., task=...)` | the summary tables as pandas frames (text columns), filtered by BIDS entities |\n"
+            "| `res.recording(subject, task=..., run=...)` | a `Recording`: `raw('converted'/'filtered')`, `events()`, `events_table()`, `epochs(code)`, `evoked(code or condition)`, `evokeds()` |\n"
+            "| `rec.bad_channels()`, `rec.bad_channel_metrics()`, `rec.ica()`, `rec.ica_scores()` | the stage 5 and 6 decisions and metrics |\n"
+            "| `rec.forward()`, `rec.noise_cov()`, `rec.inverse()`, `rec.stc(condition)`, `rec.labels(condition)` | the stage 14 and 15 objects (dSPM on fsaverage, ROI time courses) |\n"
+            "| `rec.psd()`, `rec.psd_sensors()`, `rec.band_powers()`, `rec.band_powers_sensors()`, `rec.spectrogram()` | the stage 21 spectra |\n"
+            "| `rec.tfr(condition, 'power' or 'itc')` | the stage 22 time-frequency results |\n"
+            "| `res.subject(label)` | a `Subject`: `coreg()`, `trans()`, `dipole(fit, hemi)`, `dipole_timecourse()`, `dipole_evoked(fit)`, `recon_qc()`, `head_movement()` |\n"
+            "| `res.group_stc(name, kind)`, `res.group_labels(name, kind)` | stage 16 grand averages and contrasts |\n"
+            "| `res.cluster_test(contrast, level)`, `res.rsa(subject)`, `res.decoding(contrast, subject)` | stages 17 and 18 |\n"
+            "| `res.template_subjects_dir` | the SUBJECTS_DIR holding fsaverage, for `stc.plot(...)` |\n\n"
+            "Every loader returns the standard MNE object (`mne.io.Raw`, `mne.Epochs`, `mne.Evoked`, "
+            "`mne.SourceEstimate`, `mne.Dipole`, `mne.preprocessing.ICA`, `AverageTFR`) or a pandas frame, so the whole "
+            "MNE-Python API is available on it. The module never writes to the dataset.\n\n"
+        ))
 
     def _stage_dir(*names):
         """First existing stage folder among the current name and the names of earlier versions."""
@@ -869,7 +1070,7 @@ if bids_root and os.path.exists(bids_root):
     sanity_csv = os.path.join(san_dir, "sanity_check_overview.csv")
     
     if os.path.exists(sanity_csv):
-        display(Markdown("\n\n# 1. Single-channel trigger sanity check\n\n"))
+        display(Markdown("\n\n# 1. Single-channel trigger sanity check {#stage-1}\n\n"))
         display(Markdown("*Generated by script: `1-kit_count_sanity_check_single_channel.py`*"))
         display_processing_mne_version(sanity_csv, "Stage 1")
         display(Markdown(""))
@@ -924,7 +1125,7 @@ if bids_root and os.path.exists(bids_root):
             display(Markdown(""))
         try:
             display(Markdown("\n\n## Sanity Check Results\n\n"))
-            df_san = pd.read_csv(sanity_csv, dtype=str)
+            df_san = _read_csv(sanity_csv, dtype=str)
             if df_san.empty:
                 display(Markdown("\n\nThe latest run selected no recordings.\n\n"))
             else:
@@ -957,7 +1158,7 @@ if bids_root and os.path.exists(bids_root):
     summary_csv = os.path.join(kit2fiff_dir, "kit2fiff_summary.csv")
     
     if os.path.exists(summary_csv):
-        display(Markdown("\n\n# 2. KIT to FIF conversion and device-to-head coregistration\n\n"))
+        display(Markdown("\n\n# 2. KIT to FIF conversion and device-to-head coregistration {#stage-2}\n\n"))
         display(Markdown(
             f"*Generated by script: `{kit2fiff_step}.py`*"
         ))
@@ -1101,7 +1302,7 @@ if bids_root and os.path.exists(bids_root):
             
         display(Markdown("\n\n### Conversion Logs\n\n"))
         try:
-            df_log = pd.read_csv(summary_csv, dtype=str)
+            df_log = _read_csv(summary_csv, dtype=str)
             for col in df_log.columns:
                 if df_log[col].dtype == object:
                     try: df_log[col] = df_log[col].astype(str).str.replace('\\', '/')
@@ -1135,11 +1336,13 @@ if bids_root and os.path.exists(bids_root):
                         "fit residual, not an RMS over the full laser-scanned "
                         "headshape. The vertical value averages the before/after "
                         "HPI coil displacement measured in MEG device space. "
-                        "A recording with only one marker source contributes "
-                        "0 mm of displacement. An invalid two-marker pair or "
-                        "older record with no trustworthy displacement is not "
-                        "assigned zero and is excluded from that vertical "
-                        "average. If no recording has a known displacement, "
+                        "A recording bounded by one marker measurement has no "
+                        "measurable displacement and is left out of that "
+                        "average (records saved before 2026-10-23 stored 0 mm "
+                        "for such recordings; they are left out too). An "
+                        "invalid two-marker pair or an older record with no "
+                        "trustworthy displacement is not assigned zero and is "
+                        "excluded from that vertical average. If no recording has a known displacement, "
                         "the subject is placed at the plot baseline with a "
                         "distinct marker indicating that its vertical value "
                         "is unknown. The displacement reflects change at coil "
@@ -1150,13 +1353,14 @@ if bids_root and os.path.exists(bids_root):
                         "`coreg_rms_overview.csv`; individual recordings and "
                         "their durations are in `coreg_rms_recordings.csv`.\n\n"
                         f"![Manual device-to-head coregistration RMS](<{plot_url}>)\n\n"
+                        + _snippet_md(overview_png)
                     ))
                     stats_csv = _local_artifact_path(os.path.join(
                         kit2fiff_dir, "coreg_rms_group_stats.csv"
                     ))
                     if os.path.isfile(stats_csv):
                         try:
-                            df_stats = pd.read_csv(stats_csv, dtype=str).fillna("")
+                            df_stats = _read_csv(stats_csv, dtype=str).fillna("")
                             def _mean_sd(row):
                                 if not row["mean"]:
                                     return "n/a"
@@ -1235,7 +1439,7 @@ $$
 D_r=1000\sqrt{\frac{1}{|C_r|}\sum_{i\in C_r}\left\|\mathbf{p}_{\mathrm{post},ri}-\mathbf{p}_{\mathrm{pre},ri}\right\|_2^2}\quad\mathrm{mm}.
 $$
 
-This measured value requires two distinct, ideally paired marker acquisitions with at least three shared checked, noncollinear coils. A coil unchecked in source 1 is excluded from $C_r$ even if it remains checked in source 2; it can still enter $F_r$ if **Use mrk** is checked on the right. For a recording with only one marker source, define $D_r=0$ as a plotting convention: no pre/post shift can be calculated from that recording. An invalid two-marker pair or an older record without a trustworthy displacement has an unknown $D_r$, not a measured zero. Let $K_s\subseteq V_s$ contain the subject's recordings with either a valid measured displacement or a true single-marker zero. The plotted vertical value is:
+This measured value requires two distinct, ideally paired marker acquisitions with at least three shared checked, noncollinear coils. A coil unchecked in source 1 is excluded from $C_r$ even if it remains checked in source 2; it can still enter $F_r$ if **Use mrk** is checked on the right. For a recording bounded by one marker measurement no pre/post shift can be calculated: $D_r$ is unknown (not zero; records saved before 2026-10-23 stored $0$ for such recordings and are treated as unknown). An invalid two-marker pair or an older record without a trustworthy displacement has an unknown $D_r$ as well. Let $K_s\subseteq V_s$ contain the subject's recordings with a valid measured displacement. The plotted vertical value is:
 
 $$
 \overline{D}_s=\frac{\sum_{r\in K_s}t_rD_r}{\sum_{r\in K_s}t_r}\quad\mathrm{mm}.
@@ -1355,6 +1559,8 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                             f"![Coreg Optimization (chosen fit, "
                         f"RMS = {chosen_rms} mm)](<{coreg_plot_fixed}>)"
                         )
+                    if _snippet_md(coreg_plot):
+                        parts.append(_snippet_md(coreg_plot).strip("\n"))
                     parts.append("---")
 
                     # The leading "\n\n" guarantees a blank line BEFORE the
@@ -1415,7 +1621,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
     plot_summary_error = None
     if os.path.isfile(alignment_summary):
         try:
-            plot_summary = pd.read_csv(alignment_summary, dtype=str).fillna("")
+            plot_summary = _read_csv(alignment_summary, dtype=str).fillna("")
             plot_summary["report_status"] = plot_summary.get(
                 "status", pd.Series("", index=plot_summary.index)
             )
@@ -1449,7 +1655,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 for name in names if name.lower().endswith(".png")
             )
     if os.path.isfile(alignment_summary) or plot_files:
-        display(Markdown("\n\n# 3. Sensor and headshape alignment\n\n"))
+        display(Markdown("\n\n# 3. Sensor and headshape alignment {#stage-3}\n\n"))
         display(Markdown(
             "*Generated by script: `3-kit_fif_plot_headshape_sensor_alignment.py`*"
         ))
@@ -1497,6 +1703,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             display(Markdown(
                 f"\n\n**`{plot_name}`**\n\n"
                 f"![Sensor and headshape alignment](<{plot_url}>)\n\n"
+                + _snippet_md(plot_path)
             ))
 
     # ---------------------------------------------------------
@@ -1506,7 +1713,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
     hm_summary = os.path.join(hm_dir, "head_movement_summary.csv")
     hm_markers = os.path.join(hm_dir, "head_movement_markers.csv")
     if os.path.isfile(hm_summary):
-        display(Markdown("\n\n# 4. Head movement between marker measurements\n\n"))
+        display(Markdown("\n\n# 4. Head movement between marker measurements {#stage-4}\n\n"))
         display(Markdown("*Generated by script: `4-kit_head_movement.py`*"))
         display_processing_mne_version(hm_summary, "Stage 4")
         _fname_hm, _cfg_hm = get_latest_config(hm_dir)
@@ -1544,7 +1751,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             display(Markdown("\n\n## Configuration Used\n\n"))
             display_config_info(_fname_hm, _cfg_hm, relevant_keys=["head_movement", "kit2fiff"], config_dir=hm_dir)
         try:
-            df_hm = pd.read_csv(hm_summary, dtype=str).fillna("")
+            df_hm = _read_csv(hm_summary, dtype=str).fillna("")
         except Exception as exc:
             df_hm = None
             display(Markdown(f"\n\nCould not read `head_movement_summary.csv`: `{type(exc).__name__}: {exc}`\n\n"))
@@ -1581,7 +1788,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
 
             # Per session: figure and the recordings table
             try:
-                df_mk = pd.read_csv(hm_markers, dtype=str).fillna("") if os.path.isfile(hm_markers) else None
+                df_mk = _read_csv(hm_markers, dtype=str).fillna("") if os.path.isfile(hm_markers) else None
                 if df_mk is not None:
                     df_mk["session"] = df_mk["session"].replace({"nan": ""})
             except Exception:
@@ -1600,6 +1807,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                         plot_url = _report_image_path(local_plot)
                         display(Markdown(
                             f"\n\n![Head movement between marker measurements, {label}](<{plot_url}>)\n\n"
+                            + _snippet_md(local_plot)
                         ))
                         shown = True
                 if not shown:
@@ -1660,7 +1868,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
     badch_dir = _stage_dir("5-kit_detect_bad_channels", "3-a-kit_detect_bad_channels")
     badch_summary = os.path.join(badch_dir, "bad_channels_summary.csv")
     if os.path.isfile(badch_summary):
-        display(Markdown("\n\n# 5. Bad channel detection\n\n"))
+        display(Markdown("\n\n# 5. Bad channel detection {#stage-5}\n\n"))
         display(Markdown("*Generated by script: `5-kit_detect_bad_channels.py`*"))
         display_processing_mne_version(badch_summary, "Stage 5")
         # Parameters actually used (from the stage's latest saved config copy)
@@ -1791,7 +1999,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
         # Timeline of the snapshots actually analysed (from the first available record)
         try:
             _plan_record = None
-            for _row in pd.read_csv(badch_summary, dtype=str).fillna("").itertuples():
+            for _row in _read_csv(badch_summary, dtype=str).fillna("").itertuples():
                 _rp = _local_artifact_path(getattr(_row, "record_json", ""))
                 if _rp and os.path.isfile(_rp):
                     _plan_record = json.load(open(_rp, "r", encoding="utf-8")); _plan_label = os.path.basename(_rp).replace("_desc-badchannels.json", "")
@@ -1997,7 +2205,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             display(Markdown("\n\n## Configuration Used\n\n"))
             display_config_info(fname_badch, cfg_badch, relevant_keys=["bad_channels"], config_dir=badch_dir)
         try:
-            df_badch = pd.read_csv(badch_summary, dtype=str).fillna("")
+            df_badch = _read_csv(badch_summary, dtype=str).fillna("")
         except Exception as exc:
             df_badch = None
             display(Markdown(f"\n\nCould not read `bad_channels_summary.csv`: `{type(exc).__name__}: {exc}`\n\n"))
@@ -2048,7 +2256,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                     tm = None
                     if os.path.isfile(metrics_tsv):
                         try:
-                            tm = pd.read_csv(metrics_tsv, sep="\t", dtype=str).fillna("")
+                            tm = _read_csv(metrics_tsv, sep="\t", dtype=str).fillna("")
                             cand_col = "candidate" if "candidate" in tm.columns else "detected"
                             mask = (tm[cand_col].str.lower() == "true") | (tm["final_bad"].str.lower() == "true")
                             keep = [c for c in [
@@ -2095,7 +2303,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                     ):
                         fig_path = _local_artifact_path((record.get("figures") or {}).get(key, ""))
                         if fig_path and os.path.isfile(fig_path):
-                            body.append(f"![{caption}](<{_report_image_path(fig_path)}>)")
+                            body.append(_image_md(fig_path, caption).strip("\n"))
                     display(Markdown(_collapsible_block(
                         "\n\n".join(body),
                         f"{label}: {len(record.get('final_bads', []))} bad channel(s)"
@@ -2108,7 +2316,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
     ica_dir = _stage_dir("6-kit_ica", "3-b-kit_ica")
     ica_summary = os.path.join(ica_dir, "ica_summary.csv")
     if os.path.isfile(ica_summary):
-        display(Markdown("\n\n# 6. ICA artefact decomposition\n\n"))
+        display(Markdown("\n\n# 6. ICA artefact decomposition {#stage-6}\n\n"))
         display(Markdown("*Generated by script: `6-kit_ica.py`*"))
         display_processing_mne_version(ica_summary, "Stage 6")
         _fname_ica, _cfg_ica = get_latest_config(ica_dir)
@@ -2138,6 +2346,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
         _n_desc = (f"the components explaining {100 * float(_i_n):.0f} % of the variance"
                    if isinstance(_i_n, (int, float)) and float(_i_n) < 1 else f"{_i_n} components")
         display(Markdown(
+            "\n\n## What this step does\n\n"
             "This stage removes stereotyped artefacts (heartbeat, eye movements, muscle) "
             "by independent component analysis, following the recipe of the COGNESTIC "
             "course (`08_EEG_MEG/A_1_Artifact_Correction.ipynb`, itself based on the "
@@ -2250,7 +2459,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                "**Muscle.** `find_bads_muscle` is off (rarely needed for MEG). ")
             + "Components listed in `ica.manual_exclude` for a subject are always removed"
             + (f" ({_manual_ica})" if _manual_ica else "") + ".\n\n"
-            "### Step 7: human review and decision\n\n"
+            "### Step 4: human review and decision\n\n"
             "**What the reviewer decides.** Which components are *artefacts* (heartbeat, eye blinks "
             "and movements, muscle, a jumping sensor) rather than brain activity. Every excluded "
             "component is subtracted from the recording for all later stages, so the rule is: "
@@ -2318,8 +2527,11 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "`ica.apply` with the reviewed exclusions after marking the bad channels and before "
             "filtering, and records the exclusions in its provenance and `filter_summary.csv`.\n\n"
         ))
+        if _cfg_ica:
+            display(Markdown("\n\n## Configuration Used\n\n"))
+            display_config_info(_fname_ica, _cfg_ica, relevant_keys=["ica"], config_dir=ica_dir)
         try:
-            df_ica = pd.read_csv(ica_summary, dtype=str).fillna("")
+            df_ica = _read_csv(ica_summary, dtype=str).fillna("")
             keep = [c for c in [
                 "subject", "session", "task", "run", "split", "proc", "n_channels_fit",
                 "bad_channels", "n_components", "explained_variance", "fit_duration_s",
@@ -2383,7 +2595,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 scores_tsv = _local_artifact_path(record.get("scores_tsv", ""))
                 if os.path.isfile(scores_tsv):
                     try:
-                        ts = pd.read_csv(scores_tsv, sep="\t", dtype=str).fillna("")
+                        ts = _read_csv(scores_tsv, sep="\t", dtype=str).fillna("")
                         mask = (ts.get("candidate", "").astype(str).str.lower() == "true") | \
                                (ts.get("excluded", "").astype(str).str.lower() == "true") | \
                                (ts.get("manual", "").astype(str).str.lower() == "true")
@@ -2412,7 +2624,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 for path, caption in _fig_entries():
                     fig_path = _local_artifact_path(path)
                     if fig_path and os.path.isfile(fig_path):
-                        body.append(f"![{caption}](<{_report_image_path(fig_path)}>)")
+                        body.append(_image_md(fig_path, caption).strip("\n"))
                 display(Markdown(_collapsible_block(
                     "\n\n".join(body),
                     f"{label}: {len(exclude)} component(s) removed"
@@ -2430,7 +2642,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
     filter_summary_csv = os.path.join(filt_dir, "filter_summary.csv")
     
     if os.path.exists(filter_summary_csv):
-        display(Markdown("\n\n# 7. Filtering\n\n"))
+        display(Markdown("\n\n# 7. Filtering {#stage-7}\n\n"))
         display(Markdown("*Generated by script: `7-kit_apply_filters.py`*"))
         display_processing_mne_version(filter_summary_csv, "Stage 7")
         display(Markdown(""))
@@ -2453,18 +2665,21 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "- **Band-pass filter**: a filter that keeps frequencies between `l_freq` (lower cutoff) and `h_freq` (upper cutoff). The script defaults to 1.0 to 40.0 Hz; the template sets 1.0 to 100.0 Hz.\n"
             "- **`sfreq`**: *sampling frequency* in Hz: how many samples per second were recorded. The KIT system at NYUAD records at 1000 Hz.\n"
             "- **Harmonics**: integer multiples of a base frequency. 50 Hz has harmonics at 100, 150, 200 Hz, … all the way up to the Nyquist limit (half of `sfreq`).\n\n"
-            "**How to read the table below:** each row is one `.fif` file (the table keeps every recording filtered so far, a subject-by-subject run replaces only its own rows). `notch_enabled` states whether a notch was applied and `line_freq` records the nominal mains frequency. `bandpass_l_freq` / `bandpass_h_freq` give the band-pass cutoffs. `bad_channels` and `bad_channel_source` (`ok`, `pending_review`, `stale_input`, `no_record`) show what stage 5 contributed, `ica_excluded` and `ica_source` what stage 6 contributed. `status` should be `success` (or `skipped`: an earlier output still valid) for every row; `error` with `existing_output_unverified` means the reviewed decisions changed after the FIF was made."
         ))
         display(Markdown(""))
 
         # Display Config Info
         fname, cfg = get_latest_config(filt_dir)
         if cfg:
-            display(Markdown("\n\n### Configuration Used\n\n"))
+            display(Markdown("\n\n## Configuration Used\n\n"))
             display_config_info(fname, cfg, relevant_keys=['filters'], config_dir=filt_dir)
 
+        display(Markdown(
+            "\n\n## Filtering log\n\n"
+            "**How to read the table:** each row is one `.fif` file (the table keeps every recording filtered so far, a subject-by-subject run replaces only its own rows). `notch_enabled` states whether a notch was applied and `line_freq` records the nominal mains frequency. `bandpass_l_freq` / `bandpass_h_freq` give the band-pass cutoffs. `bad_channels` and `bad_channel_source` (`ok`, `pending_review`, `stale_input`, `no_record`) show what stage 5 contributed, `ica_excluded` and `ica_source` what stage 6 contributed. `status` should be `success` (or `skipped`: an earlier output still valid) for every row; `error` with `existing_output_unverified` means the reviewed decisions changed after the FIF was made.\n\n"
+        ))
         try:
-            df_filt = pd.read_csv(filter_summary_csv, dtype=str)
+            df_filt = _read_csv(filter_summary_csv, dtype=str)
             for col in df_filt.columns:
                 if df_filt[col].dtype == object:
                     try: df_filt[col] = df_filt[col].astype(str).str.replace('\\', '/')
@@ -2512,7 +2727,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
     events_csv = os.path.join(eve_dir, "auto_events_index.csv")
     
     if os.path.exists(events_csv):
-        display(Markdown("\n\n# 8. Single-channel events\n\n"))
+        display(Markdown("\n\n# 8. Single-channel events {#stage-8}\n\n"))
         display(Markdown("*Generated by script: `8-kit_compute_events_single_channel.py`*"))
         display_processing_mne_version(events_csv, "Stage 8")
         display(Markdown(""))
@@ -2533,18 +2748,21 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "- **`.eve` (MNE events file)**: a small text file MNE uses to drive epoching.\n"
             "- **Sample index**: the position in the continuous recording at which the event occurred. Time in seconds = `sample_index / sfreq`.\n"
             "- **Event code**: a small integer identifying the event type. In single-channel mode, codes can correspond to KIT trigger-channel indices such as 224 or 225.\n\n"
-            "**How to read the table below:** each row is one `.fif` file. `n_events` is the total number of events found; if this disagrees with the sanity-check `csv_events` count for the same recording, investigate. `events_eve` and `detail_tsv` point at the two files written. `stim_plot` is the path to the per-recording trigger plot when plot saving is enabled."
         ))
         display(Markdown(""))
 
         # Display Config Info
         fname, cfg = get_latest_config(eve_dir)
         if cfg:
-            display(Markdown("\n\n### Configuration Used\n\n"))
+            display(Markdown("\n\n## Configuration Used\n\n"))
             display_config_info(fname, cfg, relevant_keys=['plots', 'events'], config_dir=eve_dir)
 
+        display(Markdown(
+            "\n\n## Event extraction log\n\n"
+            "**How to read the table:** each row is one `.fif` file. `n_events` is the total number of events found; if this disagrees with the sanity-check `csv_events` count for the same recording, investigate. `events_eve` and `detail_tsv` point at the two files written. `stim_plot` is the path to the per-recording trigger plot when plot saving is enabled.\n\n"
+        ))
         try:
-            df_eve = pd.read_csv(events_csv, dtype=str)
+            df_eve = _read_csv(events_csv, dtype=str)
             for col in df_eve.columns:
                 if df_eve[col].dtype == object:
                     try: df_eve[col] = df_eve[col].astype(str).str.replace('\\', '/')
@@ -2555,17 +2773,17 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 display(Markdown(_md_table(df_eve)))
             
             if 'stim_plot' in df_eve.columns and not df_eve.empty:
-                display(Markdown("\n\n### Stimulus Channel Plots\n\n"))
+                display(Markdown("\n\n## Stimulus channel plots\n\n"))
                 for idx, row in df_eve.iterrows():
                     plot_path = _local_artifact_path(row.get('stim_plot'))
                     if plot_path and str(plot_path).lower() != 'nan' and str(plot_path).strip() != '':
                         if os.path.exists(plot_path):
                             display(Markdown(
-                                f"\n\n#### {os.path.basename(row.get('file', 'Unknown File'))}\n\n"
+                                f"\n\n### {os.path.basename(row.get('file', 'Unknown File'))}\n\n"
                             ))
                             plot_path_fixed = _report_image_path(plot_path)
                             if str(plot_path).lower().endswith((".png", ".svg")):
-                                display(Markdown(f"![Stim Plot](<{plot_path_fixed}>)"))
+                                display(Markdown(f"![Stim Plot](<{plot_path_fixed}>)\n\n" + _snippet_md(plot_path)))
                             else:
                                 display(Markdown(
                                     "Stimulus plot saved at "
@@ -2587,7 +2805,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
     epo_csv = os.path.join(epo_dir, "epochs_evoked_summary.csv")
     
     if os.path.exists(epo_csv):
-        display(Markdown("\n\n# 9. Epochs and evoked responses (single channel)\n\n"))
+        display(Markdown("\n\n# 9. Epochs and evoked responses (single channel) {#stage-9}\n\n"))
         display(Markdown("*Generated by script: `9-kit_evoked_response_single_channel.py`*"))
         display_processing_mne_version(epo_csv, "Stage 9")
         display(Markdown(""))
@@ -2613,18 +2831,21 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "- **Reject threshold**: a per-channel-type amplitude ceiling. Epochs containing any sample above this are dropped. Typical values: `mag=4e-12` (4 pT) for magnetometers.\n"
             "- **`decim`**: *decimation* factor. If set to N, every Nth sample is kept and the others discarded. Reduces file size and downstream compute when you don't need the full sampling rate.\n"
             "- **Per-event-type windows**: different event codes can have different `tmin`/`tmax`. The `epoching.windows` block in the config lets you set per-code overrides (e.g. event code `224` uses a tighter window than event code `231`).\n\n"
-            "**How to read the table below:** each row is one (file, event-code) pair; the table keeps every recording epoched so far, a subject-by-subject run replaces only its own rows. `n_events` is the number of events of that code, `n_epochs` how many became epochs and `n_dropped` how many did not, with `drop_reasons` naming the first channel over the `reject`/`flat` limit for amplitude rejections and `TOO_SHORT`/`NO_DATA` for windows that fall outside the recording. `bad_channels` and `ica_excluded` are what the input FIF carried. `tmin` / `tmax` / `baseline` show the windows actually used. `epochs_out` / `evoked_out` point at the saved files. `status` is `created` for a computed condition; `blocked_unverified_filter`, `missing_filtered_input`, `missing_events` and `no_usable_epochs` name what to fix."
         ))
         display(Markdown(""))
 
         # Display Config Info
         fname, cfg = get_latest_config(epo_dir)
         if cfg:
-            display(Markdown("\n\n### Configuration Used\n\n"))
+            display(Markdown("\n\n## Configuration Used\n\n"))
             display_config_info(fname, cfg, relevant_keys=['epoching'], config_dir=epo_dir)
 
+        display(Markdown(
+            "\n\n## Epoching log\n\n"
+            "**How to read the table:** each row is one (file, event-code) pair; the table keeps every recording epoched so far, a subject-by-subject run replaces only its own rows. `n_events` is the number of events of that code, `n_epochs` how many became epochs and `n_dropped` how many did not, with `drop_reasons` naming the first channel over the `reject`/`flat` limit for amplitude rejections and `TOO_SHORT`/`NO_DATA` for windows that fall outside the recording. `bad_channels` and `ica_excluded` are what the input FIF carried. `tmin` / `tmax` / `baseline` show the windows actually used. `epochs_out` / `evoked_out` point at the saved files. `status` is `created` for a computed condition; `blocked_unverified_filter`, `missing_filtered_input`, `missing_events` and `no_usable_epochs` name what to fix.\n\n"
+        ))
         try:
-            df_epo = pd.read_csv(epo_csv, dtype=str)
+            df_epo = _read_csv(epo_csv, dtype=str)
             for col in df_epo.columns:
                 if df_epo[col].dtype == object:
                     try: df_epo[col] = df_epo[col].astype(str).str.replace('\\', '/')
@@ -2643,6 +2864,56 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 display(Markdown(_md_table(df_epo)))
         except Exception as e:
             display(Markdown(f"Error reading epochs logs: {e}"))
+
+        # ---------- Sensor-level figures and peaks ----------
+        try:
+            _records9 = []
+            for _path in sorted(glob.glob(os.path.join(epo_dir, "sub-*", "**", "*_desc-evk_raw_ave.json"), recursive=True)):
+                try:
+                    with open(_path, "r", encoding="utf-8") as _h:
+                        _rec = json.load(_h)
+                    if isinstance(_rec, dict) and any((c.get("figures") or c.get("peaks")) for c in _rec.get("conditions", [])):
+                        _records9.append(_rec)
+                except (OSError, ValueError):
+                    continue
+            if _records9:
+                display(Markdown(
+                    "\n\n## Evoked responses per recording\n\n"
+                    "For every event code: the largest absolute peak over the sensors (`peak_channel`, `peak_time_s`, "
+                    "`peak_ft`) and the peak of the global field power (GFP, the standard deviation across sensors at "
+                    "each instant: `gfp_peak_time_s`, `gfp_peak_ft`), then the figures: the **joint plot** (every sensor "
+                    "as a line, the GFP below, and the field topography at the automatically found peaks), the "
+                    "**single epochs** as an image (one row per trial, GFP over sensors; a response visible in most "
+                    "rows is reliable, a few bright rows are artefacts) and, when epochs were rejected, the **drop log** "
+                    "(which sensor rejected how many).\n\n"
+                ))
+                _peak_rows = []
+                _items9 = []
+                for _rec in _records9:
+                    _ent = _rec.get("entities", {})
+                    _label = " ".join(f"{_k}-{_ent[_k]}" for _k in ("subject", "session", "task", "run", "split", "proc") if _ent.get(_k))
+                    _pairs = []
+                    for _cond in _rec.get("conditions", []):
+                        _pk = _cond.get("peaks") or {}
+                        _peak_rows.append({"recording": _label, "code": _cond.get("code"), "n_epochs": _cond.get("n_epochs"),
+                                           **{k: _pk.get(k, "") for k in ("peak_channel", "peak_time_s", "peak_ft",
+                                                                           "gfp_peak_time_s", "gfp_peak_ft")}})
+                        _figs = _cond.get("figures") or {}
+                        _pairs.append((_figs.get("evokedjoint", ""), f"code {_cond.get('code')}: evoked response, GFP and topographies at the peaks ({_cond.get('n_epochs')} epochs)"))
+                        _pairs.append((_figs.get("epochsimage", ""), f"code {_cond.get('code')}: single epochs (GFP over sensors) with the average below"))
+                        _pairs.append((_figs.get("droplog", ""), f"code {_cond.get('code')}: rejected epochs per sensor"))
+                    _items9.append((f"{_label}: evoked responses", _pairs))
+                if _peak_rows:
+                    display(Markdown("\n\n### Peaks\n\n"))
+                    display(Markdown(_md_table(pd.DataFrame(_peak_rows))))
+                _blocks9 = [(t, "".join(_image_md(_p, _c) for _p, _c in p)) for t, p in _items9]
+                _blocks9 = [(t, b) for t, b in _blocks9 if b]
+                if _blocks9:
+                    display(Markdown("\n\n### Figures\n\n"))
+                    for _t, _b in _blocks9:
+                        display(Markdown(_collapsible_block(_b, _t)))
+        except Exception as e:
+            display(Markdown(f"\n\nCould not display the evoked figures: `{type(e).__name__}: {e}`\n\n"))
 
     # ---------------------------------------------------------
     # Stage 10: FreeSurfer reconstruction and scalp surface
@@ -2681,7 +2952,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             if os.path.basename(fs_stage_dir).startswith("7-")
             else "8-freesurfer_reconstruction_script.py (before the stage renumbering)"
         )
-        display(Markdown("\n\n# 10. FreeSurfer anatomical reconstruction\n\n"))
+        display(Markdown("\n\n# 10. FreeSurfer anatomical reconstruction {#stage-10}\n\n"))
         display(Markdown(f"*Generated by script: `{fs_script}`*"))
         display(Markdown(
             "\n\n**Stage 10 MNE-Python version:** Not used by this FreeSurfer "
@@ -2723,11 +2994,12 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
 
         fname, cfg = get_latest_config(fs_stage_dir)
         if cfg:
-            display(Markdown("\n\n### Configuration Used\n\n"))
+            display(Markdown("\n\n## Configuration Used\n\n"))
             display_config_info(fname, cfg, relevant_keys=["freesurfer"], config_dir=fs_stage_dir)
 
         try:
-            df_fs = pd.read_csv(fs_summary_csv, dtype=str)
+            df_fs = _read_csv(fs_summary_csv, dtype=str)
+            display(Markdown("\n\n## Latest-run status\n\n"))
             run_versions = []
             if "freesurfer_version" in df_fs.columns:
                 run_versions = sorted({
@@ -2758,7 +3030,6 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 f"**{status}**: {count}"
                 for status, count in sorted(status_counts.items())
             ) or "No status values found."
-            display(Markdown("\n\n## Latest-run status\n\n"))
             display(Markdown(f"\n\n{count_text}\n\n"))
             if "head_surface_status" in df_fs.columns:
                 scalp_counts = df_fs["head_surface_status"].fillna("unknown").value_counts().to_dict()
@@ -2823,7 +3094,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
     qc_dir = _stage_dir("11-freesurfer_qc", "7-a-freesurfer_qc")
     qc_summary_csv = os.path.join(qc_dir, "freesurfer_qc_summary.csv")
     if os.path.isfile(qc_summary_csv):
-        display(Markdown("\n\n# 11. Reconstruction quality control\n\n"))
+        display(Markdown("\n\n# 11. Reconstruction quality control {#stage-11}\n\n"))
         display(Markdown("*Generated by script: `11-freesurfer_qc.py`*"))
         display_processing_mne_version(qc_summary_csv, "Stage 11")
         display(Markdown(
@@ -2892,7 +3163,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             display_config_info(qc_config_name, qc_config, relevant_keys=["freesurfer_qc", "freesurfer"],
                                 config_dir=qc_dir)
         try:
-            df_qc = pd.read_csv(qc_summary_csv, dtype=str).fillna("")
+            df_qc = _read_csv(qc_summary_csv, dtype=str).fillna("")
             if df_qc.empty:
                 display(Markdown("\n\nNo subjects recorded yet.\n\n"))
             else:
@@ -3006,7 +3277,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                     for key, caption in captions.items():
                         fig_path = _local_artifact_path((record.get("figures") or {}).get(key, ""))
                         if fig_path and os.path.isfile(fig_path):
-                            body.append(f"![{caption}](<{_report_image_path(fig_path)}>)")
+                            body.append(_image_md(fig_path, caption).strip("\n"))
                     others = [
                         _portable_report_text(path) for key, path in (record.get("figures") or {}).items()
                         if key not in captions
@@ -3030,7 +3301,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
     mri_coreg_dir = _first_stage_dir("12-kit_mri_coreg", "8-kit_mri_coreg", "7-kit_mri_coreg")
     mri_coreg_summary = os.path.join(mri_coreg_dir, "coreg_summary.csv")
     if os.path.isfile(mri_coreg_summary):
-        display(Markdown("\n\n# 12. MRI and MEG coregistration\n\n"))
+        display(Markdown("\n\n# 12. MRI and MEG coregistration {#stage-12}\n\n"))
         display(Markdown(
             f"\n\n*Generated by script: `{'12-kit_mri_coreg.py' if os.path.basename(mri_coreg_dir).startswith('8-') else '7-kit_mri_coreg.py (before the stage renumbering)'}`*\n\n"
         ))
@@ -3070,7 +3341,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 config_dir=mri_coreg_dir,
             )
         try:
-            df_coreg = pd.read_csv(mri_coreg_summary, dtype=str).fillna("")
+            df_coreg = _read_csv(mri_coreg_summary, dtype=str).fillna("")
             if df_coreg.empty:
                 display(Markdown("\n\nThe latest run selected no subjects.\n\n"))
             else:
@@ -3147,7 +3418,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                     for subject, path in figures:
                         display(Markdown(_collapsible_block(
                             f"![Scalp, head-shape points coloured by distance (0-10 mm), MEG sensors (blue)]"
-                            f"(<{_report_image_path(path)}>)",
+                            f"(<{_report_image_path(path)}>)\n\n" + _snippet_md(path),
                             f"sub-{subject}: coregistration QA",
                         )))
         except Exception as exc:
@@ -3167,7 +3438,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
         csv_path = os.path.join(stage_dir, summary_csv)
         if not os.path.isfile(csv_path):
             return None, stage_dir
-        display(Markdown(f"\n\n# {number}. {title}\n\n"))
+        display(Markdown(f"\n\n# {number}. {title} {{#stage-{number}}}\n\n"))
         display(Markdown(f"*Generated by script: `{script}`*"))
         display_processing_mne_version(csv_path, f"Stage {number}")
         display(Markdown("\n\n## What this step does\n\n" + description + "\n\n"))
@@ -3178,13 +3449,14 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             display(Markdown("\n\n## Configuration Used\n\n"))
             display_config_info(fname, saved_cfg, relevant_keys=relevant_keys, config_dir=stage_dir)
         try:
-            frame = pd.read_csv(csv_path, dtype=str, keep_default_na=False)
+            frame = _read_csv(csv_path, dtype=str, keep_default_na=False)
         except Exception as exc:
             display(Markdown(f"\n\nCould not read `{summary_csv}`: `{type(exc).__name__}: {exc}`\n\n"))
             return None, stage_dir
         if "status" in frame.columns and len(frame):
             counts = frame["status"].value_counts().to_dict()
-            display(Markdown("\n\n**Status of the rows:** " + ", ".join(f"`{k}`: {v}" for k, v in sorted(counts.items())) + "\n\n"))
+            display(Markdown("\n\n## Run status\n\n**Status of the rows:** "
+                             + ", ".join(f"`{k}`: {v}" for k, v in sorted(counts.items())) + "\n\n"))
         return frame, stage_dir
 
     def _round_columns(frame, columns, digits=3):
@@ -3201,10 +3473,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             display(Markdown(_md_table(frame[columns])))
 
     def _figure_md(path, caption):
-        local = _local_artifact_path(path) if path else ""
-        if not local or not os.path.isfile(local):
-            return ""
-        return f"![{_escape_md_inline(caption)}](<{_report_image_path(local)}>)\n\n"
+        return _image_md(path, caption)
 
     def _figures_md(pairs):
         return "".join(_figure_md(path, caption) for path, caption in pairs)
@@ -3371,13 +3640,22 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
         "statistical maps; `MNE` gives current in Am.\n"
         "4. **Morph to fsaverage** (`mne.compute_source_morph`), so every subject's estimate lives on the same 2 x 2562 "
         "vertices for the group stages.\n"
-        "5. **ROI time courses** (`mne.extract_label_time_course`, `mean_flip`) on the fsaverage parcellation, saved as "
-        "TSV next to the estimates.\n\n"
+        "5. **ROI time courses** (`mne.extract_label_time_course`) on the fsaverage parcellation, saved as TSV next "
+        "to the estimates. With `pick_ori: null` the estimate is a non-negative magnitude (the vector norm at every "
+        "source), so the label mode is `mean` (a sign-flipping mode such as `mean_flip` only fits signed estimates: "
+        "`fixed: true` or `pick_ori: normal`; on magnitudes it cancels one part of the label against the other). The "
+        "mode used is in the record and the stage refuses an inconsistent one.\n"
+        "6. **Whitened-evoked check** (`evoked.plot_white`): the evoked response divided by the noise covariance. "
+        "With the right covariance and rank the baseline of the whitened signals is standard normal and their global "
+        "field power is about 1 (`whitened_baseline_gfp` in the table: as in `mne.viz.plot_evoked_white`, the "
+        "evoked scaled by the square root of `nave`, GFP = sum of squares over the rank, averaged over the window "
+        "the covariance came from); a value far from 1 means the covariance or the rank does not describe the "
+        "noise, and the dSPM values are mis-scaled with it.\n\n"
         "**How to read the table:** one row per recording and condition; `nave` is the number of epochs averaged, "
-        "`peak_value`/`peak_time_s`/`peak_hemi` locate the largest absolute value in the configured peak window. The "
-        "figures per subject show the covariance (and its eigenvalue spectrum: the number of values above the noise "
-        "floor is the rank), each condition's estimate on the inflated fsaverage surface at its peak, and the ROI time "
-        "courses.",
+        "`peak_value`/`peak_time_s`/`peak_hemi` locate the largest absolute value in the configured peak window "
+        "(`peak_value` is the value at that time). The figures per subject show the covariance (and its eigenvalue "
+        "spectrum: the number of values above the noise floor is the rank), each condition's estimate on the inflated "
+        "fsaverage surface at its peak, its whitened evoked response, and the ROI time courses.",
         ["source"],
         "- **STC (source time course)**: MNE's source estimate file: one time series per source vertex.\n"
         "- **dSPM**: dynamic statistical parametric map, the minimum-norm estimate divided by its noise standard deviation "
@@ -3393,11 +3671,12 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             table = _round_columns(table, ["peak_time_s"], 3)
             display(Markdown("\n\n## Per-recording and per-condition estimates\n\n"))
             _show_table(table, ["subject", "session", "task", "run", "split", "condition", "code", "status", "nave", "method",
-                                "cov_method", "cov_rank", "n_sources", "peak_time_s", "peak_hemi", "peak_value", "message"])
+                                "cov_method", "cov_rank", "whitened_baseline_gfp", "n_sources", "peak_time_s", "peak_hemi",
+                                "peak_value", "message"])
             items = []
             for record in _stage_records(inv_dir, "*_inverse.json"):
                 ent = record.get("entities", {})
-                label = " ".join(f"{k}-{v}" for k, v in ent.items() if k in ("subject", "session", "task", "run", "split"))
+                label = " ".join(f"{k}-{ent[k]}" for k in ("subject", "session", "task", "run", "split", "proc") if ent.get(k))
                 figs = record.get("figures", {}) or {}
                 pairs = [(figs.get("noise_cov", ""), "Noise covariance matrix (baseline of all epochs)"),
                          (figs.get("cov_spectrum", ""), "Covariance eigenvalue spectrum; the rank is the number of values above the floor")]
@@ -3405,6 +3684,11 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                     pairs.append((cond.get("figure", ""),
                                   f"{cond.get('condition')}: {record.get('inputs', {}).get('settings', {}).get('method', '')} estimate "
                                   f"at its peak ({cond.get('peak_time_s', 0) * 1000:.0f} ms, nave {cond.get('nave')})"))
+                    if cond.get("whitened_figure"):
+                        gfp = cond.get("whitened_baseline_gfp")
+                        pairs.append((cond.get("whitened_figure", ""),
+                                      f"{cond.get('condition')}: whitened evoked (baseline GFP "
+                                      f"{gfp if gfp not in (None, '') else 'n/a'}; about 1 when the covariance fits)"))
                 pairs.append((figs.get("labels", ""), "ROI time courses, one panel per label, one line per condition"))
                 items.append((f"{label}: covariance, estimates and ROI time courses", pairs))
             _subject_gallery("Figures per recording", items)
@@ -3462,7 +3746,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             peaks_tsv = os.path.join(grp_dir, "group", "subjects_desc-peaks.tsv")
             if os.path.isfile(peaks_tsv):
                 try:
-                    peaks = pd.read_csv(peaks_tsv, sep="\t", dtype=str, keep_default_na=False)
+                    peaks = _read_csv(peaks_tsv, sep="\t", dtype=str, keep_default_na=False)
                     peaks = _round_columns(peaks, ["peak_value"], 2)
                     peaks = _round_columns(peaks, ["peak_time_s"], 3)
                     display(Markdown("\n\n## Per-subject peaks\n\nEach subject's own peak (largest absolute value in the peak window) "
@@ -3563,7 +3847,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 subjects_tsv = os.path.join(folder, "cluster_subjects.tsv")
                 if os.path.isfile(subjects_tsv):
                     try:
-                        subj = pd.read_csv(subjects_tsv, sep="\t", dtype=str, keep_default_na=False)
+                        subj = _read_csv(subjects_tsv, sep="\t", dtype=str, keep_default_na=False)
                         subj = _round_columns(subj, [c for c in subj.columns if c.startswith(("a_mean", "b_mean", "difference"))], 3)
                         body += "\n\nPer subject, averaged over the largest cluster's (time, location) points:\n\n" + _md_table(subj) + "\n\n"
                     except Exception as exc:
@@ -3913,6 +4197,72 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
         except Exception as exc:
             display(Markdown(f"\n\nCould not display the stage 21 results: `{type(exc).__name__}: {exc}`\n\n"))
 
+    # ---------------------------------------------------------
+    # Stage 22: time-frequency power and inter-trial coherence
+    # ---------------------------------------------------------
+    df_tf, tf_dir = _analysis_stage(
+        "22-kit_time_frequency", 22, "Time-frequency power and inter-trial coherence", "22-kit_time_frequency.py",
+        "time_frequency_summary.csv",
+        "The evoked response (stage 9) keeps only what is phase-locked to the event: oscillatory activity whose phase "
+        "varies from trial to trial (the alpha suppression over visual cortex when a stimulus appears, the beta "
+        "rebound after a movement, gamma bursts) averages out in the time domain. This stage decomposes every trial "
+        "of the stage-9 epochs into time and frequency with **Morlet wavelets** (`mne.Epochs.compute_tfr`), averages "
+        "the **power** over trials (so induced activity survives) and computes the **inter-trial coherence** (ITC: "
+        "how consistent the phase is across trials at each time and frequency; 1 = identical phase in every trial, "
+        "0 = random; high where the response is evoked).\n\n"
+        "1. Wavelets at `time_frequency.freqs` (log-spaced between `fmin` and `fmax` by default) with `n_cycles` "
+        "cycles (`cycles_per_hz` x frequency, at least `min_cycles`): more cycles sharpen the frequency resolution "
+        "and blur the time resolution. A wavelet's Gaussian envelope has the width sigma_t = n_cycles / (2 pi f); a "
+        "frequency is kept when 6 sigma_t fits in the epoch (`freqs_dropped` lists the others), and the first and "
+        "last 3 sigma_t of the epoch (`edge_s`, hatched in the figures) mix with what lies beyond the epoch: peaks "
+        "are not searched there, and a response in that stretch needs longer epochs (`epoching.tasks`). An epoch "
+        "shorter than MNE's wavelet (10 sigma_t) is mirrored at both ends for the convolution and cropped back "
+        "(`pad_s`). Conditions with fewer than `min_epochs` trials are skipped.\n"
+        "2. The power is saved as it is; for the figures and the band time courses it is **baseline-corrected** "
+        "(`baseline.mode`, `logratio` by default: log10 of power over the mean power in the baseline, 0 = no change, "
+        "+0.3 = twice the baseline) over the epoch's baseline window.\n"
+        "3. **Band time courses**: the corrected power averaged over sensors and over the frequencies of every band of "
+        "`time_frequency.bands`, with the peak of each band after the event.\n\n"
+        "**How to read the table:** one row per recording and condition; `peak_band`, `peak_time_s`, `peak_value` "
+        "give the band with the largest change (in the baseline-corrected unit) and when; `itc_peak` with its time and "
+        "frequency says where the response is most phase-locked. The figures per recording show the power (mean over "
+        "sensors), the ITC, the band time courses and, per band, where on the helmet the change is strongest at the "
+        "band's peak.",
+        ["time_frequency", "epoching"],
+        "- **Morlet wavelet**: a sinusoid at one frequency windowed by a Gaussian; convolving the signal with it gives "
+        "the amplitude and phase at that frequency around every instant.\n"
+        "- **Induced vs evoked power**: evoked = phase-locked to the event (also visible in the average); induced = "
+        "power that rises or falls after the event without a fixed phase (only visible in the trial-wise power).\n"
+        "- **ITC (inter-trial coherence)**: the length of the mean of the unit phase vectors over trials, between 0 "
+        "and 1.\n"
+        "- **logratio**: log10(power / baseline power); 0.3 = a doubling, -0.3 = a halving.",
+    )
+    if df_tf is not None:
+        try:
+            table = _round_columns(df_tf.copy(), ["peak_value", "itc_peak"], 3)
+            table = _round_columns(table, ["peak_time_s", "itc_peak_time_s"], 3)
+            display(Markdown("\n\n## Per-recording and per-condition results\n\n"))
+            _show_table(table, ["subject", "session", "task", "run", "split", "condition", "code", "status", "n_epochs",
+                                "fmin", "fmax", "n_freqs", "baseline_mode", "freqs_dropped", "edge_s", "pad_s", "peak_band", "peak_time_s",
+                                "peak_value", "itc_peak", "itc_peak_time_s", "itc_peak_freq_hz", "message"])
+            items = []
+            for record in _stage_records(tf_dir, "*_desc-timefrequency.json"):
+                ent = record.get("entities", {})
+                label = " ".join(f"{k}-{ent[k]}" for k in ("subject", "session", "task", "run", "split", "proc") if ent.get(k))
+                pairs = []
+                for cond in record.get("conditions", []):
+                    figs = cond.get("figures") or {}
+                    unit = cond.get("unit", "")
+                    pairs.append((figs.get("tfr", ""), f"{cond.get('condition')}: power over time and frequency, mean over sensors, "
+                                                       f"{cond.get('baseline_mode')} baseline ({unit}; {cond.get('n_epochs')} epochs)"))
+                    pairs.append((figs.get("itc", ""), f"{cond.get('condition')}: inter-trial coherence, mean over sensors"))
+                    pairs.append((figs.get("bands", ""), f"{cond.get('condition')}: band power over time ({unit})"))
+                    pairs.append((figs.get("topomaps", ""), f"{cond.get('condition')}: band power on the helmet at each band's peak"))
+                items.append((f"{label}: time-frequency", pairs))
+            _subject_gallery("Figures per recording", items)
+        except Exception as exc:
+            display(Markdown(f"\n\nCould not display the stage 22 results: `{type(exc).__name__}: {exc}`\n\n"))
+
 else:
     display(Markdown("**BIDS Root not found, cannot display logs or plots.**"))
 ```
@@ -3935,7 +4285,7 @@ This pipeline takes the raw recordings from the **KIT** (Kanazawa Institute of T
 9. **Epochs and evoked**: cut the continuous data into time windows around each event, average across trials.
 10. **Anatomy**: reconstruct each subject's structural MRI with FreeSurfer and build the scalp surface; 11. a reviewer checks every reconstruction.
 12. **MRI coregistration**: align the subject's structural MRI to the MEG head frame in the MNE GUI (manual), with distance-based quality checks; 13. an automatic coregistration to the template for the others.
-14. **Forward model**, 15. **inverse solution** and source estimates, 16. **group averages and contrasts**, 17. **cluster statistics**, 18. **RSA and decoding**, 19. **movies** of the source estimates, 20. **dipole fits** of the evoked components, 21. **spectra and band powers** of the long recordings.
+14. **Forward model**, 15. **inverse solution** and source estimates, 16. **group averages and contrasts**, 17. **cluster statistics**, 18. **RSA and decoding**, 19. **movies** of the source estimates, 20. **dipole fits** of the evoked components, 21. **spectra and band powers** of the long recordings, 22. **time-frequency power and inter-trial coherence** of the epochs.
 
 # Glossary of terms and abbreviations {#glossary}
 
@@ -4177,6 +4527,20 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `decoding.generalization` | Also compute the temporal generalisation matrix (slower). |
 | `decoding.max_trials_per_class` | Random subsample per class (`0` = all trials). |
 | `decoding.cluster` | `p_threshold` and `n_permutations` of the cluster test of the group score against chance. |
+
+## Evoked figures (stage 9) and time-frequency (stage 22)
+
+| Field | Meaning |
+|---|---|
+| `epoching.plots.enabled`, `joint`, `image`, `drop_log` | The sensor-level figures of every evoked response: joint plot (butterfly, GFP, topographies at the peaks), single epochs as an image, drop log. |
+| `epoching.plots.topomap_times` | `peaks` (automatic), `auto`, or a list of times in seconds for the joint plot's topographies. |
+| `time_frequency.enabled`, `tasks`, `conditions` | Run stage 22; restrict it to some tasks or conditions (`[]` = all). |
+| `time_frequency.freqs` | `fmin`, `fmax`, `n_freqs`, `spacing` (`log` or `linear`) of the Morlet centre frequencies. |
+| `time_frequency.n_cycles`, `cycles_per_hz`, `min_cycles` | Wavelet length: a fixed number of cycles, or `cycles_per_hz` x frequency with a floor of `min_cycles`. |
+| `time_frequency.decim` | Keep every n-th sample of the result (files and figures shrink accordingly). |
+| `time_frequency.baseline.mode`, `window` | Baseline correction for the figures and band courses: `logratio`, `percent`, `ratio`, `zscore`, `mean` or `null`; `window: null` uses the epoch's own baseline. |
+| `time_frequency.bands` | Frequency bands of the band time courses and topomaps. |
+| `time_frequency.itc`, `max_epochs`, `n_jobs` | Also compute the inter-trial coherence; cap the trials per condition (`0` = all); parallel jobs. |
 
 ## Report generation
 

@@ -25,11 +25,17 @@
 #   5. The instant of the best goodness of fit (GOF) in the window is the
 #      reported dipole: position in head coordinates, in the MRI of the
 #      subject and in MNI space, orientation, amplitude (nAm), GOF, and the
-#      confidence volume MNE derives. Fits below ``min_gof`` are flagged.
-#   6. How much the dipole explains: GOF is the explained variance of the
-#      field over the sensors that were fitted (100 % = the dipole reproduces
-#      the measured field exactly), at the best instant and averaged over the
-#      window. The field each reported dipole produces is computed with
+#      confidence volume MNE derives. The noise covariance handed to
+#      ``fit_dipole`` is divided by the number of averaged trials (nave), so the
+#      confidence volume is that of the fitted average (MNE's fit_dipole does
+#      not scale it; position, orientation and GOF do not depend on the
+#      scale). Fits below ``min_gof`` are flagged.
+#   6. How much the dipole explains: MNE's GOF is the explained variance of
+#      the WHITENED field (data and model divided by the noise covariance)
+#      over the sensors that were fitted (100 % = the dipole reproduces the
+#      measured field exactly), at the best instant and averaged over the
+#      window; the explained-variance columns below are computed on the raw
+#      field, so the two differ slightly. The field each reported dipole produces is computed with
 #      ``mne.make_forward_dipole`` and compared with the measured field over
 #      ALL sensors (also for a hemisphere fit), per dipole and for the sum of
 #      the dipoles: ``explained_all_sensors_percent`` and
@@ -275,7 +281,12 @@ def _fit(evoked: mne.Evoked, cov: mne.Covariance, bem_path: Path, trans_path: Pa
     else:
         # whiten in the subspace the noise covariance spans (rank-deficient after ICA)
         rank = {k: int(v) for k, v in mne.compute_rank(cov, info=part.info, verbose=False).items()}
-    dip, residual = mne.fit_dipole(part, cov, str(bem_path), str(trans_path), n_jobs=n_jobs, rank=rank, verbose=False)
+    # the covariance describes single trials; the fitted data is an average of
+    # nave trials, whose noise covariance is cov / nave (fit_dipole leaves the
+    # scale alone: it only changes the confidence volume, not the fit)
+    cov_fit = cov.copy()
+    cov_fit["data"] = cov_fit["data"] / max(int(getattr(part, "nave", 1) or 1), 1)
+    dip, residual = mne.fit_dipole(part, cov_fit, str(bem_path), str(trans_path), n_jobs=n_jobs, rank=rank, verbose=False)
     return part, dip, residual
 
 
@@ -284,10 +295,12 @@ def _report_dipole(dip: mne.Dipole, index: int, trans, mri_subject: str, subject
     pos_head = dip.pos[index]  # metres, head coordinates
     head_mri = trans if trans["from"] == mne.io.constants.FIFF.FIFFV_COORD_HEAD else invert_transform(trans)
     pos_mri = apply_trans(head_mri, pos_head)
+    mni_note = ""
     try:
         pos_mni = mne.head_to_mni(pos_head[np.newaxis, :], mri_subject, trans, subjects_dir=str(subjects_dir))[0]
-    except Exception:  # noqa: BLE001 (template without talairach.xfm)
+    except Exception as exc:  # noqa: BLE001 (a template or scaled copy without talairach.xfm, a wrong subjects_dir)
         pos_mni = np.full(3, np.nan)
+        mni_note = f"no MNI coordinates: {type(exc).__name__}: {exc}"
     conf = {}
     if getattr(dip, "conf", None):
         for key, values in dip.conf.items():
@@ -303,7 +316,7 @@ def _report_dipole(dip: mne.Dipole, index: int, trans, mri_subject: str, subject
         "pos_mni_mm": [None if not np.isfinite(v) else round(float(v), 2) for v in pos_mni],
         "ori": [round(float(v), 4) for v in dip.ori[index]],
         "conf_vol_mm3": round(conf["vol"] * 1e9, 2) if "vol" in conf else None,
-        "conf": conf,
+        "conf": conf, "mni_note": mni_note,
     }
 
 
@@ -482,8 +495,11 @@ def main():
             for old in sub_dir.glob(f"sub-{subject}_fit-{fit['name']}_hemi-*"):
                 old.unlink(missing_ok=True)
             if fig_dir.is_dir():
-                for old in fig_dir.glob(f"sub-{subject}_fit-{fit['name']}_*"):
-                    old.unlink(missing_ok=True)
+                # exact continuations only: "_fit-visual_*" must not take the
+                # figures of "_fit-visual_bilateral" with it
+                for pattern in (f"sub-{subject}_fit-{fit['name']}_desc-*", f"sub-{subject}_fit-{fit['name']}_hemi-*"):
+                    for old in fig_dir.glob(pattern):
+                        old.unlink(missing_ok=True)
             try:
                 if coreg is None:
                     raise RuntimeError(coreg_message)
@@ -605,7 +621,9 @@ def main():
                         "ori": ";".join(f"{v:.3f}" for v in best["ori"]),
                         "conf_vol_mm3": best["conf_vol_mm3"], "cov_source": cov_source,
                         "coreg_source": coreg["source"], "mri_subject": mri_subject, "status": "created",
-                        "warning": ";".join(w for w in (f"gof_below_{settings['min_gof']:g}" if flagged else "", edge) if w),
+                        "warning": ";".join(w for w in (f"gof_below_{settings['min_gof']:g}" if flagged else "", edge,
+                                                         "ica_not_projected" if ica_notes else "",
+                                                         "no_mni_coordinates" if best.get("mni_note") else "") if w),
                         "dip_file": str(dip_file), "timecourse_tsv": str(tsv),
                     })
                     if save_plots:

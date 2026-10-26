@@ -161,10 +161,14 @@ Options:
      - Skip the figures (the confirmation pass then only shows the
        interactive PSD and the browser).
 
-Rerunning the stage is cheap: a recording whose FIF (path, size and
-modification time) and detection settings have not changed reuses the saved
-metrics, and only its decision rule and ignore list are re-applied. Changing
-any detection threshold recomputes that recording on the next run.
+Rerunning the stage is cheap: a recording whose FIF (size and content
+digest; the modification time is only a fast path, so a synced copy with a
+new mtime still matches) and detection settings have not changed reuses the
+saved metrics, and only its decision rule and ignore list are re-applied.
+Changing any detection threshold recomputes that recording on the next run.
+A review made on another version of the FIF (a stage-2 re-save) is reopened
+for confirmation, preloaded; in a ``--no-gui`` run it is kept but not
+applied (``review_status: pending``) until a reviewer confirms it.
 
 The VS Code launch entries **(Kidlang) Bad channels: inspect + confirm (GUI)**,
 **(Kidlang) Bad channels: candidates only (no GUI)** and **(Kidlang) Bad

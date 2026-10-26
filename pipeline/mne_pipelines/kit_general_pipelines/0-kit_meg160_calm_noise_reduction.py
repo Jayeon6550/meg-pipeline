@@ -57,6 +57,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     file_identity,
+    same_identity,
     merge_summary_rows,
     save_config_copy,
 )
@@ -133,13 +134,14 @@ def _read_json(path: Path) -> dict | None:
 
 
 def _same_file(identity: dict | None, path: Path) -> bool:
+    """Whether the recorded identity still describes ``path`` (size, then content digest; the mtime alone is not trusted)."""
     if not identity:
         return False
     try:
         now = file_identity(path)
     except OSError:
         return False
-    return now["size"] == identity.get("size") and now["mtime_ns"] == identity.get("mtime_ns")
+    return same_identity(identity, now)
 
 
 def _wait_stable(path: Path, seconds: float = 2.0, timeout_s: float = 600) -> int:

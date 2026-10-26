@@ -103,6 +103,18 @@ def select_subjects(cfg: Mapping, candidates) -> list[str]:
     return BidsSelection.from_config(cfg).filter_subjects(labels)
 
 
+def select_available_subjects(cfg: Mapping, available, what: str = "outputs") -> list[str]:
+    """``select_subjects`` restricted to the subjects that have ``what`` (``available``); the
+    others are listed on the console instead of raising later (a subject in
+    ``subjects.include`` whose earlier stage has not run)."""
+    available = {strip_sub(s) for s in available}
+    chosen = select_subjects(cfg, sorted(available, key=natural_key))
+    missing = [s for s in chosen if s not in available]
+    if missing:
+        print(f"Subjects without {what} (left out): {', '.join(f'sub-{s}' for s in missing)}")
+    return [s for s in chosen if s in available]
+
+
 def strip_sub(label) -> str:
     label = str(label)
     return label[4:] if label.startswith("sub-") else label
@@ -133,7 +145,7 @@ def snapshot_config(cfg: Mapping, stage_dir: Path, config_path: Path) -> Path:
 
 
 def subjects_dir_from_config(cfg: Mapping, bids_root: Path) -> Path:
-    """FreeSurfer SUBJECTS_DIR of stages 10/11/8 (``freesurfer.subjects_dir`` or the stage-10 default)."""
+    """FreeSurfer SUBJECTS_DIR of stages 10/11/12 (``freesurfer.subjects_dir`` or the stage-10 default)."""
     fs_cfg = cfg.get("freesurfer", {}) or {}
     value = fs_cfg.get("subjects_dir") or os.environ.get("FREESURFER_SUBJECTS_DIR")
     if value:
@@ -559,9 +571,10 @@ def stage6_recordings(bids_root: Path, cfg: Mapping, subject: str) -> list[dict]
 
 
 def stage6_subjects(bids_root: Path) -> list[str]:
+    """Subjects with stage-9 outputs (the statuses ``stage6_recordings`` accepts)."""
     rows = load_summary_rows(stage_root(bids_root, STAGE_EPOCHS, create=False) / "epochs_evoked_summary.csv")
-    return sorted({strip_sub(row.get("subject", "")) for row in rows if row.get("status") == "created"},
-                  key=natural_key)
+    return sorted({strip_sub(row.get("subject", "")) for row in rows
+                   if row.get("status") in ("created", "skipped_existing_output")}, key=natural_key)
 
 
 def read_evokeds_by_code(evoked_fif: Path) -> dict[str, mne.Evoked]:
@@ -986,8 +999,9 @@ def figure_to_array(fig) -> np.ndarray:
 
 
 def stc_brain_views(stc, subject: str, subjects_dir: Path, *, initial_time: float, clim=None,
-                    hemis=("lh", "rh"), views=("lat", "med"), title: str = "", colormap="hot",
-                    time_label: str | None = None, prefer_3d: bool = True) -> "matplotlib.figure.Figure":
+                    hemis=("lh", "rh"), views=("lat", "med"), title: str = "", colormap="auto",
+                    time_label: str | None = None, prefer_3d: bool = True,
+                    spacing: str = "ico4") -> "matplotlib.figure.Figure":
     """
     A grid of cortical surface views, one panel per hemisphere and view.
 
@@ -996,8 +1010,11 @@ def stc_brain_views(stc, subject: str, subjects_dir: Path, *, initial_time: floa
     MNE's own Brain needs an exposed Qt window and returns an empty buffer when
     hidden (tried on 2026-10-12). Without a working PyVista, or with
     ``prefer_3d=False``, MNE's matplotlib backend is used (``backend='matplotlib'``
-    on the ico-4 mesh). The colour scale is the same in every panel
-    (``clim='auto'``: MNE's percentiles of the whole estimate).
+    on the ``spacing`` mesh of the estimate: ico4 for the stage-15 morph
+    default, ``f"ico{source.inverse.morph.spacing}"`` otherwise). The colour
+    scale is the same in every panel (``clim='auto'``: MNE's percentiles of the
+    whole estimate); ``colormap='auto'`` is one-sided for magnitude estimates
+    and divergent for signed ones.
     """
     import warnings
     plt = use_agg()
@@ -1026,7 +1043,7 @@ def stc_brain_views(stc, subject: str, subjects_dir: Path, *, initial_time: floa
                 fig = stc.plot(
                     subject=subject, subjects_dir=str(subjects_dir), hemi=hemi, views=view, initial_time=initial_time,
                     backend="matplotlib", colormap=colormap, clim=clim if clim is not None else "auto",
-                    time_viewer=False, time_label=time_label, colorbar=True, spacing="ico4", verbose=False,
+                    time_viewer=False, time_label=time_label, colorbar=True, spacing=spacing, verbose=False,
                 )
                 panels.append((f"{hemi} {view}", figure_to_array(fig)))
     n_cols = len(views)
@@ -1089,12 +1106,17 @@ def cluster_rng_kwargs(seed: int) -> dict:
 
 
 def t_threshold(p_value: float, n_subjects: int, tail: int) -> float:
-    """Cluster-forming t threshold for a one-sample test with ``n_subjects - 1`` df."""
+    """Cluster-forming t threshold for a one-sample test with ``n_subjects - 1`` df.
+
+    MNE wants the threshold with the sign of the tail (negative for ``tail=-1``:
+    clusters of values below it); two-sided tests use p/2.
+    """
     from scipy import stats
     df = max(int(n_subjects) - 1, 1)
     if tail == 0:
         return float(stats.t.ppf(1.0 - float(p_value) / 2.0, df))
-    return float(stats.t.ppf(1.0 - float(p_value), df))
+    sign = -1.0 if int(tail) < 0 else 1.0
+    return sign * float(stats.t.ppf(1.0 - float(p_value), df))
 
 
 def fsaverage_ico_vertices(subjects_dir: Path, grade: int = 4) -> list[np.ndarray]:

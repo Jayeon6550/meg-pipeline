@@ -308,11 +308,25 @@ class ConsoleWindow(QMainWindow):
             self.header_label.setText(f"Config not found: {config}")
             return
         self.settings.setValue("config_path", config)
+        worker = getattr(self, "worker", None)
+        if worker is not None and worker.isRunning():
+            # A reload is already reading the dataset (slow network drive); ask it
+            # to run once more when done rather than dropping a running QThread.
+            self._reload_pending = True
+            self.statusBar().showMessage("Reading the dataset (a reload is queued)...")
+            return
+        self._reload_pending = False
         self.statusBar().showMessage("Reading the dataset...")
         self.worker = BoardWorker(config)
         self.worker.finished_board.connect(self._board_ready)
         self.worker.failed.connect(self._board_failed)
+        self.worker.finished.connect(self._worker_done)
         self.worker.start()
+
+    def _worker_done(self):
+        if getattr(self, "_reload_pending", False):
+            self._reload_pending = False
+            self.reload_board()
 
     def _board_failed(self, text: str):
         self.statusBar().showMessage("Could not read the dataset")

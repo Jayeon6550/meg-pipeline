@@ -225,9 +225,16 @@ each trigger channel are matched in order with the ``events.tsv`` rows of
 that channel and moved to the event (``n/a`` counts as 0). A channel whose
 pulse count differs from its row count is left uncorrected and named in the
 index ``comments``; the detail table keeps the original pulse sample
-(``sample_pulse``) and the delay applied (``trigger_delay_ms``). In the
-epilepsy project the button presses move 7 to 15 ms earlier and the tones
-about 3 ms later. Existing event files are rebuilt with ``--overwrite``.
+(``sample_pulse``) and the delay applied (``trigger_delay_ms``). A derived
+variant of a recording (stage 0's ``proc-CALMnoisereduction`` CON) uses the
+events table of the original (``proc``, ``rec``, ``space`` and ``desc`` are
+dropped from the name, and the dataset's own ``meg`` folder is searched),
+so both variants get the same correction; a recording without an events
+table is noted (``no events.tsv for this recording; trigger_delay not
+applied``). In the epilepsy project the button presses move 7 to 15 ms
+earlier and the tones about 3 ms later. Existing event files are rebuilt
+with ``--overwrite``. The index (``auto_events_index.csv``) and the stage-1
+summary keep the rows of the recordings not processed in a run.
 
 Outputs
 -------

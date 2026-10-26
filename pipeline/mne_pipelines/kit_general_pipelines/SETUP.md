@@ -183,7 +183,8 @@ python -m $MODULE.11-freesurfer_qc -c $CONFIG
 python -m $MODULE.12-kit_mri_coreg -c $CONFIG
 # Source analysis (see the docs page 14): 13 automatic coregistration (template),
 # 14 forward, 15 inverse, 16 group, 17 cluster statistics, 18 RSA/decoding,
-# 19 source movies, 20 dipole fits, 21 spectra of long recordings.
+# 19 source movies, 20 dipole fits, 21 spectra of long recordings,
+# 22 time-frequency power and inter-trial coherence.
 python -m $MODULE.13-kit_auto_coreg -c $CONFIG
 python -m $MODULE.14-kit_forward_model -c $CONFIG
 python -m $MODULE.15-kit_inverse_solution -c $CONFIG
@@ -191,6 +192,7 @@ python -m $MODULE.16-kit_group_source -c $CONFIG
 python -m $MODULE.19-kit_source_movie -c $CONFIG
 python -m $MODULE.20-kit_dipole_fit -c $CONFIG
 python -m $MODULE.21-kit_sleep_spectra -c $CONFIG
+python -m $MODULE.22-kit_time_frequency -c $CONFIG
 ```
 
 To run many stages in one go, set `KIT_PIPELINE_SKIP_REPORT=1` so that the
@@ -273,6 +275,9 @@ The scripts write **only** under `<bids_root>/derivatives/`. The source code dir
     21-kit_sleep_spectra/
         spectra_summary.csv                     ← one row per recording (band powers, alpha peak)
         sub-*/ses-*/*_desc-psd.tsv, *_desc-bandpower_*.tsv, *_desc-spectra.json, figures/*
+    22-kit_time_frequency/
+        time_frequency_summary.csv              ← one row per recording and condition (band peaks, ITC peak)
+        sub-*/*_cond-*_desc-{power,itc}_tfr.npz (+ .h5), *_desc-bandpower.tsv, *_desc-timefrequency.json, figures/*
             run_metadata.txt
             logs/sub-*.log
     pipeline_report/                              ← the rendered report

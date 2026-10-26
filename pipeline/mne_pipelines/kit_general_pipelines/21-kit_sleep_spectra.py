@@ -7,14 +7,25 @@
 # FIF with ``spectra.input: raw``; the 207 KIT gradiometers, bad channels
 # dropped):
 #   1. Whole-recording spectrum: Welch PSD (``raw.compute_psd``) per sensor,
-#      ``fmin``..``fmax``; the band power of every band per sensor (absolute,
+#      ``fmin``..``fmax`` (``fmin`` is raised to the high-pass of the input
+#      when the data were filtered above it, so the filter roll-off is not
+#      counted as power); the band power of every band per sensor (absolute,
 #      and relative to the total power in fmin..fmax); the mean spectrum over
-#      sensors and its peak frequency in the alpha band.
+#      sensors and its alpha peak. Band powers integrate the closed interval
+#      [lo, hi] with the trapezoid rule, so adjacent bands share their edge
+#      bin (half weight each) and tile the total exactly. The relative band
+#      power of a recording is the band power of the sensor-mean spectrum over
+#      the total power of that spectrum (the same definition as the time
+#      course); the per-sensor relative powers (topomaps) are per sensor.
+#      The alpha peak is a local maximum of the spectrum strictly inside the
+#      alpha band after removing the 1/f trend (a straight line in log-log);
+#      without one it is NaN (most of sleep has no alpha peak).
 #   2. Over time: the recording is cut into windows of ``window_s`` every
-#      ``step_s`` (``mne.make_fixed_length_epochs``), one Welch PSD per window
-#      and sensor; per window the absolute and relative power of every band
-#      averaged over sensors, the peak alpha frequency, and the alpha/delta
-#      ratio (rises when the subject is awake and relaxed, falls in deep sleep).
+#      ``step_s`` (its own events + ``mne.Epochs``, so step_s may exceed
+#      window_s), one Welch PSD per window and sensor; per window the absolute
+#      and relative power of every band of the sensor-mean spectrum, the alpha
+#      peak, and the alpha/delta ratio (rises when the subject is awake and
+#      relaxed, falls in deep sleep).
 #   3. Over the session: the windows of all the selected recordings of a
 #      session placed on one clock (``scans.tsv`` acq_time, otherwise the FIF's
 #      meas_date), so the bands can be read across the runs of a sleep block.
@@ -25,6 +36,7 @@
 #   <recording>_desc-bandpower_sensors.tsv    per sensor: absolute and relative power of every band
 #   <recording>_desc-bandpower_timecourse.tsv per window: time, bands (abs, rel), peak alpha, alpha/delta
 #   <recording>_desc-spectra.json             provenance and the numbers of the summary
+#   <recording>_desc-spectrogram.npz          time_s, freqs, power (window x frequency), behind the spectrogram figure
 #   figures/<recording>_desc-spectrum.png     mean spectrum (log), band shading
 #   figures/<recording>_desc-bandtopo.png     relative band power per sensor, one topomap per band
 #   figures/<recording>_desc-spectrogram.png  time x frequency of the mean PSD (log power)
@@ -66,14 +78,21 @@ from pipeline.mne_pipelines.kit_general_pipelines.source_common import (
 )
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     BidsSelection,
+    file_identity,
     load_summary_rows,
     merge_summary_rows,
     parse_bids_entities_from_name,
     resolve_kit2fiff_derivative_root,
+    same_identity,
     scans_tsv_path,
 )
 
 STAGE_SPECTRA = "21-kit_sleep_spectra"
+# Bumped when the analysis changes so existing records are recomputed:
+# 2: band powers over the closed band interval and from the sensor-mean
+#    spectrum; alpha peak as a prominent local maximum of the detrended
+#    spectrum; fmin raised to the high-pass; spectrogram saved as npz.
+SPECTRA_VERSION = 2
 STAGE_FILTERS = "7-kit_apply_filters"
 FT2 = 1e30  # T^2/Hz -> fT^2/Hz
 DEFAULT_BANDS = {"delta": [1.0, 4.0], "theta": [4.0, 8.0], "alpha": [8.0, 12.0], "sigma": [12.0, 16.0], "beta": [16.0, 30.0]}
@@ -167,7 +186,11 @@ def _acq_time(bids_root: Path, ent: dict, raw: mne.io.BaseRaw):
     """Start of the recording, UTC: scans.tsv acq_time of this recording (matched on its
     BIDS entities), otherwise the FIF meas_date. Only differences between runs are used."""
     subject, session = ent.get("subject"), ent.get("session")
-    key = recording_key(ent)
+
+    def _key(entities):
+        return recording_key(entities) + (str(entities.get("acquisition") or entities.get("acq") or ""),)
+
+    key = _key(ent)
     try:
         path = scans_tsv_path(bids_root, subject, session)
         if path.is_file():
@@ -175,13 +198,14 @@ def _acq_time(bids_root: Path, ent: dict, raw: mne.io.BaseRaw):
             with path.open("r", encoding="utf-8-sig", newline="") as handle:
                 for row in csv.DictReader(handle, delimiter="\t"):
                     name = Path(str(row.get("filename") or "")).name
-                    if not name or recording_key(parse_bids_entities_from_name(name)) != key:
+                    if not name or _key(parse_bids_entities_from_name(name)) != key:
                         continue
                     value = str(row.get("acq_time") or "").strip()
                     if value and value != "n/a":
                         return _utc_naive(datetime.fromisoformat(value.replace("Z", "+00:00")))
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001
+        print(f"  scans.tsv could not be used for the session clock ({type(exc).__name__}: {exc}); "
+              "falling back to the FIF's meas_date")
     meas = raw.info.get("meas_date")
     if meas is None:
         return None
@@ -192,26 +216,66 @@ def _acq_time(bids_root: Path, ent: dict, raw: mne.io.BaseRaw):
 # Spectra
 # -------------------------------
 def _band_power(freqs: np.ndarray, psd: np.ndarray, band) -> np.ndarray:
-    """Integrated power in the band (trapezoid over frequency); psd (..., n_freq)."""
-    sel = (freqs >= band[0]) & (freqs < band[1])
+    """Integrated power over the closed band [lo, hi] (trapezoid over frequency); psd (..., n_freq).
+
+    The closed interval keeps the band's top bin: with the half-open set the
+    trapezoid rule integrated [lo, hi - df] and every band lost one bin width
+    (6-8 % of a 4 Hz band at 0.25 Hz resolution). Adjacent bands share their
+    edge bin with half weight each, so the bands tile the total exactly.
+    """
+    sel = (freqs >= band[0] - 1e-9) & (freqs <= band[1] + 1e-9)
     if sel.sum() < 2:
-        sel = (freqs >= band[0]) & (freqs <= band[1])
-    if sel.sum() == 0:
         return np.full(psd.shape[:-1], np.nan)
     integrate = getattr(np, "trapezoid", None) or np.trapz
     return integrate(psd[..., sel], freqs[sel], axis=-1)
 
 
+# A local maximum counts as the alpha peak when it rises at least this much (log10
+# power, 0.1 = 26 %) above the 1/f trend between it and the band edges.
+ALPHA_PEAK_MIN_PROMINENCE = 0.1
+
+
 def _peak_frequency(freqs: np.ndarray, spectrum: np.ndarray, band) -> float:
-    sel = (freqs >= band[0]) & (freqs <= band[1])
-    if sel.sum() == 0:
+    """Frequency of the alpha peak: the largest local maximum of the spectrum strictly
+    inside the band after removing the 1/f trend (a line fitted to log power vs log
+    frequency over the whole spectrum). NaN when the band holds no local maximum (the
+    argmax of a 1/f spectrum is the band edge, which is not a peak)."""
+    sel = np.flatnonzero((freqs >= band[0]) & (freqs <= band[1]))
+    if sel.size < 3:
         return float("nan")
-    return float(freqs[sel][int(np.argmax(spectrum[sel]))])
+    with np.errstate(divide="ignore", invalid="ignore"):
+        log_power = np.log10(np.where(spectrum > 0, spectrum, np.nan))
+        log_freq = np.log10(np.where(freqs > 0, freqs, np.nan))
+    valid = np.isfinite(log_power) & np.isfinite(log_freq)
+    if valid.sum() >= 3:
+        slope, intercept = np.polyfit(log_freq[valid], log_power[valid], 1)
+        residual = log_power - (intercept + slope * log_freq)
+    else:
+        residual = log_power
+    # a 3-bin moving average takes single-bin noise out of the maxima search
+    filled = np.where(np.isfinite(residual), residual, 0.0)
+    residual = np.convolve(filled, np.ones(3) / 3.0, mode="same")
+    inner = sel[1:-1]
+    lo, hi = sel[0], sel[-1]
+
+    def prominence(i):
+        # height above the lower of the two valleys between the peak and the band edges
+        left = np.nanmin(residual[lo:i + 1])
+        right = np.nanmin(residual[i:hi + 1])
+        return residual[i] - max(left, right)
+
+    candidates = [i for i in inner
+                  if np.isfinite(residual[i]) and residual[i] > residual[i - 1] and residual[i] >= residual[i + 1]
+                  and prominence(i) >= ALPHA_PEAK_MIN_PROMINENCE]
+    if not candidates:
+        return float("nan")
+    return float(freqs[max(candidates, key=lambda i: residual[i])])
 
 
 def _record_settings(settings: dict) -> dict:
     """The settings a recording's result depends on (not the task list, plots or jobs)."""
-    return {k: v for k, v in settings.items() if k not in ("save_plots", "n_jobs", "tasks")}
+    return {**{k: v for k, v in settings.items() if k not in ("save_plots", "n_jobs", "tasks")},
+            "version": SPECTRA_VERSION}
 
 
 def _analyse(raw: mne.io.BaseRaw, settings: dict) -> dict:
@@ -220,6 +284,13 @@ def _analyse(raw: mne.io.BaseRaw, settings: dict) -> dict:
     picks = mne.pick_types(raw.info, meg=True, ref_meg=False, exclude="bads")
     names = [raw.ch_names[i] for i in picks]
     fmin, fmax = settings["fmin"], min(settings["fmax"], sfreq / 2.0 - 1.0)
+    highpass = float(raw.info.get("highpass") or 0.0)
+    fmin_note = ""
+    if highpass > fmin:
+        # the data carry no power below their high-pass (the stage-7 band-pass or
+        # the acquisition filter); its roll-off would otherwise count as "total"
+        fmin_note = f"fmin raised from {fmin:g} to the input's high-pass {highpass:g} Hz"
+        fmin = highpass
     bands = settings["bands"]
 
     # 1. whole recording
@@ -233,12 +304,17 @@ def _analyse(raw: mne.io.BaseRaw, settings: dict) -> dict:
         absolute = _band_power(freqs, psd, band)
         per_sensor[name] = {"abs": absolute, "rel": absolute / np.where(total > 0, total, np.nan)}
     mean_spectrum = psd.mean(axis=0)
+    mean_total = float(_band_power(freqs, mean_spectrum, [fmin, fmax]))
     whole = {
         "freqs": freqs, "psd_sensors": psd, "ch_names": names, "mean_spectrum": mean_spectrum,
-        "band_abs_mean": {b: float(np.nanmean(per_sensor[b]["abs"])) for b in bands},
-        "band_rel_mean": {b: float(np.nanmean(per_sensor[b]["rel"])) for b in bands},
+        "band_abs_mean": {b: float(_band_power(freqs, mean_spectrum, band)) for b, band in bands.items()},
+        # relative power of the recording: band power of the sensor-mean spectrum
+        # over its total (the time course uses the same definition per window)
+        "band_rel_mean": {b: float(_band_power(freqs, mean_spectrum, band) / mean_total) if mean_total > 0 else float("nan")
+                          for b, band in bands.items()},
         "per_sensor": per_sensor,
         "peak_alpha_hz": _peak_frequency(freqs, mean_spectrum, settings["alpha_band"]),
+        "fmin_used": float(fmin), "fmax_used": float(fmax), "fmin_note": fmin_note,
     }
 
     # 2. over time: a window of window_s starting every step_s (step_s may be
@@ -388,6 +464,11 @@ def _write_tables(res: dict, bands: dict, base: Path) -> dict:
         for k, t in enumerate(c["time_s"]):
             handle.write(f"{t:.2f}\t" + "\t".join(f"{c['abs'][b][k]:.6g}\t{c['rel'][b][k]:.4f}" for b in bands)
                          + f"\t{c['peak_alpha_hz'][k]:.2f}\t{c['ratio'][k]:.4f}\n")
+    # The spectrogram behind the figure (mean over sensors, one spectrum per window), so it
+    # can be re-plotted: results.Recording.spectrogram().
+    np.savez_compressed(base.with_name(base.name + "_desc-spectrogram.npz"), time_s=np.asarray(c["time_s"], dtype=float),
+                        freqs=np.asarray(c["freqs"], dtype=float), power=np.asarray(c["spectrogram"], dtype=np.float32),
+                        unit=np.array("fT^2/Hz"))
     return {"psd_tsv": str(psd_tsv), "sensors_tsv": str(sensors_tsv), "timecourse_tsv": str(course_tsv)}
 
 
@@ -439,11 +520,11 @@ def main():
             # sleep at 1 kHz is several GB); the header gives the start time
             raw = mne.io.read_raw_fif(str(rec["fif"]), preload=False, verbose=False)
             start = _acq_time(bids_root, ent, raw)
-            identity = {"size": Path(rec["fif"]).stat().st_size, "mtime_ns": Path(rec["fif"]).stat().st_mtime_ns}
+            identity = file_identity(rec["fif"])
             if record_path.is_file() and not args.overwrite:
                 saved = json.loads(record_path.read_text(encoding="utf-8"))
                 same = (saved.get("settings") == _record_settings(settings)
-                        and saved.get("input_identity", identity) == identity)
+                        and same_identity(saved.get("input_identity"), identity))
                 if same and Path(saved.get("tables", {}).get("timecourse_tsv", "")).is_file():
                     print("  existing output with the same settings; skipped (use --overwrite)")
                     row.update({k: saved.get(k, "") for k in ("n_channels", "duration_s", "n_windows", "peak_alpha_hz")},
@@ -465,6 +546,8 @@ def main():
             if res.get("warning"):
                 row["warning"] = res["warning"]
                 print("  " + res["warning"])
+            if res["whole"].get("fmin_note"):
+                print("  " + res["whole"]["fmin_note"])
             if save_plots:
                 fig_dir.mkdir(parents=True, exist_ok=True)
                 for key, fn, args_ in (
@@ -496,6 +579,7 @@ def main():
                 "start_utc": start.isoformat() if start else "",
                 "n_channels": res["n_channels"], "duration_s": round(res["duration_s"], 1), "sfreq": res["sfreq"],
                 "n_windows": res["n_windows"], "peak_alpha_hz": round(w["peak_alpha_hz"], 2),
+                "fmin_used": w["fmin_used"], "fmax_used": w["fmax_used"], "fmin_note": w["fmin_note"],
                 "bands": summary_bands,
                 "settings": _record_settings(settings),
                 "tables": tables, "figures": figures,
@@ -515,7 +599,7 @@ def main():
                 sessions.setdefault((rec["subject"], ent.get("session", ""), ent.get("task", "")), []).append(
                     {"stem": rec["stem"], "start": start, "time_s": c["time_s"], "rel": c["rel"], "ratio": c["ratio"]})
             else:
-                row["warning"] = "no_acq_time"
+                row["warning"] = "; ".join(w for w in (row.get("warning", ""), "no_acq_time") if w)
         except Exception as exc:  # noqa: BLE001
             row.update(status="failed", message=f"{type(exc).__name__}: {exc}")
             print(f"  FAILED {row['message']}")

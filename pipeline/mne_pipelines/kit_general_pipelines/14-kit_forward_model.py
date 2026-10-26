@@ -65,6 +65,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.source_common import (
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     RECORDING_KEY_COLUMNS,
     file_identity,
+    identities_match,
     merge_summary_rows,
 )
 
@@ -117,7 +118,7 @@ def _source_space(subjects_dir, mri_subject, out_path, settings, redo) -> tuple[
               "spacing": settings["spacing"]}
     sidecar = out_path.with_suffix(".json")
     saved = read_json(sidecar) or {}
-    if not redo and out_path.is_file() and saved.get("inputs") == inputs:
+    if not redo and out_path.is_file() and identities_match(saved.get("inputs"), inputs):
         return mne.read_source_spaces(str(out_path), verbose=False), saved, "reused"
     src = mne.setup_source_space(mri_subject, spacing=settings["spacing"], add_dist="patch",
                                  subjects_dir=str(subjects_dir), n_jobs=settings["n_jobs"], verbose=False)
@@ -134,7 +135,7 @@ def _bem(subjects_dir, mri_subject, out_path, settings, redo) -> tuple[object, d
               "ico": settings["bem_ico"], "conductivity": settings["conductivity"]}
     sidecar = out_path.with_suffix(".json")
     saved = read_json(sidecar) or {}
-    if not redo and out_path.is_file() and saved.get("inputs") == inputs:
+    if not redo and out_path.is_file() and identities_match(saved.get("inputs"), inputs):
         return mne.read_bem_solution(str(out_path), verbose=False), saved, "reused"
     model = mne.make_bem_model(mri_subject, ico=settings["bem_ico"], conductivity=settings["conductivity"],
                                subjects_dir=str(subjects_dir), verbose=False)
@@ -147,11 +148,20 @@ def _bem(subjects_dir, mri_subject, out_path, settings, redo) -> tuple[object, d
 
 
 def _qa_figure(fwd, info, trans, sens, path, title):
-    """Sources (grey), sensors (blue) and head-shape points (orange) in head coordinates; sensitivity."""
+    """Sources (grey), sensors (blue) and head-shape points (orange) in head coordinates; sensitivity.
+
+    ``mne.make_forward_solution`` returns its source space already in head
+    coordinates (``fwd["src"][i]["coord_frame"] == FIFFV_COORD_HEAD``), so the
+    positions are used as they are; applying the MRI-to-head transform again
+    drew the sources centimetres away from the sensors.
+    """
+    from mne.io.constants import FIFF
     from mne.transforms import apply_trans, invert_transform
     plt = use_agg()
     mri_to_head = invert_transform(head_to_mri(trans))
-    sources = np.concatenate([apply_trans(mri_to_head, s["rr"][s["vertno"]]) for s in fwd["src"]]) * 1000.0
+    sources = np.concatenate([
+        (apply_trans(mri_to_head, s["rr"][s["vertno"]]) if int(s["coord_frame"]) == FIFF.FIFFV_COORD_MRI
+         else s["rr"][s["vertno"]]) for s in fwd["src"]]) * 1000.0
     picks = mne.pick_types(info, meg=True, ref_meg=False, exclude=[])
     sensors = apply_trans(info["dev_head_t"], np.array([info["chs"][p]["loc"][:3] for p in picks])) * 1000.0
     dig = np.array([d["r"] for d in (info["dig"] or []) if int(d["kind"]) == 4]) * 1000.0
@@ -249,7 +259,7 @@ def main():
                     "mindist_mm": settings["mindist_mm"], "bads": sorted(info["bads"]),
                 }
                 saved = read_json(sidecar_path) or {}
-                if (not args.overwrite and fwd_path.is_file() and saved.get("inputs") == inputs
+                if (not args.overwrite and fwd_path.is_file() and identities_match(saved.get("inputs"), inputs)
                         and (not save_plots or Path(saved.get("qa_figure", "")).is_file())):
                     row.update(status="skipped_existing_output", action="reused", message="forward up to date")
                     row.update({k: saved.get(k) for k in ("n_sources", "n_channels", "sensitivity_median",

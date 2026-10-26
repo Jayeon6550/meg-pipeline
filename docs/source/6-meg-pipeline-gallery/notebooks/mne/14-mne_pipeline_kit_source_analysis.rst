@@ -274,6 +274,10 @@ Stage 15: noise covariance, inverse operator, source estimates
    whitening).
 2. **Inverse operator**: :func:`mne.minimum_norm.make_inverse_operator` with
    ``loose`` (0.2), ``depth`` (0.8) and ``fixed`` (false), the lab's settings.
+   ``fixed: true`` and ``loose: 0`` describe the same (strictly normal)
+   orientation; MNE requires both to agree, so the stage sets one from the
+   other. ``depth`` absent means 0.8; ``depth: null`` means no depth
+   weighting.
 3. **Source estimates**: :func:`mne.minimum_norm.apply_inverse` on each
    condition's evoked response, ``lambda2 = 1 / snr**2`` (``snr`` 3),
    ``method`` dSPM (or MNE, sLORETA, eLORETA), ``pick_ori``. The evoked is
@@ -287,13 +291,41 @@ Stage 15: noise covariance, inverse operator, source estimates
    as ``<recording>_cond-<name>_desc-<method>_space-fsaverage-{lh,rh}.stc``.
 5. **ROI time courses**: :func:`mne.extract_label_time_course` on the
    fsaverage parcellation ``labels.parc`` (``aparc``), ``labels.names`` (all
-   by default), ``labels.mode`` (``mean_flip``), one TSV per condition.
+   by default), ``labels.mode``, one TSV per condition. The mode must fit the
+   estimate: with ``pick_ori: null`` (the default) a loose-orientation
+   estimate is the vector norm at every source, a non-negative magnitude,
+   and the label value is its ``mean`` (or ``max``). ``mean_flip`` and
+   ``pca_flip`` multiply the vertices on one side of the label's dominant
+   normal by -1 before averaging, which only makes sense for signed
+   estimates (``fixed: true`` or ``pick_ori: normal``); applied to a
+   magnitude it cancels one part of the label against the other (on a
+   uniform map of 1 the aparc labels come out between 0 and 1, two of them
+   negative). The default follows the estimate and a mismatch is refused;
+   records written before 2026-10-23 (``INVERSE_VERSION`` 2) used
+   ``mean_flip`` on magnitudes and are recomputed by the next run.
+6. **Whitened-evoked check**: ``evoked.plot_white(noise_cov)`` per
+   condition. The evoked divided by the noise covariance has, with the right
+   covariance and rank, a standard-normal baseline and a global field power
+   of about 1 there (``whitened_baseline_gfp`` in the summary, defined as in
+   ``mne.viz.plot_evoked_white``: the evoked scaled by the square root of
+   ``nave``, GFP = sum of the squared whitened signals over the rank, averaged
+   over the window the covariance was computed from); a
+   value far from 1 means the covariance or the rank is wrong and the dSPM
+   scaling with it. The stage reports the value and does not judge it;
+   compare it between recordings and conditions of the same dataset, and
+   look at the figure (the whitened traces and their GFP over time) for the
+   baseline window.
 
 Figures per recording: the covariance matrix and its eigenvalue spectrum,
 each condition's estimate at its peak (lateral and medial views of both
-hemispheres, rendered with MNE's matplotlib backend, so no 3-D stack is
-needed), and the ROI time courses. ``inverse_summary.csv`` has one row per
-recording and condition (``nave``, covariance method and rank, peak).
+hemispheres), its whitened evoked, and the ROI time courses.
+``inverse_summary.csv`` has one row per recording and condition (``nave``,
+covariance method and rank, the whitened baseline GFP, peak). ``peak_value``
+is the (signed) value at ``peak_time_s`` of the vertex with the largest
+absolute value in ``peak_window``; the same holds for the stage-16 peaks.
+A re-saved stage-12 transform (same file name) makes stage 15 report
+``blocked_stale_forward`` until stage 14 is rerun: the forward's sidecar
+records the transform's identity (size and content digest), not only its path.
 
 Stage 16: group averages and contrasts
 --------------------------------------
@@ -341,9 +373,15 @@ Stage 17: spatio-temporal cluster permutation tests
 Per contrast the array is subjects x times x locations of ``a - b``
 (resampled to ``resample_hz``, cropped to ``tmin``/``tmax`` or the common
 window). The cluster-forming threshold is the t value of ``p_threshold`` with
-n_subjects - 1 degrees of freedom; ``n_permutations`` sign flips; ``tail`` 0
-is two-sided; clusters with corrected p below ``cluster_alpha`` are reported
-as significant. Outputs per (level, contrast): ``clusters.json`` (every
+n_subjects - 1 degrees of freedom (negative for ``tail: -1``, as MNE
+requires); ``n_permutations`` sign flips; ``tail`` 0 is two-sided; clusters
+with corrected p below ``cluster_alpha`` are reported as significant. With
+few subjects MNE enumerates every sign flip (2^n, half for two-sided), so
+the smallest attainable p is 1 / ``n_permutations_effective`` (in the
+summary with ``min_attainable_p``); a test that cannot reach
+``cluster_alpha`` is marked ``underpowered`` in ``message``. With
+``interpolate_bads: false`` the union of the subjects' bad channels is left
+out of the sensor-level test. Outputs per (level, contrast): ``clusters.json`` (every
 cluster: p, time extent, locations, peak t and where, the peak vertex named
 by its aparc label), ``tobs.npz`` (the t map), for the source level the
 :func:`mne.stats.summarize_clusters_stc` estimate of the significant
@@ -556,8 +594,14 @@ Per fit (a name, a task, the stage-8 event codes to pool, a time window and
    dipole per hemisphere for a bilateral response.
 5. The instant with the best goodness of fit is the reported dipole:
    position in the head frame, in the subject's MRI and in MNI space,
-   orientation, amplitude (nAm), GOF and MNE's confidence volume. A GOF
-   below ``dipoles.min_gof`` is flagged (``gof_below_<x>``).
+   orientation, amplitude (nAm), GOF and MNE's confidence volume. The
+   covariance handed to ``fit_dipole`` is divided by the number of averaged
+   trials, so the confidence volume is that of the fitted average (MNE's
+   ``fit_dipole`` itself does not scale it; position, orientation and GOF do
+   not depend on the scale). A GOF below ``dipoles.min_gof`` is flagged
+   (``gof_below_<x>``); ``ica_not_projected`` in ``warning`` says that an
+   ICA solution could not be applied to the fit, ``no_mni_coordinates`` that
+   the MNI position could not be computed (the record names the reason).
 
 **How much the dipole explains.** ``gof_percent`` is the goodness of fit
 ``mne.fit_dipole`` reports at the best instant over the fitted sensors: the
@@ -643,13 +687,25 @@ FIF with ``spectra.input: raw``; the 207 gradiometers, bad channels
 dropped):
 
 1. **Whole recording**: Welch spectrum per sensor between ``fmin`` and
-   ``fmax`` (segments of ``welch_segment_s``), the absolute and relative
-   power of every band per sensor, the mean spectrum and its alpha peak.
-2. **Over time**: windows of ``window_s`` every ``step_s``
-   (``mne.make_fixed_length_epochs``), one spectrum per window, the band
-   powers averaged over sensors (absolute, and relative to the power in
-   ``fmin``..``fmax``), the peak alpha frequency and the ``ratio`` (alpha
-   over delta by default: it falls with sleep depth and rises on arousal).
+   ``fmax`` (segments of ``welch_segment_s``; ``fmin`` is raised to the
+   high-pass of the input when the data were filtered above it, so the
+   filter roll-off is not counted), the absolute and relative power of every
+   band per sensor, the mean spectrum and its alpha peak. Band powers
+   integrate the closed interval [low, high] with the trapezoid rule, so
+   adjacent bands share their edge bin and tile the total exactly. The
+   relative band power of a recording is the band power of the sensor-mean
+   spectrum over its total (the per-sensor values of the topomaps are per
+   sensor). The alpha peak is a local maximum strictly inside the alpha band
+   after removing the 1/f trend (a line in log-log), at least 26 % above it;
+   without one it is NaN (most of sleep has no alpha peak; the argmax of a
+   1/f spectrum is the band edge and was reported as a peak before
+   2026-10-23).
+2. **Over time**: windows of ``window_s`` every ``step_s`` (the stage's own
+   events and ``mne.Epochs``, so ``step_s`` may exceed ``window_s``), one
+   spectrum per window, the band powers of the sensor-mean spectrum
+   (absolute, and relative to its power in ``fmin``..``fmax``), the alpha
+   peak and the ``ratio`` (alpha over delta by default: it falls with sleep
+   depth and rises on arousal).
 3. **Over the session**: when a task spans several runs, the windows of all
    runs are placed on one clock from ``scans.tsv`` (``acq_time``), with the
    run starts marked.
@@ -683,7 +739,9 @@ recording is analysed. Windows start every ``step_s`` (which may exceed
 ``window_s``); windows over a ``BAD`` annotation are dropped; a recording
 shorter than one window keeps its whole-recording spectrum and is flagged.
 Run start times for the session clock are taken on the UTC clock from
-``scans.tsv`` (matched on the BIDS entities), else from the FIF.
+``scans.tsv`` (matched on the BIDS entities, acquisition included), else
+from the FIF. Stage 4 and the stage-2 ``scans.tsv`` draft use the same UTC
+clock (a value without a time zone is read as UTC).
 
 Troubleshooting
 ---------------

@@ -67,7 +67,9 @@ from pipeline.mne_pipelines.kit_general_pipelines.source_common import (  # noqa
     template_subjects_dir,
     truthy,
 )
-from pipeline.mne_pipelines.kit_general_pipelines.utilities import load_summary_rows, merge_summary_rows, replace_file  # noqa: E402
+from pipeline.mne_pipelines.kit_general_pipelines.utilities import (  # noqa: E402
+    load_summary_rows, merge_summary_rows, replace_file, file_identity, identities_match,
+)
 from pipeline.mne_pipelines.kit_general_pipelines.source_common import read_json, use_agg, write_json  # noqa: E402
 
 
@@ -173,7 +175,17 @@ def _fixed_clim(stc: mne.SourceEstimate, times: np.ndarray, settings: dict) -> d
     """One colour scale for every frame (computed over the window), so a brighter
     frame is a stronger instant and not a rescaled one."""
     if settings["clim"] != "auto":
-        return dict(settings["clim"])
+        clim = dict(settings["clim"])
+        if settings.get("diverging"):
+            # a contrast is signed: both directions on one scale (pos_lims), whatever key the YAML used
+            lims = clim.pop("lims", None) or clim.get("pos_lims")
+            if lims is not None:
+                clim["pos_lims"] = [abs(float(v)) for v in lims]
+            if clim.get("kind") == "percent":
+                sel_p = (stc.times >= times[0] - 1e-9) & (stc.times <= times[-1] + 1e-9)
+                data_p = np.abs(stc.data[:, sel_p])
+                clim = {"kind": "value", "pos_lims": [float(np.percentile(data_p, p)) for p in clim["pos_lims"]]}
+        return clim
     sel = (stc.times >= times[0] - 1e-9) & (stc.times <= times[-1] + 1e-9)
     data = np.abs(stc.data[:, sel])
     lims = [float(np.percentile(data, p)) for p in settings["clim_percentiles"]]
@@ -215,7 +227,7 @@ def _render_one(stc: mne.SourceEstimate, t: float, clim: dict, settings: dict, s
     """Matplotlib fallback: one grid of flat surface views (MNE's matplotlib backend)."""
     views = ["lat" if v.startswith("lat") else "med" if v.startswith("med") else v for v in settings["views"]]
     fig = stc_brain_views(
-        stc, FSAVERAGE, subjects_dir, initial_time=float(t), clim=clim, hemis=tuple(settings["hemis"]),
+        stc, stc.subject or FSAVERAGE, subjects_dir, initial_time=float(t), clim=clim, hemis=tuple(settings["hemis"]),
         views=tuple(views), colormap=_colormap(settings), title=f"{label}    t = {t * 1000:.0f} ms",
         prefer_3d=False,
     )
@@ -235,7 +247,7 @@ def _render_frames(stc: mne.SourceEstimate, times: np.ndarray, clim: dict, setti
     frames = []
     if renderer == "pyvista":
         from pipeline.mne_pipelines.kit_general_pipelines.brain_render import BrainFrames
-        with BrainFrames(stc, FSAVERAGE, subjects_dir, clim=clim, colormap=_colormap(settings),
+        with BrainFrames(stc, stc.subject or FSAVERAGE, subjects_dir, clim=clim, colormap=_colormap(settings),
                          hemis=tuple(settings["hemis"]), views=tuple(settings["views"]),
                          panel_size=tuple(settings["panel_size"]), surface=settings["surface"],
                          smoothing_steps=settings["smoothing_steps"], colorbar_label=method) as brain:
@@ -365,15 +377,14 @@ def _make_movie(stc: mne.SourceEstimate, base: Path, label: str, settings: dict,
                                               "surface", "smoothing_steps", "panel_size", "colormap", "clim",
                                               "clim_percentiles", "jpeg_quality", "timeline")}
                     | {"diverging": bool(settings.get("diverging"))},
-        "sources": [{"name": q.name, "size": q.stat().st_size, "mtime_ns": q.stat().st_mtime_ns}
-                    for q in (sources or []) if q.is_file()],
+        "sources": [{"name": q.name, **file_identity(q)} for q in (sources or []) if q.is_file()],
     }
     saved = read_json(sidecar) or {}
     saved_names = saved.get("frames") or []
     frames_ok = bool(saved_names) and all((frame_dir / n).is_file() for n in saved_names)
     expected = [wanted[f] for f in formats] + [peak_png]
     if (not overwrite and frames_ok and all(p.is_file() for p in expected)
-            and saved.get("made_from") == made_from):
+            and identities_match(saved.get("made_from"), made_from)):
         out.update({"status": "skipped_existing_output", "message": "frames up to date (same estimate and settings)",
                     "frames": str(sidecar), "gif": str(gif) if gif.is_file() and "gif" in formats else "",
                     "mp4": str(mp4) if mp4.is_file() and "mp4" in formats else "",
@@ -560,7 +571,7 @@ def main():
                 row = base_row("individual", subject, "condition", name, f"code {entry.get('code', '')}")
                 try:
                     stc = subject_condition_stc(entry)
-                    base = out_root / f"sub-{subject}" / f"sub-{subject}_cond-{name}_desc-{method}_space-{FSAVERAGE}"
+                    base = out_root / f"sub-{subject}" / f"sub-{subject}_cond-{name}_desc-{method}_space-{group_cfg['morph_to']}"
                     sources = [Path(str(r["stc"]) + f"-{h}.stc") for r in entry["recordings"] for h in ("lh", "rh")]
                     row.update(_make_movie(stc, base, f"sub-{subject} {name}", settings, template_dir, method,
                                            args.overwrite, sources))
@@ -588,7 +599,7 @@ def main():
                     raise FileNotFoundError(f"{stc_base}-lh.stc")
                 stc = read_stc(stc_base)
                 prefix = "cond" if kind == "condition" else "contrast"
-                base = out_root / "group" / f"{prefix}-{name}_desc-{method}_space-{FSAVERAGE}"
+                base = out_root / "group" / f"{prefix}-{name}_desc-{method}_space-{group_cfg['morph_to']}"
                 movie_settings_here = dict(settings, colormap="mne", diverging=True) if kind == "contrast" else settings
                 row.update(_make_movie(stc, base, f"group {kind} {name} ({grp.get('n_subjects', '')} subjects)",
                                        movie_settings_here, template_dir, method, args.overwrite,

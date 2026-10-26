@@ -266,7 +266,7 @@ epoching: # stage 9; windows per trigger ID follow the KidLang preprocessing gui
     "2": { tmin: -0.2, tmax: 0.8, baseline: [-0.2, 0.0] }
 
 # ---------------------------------------------------------------------------
-# Source analysis: stages 14 (forward), 10 (inverse), 11 (group)
+# Source analysis: stages 14 (forward), 15 (inverse), 16 (group)
 # ---------------------------------------------------------------------------
 source:
   # Which head -> MRI transform the forward model uses: manual_then_auto (the
@@ -284,9 +284,9 @@ source:
   inverse: # stage 15
     method: dSPM # MNE | dSPM | sLORETA | eLORETA (dSPM and sLORETA are noise-normalised)
     snr: 3.0 # regularisation: lambda2 = 1 / snr**2 (3 for evoked responses, lower for single trials)
-    loose: 0.2 # orientation constraint (0 = normal to the cortex, 1 = free)
-    depth: 0.8 # depth weighting (null = none)
-    fixed: false # true = strictly normal orientation (then loose is ignored)
+    loose: 0.2 # orientation constraint: 0 = strictly normal to the cortex (same as fixed: true), 1 = free
+    depth: 0.8 # depth weighting (null = none; absent = 0.8)
+    fixed: false # true = strictly normal orientation (the stage then uses loose 0, as MNE requires)
     pick_ori: null # null (magnitude) | normal | vector
     resample_hz: 100 # the evoked is resampled before the inverse (0 = keep); keeps the estimates small
     noise_cov:
@@ -303,7 +303,7 @@ source:
          parsopercularis-lh, parsopercularis-rh, parstriangularis-lh, parstriangularis-rh,
          supramarginal-lh, supramarginal-rh, fusiform-lh, fusiform-rh,
          lateraloccipital-lh, lateraloccipital-rh, precentral-lh, precentral-rh]
-      mode: mean_flip # extract_label_time_course mode
+      mode: mean # mean (or max) for magnitude estimates; mean_flip only for signed ones (fixed/normal)
     save_plots: true
   group: # stage 16 (also the contrasts stages 17 and 18 test by default)
     conditions: [] # names, codes or factor selectors; [] = every condition stage 15 produced
@@ -393,6 +393,29 @@ decoding:
 #
 # If 'quarto' is not on PATH, the runner can use the registered Conda
 # environment below or an explicit reports.quarto_path.
+# Stage 22: time-frequency power and inter-trial coherence of the stage-9 epochs
+# (Morlet wavelets, mne.Epochs.compute_tfr). Oscillatory activity that is not
+# phase-locked to the event (alpha suppression, beta rebound) averages out in
+# the evoked response; the trial-wise power keeps it.
+time_frequency:
+  enabled: true
+  tasks: []               # BIDS task labels; [] = every task with stage-9 epochs
+  conditions: []          # condition names or codes; [] = all
+  freqs: {fmin: 4, fmax: 40, n_freqs: 20, spacing: log}   # Morlet centre frequencies
+  cycles_per_hz: 0.5      # n_cycles = cycles_per_hz x frequency (freqs / 2): the wavelet envelope is
+                          # then 0.08 s wide (sigma_t) at every frequency; the first and last 3 sigma_t
+                          # of the epoch (0.24 s) are edge, hatched in the figures (edge_s)
+  min_cycles: 2           # ... but at least this many; or set n_cycles to a fixed number
+  n_cycles: null
+  decim: 4                # keep every 4th sample of the result
+  baseline: {mode: logratio, window: null}   # logratio | percent | ratio | zscore | mean | null; window null = the epoch's baseline
+  bands: {theta: [4, 8], alpha: [8, 13], beta: [15, 30]}
+  itc: true               # also the inter-trial coherence
+  max_epochs: 0           # 0 = all trials; a cap per condition for speed
+  min_epochs: 5           # fewer trials (run_start, run_end): the condition is skipped
+  save_plots: true
+  n_jobs: 1
+
 reports:
   enabled: true
   quarto_env: neurowaves
@@ -420,6 +443,10 @@ reports:
     16-kit_group_source: true
     17-kit_cluster_stats: true
     18-kit_rsa_decoding: true
+    19-kit_source_movie: true
+    20-kit_dipole_fit: true
+    21-kit_sleep_spectra: true
+    22-kit_time_frequency: true
     report_template_refresh: true # refresh command/watch trigger
   formats: ["html"] # the report is HTML only
   fail_on_error: false # if true, a failing Quarto render raises in the pipeline script

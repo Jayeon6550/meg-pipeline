@@ -187,6 +187,11 @@ before migrating.
      - stage-7 filtered FIF of ``spectra.tasks``
      - ``21-kit_sleep_spectra/sub-*/*_desc-psd.tsv``, band-power tables,
        figures, ``spectra_summary.csv``
+   * - 22
+     - ``22-kit_time_frequency.py``
+     - stage-9 epochs
+     - ``22-kit_time_frequency/sub-*/*_cond-*_desc-{power,itc}_tfr.npz``,
+       band-power tables, figures, ``time_frequency_summary.csv``
 
 Run stages 1 to 9 in order against the same YAML. For the anatomy run 10,
 then 11, then 12: coregistration needs the reconstruction and its scalp

@@ -1,8 +1,9 @@
-# kit_make_events_from_triggers.py
+# 8-kit_compute_events_single_channel.py
 # Create MNE events (N x 3) from detected trigger pulses and save with mne.write_events
 
 import argparse
 import os
+import re
 from pathlib import Path
 import json
 import numpy as np
@@ -26,6 +27,8 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     BidsSelection,
     NYUAD_KIT_CONSTANTS as C,
     bids_name_from_entities,
+    parse_bids_entities_from_name,
+    merge_summary_rows,
     resolve_events_pair_with_joint_fallback,
     detect_pulses_on_channel, resolve_events_json_with_fallback,
 )
@@ -64,14 +67,34 @@ APPLY_TRIGGER_DELAY = str((CFG.get("events") or {}).get("apply_trigger_delay", T
     "false", "0", "no", "off")
 
 
+_DERIVED_ENTITIES = re.compile(r"_(proc|rec|space|desc)-[^_]+")
+
+
 def _events_tsv_for(raw_path) -> Path | None:
-    """The BIDS ``*_events.tsv`` next to a ``*_meg.<ext>`` recording."""
+    """The BIDS ``*_events.tsv`` of a ``*_meg.<ext>`` recording.
+
+    A derived variant of the recording (stage 0's ``proc-CALMnoisereduction``
+    CON) shares the events table of the original: ``proc``/``rec``/``space``/
+    ``desc`` are dropped from the name before looking next to the file, then
+    in the raw dataset folder of the same subject/session.
+    """
     raw_path = Path(raw_path)
     stem = raw_path.name.split(".")[0]
     if stem.endswith("_meg"):
         stem = stem[: -len("_meg")]
-    candidate = raw_path.with_name(stem + "_events.tsv")
-    return candidate if candidate.is_file() else None
+    base = _DERIVED_ENTITIES.sub("", stem)
+    candidates = [raw_path.with_name(stem + "_events.tsv"), raw_path.with_name(base + "_events.tsv")]
+    # a derived CON lives under derivatives/...: look in the dataset's own meg folder as well
+    ent = parse_bids_entities_from_name(raw_path)
+    if ent.get("subject"):
+        folder = Path(bids_root) / f"sub-{ent['subject']}"   # bids_root: module global, set before any call
+        if ent.get("session"):
+            folder = folder / f"ses-{ent['session']}"
+        candidates.append(folder / C.DATATYPE / (base + "_events.tsv"))
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def _apply_trigger_delays(detail_rows, raw_path, sfreq):
@@ -85,7 +108,7 @@ def _apply_trigger_delays(detail_rows, raw_path, sfreq):
         return "trigger_delay correction disabled (events.apply_trigger_delay: false)"
     tsv = _events_tsv_for(raw_path)
     if tsv is None:
-        return ""
+        return "no events.tsv for this recording; trigger_delay not applied"
     try:
         table = pd.read_csv(tsv, sep="\t", dtype=str, keep_default_na=False)
     except Exception as exc:  # noqa: BLE001
@@ -504,14 +527,15 @@ for sub in subjects:
         })
         raw.close()
 
-# Write an index file
-idx = pd.DataFrame(index_rows, columns=[
-    "subject", "file", "status", "events_eve", "detail_tsv", "n_events",
-    "stim_plot", "comments",
-])
+# Write the index: the recordings processed now replace their rows, every other
+# recording keeps its row (a run on one subject does not drop the others).
 idx_path = DERIV_ROOT / "auto_events_index.csv"
-idx["mne_version"] = mne.__version__
-idx.to_csv(idx_path, index=False)
-print(f"\nWrote events index: {idx_path} ({len(index_rows)} rows)")
+for record in index_rows:
+    record["mne_version"] = mne.__version__
+merged = merge_summary_rows(idx_path, index_rows, ("subject", "file"), [
+    "subject", "file", "status", "events_eve", "detail_tsv", "n_events",
+    "stim_plot", "comments", "mne_version",
+])
+print(f"\nWrote events index: {idx_path} ({len(merged)} rows, {len(index_rows)} from this run)")
 
 render_pipeline_report(CFG, config_path, Path(__file__).stem)

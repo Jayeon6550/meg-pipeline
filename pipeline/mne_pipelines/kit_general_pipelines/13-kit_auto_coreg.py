@@ -89,6 +89,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     BidsSelection,
     current_summary_output_paths,
     file_identity,
+    identities_match,
     merge_summary_rows,
     parse_bids_entities_from_name,
     resolve_kit2fiff_derivative_root,
@@ -308,7 +309,7 @@ def main():
             inputs["fiducials"] = file_identity(fid) if fid.is_file() else None
         saved = read_json(sidecar_path) or {}
         scaled_ready = (fit_dir / mri_subject / "surf" / "lh.white").is_file()
-        if (not args.redo and saved.get("inputs") == inputs and trans_path.is_file() and scaled_ready
+        if (not args.redo and identities_match(saved.get("inputs"), inputs) and trans_path.is_file() and scaled_ready
                 and (not save_plots or Path(saved.get("qa", {}).get("qa_figure", "")).is_file())):
             row.update(status="complete", action="reused", message="transform up to date (inputs and settings unchanged)")
             qa = saved.get("qa") or {}
@@ -330,7 +331,6 @@ def main():
                 coreg.set_scale_mode(scale_mode)
             coreg.fit_fiducials(verbose=False)
             coreg.fit_icp(n_iterations=settings["icp_iterations"], verbose=False)
-            n_before = int(len(coreg._extra_points_filter)) if getattr(coreg, "_extra_points_filter", None) is not None else None
             n_omitted = 0
             if settings["omit_distance_mm"] > 0:
                 distances = coreg.compute_dig_mri_distances() * 1000.0

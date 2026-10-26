@@ -61,8 +61,8 @@ Configuration file
      preload: true
      picks: []              # e.g. ["meg"], ["mag"]; empty = all MEG channels
      decim:                 # e.g. 4 to keep every 4th sample
-     reject:                # peak-to-peak rejection, e.g. {"mag": 4e-12}
-     flat:                  # flatness rejection, e.g. {"mag": 1e-15}
+     reject:                # peak-to-peak rejection, e.g. {mag: 4.0e-12} (decimal point: YAML reads 4e-12 as text)
+     flat:                  # flatness rejection, e.g. {mag: 1.0e-15}
      windows:               # per-event-code overrides (keys are codes as written in the .eve)
        "224":
          tmin: -0.1
@@ -80,7 +80,7 @@ Configuration file
          tmin: -0.8
          tmax: 0.5
          baseline: [-0.8, -0.6]
-         reject: {mag: 5e-12}
+         reject: {mag: 5.0e-12}
        sleep:
          tmin: -1.0
          tmax: 3.0
@@ -105,9 +105,14 @@ Notes:
   else in each task). Each task may set ``tmin``, ``tmax``, ``baseline``,
   ``reject``, ``flat``, ``decim``, ``picks`` and its own ``windows`` per code.
   Every field is resolved on its own, from the most specific level to the
-  global one: ``tasks.<task>.windows.<code>`` > ``tasks.<task>`` >
-  ``windows.<code>`` > ``epoching``. A field a level does not give falls
-  through to the next, so ``sleep: {tmax: 3.0}`` keeps the global ``tmin``.
+  global one: ``tasks.<task>.windows.<code>`` > ``windows.<code>`` >
+  ``tasks.<task>`` > ``epoching``. A window given for a code applies in
+  every task (run markers, say) and a task block only supplies the fields
+  it leaves out; a task that needs another window for that code gives it in
+  its own ``windows``. A field a level does not give falls through to the
+  next, so ``sleep: {tmax: 3.0}`` keeps the global ``tmin``. Write
+  thresholds with a decimal point (``reject: {mag: 5.0e-12}``): YAML reads
+  ``5e-12`` as text and the stage refuses it with a message.
   The level that was used is written to the summary and to the ``*_ave.json``
   record (``window_source``), so a surprising window can be traced to its
   line in the YAML.
@@ -156,11 +161,14 @@ Per recording of the stage-2 summary that matches the selection:
 2. Find the ``.eve`` of the recording in the stage-8 branch(es): none gives
    ``missing_events``, more than one gives ``ambiguous_events``.
 3. Skip the recording if its ``*_ave.fif`` exists, ``--overwrite`` is not
-   given and neither the epoch settings nor the ``.eve`` file changed since.
+   given and neither the epoch settings, the ``.eve`` file nor the input
+   FIF (size and content digest: a stage-7 rerun) changed since; when one
+   did, the epochs and evoked files are replaced (no ``--overwrite`` needed)
+   and the record is written after them.
 4. Load the FIF (``preload=True``) and the events. For every distinct event
    code: select its events, resolve the window for this code **in this
-   recording's task** (``tasks.<task>.windows.<code>``, ``tasks.<task>``,
-   ``windows.<code>``, then the global values), build ``mne.Epochs`` with
+   recording's task** (``tasks.<task>.windows.<code>``, ``windows.<code>``,
+   ``tasks.<task>``, then the global values), build ``mne.Epochs`` with
    the resolved ``baseline``, ``picks``, ``decim``, ``reject`` and ``flat``,
    call ``drop_bad()`` and
    count the dropped epochs per reason (the first channel over the
@@ -169,10 +177,10 @@ Per recording of the stage-2 summary that matches the selection:
    ``no_usable_epochs``.
 5. Average the epochs of the code into an ``Evoked`` with
    ``comment = code-<code>``, save the epochs of the code as
-   ``*_desc-epo_ev<code>_epo.fif`` and append the evoked to the list of the
+   ``*_desc-epo_raw_ev<code>_epo.fif`` and append the evoked to the list of the
    recording.
-6. Save all evoked responses of the recording in one ``*_desc-evk_ave.fif``
-   (``mne.write_evokeds``) and write the ``*_desc-evk_ave.json`` record:
+6. Save all evoked responses of the recording in one ``*_desc-evk_raw_ave.fif``
+   (``mne.write_evokeds``) and write the ``*_desc-evk_raw_ave.json`` record:
    input identity, events file, bad channels in the data and their source,
    ICA exclusions and their source, filter settings, the stage-7 sidecar
    path, the epoch settings, and per condition the window, ``n_events``,
@@ -190,17 +198,22 @@ Under ``<bids_root>/derivatives/9-kit_evoked_response_single_channel/``:
    epochs_evoked_summary.csv
    configs/config_<timestamp>.yml
    sub-<id>/[ses-<id>/]
-     sub-<id>..._desc-epo_ev<code>_epo.fif     # one epochs file per event code
-     sub-<id>..._desc-evk_ave.fif              # all evoked responses of the recording
-     sub-<id>..._desc-evk_ave.json             # what went in, what came out
+     sub-<id>..._desc-epo_raw_ev<code>_epo.fif # one epochs file per event code
+     sub-<id>..._desc-evk_raw_ave.fif          # all evoked responses of the recording
+     sub-<id>..._desc-evk_raw_ave.json         # what went in, what came out, peaks, figures
+     figures/sub-<id>..._ev<code>_desc-evokedjoint.png   # butterfly, GFP, topographies at the peaks
+     figures/sub-<id>..._ev<code>_desc-epochsimage.png   # single epochs as an image (GFP over sensors)
+     figures/sub-<id>..._ev<code>_desc-droplog.png       # rejected epochs per sensor (when any)
 
 ``epochs_evoked_summary.csv`` has one row per recording and event code: the
 BIDS entities, ``input_kind`` (``filtered`` | ``raw``), ``raw_in``,
 ``eve_in``, ``bad_channels``, ``ica_excluded``, ``ev_code``, ``tmin``,
 ``tmax``, ``baseline``, ``window_source`` (the YAML level that set the
-window), ``n_events``, ``n_epochs``, ``n_dropped``,
-``drop_reasons``, ``epochs_out``, ``evoked_out``, ``status`` and
-``message``. Statuses: ``created``, ``skipped_existing_output``,
+window), ``n_events``, ``n_epochs``, ``n_dropped``, ``drop_reasons``, the
+peaks (``peak_channel``, ``peak_time_s``, ``peak_ft``: the largest absolute
+value over the KIT gradiometers; ``gfp_peak_time_s``, ``gfp_peak_ft``: the
+peak of the global field power, the standard deviation across sensors),
+``epochs_out``, ``evoked_out``, ``status`` and ``message``. Statuses: ``created``, ``skipped_existing_output``,
 ``no_usable_epochs``, ``missing_events``, ``ambiguous_events``,
 ``missing_filtered_input``, ``blocked_unverified_filter``,
 ``failed_loading_input``, ``failed_epoching``, ``failed_evoked``.
@@ -213,10 +226,13 @@ averaging for a reader new to MEG, shows the ``epoching`` block of the latest
 run, and lists the full summary table: one row per recording and event code
 with the windows actually used, the number of events, kept and dropped
 epochs with the drop reasons, and the bad channels and ICA exclusions
-inherited from stage 7. The report does not plot the evoked waveforms at the
-sensor level; open the ``*_ave.fif`` in MNE (``mne.read_evokeds``) to look
-at them, or run the sensor-level cluster test of stage 17, which draws its
-figures from these files. The pipeline console
+inherited from stage 7, then the sensor-level results: the peak table and,
+per recording, the joint plot of every event code (``evoked.plot_joint``:
+every sensor as a line, the GFP, and the field topography at the
+automatically found peaks), the single epochs as an image
+(``epochs.plot_image``) and the drop log when epochs were rejected
+(``epoching.plots``; ``--no-plots`` skips them). Each figure carries the code
+that reproduces it (see :doc:`results-python-access`). The pipeline console
 shows per recording the number of codes and the total number of kept
 epochs, and names the blocking status (``blocked_unverified_filter``,
 ``missing_*``) when there is one.

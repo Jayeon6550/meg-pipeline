@@ -10,24 +10,38 @@
 #      shrunk, diagonal_fixed, empirical).
 #   2. Inverse operator (``mne.minimum_norm.make_inverse_operator``) from the
 #      evoked's info, the forward and that covariance: ``loose`` (orientation
-#      constraint: 0.2 = mostly normal to the cortex), ``depth`` (0.8 = depth
-#      weighting that counters the bias towards superficial sources),
-#      ``fixed`` (True = strictly normal orientation).
+#      constraint: 0.2 = mostly normal to the cortex, 0 = strictly normal),
+#      ``depth`` (0.8 = depth weighting that counters the bias towards
+#      superficial sources; ``null`` = none), ``fixed`` (true = strictly normal
+#      orientation, which MNE requires ``loose: 0`` for: the stage sets the
+#      two consistently from either one).
 #   3. Source estimate per condition (``apply_inverse`` with
 #      ``lambda2 = 1 / snr**2``; ``method`` dSPM | sLORETA | eLORETA | MNE).
-#      dSPM and sLORETA are noise-normalised (unitless), MNE is in Am.
+#      dSPM and sLORETA are noise-normalised (unitless), MNE is in Am. With
+#      ``pick_ori: null`` and a loose orientation the estimate is the vector
+#      norm at every source (non-negative, "magnitude"); it is signed only
+#      with ``fixed: true`` or ``pick_ori: normal``.
 #   4. Morph to fsaverage (``mne.compute_source_morph``, ``morph.spacing``
 #      = fsaverage ico grade), so every subject is expressed on the same
 #      vertices for the group stages.
 #   5. ROI time courses (``mne.extract_label_time_course``, ``labels.mode``)
 #      on the fsaverage parcellation ``labels.parc`` (aparc = Desikan-Killiany).
+#      The mode must fit the estimate: ``mean`` (or ``max``) for magnitudes,
+#      ``mean_flip`` / ``pca_flip`` only for signed estimates (a sign flip on
+#      a non-negative map cancels one part of the label against the other).
+#      The default follows the estimate; a mismatch is refused.
+#   6. Whitened-evoked check (``evoked.plot_white``): with the right
+#      covariance and rank the baseline of the whitened data is ~N(0, 1) and
+#      its global field power ~1; a GFP far from 1 in the baseline means the
+#      covariance (or the rank) is wrong and the noise normalisation with it.
 #
 # Outputs, under derivatives/15-kit_inverse_solution/sub-<label>/:
 #   <recording>_desc-noise_cov.fif, <recording>_desc-<method>_inv.fif
 #   <recording>_cond-<name>_desc-<method>_space-fsaverage-{lh,rh}.stc   (per condition)
 #   <recording>_cond-<name>_desc-<method>_labels.tsv                     (ROI time courses)
 #   <recording>_desc-<method>_inverse.json                               (provenance + peaks)
-#   figures/<recording>_desc-noisecov.png, ..._cond-<name>_desc-stc.png, ..._desc-labels.png
+#   figures/<recording>_desc-noisecov.png, _desc-covspectrum.png, ..._cond-<name>_desc-stc.png,
+#   ..._cond-<name>_desc-whitened.png, ..._desc-labels.png
 #   inverse_summary.csv   (one row per recording and condition, merged across runs)
 
 from __future__ import annotations
@@ -70,6 +84,8 @@ from pipeline.mne_pipelines.kit_general_pipelines.source_common import (
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     RECORDING_KEY_COLUMNS,
     file_identity,
+    same_identity,
+    identities_match,
     load_summary_rows,
     merge_summary_rows,
     parse_bids_entities_from_name,
@@ -77,8 +93,8 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
 
 SUMMARY_COLUMNS = [
     "timestamp", "subject", "session", "task", "run", "split", "proc", "condition", "code", "status", "action",
-    "nave", "method", "snr", "loose", "depth", "fixed", "cov_method", "cov_rank", "n_sources", "sfreq",
-    "tmin", "tmax", "peak_time_s", "peak_hemi", "peak_value", "stc", "labels_tsv", "message", "mne_version",
+    "nave", "method", "snr", "loose", "depth", "fixed", "cov_method", "cov_rank", "whitened_baseline_gfp", "n_sources",
+    "sfreq", "tmin", "tmax", "peak_time_s", "peak_hemi", "peak_value", "stc", "labels_tsv", "message", "mne_version",
 ]
 METHODS = ("MNE", "dSPM", "sLORETA", "eLORETA")
 
@@ -94,16 +110,33 @@ def _settings(cfg) -> dict:
     labels = inv.get("labels") or {}
     morph = inv.get("morph") or {}
     pick_ori = inv.get("pick_ori")
+    pick_ori = None if pick_ori in (None, "", "null", "none") else str(pick_ori)
+    # depth: absent -> MNE's usual 0.8; an explicit null -> no depth weighting
+    depth = 0.8 if "depth" not in inv else (None if inv["depth"] in (None, "", "null", "none") else float(inv["depth"]))
+    # fixed and loose describe one thing: MNE needs loose 0 with fixed=True and
+    # fixed=True with loose 0, so either spelling sets both.
+    loose = float(inv.get("loose", 0.2))
+    fixed = truthy(inv.get("fixed", False))
+    if fixed:
+        loose = 0.0
+    elif loose == 0.0:
+        fixed = True
+    signed = bool(fixed or pick_ori == "normal")
+    label_mode = str(labels.get("mode") or ("mean_flip" if signed else "mean"))
+    if not signed and label_mode in ("mean_flip", "pca_flip"):
+        raise ValueError(
+            f"source.inverse.labels.mode: {label_mode} flips the sign of half the vertices of a label, which only "
+            "makes sense for a signed estimate (fixed: true or pick_ori: normal). With pick_ori: null the estimate is "
+            "a non-negative magnitude: use mode: mean (or max).")
     return {
-        "method": method, "snr": float(inv.get("snr", 3.0)), "loose": float(inv.get("loose", 0.2)),
-        "depth": None if inv.get("depth") in (None, "") else float(inv.get("depth", 0.8)),
-        "fixed": truthy(inv.get("fixed", False)), "pick_ori": None if pick_ori in (None, "", "null") else str(pick_ori),
+        "method": method, "snr": float(inv.get("snr", 3.0)), "loose": loose, "depth": depth,
+        "fixed": fixed, "pick_ori": pick_ori, "signed": signed,
         "resample_hz": float(inv.get("resample_hz") or 0.0),
         "cov_window": None if cov.get("window") in (None, "", []) else [float(v) for v in cov["window"]],
         "cov_methods": methods, "cov_rank": cov.get("rank"),
         "morph_to": str(morph.get("subject_to", FSAVERAGE)), "morph_spacing": int(morph.get("spacing", 4)),
         "parc": str(labels.get("parc", "aparc")), "label_names": [str(n) for n in (labels.get("names") or [])],
-        "label_mode": str(labels.get("mode", "mean_flip")),
+        "label_mode": label_mode,
         "peak_window": [float(v) for v in (((cfg.get("source") or {}).get("group") or {}).get("peak_window") or [0.0, 1.0])],
         "save_plots": truthy(inv.get("save_plots", True), True),
         # conditions with fewer trials than this get no estimate (run markers
@@ -129,7 +162,13 @@ def _forwards_for_subject(bids_root, subject) -> dict[tuple, dict]:
 #    covariance and the inverse (ICA leaves the data rank-deficient; stored in
 #    single precision, the removed dimensions are not exactly zero and MNE's
 #    default estimate saw full rank, so the whitener inflated them).
-INVERSE_VERSION = 2
+# 3: ROI time courses of magnitude estimates use mode "mean" (mean_flip
+#    cancelled parts of every label); the peak value is the value at the peak
+#    time; the transform the forward was built with is part of the inputs.
+# 4: whitened_baseline_gfp follows mne.viz.plot_evoked_white (evoked scaled by
+#    sqrt(nave), GFP = sum of squares / rank) over the window the covariance
+#    was computed from; version 3 lacked both factors and used every t < 0.
+INVERSE_VERSION = 5
 
 
 def data_rank(inst) -> dict:
@@ -288,31 +327,46 @@ def main():
             ent = rec["entities"]
             base = {"timestamp": now_iso(), "subject": subject, "session": ent.get("session") or "",
                     "task": ent.get("task") or "", "run": ent.get("run") or "", "split": ent.get("split") or "",
-                    "proc": ent.get("processing") or "", "method": settings["method"], "snr": settings["snr"],
-                    "loose": settings["loose"], "depth": settings["depth"], "fixed": settings["fixed"],
-                    "mne_version": mne.__version__, "status": "incomplete", "action": "", "message": ""}
+                    "proc": ent.get("processing") or ent.get("proc") or "", "method": settings["method"],
+                    "snr": settings["snr"], "loose": settings["loose"], "depth": settings["depth"],
+                    "fixed": settings["fixed"], "mne_version": mne.__version__, "status": "incomplete",
+                    "action": "", "message": ""}
             fwd_row = forwards.get(rec["key"])
             fwd_path = fwd_row["fwd_path"] if fwd_row else None
-            if fwd_row is not None and coreg is not None:
-                # The source space (and the morph) belong to the anatomy the
-                # forward was built on, which may differ from the current
-                # coregistration when stage 14 was not rerun after it changed.
-                if str(fwd_row.get("trans_fif") or "") not in ("", str(coreg["trans_fif"])):
-                    rows.append({**base, "status": "blocked_stale_forward",
-                                 "message": "the coregistration changed since the stage-14 forward was built; "
-                                            "rerun 14-kit_forward_model.py"})
-                    print(f"  {rec['stem']}: forward built with another transform; rerun stage 14")
-                    continue
-                anatomy = {"mri_subject": fwd_row.get("mri_subject") or coreg["mri_subject"],
-                           "subjects_dir": Path(fwd_row.get("subjects_dir") or coreg["subjects_dir"])}
-            if fwd_path is None or coreg is None:
+            if coreg is None:
+                rows.append({**base, "status": "missing_coregistration",
+                             "message": "no usable head-to-MRI transform for this subject; run 12-kit_mri_coreg.py "
+                                        "or 13-kit_auto_coreg.py (then 14-kit_forward_model.py)"})
+                print(f"  {rec['stem']}: no coregistration")
+                continue
+            if fwd_path is None:
                 rows.append({**base, "status": "missing_forward",
                              "message": "no stage-14 forward for this recording; run 14-kit_forward_model.py"})
                 print(f"  {rec['stem']}: no forward")
                 continue
+            # The source space (and the morph) belong to the anatomy the forward
+            # was built on, which differs from the current coregistration when
+            # stage 14 was not rerun after it changed: another transform file,
+            # or the same file re-saved (stage 12 always writes sub-X-trans.fif,
+            # so the identity recorded in the forward's sidecar is compared).
+            trans_identity = file_identity(coreg["trans_fif"])
+            fwd_sidecar = read_json(fwd_path.with_suffix(".json")) or {}
+            saved_trans = (fwd_sidecar.get("inputs") or {}).get("trans")
+            stale = str(fwd_row.get("trans_fif") or "") not in ("", str(coreg["trans_fif"]))
+            if not stale and saved_trans is not None and not same_identity(saved_trans, trans_identity):
+                stale = True
+            if stale:
+                rows.append({**base, "status": "blocked_stale_forward",
+                             "message": "the coregistration changed since the stage-14 forward was built; "
+                                        "rerun 14-kit_forward_model.py"})
+                print(f"  {rec['stem']}: forward built with another transform; rerun stage 14")
+                continue
+            anatomy = {"mri_subject": fwd_row.get("mri_subject") or coreg["mri_subject"],
+                       "subjects_dir": Path(fwd_row.get("subjects_dir") or coreg["subjects_dir"])}
             record_path = sub_dir / f"{rec['stem']}_desc-{settings['method']}_inverse.json"
             inputs = {
                 "evoked_fif": file_identity(rec["evoked_fif"]), "fwd_fif": file_identity(fwd_path),
+                "trans": trans_identity,
                 "epochs": {code: (file_identity(c["epochs_fif"]) if Path(c["epochs_fif"]).is_file() else None)
                            for code, c in rec["conditions"].items()},
                 # min_nave enters only when set (records written before it existed stay valid)
@@ -327,8 +381,12 @@ def main():
             names_now = {str(code): catalog.name(code, rec) for code in rec["conditions"]}
             names_saved = {str(c.get("code")): c.get("condition") for c in saved.get("conditions", [])}
             names_match = all(names_now.get(code) == name for code, name in names_saved.items())
-            if not args.overwrite and saved.get("inputs") == inputs and names_match and all(
-                    Path(c.get("stc", "") + "-lh.stc").is_file() for c in saved.get("conditions", [])):
+            outputs_present = all(
+                Path(c.get("stc", "") + "-lh.stc").is_file() and Path(c.get("stc", "") + "-rh.stc").is_file()
+                and Path(c.get("labels_tsv") or "").is_file()
+                and (not save_plots or Path(c.get("figure") or "").is_file())
+                for c in saved.get("conditions", []))
+            if not args.overwrite and identities_match(saved.get("inputs"), inputs) and names_match and outputs_present:
                 for cond in saved.get("conditions", []):
                     rows.append({**base, **{k: cond.get(k) for k in SUMMARY_COLUMNS if k in cond},
                                  "status": "skipped_existing_output", "action": "reused",
@@ -383,9 +441,11 @@ def main():
                     tmin_p, tmax_p = max(pw[0], stc_fs.tmin), min(pw[1], stc_fs.times[-1])
                     if tmax_p <= tmin_p:
                         tmin_p, tmax_p = stc_fs.tmin, stc_fs.times[-1]
-                    vertex, peak_time = stc_fs.get_peak(tmin=tmin_p, tmax=tmax_p, vert_as_index=True, time_as_index=False)
+                    vertex, time_index = stc_fs.get_peak(tmin=tmin_p, tmax=tmax_p, vert_as_index=True, time_as_index=True,
+                                                         mode="abs")
+                    peak_time = float(stc_fs.times[time_index])
                     peak_hemi = "lh" if vertex < len(stc_fs.vertices[0]) else "rh"
-                    peak_value = float(np.abs(stc_fs.data[vertex]).max())
+                    peak_value = float(stc_fs.data[vertex, time_index])   # the (signed) value at the reported time
                     course = mne.extract_label_time_course(stc_fs, labels, fs_src, mode=settings["label_mode"],
                                                            allow_empty=True, verbose=False)
                     courses[name] = (stc_fs.times, course)
@@ -404,12 +464,43 @@ def main():
                         try:
                             fig = stc_brain_views(
                                 stc_fs, settings["morph_to"], template_dir, initial_time=float(peak_time),
+                                spacing=f"ico{settings['morph_spacing']}",
                                 title=f"{rec['stem']} {name}: {settings['method']} at {peak_time * 1000:.0f} ms "
                                       f"(nave {evoked.nave}, peak {peak_value:.2f} {peak_hemi})")
                             cond_record["figure"] = str(save_figure(fig, sub_dir / "figures" / f"{rec['stem']}_cond-{name}_desc-stc.png", dpi=80))
                         except Exception as exc:
                             cond_record["figure_error"] = f"{type(exc).__name__}: {exc}"
                             print(f"    STC figure for {name} skipped ({cond_record['figure_error']})")
+                        try:
+                            # Whitened evoked: the data divided by the noise covariance. With a
+                            # right covariance and rank the baseline is ~N(0,1) and the GFP ~1.
+                            white = evoked.copy().pick(mne.pick_types(evoked.info, meg=True, ref_meg=False, exclude="bads"))
+                            fig_w = white.plot_white(noise_cov, rank=cov_info["rank"], show=False, verbose=False)
+                            fig_w.suptitle(f"{rec['stem']} {name}: whitened evoked (baseline GFP should be ~1)", fontsize=9)
+                            cond_record["whitened_figure"] = str(save_figure(
+                                fig_w, sub_dir / "figures" / f"{rec['stem']}_cond-{name}_desc-whitened.png", dpi=80))
+                            # the window the covariance came from for this code (else every t < 0)
+                            _win = next((u.get("window") for u in cov_info.get("epochs", []) if str(u.get("code")) == str(code)), None)
+                            if _win and len(_win) == 2 and float(_win[1]) > float(_win[0]):
+                                baseline = (white.times >= float(_win[0]) - 1e-9) & (white.times <= float(_win[1]) + 1e-9)
+                            else:
+                                baseline = white.times < 0
+                            if baseline.any():
+                                # As mne.viz.plot_evoked_white: whiten_evoked scales by sqrt(nave)
+                                # (the covariance is single-trial noise, the evoked an average of
+                                # nave trials) and the GFP is sum(x^2) / rank, ~1 for white noise.
+                                from mne.cov import whiten_evoked
+                                whitened = whiten_evoked(white, noise_cov, rank=cov_info["rank"], verbose=False)
+                                rank_used = cov_info["rank"]
+                                if isinstance(rank_used, dict):
+                                    rank_used = sum(int(v) for v in rank_used.values())
+                                if not isinstance(rank_used, (int, np.integer)) or rank_used <= 0:
+                                    rank_used = len(whitened.ch_names)
+                                gfp = np.sum(whitened.data ** 2, axis=0) / rank_used
+                                cond_record["whitened_baseline_gfp"] = round(float(np.mean(gfp[baseline])), 3)
+                        except Exception as exc:
+                            cond_record["whitened_figure_error"] = f"{type(exc).__name__}: {exc}"
+                            print(f"    whitened figure for {name} skipped ({cond_record['whitened_figure_error']})")
                     conditions.append(cond_record)
                     print(f"    {name}: nave {evoked.nave}, peak {peak_value:.2f} at {peak_time * 1000:.0f} ms ({peak_hemi})")
                 if save_plots and courses:

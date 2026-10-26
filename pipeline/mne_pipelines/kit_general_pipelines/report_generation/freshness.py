@@ -9,8 +9,8 @@ inputs.
 
 The *fingerprint* hashes every file that ``report.qmd`` displays: the template
 files, the dataset YAML, the stage summary CSVs and configuration snapshots,
-saved figures and their sidecars, and the provenance recorded by stages 3 and
-10. A successful render records the fingerprint it rendered in
+saved figures and their sidecars, and the provenance recorded by stages 3, 5,
+6, 12, 15, 17, 20 and 21 (their records and sidecars). A successful render records the fingerprint it rendered in
 ``<workspace>/state/report_refresh.json`` (the *stamp*). A producer that acquires the
 render lock and finds the stamp equal to the current fingerprint has nothing to
 do; a producer that finishes a render and finds the fingerprint changed renders
@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, Mapping
@@ -73,6 +74,7 @@ REPORT_STAGE_DIRS = (
     "19-kit_source_movie",
     "20-kit_dipole_fit",
     "21-kit_sleep_spectra",
+    "22-kit_time_frequency",
     # names before the 2026-10-20 renumbering (stages 2-a .. 13)
     "10-kit_inverse_solution",
     "11-kit_group_source",
@@ -106,6 +108,7 @@ REPORT_SUMMARIES = frozenset({
     "auto_coreg_summary.csv", "forward_summary.csv", "inverse_summary.csv",
     "group_source_summary.csv", "cluster_stats_summary.csv", "rsa_decoding_summary.csv",
     "source_movie_summary.csv", "dipole_fit_summary.csv", "spectra_summary.csv",
+    "time_frequency_summary.csv",
 })
 REPORT_FIGURE_SUFFIXES = frozenset({".png", ".svg", ".pdf", ".gif", ".mp4", ".jpg", ".jpeg"})
 REPORT_LARGE_SUFFIXES = REPORT_FIGURE_SUFFIXES | {".fif", ".mgz", ".nii", ".gz"}
@@ -120,7 +123,7 @@ _FIGURE_STAGE_DIRS = frozenset({
     "11-freesurfer_qc", "12-kit_mri_coreg",
     "13-kit_auto_coreg", "14-kit_forward_model", "15-kit_inverse_solution",
     "16-kit_group_source", "17-kit_cluster_stats", "18-kit_rsa_decoding",
-    "19-kit_source_movie", "20-kit_dipole_fit", "21-kit_sleep_spectra",
+    "19-kit_source_movie", "20-kit_dipole_fit", "21-kit_sleep_spectra", "22-kit_time_frequency",
     # names before the 2026-10-20 renumbering
     "10-kit_inverse_solution",
     "11-kit_group_source",
@@ -189,6 +192,10 @@ def report_inputs(bids_root: Path, config_path: Path) -> list[Path]:
             paths.extend(stage_dir.rglob("*_desc-dipole.json"))  # captions and explained variance
         if stage_name == "21-kit_sleep_spectra":
             paths.extend(stage_dir.rglob("*_desc-spectra.json"))
+        if stage_name == "22-kit_time_frequency":
+            paths.extend(stage_dir.rglob("*_desc-timefrequency.json"))
+        if stage_name in ("9-kit_evoked_response_single_channel", "epochs_evoked"):
+            paths.extend(stage_dir.rglob("*_desc-evk_raw_ave.json"))   # peaks and figure paths shown in the report
         if stage_name == "5-kit_detect_bad_channels":
             # The report shows the review outcome and the flagged-channel
             # metrics of every recording; a review can change without any
@@ -351,6 +358,18 @@ def write_stamp(
     temporary = target.with_name(f"{STAMP_NAME}.{os.getpid()}.tmp")
     try:
         temporary.write_text(json.dumps(stamp, indent=2) + "\n", encoding="utf-8")
-        temporary.replace(target)
+        # retried replace: a short Box/antivirus lock on the stamp must not make
+        # every later stage render the report again
+        last: OSError | None = None
+        for attempt in range(6):
+            try:
+                os.replace(temporary, target)
+                last = None
+                break
+            except PermissionError as exc:
+                last = exc
+                time.sleep(0.5 * (attempt + 1))
+        if last is not None:
+            raise last
     finally:
         temporary.unlink(missing_ok=True)

@@ -70,6 +70,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.source_common import (
     resolve_bids_root,
     save_figure,
     select_subjects,
+    select_available_subjects,
     snapshot_config,
     stage10_subject_conditions,
     stage6_recordings,
@@ -252,7 +253,7 @@ def _run_rsa(cfg, bids_root, out_root, catalog, settings, save_plots, rows):
     gsettings = group_settings(cfg)
     if settings["space"] == "source":
         per_subject = stage10_subject_conditions(bids_root, cfg)
-        subjects = select_subjects(cfg, list(per_subject))
+        subjects = select_available_subjects(cfg, list(per_subject), "stage-15 estimates")
         available_per_subject = {sub: set(per_subject[sub]) for sub in subjects}
     else:
         subjects = select_subjects(cfg, stage6_subjects(bids_root))
@@ -353,8 +354,11 @@ def _run_rsa(cfg, bids_root, out_root, catalog, settings, save_plots, rows):
             print(f"  sub-{sub}: " + "; ".join(f"{m} peak {vals[i].max():.2f} at {t_valid[int(np.argmax(vals[i]))] * 1000:.0f} ms"
                                               for i, m in enumerate(model_names)))
         except Exception as exc:
-            rows.append({"timestamp": now_iso(), "analysis": "rsa", "name": "all", "subject": sub, "space": settings["space"],
-                         "status": "failed", "message": f"{type(exc).__name__}: {exc}", "mne_version": mne.__version__})
+            # one failed row per model: the merge key is (analysis, name, subject), so the
+            # earlier "created" rows of every model of this subject are replaced
+            for model in list(model_names) + ["all"]:
+                rows.append({"timestamp": now_iso(), "analysis": "rsa", "name": model, "subject": sub, "space": settings["space"],
+                             "status": "failed", "message": f"{type(exc).__name__}: {exc}", "mne_version": mne.__version__})
             print(f"  sub-{sub}: FAILED {type(exc).__name__}: {exc}")
 
     # ---- group
@@ -453,14 +457,21 @@ def _subject_trials(bids_root, cfg, subject, catalog, names_a, names_b, settings
     for epochs, label in pieces:
         epochs.crop(tmin, tmax, include_tmax=True)
         arr = epochs.get_data(copy=False)
-        if settings["max_trials_per_class"] and len(arr) > settings["max_trials_per_class"]:
-            arr = arr[rng.choice(len(arr), settings["max_trials_per_class"], replace=False)]
         data.append(arr); y.extend([label] * len(arr))
     n = min(d.shape[2] for d in data)
     X = np.concatenate([d[:, :, :n] for d in data])
+    y = np.array(y)
     times = pieces[0][0].times[:n]
+    cap = settings["max_trials_per_class"]
+    if cap:
+        # the cap is per class over every recording pooled (not per epochs file)
+        keep = np.concatenate([
+            (idx if len(idx) <= cap else rng.choice(idx, cap, replace=False))
+            for idx in (np.flatnonzero(y == label) for label in np.unique(y))])
+        keep.sort()
+        X, y = X[keep], y[keep]
     cross = bool(rec_of.get(0, set()) and rec_of.get(1, set()) and rec_of[0].isdisjoint(rec_of[1]))
-    return X, np.array(y), times, float(pieces[0][0].info["sfreq"]), cross
+    return X, y, times, float(pieces[0][0].info["sfreq"]), cross
 
 
 def _run_decoding(cfg, bids_root, out_root, catalog, settings, save_plots, rows):
@@ -479,7 +490,13 @@ def _run_decoding(cfg, bids_root, out_root, catalog, settings, save_plots, rows)
             available |= {catalog.name(code, rec) for code in rec["conditions"]}
     contrasts = contrasts_from_config(cfg, catalog, available, settings["contrasts"] or None)
     print(f"\nDecoding: {len(subjects)} subjects, contrasts {[c['name'] for c in contrasts]}, scoring {settings['scoring']}")
-    chance = 0.5 if settings["scoring"] in ("roc_auc", "accuracy", "balanced_accuracy") else 0.0
+    # chance level of the score: 0.5 for AUC and balanced accuracy whatever the
+    # class sizes; plain accuracy's chance is the majority-class proportion, so
+    # it is computed per subject below and the group test uses the mean
+    chance = 0.5 if settings["scoring"] in ("roc_auc", "balanced_accuracy") else 0.0
+    if settings["scoring"] == "accuracy":
+        print("  note: scoring 'accuracy' has a class-size dependent chance level (majority proportion); "
+              "roc_auc or balanced_accuracy are safer with unequal classes")
     group_dir = out_root / "group"
     group_dir.mkdir(parents=True, exist_ok=True)
     for contrast in contrasts:
@@ -488,6 +505,7 @@ def _run_decoding(cfg, bids_root, out_root, catalog, settings, save_plots, rows)
                          "space": "sensor", "status": "undefined", "message": "a or b selects no condition", "mne_version": mne.__version__})
             continue
         scores_per_subject, gen_per_subject, times_ref = {}, {}, None
+        chance_per_subject = {}
         for sub in subjects:
             sub_dir = out_root / f"sub-{sub}"
             try:
@@ -499,6 +517,9 @@ def _run_decoding(cfg, bids_root, out_root, catalog, settings, save_plots, rows)
                     continue
                 X, y, times, sfreq, cross = loaded
                 n_per_class = np.bincount(y)
+                if settings["scoring"] == "accuracy":
+                    chance = float(n_per_class.max() / n_per_class.sum())
+                chance_per_subject[sub] = chance
                 cv = StratifiedKFold(min(settings["cv"], int(n_per_class.min())), shuffle=True, random_state=settings["seed"])
                 if settings["classifier"] == "svm":
                     clf = make_pipeline(StandardScaler(), LinearSVC(C=1.0))
@@ -560,9 +581,11 @@ def _run_decoding(cfg, bids_root, out_root, catalog, settings, save_plots, rows)
         times = times_ref[:n]
         stack = np.stack([scores_per_subject[s][:n] for s in subs])
         mean, sem = stack.mean(0), stack.std(0, ddof=1) / np.sqrt(len(subs))
+        chance_vector = np.array([chance_per_subject.get(s, chance) for s in subs])[:, None]   # per subject (accuracy)
+        chance = float(chance_vector.mean())
         with np.errstate(divide="ignore", invalid="ignore"):
             T_obs, clusters, cluster_pv, _ = permutation_cluster_1samp_test(
-                stack - chance, threshold=t_threshold(settings["p_threshold"], len(subs), tail=1),
+                stack - chance_vector, threshold=t_threshold(settings["p_threshold"], len(subs), tail=1),
                 n_permutations=settings["n_permutations"], tail=1, **cluster_rng_kwargs(settings["seed"]), out_type="mask", verbose=False)
         spans = cluster_spans(_significant_mask(clusters, cluster_pv, n), times)
         tsv = group_dir / f"decoding_{contrast['name']}.tsv"

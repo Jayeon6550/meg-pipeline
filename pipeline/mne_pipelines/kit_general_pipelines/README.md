@@ -52,7 +52,7 @@ and the interpreter are remembered between sessions.
 | 6 | `6-kit_ica.py` (GUI: COGNESTIC ICA, proposals reviewed in MNE's source browser) | step-2 `.fif` + stage 5 record | `6-kit_ica/sub-*/*_desc-ica_ica.fif` (solution incl. exclusions), `*_desc-ica.json`, `*_desc-ica_scores.tsv`, `figures/*.png`, `ica_summary.csv` |
 | 7 | `7-kit_apply_filters.py` | step-2 `.fif` + stage 5 and 6 records | `7-kit_apply_filters/sub-*/*_desc-filtered_raw.fif` with `info['bads']` set and the reviewed ICA applied (+ `.json` provenance) |
 | 8 | `8-kit_compute_events_single_channel.py`, `8-kit_compute_events_multi_channel.py`, or `8-kit_compute_events_STI014.py` | raw `.con` + events JSON (single/multi channel) or step-2 `.fif` (STI 014) | Branch-specific `.eve` files, detail tables, and optional plots |
-| 9 | `9-kit_evoked_response_single_channel.py` | stage-7 `.fif` (bad channels, ICA and filters already applied) + `.eve` | `9-kit_evoked_response_single_channel/sub-*/*_ev<code>_epo.fif`, `*_ave.fif` + `*_ave.json` (input, bad channels, ICA, kept/dropped epochs per condition), `epochs_evoked_summary.csv` |
+| 9 | `9-kit_evoked_response_single_channel.py` | stage-7 `.fif` (bad channels, ICA and filters already applied) + `.eve` | `9-kit_evoked_response_single_channel/sub-*/*_ev<code>_epo.fif`, `*_ave.fif` + `*_ave.json` (input, bad channels, ICA, kept/dropped epochs per condition, peaks), `figures/*_ev<code>_desc-{evokedjoint,epochsimage,droplog}.png`, `epochs_evoked_summary.csv` |
 | 10 | `10-freesurfer_reconstruction.py` (Linux/WSL) | `sub-*/anat/*_T1w.nii[.gz]`, when present | `10-freesurfer_reconstruction/subjects/sub-*` (recon-all + `surf/lh.seghead` scalp from `mkheadsurf`), `freesurfer_summary.csv`; records template fallback when T1w is absent |
 | 11 | `11-freesurfer_qc.py` (GUI: figures, metrics, flags, verdict) | stage-10 reconstructions | `bem/sub-*-head-{dense,medium,sparse}.fif` in the subject folder; `11-freesurfer_qc/sub-*/sub-*_desc-reconqc.json` (human verdict), `figures/*.png`, `freesurfer_qc_summary.csv`, `freesurfer_qc_metrics.tsv` |
 | 12 | `12-kit_mri_coreg.py` (GUI) | step-2 `.fif` + stage-11-approved reconstruction or `fsaverage` | `12-kit_mri_coreg/sub-*/sub-*-trans.fif` + provenance/QA `.json`, `figures/*_desc-coregqa.png`, `coreg_summary.csv` |
@@ -65,6 +65,7 @@ and the interpreter are remembered between sessions.
 | 19 | `19-kit_source_movie.py` | stage-15 estimates (individual), stage-16 averages and contrasts (group) | `19-kit_source_movie/sub-*/*_movie.{gif,html,mp4}` + `*_desc-peakframe.png`, `group/cond-*` and `group/contrast-*` likewise, `source_movie_summary.csv` |
 | 20 | `20-kit_dipole_fit.py` | stage-9 evoked, stage-15 covariance (or stage-9 epochs), stage-12/13 transform, stage-14 BEM | `20-kit_dipole_fit/sub-*/*_desc-dipole.dip`, `*_desc-dipole_timecourse.tsv`, `*_desc-dipole.json`, `figures/*` (GOF, topomaps, dipole field vs residual, location), `dipole_fit_summary.csv` |
 | 21 | `21-kit_sleep_spectra.py` | stage-7 filtered FIF (or stage-2 FIF) of `spectra.tasks`, `scans.tsv` for the session clock | `21-kit_sleep_spectra/sub-*/[ses-*/]*_desc-psd.tsv`, `*_desc-bandpower_*.tsv`, `*_desc-spectra.json`, `figures/*` (spectrum, band topomaps, spectrogram, band time course, session), `spectra_summary.csv` |
+| 22 | `22-kit_time_frequency.py` | stage-9 `*_epo.fif` | `22-kit_time_frequency/sub-*/*_cond-*_desc-{power,itc}_tfr.npz` (+ `.h5` with h5io), `*_desc-bandpower.tsv`, `*_desc-timefrequency.json`, `figures/*` (power, ITC, band time courses, band topomaps), `time_frequency_summary.csv` |
 
 Run stages 1–9 against the **same YAML config**. The anatomy comes before the
 coregistration: stage 10 reconstructs every T1w and builds the scalp surface,
@@ -156,13 +157,19 @@ The overview plots one unlabeled point per subject. A blue point has numeric
 values for both axes. Each axis is the arithmetic mean of that subject's
 per-recording values, weighted by recording duration. Duration is the saved Raw
 sample count divided by sampling frequency; existing saves can recover it from
-the matching KIT or FIF header. The horizontal axis is the final-fit
-coregistration RMS. The vertical axis is pre/post HPI coil displacement, the
-root mean square of the 3D distances between corresponding marker positions in
-millimetres using coil indices checked in both sources. A recording with only
-one marker source contributes 0 mm to the displacement average. An invalid
-two-marker pair or an older save without a trustworthy displacement stays
-unknown and is excluded from that average. If a subject has no known
+the matching KIT or FIF header. The horizontal axis is the RMS residual of the
+HPI marker-coil fit: the distance between the coils measured by the MEG
+(device space, transformed with the fitted device-to-head transform) and their
+digitised positions, over the coils kept in the fit. It is the quantity the
+KIT GUI minimises; the laser head shape does not enter it (the head shape vs
+scalp distances are stage 12's). The vertical axis is pre/post HPI coil
+displacement, the root mean square of the 3D distances between corresponding
+marker positions in millimetres using coil indices checked in both sources. A
+recording bounded by one marker measurement has no measurable displacement and
+is excluded from that average (records saved before 2026-10-23 stored 0 mm for
+such recordings; they are excluded as well). An invalid two-marker pair or an
+older save without a trustworthy displacement stays unknown and is excluded
+from that average. If a subject has no known
 displacement, its point appears at the baseline with a distinct marker to show
 that the vertical value is unknown, not measured zero. The displacement is a
 marker-based estimate of change between acquisitions, not a direct measure of
@@ -524,7 +531,7 @@ template may fit a child's head poorly and may need scaling. A subject with a
 present T1w and a failed FreeSurfer run is still treated as an incomplete
 individual reconstruction.
 
-### Source analysis, statistics and multivariate analyses (stages 13 to 19)
+### Source analysis, statistics and multivariate analyses (stages 13 to 22)
 
 The source stages read the same YAML and follow the same conventions (merged
 summary tables, JSON provenance per output, report refresh). Their primary
@@ -552,17 +559,23 @@ and condition lists).
   courses with SEM; next to them the individual values (every subject's peak
   per condition and contrast in `group/subjects_desc-peaks.tsv`, and per
   contrast the subjects' own ROI time courses under the group mean).
-- **12** runs `spatio_temporal_cluster_1samp_test` on every contrast at the
+- **17** runs `spatio_temporal_cluster_1samp_test` on every contrast at the
   sensor level (KIT channel adjacency, bad channels interpolated) and the
   source level (fsaverage vertex adjacency, medial wall excluded), and shows
   what each subject contributed to the largest cluster (`cluster_subjects.tsv`,
   `figures/cluster_subjects.png`, `n_subjects_same_sign` in the summary).
-- **13** computes condition RDMs and RSA against the factor model RDMs
+- **18** computes condition RDMs and RSA against the factor model RDMs
   (`mne-rsa`; `rsa_metric: partial-spearman` for crossed factors), and
   time-resolved decoding of each contrast on the single trials
   (`mne.decoding.SlidingEstimator`, logistic regression, ROC AUC) with group
   cluster tests; group figures draw every subject's curve under the group
   mean; `cross_recording` flags sensor-level decoding between recordings.
+- **19** renders every estimate (individual and group) as frames browsed
+  with a slider in the report; **20** fits equivalent current dipoles to the
+  evoked components of `dipoles.fits`; **21** describes the long recordings
+  (sleep, rest) by their spectra and band powers over time; **22** decomposes
+  the epochs into time and frequency (Morlet power, inter-trial coherence,
+  band time courses and topomaps).
 
 Every analysis stage reports both levels: the individual results (per
 recording or per subject, folded in collapsible blocks) and the group results
@@ -655,6 +668,26 @@ the report later in an environment with Quarto. On Windows, the WSL worker
 writes the reconstruction summary and the Windows controller renders the report.
 
 See [`report_generation/README.md`](report_generation/README.md) for details on the runner and how to render the report manually.
+
+### Reading the report
+
+Every section from "Dataset Report" onwards folds under its heading (click a heading, or the Expand all / Collapse all buttons at the top; links and the table of contents open what they point to). The **Processing overview** section lists every stage that has outputs with the statuses of its rows and the time of its last run, linked to its section; status words in every table are coloured (green = usable output, amber = skipped or pending, red = failed or blocked).
+
+### The results in Python (every figure and table of the report)
+
+Every figure and table of the report carries a folded **Reproduce this figure in Python** / **Load this table in Python** block: the code that loads the same files through `results.py` and draws the same thing with MNE-Python and matplotlib, ending with a `savefig` to a vector file for a manuscript. Copy it with the button in its corner and change what you need. The module is also the way to open any output directly:
+
+```python
+from pipeline.mne_pipelines.kit_general_pipelines.results import Results
+res = Results("pipeline_config_files/epilepsy_project_config.yml")   # resolves the dataset as the stages do
+res.stages(); res.table(15); res.rows(15, subject="0989", task="flippedsquares")
+rec = res.recording("0989", task="flippedsquares", run="01")
+raw = rec.raw("filtered"); events, event_id = rec.events(); evoked = rec.evoked("224")
+stc = rec.stc("flippedsquares_reversal_to_a"); ica, record = rec.ica(); power = rec.tfr("flippedsquares_reversal_to_a")
+sub = res.subject("0989"); dip, record = sub.dipole("visual_reversal_bilateral", "left"); coreg = sub.coreg()
+```
+
+Everything is located through the stages' own summary tables, never by guessing file names; every loader returns the standard MNE object or a pandas frame. The module never writes to the dataset. The documentation page "Working with the results in Python" lists every accessor.
 
 ---
 

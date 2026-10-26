@@ -226,9 +226,15 @@ Options:
        recording with the reviewed components removed (as large as the
        input). Stage 7 does not need it.
 
-A solution is reused when the FIF (path, size, modification time), the
+A solution is reused when the FIF (size and content digest; the
+modification time is only a fast path, so a synced copy still matches), the
 ``fit``/``ecg``/``eog``/``muscle`` settings and the bad-channel list are
-unchanged; changing any of them refits or re-proposes on the next run. The
+unchanged. A changed ``ecg``/``eog``/``muscle`` setting recomputes the
+proposals on the same solution and keeps the reviewer's decision (new
+proposals are put to the reviewer); only a refit (new input, ``fit``
+settings or bad channels) sets the review aside. The FIF's own
+``info['bads']`` always stay out of the decomposition, with or without a
+stage-5 record. The
 VS Code entries **(Kidlang) ICA: fit + review (GUI)**, **(Kidlang) ICA: fit
 only (no GUI)** and **(Kidlang) ICA: redo all reviews (GUI)** run the three
 variants.
@@ -476,9 +482,13 @@ Edge cases & safeguards
   refused with a clear error (``status: error``); the review cuts of a
   short recording shrink to what exists.
 - **FIF changed since the fit** (stage 2 rerun): the solution is refitted
-  on the next run; stage 7 reports ``stale_input`` until then.
+  on the next run; stage 7 reports ``stale_input`` until then. A file whose
+  content is the same (a sync client rewrote its modification time) is not
+  refitted.
 - **Bad-channel list changed** (stage 5 rerun): the solution is refitted,
-  since the channel set changed; the previous review is discarded with it.
+  since the channel set changed; the previous review is set aside with it
+  (its component indices refer to other components) and the GUI starts
+  from the new proposals.
 - **FastICA does not converge**: MNE warns; raise ``fit.max_iter`` or lower
   ``n_components``.
 - **Interrupted run**: finished recordings keep their solution, record and

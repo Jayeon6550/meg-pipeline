@@ -280,7 +280,7 @@ epoching: # Used when executing 9-kit_evoked_response_single_channel.py
   preload: true
   picks: [] # e.g., ["meg"], ["mag"]; leave empty for all MEG
   decim:
-  reject: # e.g., {"mag": 4e-12}
+  reject: # e.g., {mag: 4.0e-12}  (write floats with a decimal point: YAML reads 4e-12 as text)
   flat:
 
   # Per-event-type overrides (keys are event codes as written in .eve). A key
@@ -298,16 +298,31 @@ epoching: # Used when executing 9-kit_evoked_response_single_channel.py
   # Per-task settings (keys are BIDS task labels) for studies whose tasks
   # need different trial lengths: tmin / tmax / baseline, reject / flat /
   # decim / picks, and a `windows` block per code inside the task. Keys the
-  # task does not give fall back to the levels below. Precedence, per field:
-  # tasks.<task>.windows.<code> > tasks.<task> > windows.<code> > global.
-  # The summary and the *_ave.json record say which level was used
-  # (window_source).
+  # task does not give fall back to the levels below. Precedence, per field,
+  # most specific first: tasks.<task>.windows.<code> > windows.<code> >
+  # tasks.<task> > global. A window given for a code therefore applies in
+  # every task (run markers, say); a task that needs another window for that
+  # code puts it in its own `windows`. The summary and the *_ave.json record
+  # say which level was used (window_source).
   tasks: {}
   # e.g.
   # tasks:
   #   tones:   {tmin: -0.1, tmax: 0.5, baseline: [-0.1, 0.0]}
-  #   motor:   {tmin: -0.8, tmax: 0.5, baseline: [-0.8, -0.6], reject: {mag: 5e-12}}
+  #   motor:   {tmin: -0.8, tmax: 0.5, baseline: [-0.8, -0.6], reject: {mag: 5.0e-12}}
   #   sleep:   {tmin: -1.0, tmax: 3.0, baseline: null, windows: {"224": {tmax: 5.0}}}
+  # Sensor-level figures and peaks of every evoked response (stage 9):
+  # figures/<recording>_ev<code>_desc-evokedjoint.png (butterfly + topographies
+  # at the peaks), _desc-epochsimage.png (single epochs as an image), and
+  # _desc-droplog.png when epochs were dropped; the summary gets the largest
+  # peak (sensor, time, fT) and the global-field-power peak of every code.
+  plots:
+    enabled: true
+    joint: true
+    image: true
+    drop_log: true
+    topomap_times: peaks   # peaks | auto | [0.1, 0.2] (seconds)
+    ch_type: mag           # the KIT gradiometers are typed mag in MNE
+    dpi: 110
 
 plots:
   save_stim_plots: true # default true; set to false to disable saving
@@ -322,7 +337,7 @@ plots:
   subdir: figures # saved under derivatives/triggers_to_events/.../figures
 
 # ---------------------------------------------------------------------------
-# Source analysis: stages 14 (forward), 10 (inverse), 11 (group)
+# Source analysis: stages 14 (forward), 15 (inverse), 16 (group)
 # ---------------------------------------------------------------------------
 source:
   # Which head -> MRI transform the forward model uses: manual_then_auto (the
@@ -340,10 +355,10 @@ source:
   inverse: # stage 15
     method: dSPM # MNE | dSPM | sLORETA | eLORETA (dSPM and sLORETA are noise-normalised)
     snr: 3.0 # regularisation: lambda2 = 1 / snr**2 (3 for evoked responses, lower for single trials)
-    loose: 0.2 # orientation constraint (0 = normal to the cortex, 1 = free)
-    depth: 0.8 # depth weighting (null = none)
-    fixed: false # true = strictly normal orientation (then loose is ignored)
-    pick_ori: null # null (magnitude) | normal | vector
+    loose: 0.2 # orientation constraint: 0 = strictly normal to the cortex (same as fixed: true), 1 = free
+    depth: 0.8 # depth weighting (null = none; absent = 0.8)
+    fixed: false # true = strictly normal orientation (the stage then uses loose 0, as MNE requires)
+    pick_ori: null # null (magnitude: the vector norm, non-negative) | normal (signed) | vector
     resample_hz: 100 # the evoked is resampled before the inverse (0 = keep); keeps the estimates small
     min_nave: 1      # conditions with fewer trials get no estimate (set 5 to drop run markers)
     noise_cov:
@@ -356,7 +371,9 @@ source:
     labels: # ROI time courses on the morphed estimates
       parc: aparc # FreeSurfer parcellation of fsaverage (aparc = Desikan-Killiany, 68 labels)
       names: [] # [] = every label; or e.g. [superiortemporal-lh, superiortemporal-rh]
-      mode: mean_flip # extract_label_time_course mode
+      mode: mean # extract_label_time_course mode: mean (or max) for magnitude estimates (pick_ori null);
+                 # mean_flip / pca_flip only for signed estimates (fixed: true or pick_ori: normal): a sign
+                 # flip on a non-negative map cancels one part of the label against the other
     save_plots: true
   group: # stage 16 (also the contrasts stages 17 and 18 test by default)
     conditions: [] # names, codes or factor selectors; [] = every condition stage 15 produced
@@ -366,10 +383,8 @@ source:
     peak_window: [0.0, 1.0] # where the peak reported in the tables is searched (s)
     save_plots: true
 
-  # Stage 19: movies of the source estimates over time (individual and group).
-  # Frames are the stage-15/16 brain views at successive instants with one colour
-  # scale for the whole movie; outputs are a GIF, a self-contained HTML player
-  # (play, scrub, speed) and an MP4 when imageio-ffmpeg is installed.
+  # Stage 19: the source estimates over time (individual and group) as frames
+  # browsed with a slider in the report; a GIF and an MP4 can be added.
   movies:
     # Stage 19: each estimate as frames browsed with a slider in the report, as the
     # MNE-BIDS-Pipeline report (mne.Report.add_stc): inflated cortex, lateral + medial
@@ -505,6 +520,29 @@ spectra:
   save_plots: true
   n_jobs: 1
 
+# Stage 22: time-frequency power and inter-trial coherence of the stage-9 epochs
+# (Morlet wavelets, mne.Epochs.compute_tfr). Oscillatory activity that is not
+# phase-locked to the event (alpha suppression, beta rebound) averages out in
+# the evoked response; the trial-wise power keeps it.
+time_frequency:
+  enabled: true
+  tasks: []               # BIDS task labels; [] = every task with stage-9 epochs
+  conditions: []          # condition names or codes; [] = all
+  freqs: {fmin: 4, fmax: 40, n_freqs: 20, spacing: log}   # Morlet centre frequencies
+  cycles_per_hz: 0.5      # n_cycles = cycles_per_hz x frequency (freqs / 2): the wavelet envelope is
+                          # then 0.08 s wide (sigma_t) at every frequency; the first and last 3 sigma_t
+                          # of the epoch (0.24 s) are edge, hatched in the figures (edge_s)
+  min_cycles: 2           # ... but at least this many; or set n_cycles to a fixed number
+  n_cycles: null
+  decim: 4                # keep every 4th sample of the result
+  baseline: {mode: logratio, window: null}   # logratio | percent | ratio | zscore | mean | null; window null = the epoch's baseline
+  bands: {theta: [4, 8], alpha: [8, 13], beta: [15, 30]}
+  itc: true               # also the inter-trial coherence
+  max_epochs: 0           # 0 = all trials; a cap per condition for speed
+  min_epochs: 5           # fewer trials (run_start, run_end): the condition is skipped
+  save_plots: true
+  n_jobs: 1
+
 reports:
   enabled: true
   quarto_env: neurowaves
@@ -532,6 +570,10 @@ reports:
     16-kit_group_source: true
     17-kit_cluster_stats: true
     18-kit_rsa_decoding: true
+    19-kit_source_movie: true
+    20-kit_dipole_fit: true
+    21-kit_sleep_spectra: true
+    22-kit_time_frequency: true
     report_template_refresh: true # refresh command/watch trigger
   formats: ["html"] # the report is HTML only (self-contained, with the movies)
   fail_on_error: false # if true, a failing quarto raises in the pipeline script
