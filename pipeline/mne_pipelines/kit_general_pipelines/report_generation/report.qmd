@@ -997,9 +997,11 @@ if bids_root and os.path.exists(bids_root):
             "MNE-Python and matplotlib, ending with a `savefig` to a vector file for a manuscript. Copy it with the "
             "button in its corner, change colours, sizes or time windows, and run it in any Python that has MNE "
             "installed with the repository on `PYTHONPATH` (the one that ran the pipeline does).\n\n"
-            "The module is `pipeline/mne_pipelines/kit_general_pipelines/results.py`. `Results(config)` resolves the "
-            "dataset exactly as the stages do (`project.root_override` or `$MEG_DATA`, joined with `project.name`); "
-            "everything is located through the stages' own summary tables, never by guessing file names.\n\n"
+            "The module is `pipeline/mne_pipelines/kit_general_pipelines/results.py`. The code reaches the dataset "
+            "through the `$MEG_DATA` environment variable, never through the path of the machine that rendered this "
+            "report, so a block runs unchanged on any machine where `MEG_DATA` points at the data. Everything is "
+            "located through the stages' own summary tables, never by guessing file names; the absolute paths those "
+            "tables hold are re-anchored on the dataset as found on the current machine.\n\n"
         ))
         try:
             _example = None
@@ -1045,7 +1047,8 @@ if bids_root and os.path.exists(bids_root):
             "| `res.subject(label)` | a `Subject`: `coreg()`, `trans()`, `dipole(fit, hemi)`, `dipole_timecourse()`, `dipole_evoked(fit)`, `recon_qc()`, `head_movement()` |\n"
             "| `res.group_stc(name, kind)`, `res.group_labels(name, kind)` | stage 16 grand averages and contrasts |\n"
             "| `res.cluster_test(contrast, level)`, `res.rsa(subject)`, `res.decoding(contrast, subject)` | stages 17 and 18 |\n"
-            "| `res.template_subjects_dir` | the SUBJECTS_DIR holding fsaverage, for `stc.plot(...)` |\n\n"
+            "| `res.template_subjects_dir` | the SUBJECTS_DIR holding fsaverage, for `stc.plot(...)` |\n"
+            "| `res.local(path)` | a path from a summary table as a path on this machine (re-anchored on the dataset) |\n\n"
             "Every loader returns the standard MNE object (`mne.io.Raw`, `mne.Epochs`, `mne.Evoked`, "
             "`mne.SourceEstimate`, `mne.Dipole`, `mne.preprocessing.ICA`, `AverageTFR`) or a pandas frame, so the whole "
             "MNE-Python API is available on it. The module never writes to the dataset.\n\n"
