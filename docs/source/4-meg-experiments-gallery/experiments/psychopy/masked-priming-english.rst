@@ -14,12 +14,37 @@ A typical trial of a masked priming lexical decision experiment consists of the 
 - a `prime` stimulus (in our case, a word): variable duration (in the original script, 33 ms). Crystal's project: 50 ms. Roberto's project: 33 ms. 
 - a `TARGET` stimulus (in our case, an all-caps word): 2500 ms (or until participant's response). The participant is asked to decide whether the `TARGET` is a word or not as fast as possible by pressing two buttons; in the original script, a keyboard was used, so the `j` and `f` keys were used for word and non-word decision, respectively. 
 
-The loop of #####-prime-TARGET triplets will be fed from a csv containing all word pairs to be presented in a single recording. Typically, an experiment will have at least two different stimulus lists (but there may be more), and each participant is assigned one at the beginning of the recording. This is to guarantee proper counter-balancing across participants. 
+The loop of #####-prime-TARGET triplets will be fed from a csv file containing all pairs to be presented in a single recording. Typically, an experiment will have at least two different stimulus lists (but there may be more), and each participant is assigned one at the beginning of the recording. This is to guarantee proper counter-balancing across participants. 
 
 Trigger event codes
 ^^^^^^^^^^^^^^^^^^
 
-As discussed, online trigger event codes will consist of 3 different impulse channels: one for `prime` words, one for `TARGET` words, and one for the response. Additional information (e.g., properties of the stimuli, conditions, etc) will be added offline via merge from the results files. Trigger codes will need to be sent in coordination with the _photodiode_ to guarantee time precision and accuracy.  
+We plan to use a subset of the 8 digital trigger lines (BNC / parallel port channels) set to individual single-line pulses. All trigger pulses will be sent exclusively upon `TARGET` word onset and synchronized with the photodiode signal to ensure sub-millisecond precision.
+
+*Project 1: Crystal’s Study* ~ Latin Square design with 5 experimental conditions.
+
+Trigger Lines (4 lines): Each condition triggers a dedicated single line pulse upon TARGET onset:
+
+- Line 1: Identity
+- Line 2: Morphological
+- Line 3: Orthographic
+- Line 4: Unrelated
+- Lne 5: Non-word
+
+*Project 2: Roberto’s Study * ~ 2 × 6 design crossing prime-target relatedness (Related vs. Unrelated) with condition type (Identity, Morphological, Opaque, Orthographic, Semantic, Non-word).
+
+Trigger Lines (7 lines total):
+
+- Line 1 (Relatedness Flag): Pulsed only for Related trial pairs.
+- Lines 2–7 (Condition Flags): Dedicated single-line pulse for each target condition:
+- Line 2: Identity
+- Line 3: Morphological
+- Line 4: Opaque
+- Line 5: Orthographic
+- Line 6: Semantic
+- Line 7: Non-word
+
+Trial-level metadata (e.g., keypresses, RTs, item IDs, stimulus characteristics) will be recorded in the presentation log files and merged post-hoc during MEG preprocessing using trial indices.
 
 Eyetracking
 ^^^^^^^^^^^
