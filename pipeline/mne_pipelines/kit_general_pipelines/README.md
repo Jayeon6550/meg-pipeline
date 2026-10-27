@@ -673,6 +673,8 @@ See [`report_generation/README.md`](report_generation/README.md) for details on 
 
 Every section from "Dataset Report" onwards folds under its heading (click a heading, or the Expand all / Collapse all buttons at the top; links and the table of contents open what they point to). The **Processing overview** section lists every stage that has outputs with the statuses of its rows and the time of its last run, linked to its section; status words in every table are coloured (green = usable output, amber = skipped or pending, red = failed or blocked).
 
+With `reports.comments.enabled: true` the report also carries **shared comments** (Hypothesis): readers highlight any text and post notes with replies in a panel on the right edge; the notes are stored on hypothes.is and every copy of the file shows them. Set-up (private group, invite link) and caveats: `report_generation/README.md`, "Shared comments on the report".
+
 ### The results in Python (every figure and table of the report)
 
 Every figure and table of the report carries a folded **Reproduce this figure in Python** / **Load this table in Python** block: the code that loads the same files through `results.py` and draws the same thing with MNE-Python and matplotlib, ending with a `savefig` to a vector file for a manuscript. Copy it with the button in its corner and change what you need. The module is also the way to open any output directly:

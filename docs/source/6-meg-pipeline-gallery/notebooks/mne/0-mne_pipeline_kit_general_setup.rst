@@ -591,6 +591,40 @@ render that runs longer than ``reports.render_timeout_s`` seconds (default
 watcher renders again. A stage whose outputs were already rendered by the
 watcher reports ``report already up to date`` and skips.
 
+Shared comments on the report
+-----------------------------
+
+``reports.comments.enabled: true`` adds a comment layer to the report
+(`Hypothesis <https://web.hypothes.is>`_): readers highlight any text and post
+notes with threaded replies in a panel on the right edge of the page. The
+notes are stored on hypothes.is, not in the HTML, and every copy of the report
+(Box Drive, a download, another computer) shows the same notes, because the
+report identifies itself with a fixed ``document_id``
+(default ``urn:x-neurowaves-report:<project.name>``) instead of its file
+location. Viewing or writing notes needs internet and a free Hypothesis
+account.
+
+.. code-block:: yaml
+
+   reports:
+     comments:
+       enabled: true
+       document_id: null        # keep fixed: the notes are attached to it
+       group_name: "NeuroWaves epilepsy review"
+       group_url: "https://hypothes.is/groups/<id>/<name>"   # invite link shown in the report
+       open_sidebar: false
+       show_highlights: always  # always | never | whenSidebarOpen
+
+Create a **private group** on hypothes.is, put its name and invite link in the
+config and send the link to the reviewers. The report's first section tells
+readers to post only to that group: the default layer, *Public*, is visible to
+anyone, and ordinary Hypothesis accounts cannot be restricted to a group from
+the page. Tag notes (``open``, ``resolved``, ``stage-15``) to track them; the
+group page on hypothes.is lists every note with a link back to its passage.
+Clicking a note opens the section and the folded block holding its passage.
+Notes quote the text they are attached to, so report text is stored on
+hypothes.is: check that this is allowed for the dataset before enabling it.
+
 Troubleshooting
 ---------------
 
