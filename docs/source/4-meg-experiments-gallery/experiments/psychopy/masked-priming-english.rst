@@ -16,8 +16,8 @@ A typical trial of a masked priming lexical decision experiment consists of the 
 
 The loop of #####-prime-TARGET triplets will be fed from a csv file containing all pairs to be presented in a single recording. Typically, an experiment will have at least two different stimulus lists (but there may be more), and each participant is assigned one at the beginning of the recording. This is to guarantee proper counter-balancing across participants. 
 
-Trigger event codes
-^^^^^^^^^^^^^^^^^^
+Trigger setup
+^^^^^^^^^^^^^
 
 We plan to use a subset of the 8 digital trigger lines (BNC / parallel port channels) set to individual single-line pulses. All trigger pulses will be sent exclusively upon `TARGET` word onset and synchronized with the photodiode signal to ensure sub-millisecond precision.
 
@@ -51,12 +51,13 @@ Eyetracking
 
 The same events (prime, TARGET, and response) will also need to be set up with the eyetracker.
 
-Additional issues to be addressed eventually:
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Additional technical issues (in order of importance)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-- Response button box. the lab provide multi-button and two-button boxes. Which should we use?
-- Breaks. Participants will be given a specific number of breaks, which will vary depending on the total number of trials of each experiment. 
-- GUI. The GUI is ideal for faster and effortless use of the script, but may come with downsides (less stability, bugs). A good alternative is a GUI-like shell in which the experimenter can easily (i) add the participant ID and (ii) word list to present. 
+1. Response Hardware Selection. The lab provides both multi-button and two-button response boxes. We need to determine which model is optimal for our experimental setups.
+2. Experimental Breaks. Participants will be given periodic rest breaks during testing, with the total number of breaks determined by the specific trial count of each experiment.
+3. Data Collection Interface. While a full graphical interface (GUI) makes running scripts fast and user-friendly, it carries potential trade-offs in stability and bug risks. A strong alternative is a lightweight startup shell (or prompt dialog) that allows the experimenter to quickly (i) enter the participant ID and (ii) select the stimulus list to present.
+4. Automated Script Generator (GUI/Tool). Longer-term, it would be helpful to develop a standalone utility script that allows students to input custom experimental parameters (e.g., prime duration, break frequency, stimulus file naming) and automatically generate a pre-configured masked priming script.
 
 Code Access
 ^^^^^^^^^^^
