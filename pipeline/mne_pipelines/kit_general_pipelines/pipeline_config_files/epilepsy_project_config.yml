@@ -475,7 +475,6 @@ reports:
     1-kit_count_sanity_check_single_channel: true
     1-kit_count_sanity_check_multi_channel: true
     2-kit_con_to_fif: true
-    2-kit_con_to_fif: true
     3-kit_fif_plot_headshape_sensor_alignment: true
     4-kit_head_movement: true
     5-kit_detect_bad_channels: true
@@ -504,3 +503,21 @@ reports:
   lock_wait_s: 30
   render_timeout_s: 600
   output_dir: null
+  # Shared comments on the report (Hypothesis, https://web.hypothes.is). A
+  # sidebar on the right edge of the page lets reviewers highlight any text and
+  # post notes with threaded replies. Notes are stored on hypothes.is, never in
+  # the HTML, so every copy of the report (Box Drive, a download) shows the same
+  # notes: the report identifies itself with document_id, not with its file
+  # location. Viewing or writing notes needs internet; each reviewer needs a free
+  # Hypothesis account. Create a PRIVATE group on hypothes.is and give its name
+  # and invite link here: the report tells reviewers to post there, because the
+  # default layer, "Public", is visible to anyone. Notes quote the passage they
+  # are attached to, so report text is stored on hypothes.is: check that this is
+  # allowed for the dataset before enabling.
+  comments:
+    enabled: true
+    document_id: null       # null = urn:x-neurowaves-report:<project.name>; keep it fixed, notes are attached to it
+    group_name: ""          # the private Hypothesis group reviewers post in
+    group_url: ""           # its invite link (https://hypothes.is/groups/<id>/<name>), shown in the report
+    open_sidebar: false     # open the sidebar when the report loads
+    show_highlights: always # always | never | whenSidebarOpen

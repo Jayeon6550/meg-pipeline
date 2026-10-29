@@ -673,13 +673,17 @@ See [`report_generation/README.md`](report_generation/README.md) for details on 
 
 Every section from "Dataset Report" onwards folds under its heading (click a heading, or the Expand all / Collapse all buttons at the top; links and the table of contents open what they point to). The **Processing overview** section lists every stage that has outputs with the statuses of its rows and the time of its last run, linked to its section; status words in every table are coloured (green = usable output, amber = skipped or pending, red = failed or blocked).
 
+With `reports.comments.enabled: true` the report also carries **shared comments** (Hypothesis): readers highlight any text and post notes with replies in a panel on the right edge; the notes are stored on hypothes.is and every copy of the file shows them. Set-up (private group, invite link) and caveats: `report_generation/README.md`, "Shared comments on the report".
+
 ### The results in Python (every figure and table of the report)
 
 Every figure and table of the report carries a folded **Reproduce this figure in Python** / **Load this table in Python** block: the code that loads the same files through `results.py` and draws the same thing with MNE-Python and matplotlib, ending with a `savefig` to a vector file for a manuscript. Copy it with the button in its corner and change what you need. The module is also the way to open any output directly:
 
 ```python
+import os
+from pathlib import Path
 from pipeline.mne_pipelines.kit_general_pipelines.results import Results
-res = Results("pipeline_config_files/epilepsy_project_config.yml")   # resolves the dataset as the stages do
+res = Results(bids_root=Path(os.environ["MEG_DATA"]) / "epilepsy-project")   # or Results("<config.yml>")
 res.stages(); res.table(15); res.rows(15, subject="0989", task="flippedsquares")
 rec = res.recording("0989", task="flippedsquares", run="01")
 raw = rec.raw("filtered"); events, event_id = rec.events(); evoked = rec.evoked("224")
@@ -687,7 +691,7 @@ stc = rec.stc("flippedsquares_reversal_to_a"); ica, record = rec.ica(); power = 
 sub = res.subject("0989"); dip, record = sub.dipole("visual_reversal_bilateral", "left"); coreg = sub.coreg()
 ```
 
-Everything is located through the stages' own summary tables, never by guessing file names; every loader returns the standard MNE object or a pandas frame. The module never writes to the dataset. The documentation page "Working with the results in Python" lists every accessor.
+Everything is located through the stages' own summary tables, never by guessing file names; every loader returns the standard MNE object or a pandas frame. The code blocks never contain a user-specific path (the dataset is reached through `$MEG_DATA`), and the absolute paths stored in the summaries are re-anchored on the dataset as found on the current machine (`res.local`). The module never writes to the dataset. The documentation page "Working with the results in Python" lists every accessor.
 
 ---
 

@@ -18,15 +18,20 @@ Opening a dataset
 
 .. code-block:: python
 
+   import os
+   from pathlib import Path
    from pipeline.mne_pipelines.kit_general_pipelines.results import Results
-   res = Results("pipeline_config_files/epilepsy_project_config.yml")   # the YAML the pipeline ran with
-   # or: Results(bids_root=r"C:\Users\...\Box\MEG\Data\epilepsy-project")
+   res = Results(bids_root=Path(os.environ["MEG_DATA"]) / "epilepsy-project")   # the dataset under $MEG_DATA
+   # or: Results("pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/epilepsy_project_config.yml")
 
    res.stages()                 # which stages have outputs: number, name, folder, rows, last run
    res.table(15)                # any stage's summary table as a pandas frame (text columns)
    res.rows(15, subject="0989", task="flippedsquares")   # filtered by BIDS entities
    res.subjects(); res.conditions()
 
+``Results(bids_root=...)`` opens a dataset directly and reads the settings it
+needs (the template subjects directory, the coregistration policy) from the
+newest configuration snapshot the stages saved under ``derivatives``.
 ``Results(config)`` resolves the dataset exactly as the stages do
 (``project.root_override`` or ``$MEG_DATA``, joined with ``project.name``).
 Everything is located through the stages' own summary tables (the CSV every
@@ -35,6 +40,17 @@ dataset, any subject and any renaming of the derivative folders the stages
 themselves understand. Tables with no entity columns (stages 1, 3, 8) are
 filtered through the entities of the file names they list. The module never
 writes to the dataset.
+
+**No user-specific paths.** The code blocks of the report reach the dataset
+through the data-root variable (``project.root_env``, ``MEG_DATA`` by
+default), never through the path of the machine that rendered the report,
+so a block copied from a report runs unchanged on a colleague's machine. The
+summaries themselves hold the absolute paths of the machine that ran each
+stage; ``res.local(path)`` (used by every loader) re-anchors such a path on
+the dataset as found here, from its ``derivatives`` part on, when it does not
+exist as written. When the dataset is not under ``$MEG_DATA``
+(``project.root_override``), the blocks open it through the configuration
+file, by its path inside the repository (run them from the repository root).
 
 Recordings
 ----------
@@ -45,6 +61,7 @@ Recordings
    raw = rec.raw("filtered")        # mne.io.Raw of stage 7 (bad channels marked, ICA applied, filtered)
    raw = rec.raw("converted")       # the stage-2 FIF
    events, event_id = rec.events()  # stage-8 events (sample, 0, code) and the condition names
+   rec.raw("filtered").plot(events=events, event_id=event_id, block=True)   # MNE's browser (full block: report, stage 7)
    rec.events_table()               # the per-event detail table of stage 8
    epochs = rec.epochs("224")       # mne.Epochs of one code
    evoked = rec.evoked("224")       # mne.Evoked of a code or of a condition name
@@ -77,6 +94,7 @@ Subjects and group results
    res.cluster_test("a_vs_b", level="source")                      # stage 17: row, T_obs, times, locations, clusters
    res.rsa(); res.rsa("0989"); res.decoding("a_vs_b", "0989")      # stage 18
    res.template_subjects_dir                                       # the SUBJECTS_DIR holding fsaverage
+   res.local(res.table(15).loc[0, "stc"])                          # a summary path as a path on this machine
 
 Every loader returns the standard MNE object (``mne.io.Raw``, ``mne.Epochs``,
 ``mne.Evoked``, ``mne.SourceEstimate``, ``mne.Dipole``,

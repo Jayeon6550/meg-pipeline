@@ -365,8 +365,17 @@ def _render_once(
         try:
             shutil.copy2(QMD_PATH, staging / "report.qmd")
             if QUARTO_YML_PATH.exists():
+                try:
+                    import yaml as _yaml  # pylint: disable=import-outside-toplevel
+                    with open(config_abs, "r", encoding="utf-8") as handle:
+                        render_cfg = _yaml.safe_load(handle) or {}
+                    comments_header = comments_header_html(comments_settings(render_cfg))
+                except (OSError, ValueError, _yaml.YAMLError) as exc:
+                    print(f"[reports] shared comments disabled for this render: {exc}")
+                    comments_header = None
                 _write_tailored_quarto_yml(
                     QUARTO_YML_PATH, staging / "_quarto.yml", formats,
+                    extra_header=comments_header,
                 )
         except OSError as exc:
             msg = f"[reports] failed to stage qmd/_quarto.yml: {exc}"
@@ -1016,14 +1025,82 @@ def _resolve_workspace(
     return bids_root / "derivatives" / "pipeline_report"
 
 
+HYPOTHESIS_CLIENT_URL = "https://hypothes.is/embed.js"
+COMMENTS_ID_PREFIX = "urn:x-neurowaves-report:"
+
+
+def comments_settings(cfg: Mapping | None) -> dict | None:
+    """
+    ``reports.comments`` of a dataset config, resolved; None when disabled.
+
+    The document identity (``document_id``) is what Hypothesis attaches the
+    notes to instead of the file location, so every copy of the report shares
+    one set of notes. Default: ``urn:x-neurowaves-report:<project.name>``. A
+    custom value must be an absolute URI (``urn:...``, ``https://...``).
+    """
+    from urllib.parse import quote
+    reports = (cfg or {}).get("reports", {}) or {}
+    block = reports.get("comments") or {}
+    if not isinstance(block, Mapping) or not _truthy(block.get("enabled", False)):
+        return None
+    project = str(((cfg or {}).get("project", {}) or {}).get("name") or "report")
+    doc_id = str(block.get("document_id") or "").strip()
+    if not doc_id:
+        doc_id = COMMENTS_ID_PREFIX + quote(project, safe="-._~")
+    elif ":" not in doc_id:
+        raise ValueError(f"reports.comments.document_id must be an absolute URI (urn:... or https://...), got {doc_id!r}")
+    highlights = block.get("show_highlights", "always")
+    if highlights is True:
+        highlights = "always"
+    elif highlights is False:
+        highlights = "never"
+    if highlights not in ("always", "never", "whenSidebarOpen"):
+        raise ValueError("reports.comments.show_highlights must be always, never or whenSidebarOpen")
+    return {
+        "document_id": doc_id,
+        "group_name": str(block.get("group_name") or "").strip(),
+        "group_url": str(block.get("group_url") or "").strip(),
+        "client": {
+            "theme": "clean",
+            "openSidebar": _truthy(block.get("open_sidebar", False)),
+            "showHighlights": highlights,
+            "branding": {"accentColor": "#1f3a5f"},
+        },
+    }
+
+
+def comments_header_html(settings: Mapping | None) -> str | None:
+    """
+    The HTML head lines that enable shared comments: the fixed document
+    identity (``<link rel="canonical">``, which the Hypothesis client uses as
+    the document URI in place of the file location), the client settings and
+    the client itself. ``data-external`` keeps Pandoc from embedding the
+    client into the self-contained report: it stays a live link, so readers
+    always load the current Hypothesis client.
+    """
+    if not settings:
+        return None
+    import html as _html
+    import json as _json
+    config = _json.dumps(settings["client"]).replace("</", "<\\/")
+    return (
+        f'<link rel="canonical" href="{_html.escape(settings["document_id"], quote=True)}" data-external="1">\n'
+        f'<script type="application/json" class="js-hypothesis-config">{config}</script>\n'
+        f'<script async src="{HYPOTHESIS_CLIENT_URL}" data-external="1"></script>\n'
+    )
+
+
 def _write_tailored_quarto_yml(
     src: Path,
     dst: Path,
     formats: set,
+    extra_header: str | None = None,
 ) -> None:
     """
     Copy `_quarto.yml` from ``src`` to ``dst``, restricting the ``format:``
-    block to only the formats actually being rendered.
+    block to only the formats actually being rendered, and appending
+    ``extra_header`` (dataset-specific HTML head lines, such as the shared
+    comments) to the HTML format's ``include-in-header``.
 
     Why: when the source `_quarto.yml` declares more formats than are
     rendered, Quarto's HTML advertises "Other Formats" links to files that
@@ -1037,7 +1114,8 @@ def _write_tailored_quarto_yml(
     except Exception as exc:
         # If we can't parse the source for any reason, fall back to a plain
         # copy so the user still gets *something*.
-        print(f"[reports] could not parse _quarto.yml ({exc}); copying as-is.")
+        print(f"[reports] could not parse _quarto.yml ({exc}); copying as-is"
+              + ("; shared comments not added." if extra_header else "."))
         shutil.copy2(src, dst)
         return
 
@@ -1049,6 +1127,15 @@ def _write_tailored_quarto_yml(
         # else: leave the original dict untouched -- the user asked for a
         # format that isn't declared in _quarto.yml; let Quarto raise its
         # own error so the misconfiguration is visible.
+    if extra_header:
+        html_fmt = (data.get("format") or {}).get("html") if isinstance(data.get("format"), dict) else None
+        if isinstance(html_fmt, dict):
+            header = html_fmt.get("include-in-header") or []
+            if not isinstance(header, list):
+                header = [header]
+            html_fmt["include-in-header"] = header + [{"text": extra_header}]
+        else:
+            print("[reports] _quarto.yml has no html format block; shared comments not added.")
 
     try:
         with open(dst, "w", encoding="utf-8") as f:

@@ -361,6 +361,41 @@ For background or definitions while reading the results, see the [MEG overview](
 
 You can also [view the configuration used to render this report](#report-configuration) and consult the [configuration field guide](#configuration-guide) for any setting.
 
+```{python}
+#| echo: false
+#| output: asis
+# Shared comments (reports.comments in the dataset config): how to use them.
+_comments = None
+if _results is not None:
+    try:
+        from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import comments_settings as _cs
+        _comments = _cs(config)
+    except Exception:  # noqa: BLE001
+        _comments = None
+if _comments:
+    _group = _comments["group_name"]
+    _link = _comments["group_url"]
+    if _group and _link:
+        _where = f"**Post only to the private group [{_group}]({_link})** (open the link once to join it)."
+    elif _group:
+        _where = f"**Post only to the private group {_group}.**"
+    else:
+        _where = "**Post only to the project's private group** (ask the report maintainer for the invite link)."
+    display(Markdown(
+        "\n\n::: {.callout-tip appearance=\"simple\" title=\"Comments on this report\"}\n\n"
+        "Highlight any text of this report to add a note; notes have threaded replies and are shared with every "
+        "reader, whichever copy of the file they open (Box Drive or a download). Open the comment panel with the "
+        "arrow on the right edge of the page. You need internet and a free [Hypothesis](https://web.hypothes.is) "
+        "account; log in inside the panel.\n\n"
+        f"{_where} Choose it in the drop-down at the top of the panel before writing: the "
+        "default layer, *Public*, is visible to anyone on the internet.\n\n"
+        "Tag notes to keep track of them, for example `open` / `resolved` and the stage (`stage-15`). Notes stay "
+        "attached to the quoted text when the report is regenerated; a note whose text changed is listed under "
+        "*Orphans* in the panel. Comments are stored on hypothes.is, never in this file.\n\n"
+        ":::\n\n"
+    ))
+```
+
 ---
 
 # Dataset Report
@@ -997,9 +1032,11 @@ if bids_root and os.path.exists(bids_root):
             "MNE-Python and matplotlib, ending with a `savefig` to a vector file for a manuscript. Copy it with the "
             "button in its corner, change colours, sizes or time windows, and run it in any Python that has MNE "
             "installed with the repository on `PYTHONPATH` (the one that ran the pipeline does).\n\n"
-            "The module is `pipeline/mne_pipelines/kit_general_pipelines/results.py`. `Results(config)` resolves the "
-            "dataset exactly as the stages do (`project.root_override` or `$MEG_DATA`, joined with `project.name`); "
-            "everything is located through the stages' own summary tables, never by guessing file names.\n\n"
+            "The module is `pipeline/mne_pipelines/kit_general_pipelines/results.py`. The code reaches the dataset "
+            "through the `$MEG_DATA` environment variable, never through the path of the machine that rendered this "
+            "report, so a block runs unchanged on any machine where `MEG_DATA` points at the data. Everything is "
+            "located through the stages' own summary tables, never by guessing file names; the absolute paths those "
+            "tables hold are re-anchored on the dataset as found on the current machine.\n\n"
         ))
         try:
             _example = None
@@ -1045,7 +1082,8 @@ if bids_root and os.path.exists(bids_root):
             "| `res.subject(label)` | a `Subject`: `coreg()`, `trans()`, `dipole(fit, hemi)`, `dipole_timecourse()`, `dipole_evoked(fit)`, `recon_qc()`, `head_movement()` |\n"
             "| `res.group_stc(name, kind)`, `res.group_labels(name, kind)` | stage 16 grand averages and contrasts |\n"
             "| `res.cluster_test(contrast, level)`, `res.rsa(subject)`, `res.decoding(contrast, subject)` | stages 17 and 18 |\n"
-            "| `res.template_subjects_dir` | the SUBJECTS_DIR holding fsaverage, for `stc.plot(...)` |\n\n"
+            "| `res.template_subjects_dir` | the SUBJECTS_DIR holding fsaverage, for `stc.plot(...)` |\n"
+            "| `res.local(path)` | a path from a summary table as a path on this machine (re-anchored on the dataset) |\n\n"
             "Every loader returns the standard MNE object (`mne.io.Raw`, `mne.Epochs`, `mne.Evoked`, "
             "`mne.SourceEstimate`, `mne.Dipole`, `mne.preprocessing.ICA`, `AverageTFR`) or a pandas frame, so the whole "
             "MNE-Python API is available on it. The module never writes to the dataset.\n\n"
@@ -2690,6 +2728,26 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 display(Markdown(_md_table(df_filt)))
         except Exception as e:
             display(Markdown(f"Error reading filter logs: {e}"))
+
+        # ---------- Browse the filtered data ----------
+        if RESULTS is not None and _results is not None:
+            try:
+                _browse = _results.browse_filtered_snippet(RESULTS)
+                display(Markdown(
+                    "\n\n## Browse the filtered data in MNE {#stage-7-browse}\n\n"
+                    "The filtered recordings are the input of every later stage, so it is worth scrolling through "
+                    "them: the code below opens one in MNE's interactive browser (`raw.plot`), with the stage-8 "
+                    "events drawn as markers named after their conditions and the bad channels of stage 5 in grey. "
+                    "The loop prints every filtered recording; change the `res.recording(...)` line to open "
+                    "another. Run it in a Python with MNE and a display (not inside this report); `block=True` "
+                    "keeps the window open until it is closed. The commented lines show the same recording before "
+                    "stage 7 and its spectrum after filtering.\n\n"
+                    "```python\n" + _browse.code.rstrip("\n") + "\n```\n\n"
+                    + ("**Files:** " + ", ".join(f"`{_portable_report_text(f)}`" for f in _browse.files) + "\n\n"
+                       if _browse.files else "")
+                ))
+            except Exception as exc:  # noqa: BLE001
+                display(Markdown(f"\n\n*Browse code unavailable: `{type(exc).__name__}: {exc}`*\n\n"))
 
     # ---------------------------------------------------------
     # Stage 8: event extraction variants, in script-name order
@@ -4553,5 +4611,9 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `reports.formats` | Output format: `html` (the only one; `pdf` from older configs is ignored). |
 | `reports.fail_on_error` | If true, a report rendering failure raises an error in the pipeline script. |
 | `reports.output_dir` | Optional report workspace. `null` writes under `<bids_root>/derivatives/pipeline_report/`; a relative override is resolved from the BIDS root. |
+| `reports.comments.enabled` | Shared comments on the report (Hypothesis): a panel on the right edge where readers highlight text and post notes with replies. Notes are stored on hypothes.is and shared by every copy of the file. |
+| `reports.comments.document_id` | The fixed identity the notes are attached to. `null` = `urn:x-neurowaves-report:<project.name>`; changing it starts an empty comment layer. |
+| `reports.comments.group_name`, `group_url` | The private Hypothesis group reviewers post in and its invite link, named in the notice at the top of the report. |
+| `reports.comments.open_sidebar`, `show_highlights` | Open the comment panel on load; show highlights `always`, `never` or `whenSidebarOpen`. |
 
 Environment variables keep the configuration portable. Prefer `project.root_env` over machine-specific paths in `project.root_override` and other path fields when sharing a configuration. The report presents dataset paths using the configured environment variable and project name where possible.

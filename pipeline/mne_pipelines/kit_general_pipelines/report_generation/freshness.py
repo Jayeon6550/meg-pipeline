@@ -32,6 +32,8 @@ from typing import Iterable, Mapping
 REPORT_DIR = Path(__file__).resolve().parent
 QMD_PATH = REPORT_DIR / "report.qmd"
 QUARTO_YML_PATH = REPORT_DIR / "_quarto.yml"
+# results.py writes every "Reproduce in Python" block and the overview tables
+RESULTS_MODULE_PATH = REPORT_DIR.parent / "results.py"
 
 STAMP_NAME = "report_refresh.json"
 STATE_DIR = "state"      # <workspace>/state/: render lock and freshness stamp
@@ -162,7 +164,7 @@ def local_data_path(value: str) -> Path:
 
 def report_inputs(bids_root: Path, config_path: Path) -> list[Path]:
     """Files whose content or presence changes the visible report."""
-    paths = [QMD_PATH, QUARTO_YML_PATH, Path(config_path)]
+    paths = [QMD_PATH, QUARTO_YML_PATH, RESULTS_MODULE_PATH, Path(config_path)]
     derivatives = Path(bids_root) / "derivatives"
     for stage_name in REPORT_STAGE_DIRS:
         stage_dir = derivatives / stage_name

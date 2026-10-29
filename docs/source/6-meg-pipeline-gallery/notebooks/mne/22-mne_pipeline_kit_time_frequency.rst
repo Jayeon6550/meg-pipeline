@@ -108,8 +108,10 @@ Reading the outputs in Python
 
 .. code-block:: python
 
+   import os
+   from pathlib import Path
    from pipeline.mne_pipelines.kit_general_pipelines.results import Results
-   res = Results("pipeline_config_files/epilepsy_project_config.yml")
+   res = Results(bids_root=Path(os.environ["MEG_DATA"]) / "epilepsy-project")
    rec = res.recording("0989", task="flippedsquares", run="01")
    power = rec.tfr("flippedsquares_reversal_to_a")          # mne AverageTFR, not baseline-corrected
    power.apply_baseline((None, 0), mode="logratio")

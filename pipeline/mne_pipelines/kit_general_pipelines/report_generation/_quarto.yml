@@ -138,7 +138,25 @@ format:
                 setOpen(sec, true);
                 sec = sec.parentElement ? sec.parentElement.closest("section.nw-collapsible") : null;
               }
+              // folded blocks inside (tables, code, galleries): Quarto callouts and <details>
+              for (var node = el; node && node !== document.body; node = node.parentElement) {
+                if (node.tagName === "DETAILS") { node.open = true; }
+                if (node.classList && node.classList.contains("callout-collapse") && !node.classList.contains("show")) {
+                  node.classList.add("show");
+                  var callout = node.closest(".callout");
+                  var header = callout ? callout.querySelector(".callout-header") : null;
+                  if (header) { header.classList.remove("collapsed"); header.setAttribute("aria-expanded", "true"); }
+                }
+              }
             }
+            // Shared comments (Hypothesis): before scrolling to a note's passage the
+            // client fires "scrolltorange"; open whatever hides that passage.
+            document.addEventListener("scrolltorange", function (event) {
+              var range = event.detail;
+              var node = range && range.startContainer;
+              var el = node && (node.nodeType === 1 ? node : node.parentElement);
+              if (el) { openAround(el); }
+            });
             function badge(text) {
               var t = text.trim();
               if (!t || t.length > 40) { return null; }

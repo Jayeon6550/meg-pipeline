@@ -9,8 +9,11 @@
 #
 # Quick start (any Python with MNE and the repository on ``PYTHONPATH``)::
 #
+#     import os
+#     from pathlib import Path
 #     from pipeline.mne_pipelines.kit_general_pipelines.results import Results
-#     res = Results(r"pipeline_config_files/epilepsy_project_config.yml")
+#     res = Results(bids_root=Path(os.environ["MEG_DATA"]) / "epilepsy-project")
+#     # or Results("<the YAML the pipeline ran with>"), resolved as the stages do
 #     res.stages()                          # stages with outputs, as a table
 #     res.table(15)                         # a stage's summary table (pandas)
 #     rec = res.recording("0989", task="flippedsquares", run="01")
@@ -22,6 +25,10 @@
 # Everything is located through the stage summary tables (the CSV each stage
 # writes), never by guessing file names, so the module follows any dataset and
 # any renaming of the derivative folders that the stages themselves understand.
+# The summaries hold the absolute paths of the machine that ran the stage;
+# ``Results.local`` re-anchors them on the dataset as found here, so the same
+# code runs on every machine. The snippets never contain a user-specific path:
+# the dataset is reached through ``$MEG_DATA`` (``project.root_env``).
 # Nothing here writes to the dataset.
 
 from __future__ import annotations
@@ -81,7 +88,12 @@ _ENTITY_NAMES = {"sub": "subject", "ses": "session", "task": "task", "run": "run
 # not cut at "_" unless a known key follows).
 _ENTITY_START = re.compile(r"(?:^|_)(" + "|".join(_ENTITY_NAMES) + r")-")
 _SUFFIXES = (".fif.json", ".nii.gz", ".fif", ".png", ".jpg", ".jpeg", ".svg", ".pdf", ".tsv", ".csv", ".json",
-             ".eve", ".dip", ".npz", ".h5", ".stc", ".html", ".gif", ".mp4", ".txt", ".yml", ".log")
+             ".eve", ".dip", ".npz", ".h5", ".stc", ".html", ".gif", ".mp4", ".txt", ".yml", ".log",
+             ".con", ".sqd", ".mrk", ".elp", ".hsp", ".nii")
+# BIDS labels of these entities are alphanumeric, so their value ends at the first "_"
+# ("run-01_meg.con" -> run 01); the pipeline's own entities (cond, fit, contrast, desc)
+# may contain underscores and run to the next entity.
+_BIDS_LABEL_KEYS = {"sub", "ses", "task", "run", "acq", "split", "proc", "space", "hemi"}
 _RECORDING_KEYS = ("subject", "session", "task", "run", "split", "proc")
 _FAILED_STATUS = (r"^(error|fail|missing|blocked|no_|invalid|ambiguous|too_few|undefined|unavailable|not_saved|"
                   r"skipped_wrong|skipped_missing|recon_incomplete|incomplete|pending)")
@@ -154,9 +166,27 @@ def entities_of(path: str | Path) -> dict[str, str]:
         value = name[match.end():end]
         if match.group(1) == "ev":
             value = re.match(r"\d*", value).group(0)   # "_ev224_epo": the code only
+        elif match.group(1) in _BIDS_LABEL_KEYS:
+            value = value.split("_", 1)[0]
         if value:
             out[_ENTITY_NAMES[match.group(1)]] = value
     return out
+
+
+def _newest_config_snapshot(bids_root: Path) -> dict:
+    """The YAML the pipeline last ran with on this dataset: the newest ``configs/config_*.yml``
+    any stage saved under ``derivatives`` (empty when there is none)."""
+    import yaml
+    snapshots = list((bids_root / "derivatives").glob("*/configs/config_*.yml"))
+    for path in sorted(snapshots, key=lambda p: p.name, reverse=True):
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                cfg = yaml.safe_load(handle) or {}
+            if isinstance(cfg, dict) and cfg:
+                return cfg
+        except (OSError, ValueError):
+            continue
+    return {}
 
 
 def _resolve_bids_root(config: str | Path | None, bids_root: str | Path | None) -> tuple[Path, Path | None, dict]:
@@ -167,7 +197,10 @@ def _resolve_bids_root(config: str | Path | None, bids_root: str | Path | None) 
         with open(config_path, "r", encoding="utf-8") as handle:
             cfg = yaml.safe_load(handle) or {}
     if bids_root is not None:
-        return Path(bids_root).expanduser().resolve(), config_path, cfg
+        root = Path(os.path.expandvars(str(bids_root))).expanduser().resolve()
+        if not cfg:
+            cfg = _newest_config_snapshot(root)
+        return root, config_path, cfg
     if config_path is None:
         raise ValueError("give a config path (the YAML the pipeline ran with) or bids_root")
     if not cfg:
@@ -202,6 +235,36 @@ class Results:
 
     def __repr__(self) -> str:
         return f"Results({str(self.bids_root)!r})"
+
+    def local(self, value) -> Path:
+        """A file path recorded by a stage, as a path on this machine.
+
+        The summaries hold the absolute paths of the machine that ran the stage
+        (``C:\\Users\\<name>\\Box\\...``). When such a path does not exist here,
+        its part from ``derivatives`` on (or after the dataset folder name) is
+        re-anchored on this dataset, so the same code runs on any machine and
+        any ``$MEG_DATA``. ``${MEG_DATA}``-style variables are expanded.
+        """
+        text = os.path.expandvars(_norm(value))
+        if not text:
+            raise FileNotFoundError("empty path in the summary")
+        path = Path(text).expanduser()
+        if path.exists():
+            return path
+        parts = [p for p in re.split(r"[\\/]+", text) if p]
+        for anchor in ("derivatives",):
+            if anchor in parts:
+                i = len(parts) - 1 - parts[::-1].index(anchor)
+                candidate = self.bids_root.joinpath(*parts[i:])
+                if candidate.exists():
+                    return candidate
+        name = self.bids_root.name
+        if name in parts:
+            i = len(parts) - 1 - parts[::-1].index(name)
+            candidate = self.bids_root.joinpath(*parts[i + 1:])
+            if candidate.exists():
+                return candidate
+        return path
 
     # ---- stages and tables -------------------------------------------------
     def stage_dir(self, stage: int | str) -> Path:
@@ -350,15 +413,28 @@ class Results:
             self._template_dir = source_common.template_subjects_dir(self.config, self.bids_root)
         return self._template_dir
 
+    def _condition_catalog(self):
+        """The condition names of the stages (``events.conditions``), built once."""
+        if getattr(self, "_catalog", None) is None:
+            from . import source_common
+            self._catalog = source_common.ConditionCatalog(self.config, self.bids_root)
+        return self._catalog
+
     def group_stc(self, name: str, kind: str = "condition"):
         """Grand average (kind='condition') or contrast (kind='contrast') of stage 16, on fsaverage."""
         import mne
         row = self._one(self.rows(16, kind=kind, name=name), f"group {kind} {name!r}")
-        return mne.read_source_estimate(_norm(row["stc"]), subject="fsaverage")
+        return mne.read_source_estimate(str(self._stc_base(row["stc"])), subject="fsaverage")
+
+    def _stc_base(self, value) -> Path:
+        """An STC recorded without its -lh.stc / -rh.stc suffix, re-anchored like ``local``."""
+        base = _norm(value)
+        lh = self.local(base + "-lh.stc")
+        return Path(str(lh)[: -len("-lh.stc")]) if str(lh).endswith("-lh.stc") else Path(base)
 
     def group_labels(self, name: str, kind: str = "condition") -> pd.DataFrame:
         row = self._one(self.rows(16, kind=kind, name=name), f"group {kind} {name!r}")
-        return pd.read_csv(_norm(row["labels_mean_tsv"]), sep="\t")
+        return pd.read_csv(self.local(row["labels_mean_tsv"]), sep="\t")
 
     def cluster_test(self, contrast: str, level: str = "source") -> dict:
         """Stage 17 outputs of one test: the row, tobs.npz arrays and clusters.json."""
@@ -450,7 +526,7 @@ class Recording:
         value = _norm(self.row(stage, **more).get(column))
         if not value:
             raise FileNotFoundError(f"{self.stem}: stage {stage} has no {column}")
-        return Path(value)
+        return self.results.local(value)
 
     @property
     def converted_fif(self) -> Path:
@@ -476,19 +552,34 @@ class Recording:
         return mne.io.read_raw_fif(str(path), preload=preload, verbose=False)
 
     def events(self) -> tuple[np.ndarray, dict[str, int]]:
-        """Stage-8 events (sample, 0, code) and the condition names of the codes as event_id."""
+        """Stage-8 events (sample, 0, code) and the condition names of the codes as event_id.
+
+        Names follow the stages (``events.conditions`` of the config through
+        ``source_common.ConditionCatalog``, then the names stage 15 wrote); a
+        code without a name keeps its number.
+        """
         import mne
         events = mne.read_events(str(self.events_eve))
+        present = {int(c) for c in np.unique(events[:, 2])} if len(events) else set()
         names = {}
+        try:
+            catalog = self.results._condition_catalog()
+            for code in sorted(present):
+                name = catalog.name(str(code), {"entities": dict(self.entities)})
+                if name and not name.startswith("code-") and not name.endswith(f"code-{code}"):
+                    names[name] = code
+        except Exception:  # noqa: BLE001  (no catalogue: fall back to stage 15)
+            pass
         try:
             for _, row in self.rows(15).iterrows():
                 code, name = _norm(row.get("code")), _norm(row.get("condition"))
-                if code.isdigit() and name:
+                if code.isdigit() and name and int(code) not in names.values():
                     names[name] = int(code)
         except FileNotFoundError:
             pass
-        if not names:
-            names = {str(c): int(c) for c in np.unique(events[:, 2])}
+        names = {name: code for name, code in names.items() if code in present}
+        named = set(names.values())
+        names.update({str(c): c for c in sorted(present - named)})   # codes without a condition name: their number
         return events, names
 
     def events_table(self) -> pd.DataFrame:
@@ -563,20 +654,20 @@ class Recording:
         return read_inverse_operator(str(self._inverse_dir() / f"{self.stem}_desc-{method}_inv.fif"), verbose=False)
 
     def _inverse_dir(self) -> Path:
-        return Path(_norm(self.row(15)["stc"])).parent
+        return self.results._stc_base(self.row(15)["stc"]).parent
 
     def stc(self, condition: str):
         """mne.SourceEstimate (stage 15, on fsaverage) of a condition name or event code."""
         import mne
         rows = self.rows(15, condition=condition) if not str(condition).isdigit() else self.rows(15, code=str(condition))
         row = Results._one(rows, f"{self.stem} estimate of {condition!r}")
-        return mne.read_source_estimate(_norm(row["stc"]), subject="fsaverage")
+        return mne.read_source_estimate(str(self.results._stc_base(row["stc"])), subject="fsaverage")
 
     def labels(self, condition: str) -> pd.DataFrame:
         """ROI time courses of a condition (stage 15, aparc labels)."""
         rows = self.rows(15, condition=condition)
         row = Results._one(rows, f"{self.stem} labels of {condition!r}")
-        return pd.read_csv(_norm(row["labels_tsv"]), sep="\t")
+        return pd.read_csv(self.results.local(row["labels_tsv"]), sep="\t")
 
     def coreg(self) -> dict:
         return self.results.subject(self.subject).coreg()
@@ -613,15 +704,15 @@ class Recording:
         from mne.time_frequency import AverageTFRArray
         rows = self.rows(22, condition=condition) if not str(condition).isdigit() else self.rows(22, code=str(condition))
         row = Results._one(rows, f"{self.stem} TFR of {condition!r}")
-        h5 = _norm(row.get(f"{kind}_h5"))
-        if h5 and Path(h5).is_file():
+        h5 = self.results.local(row.get(f"{kind}_h5")) if _norm(row.get(f"{kind}_h5")) else None
+        if h5 is not None and h5.is_file():
             try:
                 out = mne.time_frequency.read_tfrs(h5)
                 return out[0] if isinstance(out, list) else out
             except Exception:  # noqa: BLE001  (no h5io in this environment)
                 pass
-        data = np.load(_norm(row[f"{kind}_npz"]), allow_pickle=True)
-        info = mne.io.read_info(_norm(row["info_fif"]), verbose=False)
+        data = np.load(self.results.local(row[f"{kind}_npz"]), allow_pickle=True)
+        info = mne.io.read_info(self.results.local(row["info_fif"]), verbose=False)
         return AverageTFRArray(info, data["data"].astype(float), data["times"], data["freqs"],
                                nave=int(data["nave"]) or None, comment=str(data["comment"]), method="morlet")
 
@@ -629,7 +720,7 @@ class Recording:
         """Band power over time (stage 22): time + one column per band (baseline-corrected, mean over sensors)."""
         rows = self.rows(22, condition=condition) if not str(condition).isdigit() else self.rows(22, code=str(condition))
         row = Results._one(rows, f"{self.stem} band power of {condition!r}")
-        return pd.read_csv(_norm(row["bandpower_tsv"]), sep="\t")
+        return pd.read_csv(self.results.local(row["bandpower_tsv"]), sep="\t")
 
 
 @dataclass
@@ -649,15 +740,15 @@ class Subject:
         if coreg is None:
             raise FileNotFoundError(f"sub-{self.label}: {message}")
         coreg = dict(coreg)
-        coreg["trans_fif"] = Path(coreg["trans_fif"])
-        coreg["subjects_dir"] = Path(coreg["subjects_dir"])
+        coreg["trans_fif"] = self.results.local(coreg["trans_fif"])
+        coreg["subjects_dir"] = self.results.local(coreg["subjects_dir"])
         return coreg
 
     def freesurfer_subjects_dir(self) -> Path:
         try:
             row = Results._one(self.results.rows(14, subject=self.label), "forward")
             if _norm(row.get("subjects_dir")):
-                return Path(_norm(row["subjects_dir"]))
+                return self.results.local(row["subjects_dir"])
         except FileNotFoundError:
             pass
         cfg = self.results.config.get("freesurfer", {}) or {}
@@ -676,14 +767,15 @@ class Subject:
         """(mne.Dipole over the fit window, the fit's JSON record) of stage 20."""
         import mne
         row = Results._one(self.results.rows(20, subject=self.label, fit=fit, hemi=hemi), f"dipole {fit} {hemi}")
-        dip = mne.read_dipole(_norm(row["dip_file"]), verbose=False)
-        record_path = Path(_norm(row["dip_file"])).parent / f"sub-{self.label}_fit-{fit}_desc-dipole.json"
+        dip_file = self.results.local(row["dip_file"])
+        dip = mne.read_dipole(str(dip_file), verbose=False)
+        record_path = dip_file.parent / f"sub-{self.label}_fit-{fit}_desc-dipole.json"
         record = json.loads(record_path.read_text(encoding="utf-8")) if record_path.is_file() else {}
         return dip, record
 
     def dipole_timecourse(self, fit: str, hemi: str = "all") -> pd.DataFrame:
         row = Results._one(self.results.rows(20, subject=self.label, fit=fit, hemi=hemi), f"dipole {fit} {hemi}")
-        return pd.read_csv(_norm(row["timecourse_tsv"]), sep="\t")
+        return pd.read_csv(self.results.local(row["timecourse_tsv"]), sep="\t")
 
     def dipole_evoked(self, fit: str):
         """The pooled evoked response a dipole fit was made from (its task's codes, nave weights)."""
@@ -754,11 +846,47 @@ def _path_literal(path) -> str:
     return "r'" + text + "'"
 
 
-def _preamble(config_path: Path | None, bids_root: Path) -> str:
-    target = _path_literal(config_path) if config_path else f"bids_root={_path_literal(bids_root)}"
-    return ("from pipeline.mne_pipelines.kit_general_pipelines.results import Results\n"
+def _dataset_expression(config: Mapping | None, config_path: Path | None, bids_root: Path) -> tuple[str, str, str]:
+    """(imports, argument, comment) that open the dataset on any machine, without a user-specific path.
+
+    1. The dataset under the data-root variable (``project.root_env``, ``MEG_DATA`` by
+       default): ``Path(os.environ['MEG_DATA']) / '<project>'``.
+    2. Otherwise a ``project.root_override`` written with variables (``$HOME/...``) as written.
+    3. Otherwise the config, by its path inside the repository (run from the repository root).
+    4. Otherwise the literal path (a dataset outside every variable).
+    """
+    proj = (config or {}).get("project", {}) or {}
+    env_name = str(proj.get("root_env") or "MEG_DATA")
+    env_value = os.getenv(env_name)
+    root = Path(bids_root)
+    if env_value:
+        try:
+            rel = root.resolve().relative_to(Path(env_value).expanduser().resolve())
+            tail = "".join(f" / {part!r}" for part in rel.parts)
+            return ("import os\nfrom pathlib import Path\n", f"bids_root=Path(os.environ[{env_name!r}]){tail}",
+                    f"   # the dataset under ${env_name}")
+        except ValueError:
+            pass
+    override = str(proj.get("root_override") or "")
+    if override and "$" in override and proj.get("name"):
+        return ("import os\nfrom pathlib import Path\n",
+                f"bids_root=Path(os.path.expandvars({override!r})) / {str(proj['name'])!r}", "")
+    if config_path is not None:
+        repo_root = Path(__file__).resolve().parents[3]
+        try:
+            rel = Path(config_path).resolve().relative_to(repo_root)
+            return "", repr(rel.as_posix()), "   # the YAML the pipeline ran with; run from the repository root"
+        except ValueError:
+            pass
+    return "", f"bids_root={_path_literal(bids_root)}", ""
+
+
+def _preamble(config_path: Path | None, bids_root: Path, config: Mapping | None = None) -> str:
+    imports, target, comment = _dataset_expression(config, config_path, bids_root)
+    return (imports +
             "import matplotlib.pyplot as plt\n"
-            f"res = Results({target})\n")
+            "from pipeline.mne_pipelines.kit_general_pipelines.results import Results\n"
+            f"res = Results({target}){comment}\n")
 
 
 _SAVE = ('fig.savefig("figure.pdf", bbox_inches="tight")   # vector file for the manuscript; .svg and .png work too\n')
@@ -773,7 +901,7 @@ def snippet_for_file(path: str | Path, results: Results) -> Snippet | None:
     ent = entities_of(path)
     desc = ent.get("desc", "")
     name = path.name
-    pre = _preamble(results.config_path, results.bids_root)
+    pre = _preamble(results.config_path, results.bids_root, results.config)
     rec = _rec_call(ent)
     sub = ent.get("subject", "")
     maker = _SNIPPETS.get(number)
@@ -827,10 +955,11 @@ def _stage3(path, ent, desc, name, pre, rec, sub, res):
 
 
 def _stage4(path, ent, desc, name, pre, rec, sub, res):
-    code = (pre + f"sub = res.subject({sub!r})\n"
+    code = (pre + "import pandas as pd\n" + f"sub = res.subject({sub!r})\n"
             "table = sub.head_movement()      # one row per recording: displacement between its two marker measurements\n"
             "fig, ax = plt.subplots(figsize=(7, 3))\n"
-            "ax.bar(table['task'] + ' ' + table['run'], table['displacement_rms_mm'].astype(float))\n"
+            "values = pd.to_numeric(table['displacement_rms_mm'], errors='coerce')   # empty for a single marker set\n"
+            "ax.bar(table['task'] + ' ' + table['run'], values)\n"
             "ax.set_ylabel('marker displacement RMS (mm)'); ax.tick_params(axis='x', rotation=45)\n" + _SAVE)
     return _sn("Head movement between marker measurements (stage 4)", code, [res.summary_path(4)])
 
@@ -981,7 +1110,8 @@ def _stage14(path, ent, desc, name, pre, rec, sub, res):
             "sens = mne.sensitivity_map(fwd, ch_type='mag', mode='fixed')\n"
             "brain = sens.plot(subject=coreg['mri_subject'], subjects_dir=str(coreg['subjects_dir']), hemi='both',\n"
             "                  clim=dict(kind='value', lims=[0, 0.5, 1]), time_viewer=False)\n"
-            "fig = mne.viz.plot_alignment(fwd['info'], trans=str(coreg['trans_fif']), subject=coreg['mri_subject'],\n"
+            "info = rec.raw('converted').info            # sensors and digitised head points (the forward keeps no digitisation)\n"
+            "fig = mne.viz.plot_alignment(info, trans=str(coreg['trans_fif']), subject=coreg['mri_subject'],\n"
             "                             subjects_dir=str(coreg['subjects_dir']), src=fwd['src'], bem=None,\n"
             "                             surfaces='inner_skull', dig=True, meg='sensors')\n")
     files = []
@@ -1015,8 +1145,8 @@ def _stage15(path, ent, desc, name, pre, rec, sub, res):
                 "plt.imsave('source_estimate_offscreen.png', image)\n")
         files = []
         try:
-            files = [Path(_norm(r.rows(15, condition=cond).iloc[0]["stc"]) + "-lh.stc"),
-                     Path(_norm(r.rows(15, condition=cond).iloc[0]["stc"]) + "-rh.stc")]
+            base = res._stc_base(r.rows(15, condition=cond).iloc[0]["stc"])
+            files = [Path(str(base) + "-lh.stc"), Path(str(base) + "-rh.stc")]
         except Exception:  # noqa: BLE001
             pass
         return _sn(f"Source estimate of {cond} (stage 15)", head + body, files)
@@ -1212,31 +1342,42 @@ def _stage20(path, ent, desc, name, pre, rec, sub, res):
                 "fig = dip[best].plot_locations(str(coreg['trans_fif']), coreg['mri_subject'], str(coreg['subjects_dir']),\n"
                 "                               mode='orthoview', show=False)\n" + _SAVE)
     elif desc == "dipolegof":
-        body = (f"course = sub.dipole_timecourse({fit!r}, {hemi!r})   # time_s, gof_percent, amplitude_nam, position\n"
-                "fig, ax = plt.subplots(figsize=(6, 3)); ax.plot(course['time_s'] * 1000, course['gof_percent'])\n"
-                "ax.set_xlabel('time (ms)'); ax.set_ylabel('goodness of fit (%)')\n" + _SAVE)
+        body = (f"hemis = list(res.rows(20, subject=sub.label, fit={fit!r})['hemi'])   # 'all', or one row per dipole\n"
+                "fig, ax = plt.subplots(figsize=(6, 3))\n"
+                "for hemi in hemis:\n"
+                f"    course = sub.dipole_timecourse({fit!r}, hemi)   # time_s, gof_percent, amplitude, position\n"
+                "    ax.plot(course['time_s'] * 1000, course['gof_percent'], label=hemi)\n"
+                "ax.set_xlabel('time (ms)'); ax.set_ylabel('goodness of fit (%)'); ax.legend()\n" + _SAVE)
     elif desc == "topomaps":
         body = (f"evoked = sub.dipole_evoked({fit!r})          # the pooled evoked the fit used\n"
                 "fig = evoked.plot_topomap(times=np.linspace(evoked.times[0], evoked.times[-1], 8), ch_type='mag', show=False)\n" + _SAVE)
     else:  # dipolefield
-        body = (f"dip, record = sub.dipole({fit!r}, {hemi if hemi != 'all' else 'all'!r})\n"
-                f"evoked = sub.dipole_evoked({fit!r})\n"
+        body = (f"evoked = sub.dipole_evoked({fit!r})               # the pooled evoked the fit used\n"
                 "coreg = sub.coreg()\n"
                 "bem = res.stage_dir(14) / f'sub-{sub.label}' / f'sub-{sub.label}_bem-sol.fif'\n"
-                "best = int(np.argmax(dip.gof))\n"
-                "fwd, stc = mne.make_forward_dipole(dip[best], str(bem), evoked.info, str(coreg['trans_fif']))\n"
-                "pred = mne.simulation.simulate_evoked(fwd, stc, evoked.info, cov=None, nave=np.inf)   # the dipole's field\n"
-                "t = dip.times[best]\n"
-                "fig, axes = plt.subplots(1, 3, figsize=(9, 3))\n"
-                "evoked.plot_topomap(times=t, ch_type='mag', axes=axes[0], colorbar=False, show=False); axes[0].set_title('measured')\n"
-                "pred.plot_topomap(times=t, ch_type='mag', axes=axes[1], colorbar=False, show=False); axes[1].set_title('dipole')\n"
-                "resid = evoked.copy(); resid.data -= pred.data\n"
-                "resid.plot_topomap(times=t, ch_type='mag', axes=axes[2], colorbar=False, show=False); axes[2].set_title('residual')\n" + _SAVE)
+                f"hemis = list(res.rows(20, subject=sub.label, fit={fit!r})['hemi'])   # 'all', or one row per dipole\n"
+                f"t = sub.dipole({fit!r}, hemis[0])[1]['explained_variance_percent']['time_s']   # the instant the stage drew\n"
+                "measured = evoked.copy().crop(t, t)\n"
+                "panels, total = [('measured', measured.data[:, 0])], 0\n"
+                "for hemi in hemis:\n"
+                f"    dip, record = sub.dipole({fit!r}, hemi)\n"
+                "    i = int(np.argmin(np.abs(dip.times - t)))\n"
+                "    fwd, stc = mne.make_forward_dipole(dip[i], str(bem), measured.info, str(coreg['trans_fif']))\n"
+                "    field = (fwd['sol']['data'] @ stc.data)[:, 0]            # the dipole's field on the sensors\n"
+                "    panels.append((f'dipole {hemi}', field)); total = total + field\n"
+                "panels.append(('residual', measured.data[:, 0] - total))\n"
+                "vmax = np.abs(measured.data).max() * 1e15                    # fT, one colour scale for every panel\n"
+                "fig, axes = plt.subplots(1, len(panels), figsize=(3.2 * len(panels), 3.4))\n"
+                "for ax, (label, values) in zip(axes, panels):\n"
+                "    mne.viz.plot_topomap(values * 1e15, measured.info, axes=ax, vlim=(-vmax, vmax), cmap='RdBu_r',\n"
+                "                         sensors=False, contours=6, show=False)\n"
+                "    ax.set_title(label)\n"
+                "# the stage also projects out the ICA components removed in stage 7 (not done here)\n" + _SAVE)
     head = head.replace("import mne\n", "import mne\nimport numpy as np\n", 1)
     files = []
     try:
         row = res.rows(20, subject=sub, fit=fit).iloc[0]
-        files = [Path(_norm(row["dip_file"])), Path(_norm(row["dip_file"])).parent / f"sub-{sub}_fit-{fit}_desc-dipole.json"]
+        files = [res.local(row["dip_file"]), res.local(row["dip_file"]).parent / f"sub-{sub}_fit-{fit}_desc-dipole.json"]
     except Exception:  # noqa: BLE001
         pass
     return _sn(f"Dipole fit {fit} (stage 20)", head + body, files)
@@ -1338,7 +1479,7 @@ def _stage22(path, ent, desc, name, pre, rec, sub, res):
     try:
         r = res.recording(**{k: v for k, v in ent.items() if k in ("subject", "task", "run", "session")})
         row = r.rows(22, condition=cond).iloc[0]
-        files = [p for p in (_norm(row.get("power_npz")), _norm(row.get("power_h5")), _norm(row.get("bandpower_tsv"))) if p]
+        files = [res.local(row.get(c)) for c in ("power_npz", "power_h5", "bandpower_tsv") if _norm(row.get(c))]
     except Exception:  # noqa: BLE001
         pass
     return _sn(f"Time-frequency {desc} of {cond} (stage 22)", head + body, files)
@@ -1355,7 +1496,7 @@ def snippet_for_table(csv_path: str | Path, results: Results) -> Snippet | None:
     """The code that loads a summary table shown in the report."""
     path = Path(csv_path)
     number, folder = _stage_of(path, results.derivatives)
-    pre = _preamble(results.config_path, results.bids_root)
+    pre = _preamble(results.config_path, results.bids_root, results.config)
     if number is not None and path.name == STAGES[number][1]:
         code = pre + f"table = res.table({number})          # {STAGES[number][1]} of stage {number}, text columns\n" \
                      "table.to_csv('table.csv', index=False)   # or table.to_latex() for the manuscript\n"
@@ -1370,9 +1511,60 @@ def snippet_for_table(csv_path: str | Path, results: Results) -> Snippet | None:
     return _sn("Table", code, [path])
 
 
+def browse_filtered_snippet(results: Results, recording: "Recording | None" = None) -> Snippet:
+    """Code that opens a stage-7 filtered recording in MNE's interactive browser, with its events."""
+    if recording is None:
+        # an example with events: a recording stage 9 epoched (its failed rows are left out)
+        candidates = []
+        for stage in (9, 7):
+            try:
+                candidates = results.recordings(stage)
+            except FileNotFoundError:
+                candidates = []
+            if candidates:
+                break
+        recording = candidates[0] if candidates else None
+    rec_line = _rec_call(recording.entities) if recording is not None else "rec = res.recording('<subject>', task='<task>', run='<run>')"
+    code = (_preamble(results.config_path, results.bids_root, results.config).replace(
+                "import matplotlib.pyplot as plt\n", "import mne\n") +
+            "\n"
+            "for r in res.recordings(7):                 # every filtered recording of the table above\n"
+            "    print(r.stem)\n"
+            f"{rec_line}\n"
+            "\n"
+            "raw = rec.raw('filtered', preload=True)     # stage 7: bad channels marked, ICA applied, notch and band-pass\n"
+            "try:\n"
+            "    events, event_id = rec.events()         # stage-8 events, drawn as markers with their condition names\n"
+            "except FileNotFoundError:\n"
+            "    events, event_id = None, None           # a recording without events (sleep, rest)\n"
+            "\n"
+            "try:\n"
+            "    mne.viz.set_browser_backend('qt')       # the interactive browser (mne-qt-browser)\n"
+            "except Exception:\n"
+            "    mne.viz.set_browser_backend('matplotlib')\n"
+            "raw.plot(events=events, event_id=event_id, duration=20.0, n_channels=40,\n"
+            "         scalings=dict(mag=2e-12), title=rec.stem, block=True)\n"
+            "# arrows: scroll time and channels; +/-: amplitude; Home/End: window length; press ? for every key.\n"
+            "# Bad channels are grey. Clicking a channel marks it bad in this session only: the\n"
+            "# pipeline's bad channels come from the stage-5 review.\n"
+            "\n"
+            "# The same recording before stage 7, to compare:\n"
+            "# rec.raw('converted', preload=True).plot(events=events, event_id=event_id, duration=20.0,\n"
+            "#                                         scalings=dict(mag=2e-12), title=rec.stem + ' (stage 2)', block=True)\n"
+            "# Its spectrum after filtering (notch and band-pass visible):\n"
+            "# raw.compute_psd(fmax=min(raw.info['lowpass'] + 20, raw.info['sfreq'] / 2)).plot(picks='mag', exclude='bads')\n")
+    files = []
+    try:
+        if recording is not None:
+            files = [recording.filtered_fif, recording.events_eve]
+    except Exception:  # noqa: BLE001
+        pass
+    return _sn("Browse the filtered data in MNE (stage 7)", code, files)
+
+
 def quick_start(results: Results) -> str:
     """The first snippet of the report: how to open the results of this dataset."""
-    return (_preamble(results.config_path, results.bids_root) +
+    return (_preamble(results.config_path, results.bids_root, results.config) +
             "res.stages()                          # which stages have outputs\n"
             "res.table(9)                          # any stage's summary table (pandas)\n"
             "res.subjects(); res.conditions()\n"
