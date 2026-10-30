@@ -31,7 +31,7 @@ Trigger Lines (4 lines): Each condition triggers a dedicated single line pulse u
 - Line 4: Unrelated
 - Lne 5: Non-word
 
-*Project 2: Roberto’s Study * ~ 2 × 6 design crossing prime-target relatedness (Related vs. Unrelated) with condition type (Identity, Morphological, Opaque, Orthographic, Semantic, Non-word).
+*Project 2: Roberto’s Study* ~ 2 × 6 design crossing prime-target relatedness (Related vs. Unrelated) with condition type (Identity, Morphological, Opaque, Orthographic, Semantic, Non-word).
 
 Trigger Lines (7 lines total):
 

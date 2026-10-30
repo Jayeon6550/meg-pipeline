@@ -439,6 +439,7 @@ Interictal spikes are also used to localize the focus of the epilepsy, these can
 
 - Spikes last 20-70 ms typically
 - Sharp waves last 70-200 milliseconds
+
 Both are equivalently significant according to the ACMEG.
 
 PCA and ICA can be used to estimate the number of signals participating in the signal that is not noise.
