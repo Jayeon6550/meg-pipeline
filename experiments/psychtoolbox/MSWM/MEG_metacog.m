@@ -272,6 +272,10 @@ escapeKey = KbName('ESCAPE');
 ansKey = KbName('SPACE');
 ListenChar(2);
 
+InitializePsychSound(1);
+
+
+
 %% initialize Eye tracker (need to check the eyetracker in MEG experiment)
 if eyeTracker == 1
     eyeDir = strcat(mainPath,'Data/Subj',subject,'/Session',session,'/Eye/');
@@ -966,7 +970,7 @@ string = strcat(strjoin(varargin,','),'\n');
 end
 
 function initEyeTracker_costomCalTargets(eyeTracker,window,black)
-Eyelink('SetAddress','192.168.1.5')
+%Eyelink('SetAddress','192.168.1.5')
 if eyeTracker == 1
     eyeTracker = 1;
     el=EyelinkInitDefaults(window);
