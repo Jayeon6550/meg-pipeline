@@ -1,3 +1,9 @@
+% 1. set trigger size by trg.trigger_test
+% 2. adjust the eyetracker function to make it similar to Gaya's
+% 3. adjust the stimulus size
+% 4. delete the flash after responses
+% 5. 
+
 close all; clear all;
 % get the path of the script
 scriptpath = mfilename('fullpath');
@@ -7,19 +13,25 @@ mainPath = scriptpath(1:length(scriptpath)-length(scriptname));
 % experiment name
 expt = 'MetaCog_MEG';
 % whether it is in debug (change durations to save time)
-debug = 0;
+debug = 1;
 % whether dial will be used. if dial used, then bbx will be used
 no_dial = 1;
 % whether eyetracker is used
-eyeTracker = 1;
+eyeTracker = 0;
 
 % ===== MEG related parameters =====
 if debug == 1
+    screenNumber = 0; % 2 in the MEG room
     p.usedatapixx = 0;               % debug = 0; actual experiment = 1
     p.meg_trigger_duration = 1000;   % shorter than every debug epoch (2000 ms) so triggers return to 0
+    trg.trigger_test = 1;   % 0 = voxel size = 1（actual experiment）；1 = voxel size = 50x50（debug）
+    viewDist = 88; % need to adjust
 else
     p.usedatapixx = 1;
     p.meg_trigger_duration = 30;     % must be shorter than the shortest epoch (mask = 50 ms)
+    trg.trigger_test = 0;   % 0 = voxel size = 1（actual experiment）；1 = voxel size = 50x50（debug）
+    screenNumber = 0; % 2 in the MEG room
+    viewDist = 88; % need to adjust
 end
 p.photodiode.on_color  = [1 1 1];       % white (normalized colors)
 p.photodiode.off_color = [0 0 0];       % black
@@ -85,30 +97,13 @@ AllCond = AllCond(idx,:);
 save([dataPath, sprintf('Subj%s_%s_run%02d_taskMap_%s.mat', subject, session, runNum, datestr(now,'ddmmmyy_HHMM'))], 'AllCond');
 
 %% set experiment parameters
-if debug == 1
-    screenNumber = 2;
-else
-    screenNumber = max(Screen('Screens'));   % same screen used for the window below
-end
 texpstart = 5000;
-
-if debug == 1
-    tfix = 2000;
-    tstim = 2000;
-    tmask = 2000;
-    tISI = 2000;
-    tfeedback = 2000;
-    itiOptions = [8250, 9000, 9750];
-else
-    tfix = 500;
-    tstim = 300;
-    tmask = 50;
-    tISI = 250;
-    tfeedback = 750;
-    itiOptions = [2250, 3000, 3750];
-end
-
-
+tfix = 500;
+tstim = 300;
+tmask = 50;
+tISI = 250;
+tfeedback = 750;
+itiOptions = [2250, 3000, 3750];
 tcue = 3000;
 tdelay = 3000;
 tselect = 100000;
@@ -123,18 +118,10 @@ red = [1,0,0]; green = [0,1,0]; conf_grey = [0.7 0.7 0.7]; blue = [0,0,1];
 orientation = 20:40:360;
 jitter = 5;
 
-%%
-PsychDefaultSetup(2);
-if debug == 0
-    Screen('Preference', 'SkipSyncTests', 1);
-    screenRatio = 1;
-else
-    Screen('Preference', 'SkipSyncTests', 2);
-    screenRatio = 0.8;
-end
-screens = Screen('Screens');
 
 %% display setup
+PsychDefaultSetup(2);
+
 [screenXpixels, screenYpixels] = Screen('WindowSize',screenNumber);
 [screenWidth, screenHeight] = Screen('DisplaySize',screenNumber);
 if debug == 0
@@ -155,15 +142,13 @@ Screen('TextFont', window, sel_font,1);
 Priority(topPriorityLevel);
 
 % ===== initialize triggers（using SetupTriggers）=====
-trg.trigger_test = 1;   % 0 = voxel size = 1（actual experiment）；1 = voxel size = 50x50（debug）
 trg.noTrg = [0 0 0];
 trg.visible = (p.usedatapixx == 0) && (trg.trigger_test == 1);   % bright patch only when no real triggers are sent
-
 trg = SetupTriggers(trg, [screenXpixels, screenYpixels]);
-
 trg_rect = trg.centeredRect_trigger;
 pd_rect  = trg.centeredRect_photoDiode;
 % =================================================
+
 
 %% task set up
 frameRate = round(FrameRate(window));
@@ -188,45 +173,39 @@ if fTrigger >= minEpochFrames
     warning('Trigger duration shortened to %d frame(s) to leave a gap before the next trigger.', fTrigger);
 end
 
-viewDist = 57; % need to update
-screenWidth = screenWidth/10;
+% calculate the size in pixel in MEG experiment with the actual size in
+% the scanner
+fixSize = 0.1325;
+fixSizeLarge = 0.1988;
+dotDiameter = 0.3313;
+StimDiameter = 3.9755;
+CircleDiameter = 3.9755;
+stimCenterDist = 3.9755;
+CircWidth = 0.1656;
+CuedCircWidth = 0.2650;
+
 screenHeight = screenHeight/10;
-Hperdegree = viewDist * tand(1);
-Wperdegree = viewDist * tand(1);
-pixWidth = screenWidth/screenXpixels;
-pixHeight = screenHeight/screenYpixels;
-deg_width = atand(screenWidth/2 / viewDist) * 2;
 deg_height = atand(screenHeight/2 / viewDist) * 2;
-degToPixX = screenXpixels / deg_width;
 degToPixY = screenYpixels / deg_height;
 
-fixSize = 0.2;
-fixSizeLarge = 0.3;
-fixSizePix = fixSize * degToPixX;
-fixSizeLargePix = fixSizeLarge * degToPixX;
+fixSizePix = fixSize * degToPixY;
+fixSizeLargePix = fixSizeLarge * degToPixY;
 
-dotDiameter = 0.5;
-dotDiameterPix = dotDiameter * degToPixX;
+dotDiameterPix = dotDiameter * degToPixY;
+StimDiameterPix = StimDiameter*degToPixY;
 
-StimDiameter = 6;
-StimDiameterPix = StimDiameter*degToPixX;
+CircWidth = CircWidth* degToPixY;
+CuedCircWidth = CuedCircWidth * degToPixY;
 
+CircleDiameterPix = CircleDiameter*degToPixY;
+stimCenterDistPix = stimCenterDist*degToPixY;
+
+%%
 setSize = 3;
 offSet = 45;
-
 arrangementCenter = [xCenter, yCenter];
-
 maxError = 50;
 maxPoints = 10;
-
-CircWidth = 0.25 * degToPixX;
-CuedCircWidth = 0.4 * degToPixX;
-
-CircleDiameter = 6;
-CircleDiameterPix = CircleDiameter*degToPixX;
-stimCenterDist = 6;
-stimCenterDistPix = stimCenterDist*degToPixX;
-
 for i = 1:setSize
     [x, y] = pol2cart(deg2rad((i-1)*(360/setSize) + offSet), stimCenterDistPix);
     stimCenter(i,:) = [arrangementCenter(1) + x, arrangementCenter(2) - y];
@@ -241,9 +220,9 @@ PosAngles = [45-atand(CircleDiameter/2/stimCenterDist)-AngleSpace, 45+atand(Circ
 [NoPlaceHolderAngles,~] = setdiff(1:360, [round(PosAngles(1,1)):round(PosAngles(1,2)), round(PosAngles(2,1)):round(PosAngles(2,2)), round(PosAngles(3,1)):round(PosAngles(3,2))]);
 
 TriAngWidth = 3;
-TriAngWidthPix = TriAngWidth*degToPixX - 2*CircWidth;
+TriAngWidthPix = TriAngWidth*degToPixY - 2*CircWidth;
 TriAngHeight = ((StimDiameter/2).^2 - (TriAngWidth/2).^2).^0.5 + StimDiameter/2;
-TriAngHeightPix = TriAngHeight*degToPixX - 2*CircWidth;
+TriAngHeightPix = TriAngHeight*degToPixY - 2*CircWidth;
 
 %% Input devices
 if no_dial == 0
@@ -613,19 +592,19 @@ for trial = 1:nTrials
             end
         end
 
-        if pressFrame == 0 && confirm == 1
-            pressFrame = frame;
-        end
-        if pressFrame > 0 && frame < pressFrame + fTrigger
-            Screen('FillRect', window, trg.selResp_ons{trgID}, trg_rect);   % selection button press
-            Screen('FillRect', window, p.photodiode.on_color, pd_rect);
-        elseif pressFrame == 0 && frame <= fTrigger
+        if pressFrame == 0 && frame <= fTrigger
             Screen('FillRect', window, trg.select_ons{trgID}, trg_rect);
             Screen('FillRect', window, p.photodiode.on_color, pd_rect);
         else
             Screen('FillRect', window, trg.noTrg, trg_rect);
             Screen('FillRect', window, p.photodiode.off_color, pd_rect);
         end
+        
+        if pressFrame == 0 && confirm == 1
+            pressFrame = frame;
+        end
+        
+
         Screen('DrawingFinished', window);
         vbl = Screen('Flip', window);
         if probeSelStart == 0
@@ -694,10 +673,7 @@ for trial = 1:nTrials
         if pressFrame == 0 && confirm == 1
             pressFrame = frame;
         end
-        if pressFrame > 0 && frame < pressFrame + fTrigger
-            Screen('FillRect', window, trg.reportResp_ons{trgID}, trg_rect);   % report button press
-            Screen('FillRect', window, p.photodiode.on_color, pd_rect);
-        elseif pressFrame == 0 && frame <= fTrigger
+        if pressFrame == 0 && frame <= fTrigger
             Screen('FillRect', window, trg.report_ons{trgID}, trg_rect);
             Screen('FillRect', window, p.photodiode.on_color, pd_rect);
         else
@@ -969,8 +945,9 @@ function  string = toString(varargin)
 string = strcat(strjoin(varargin,','),'\n');
 end
 
+
 function initEyeTracker_costomCalTargets(eyeTracker,window,black)
-%Eyelink('SetAddress','192.168.1.5')
+% Eyelink('SetAddress','192.168.1.5')
 if eyeTracker == 1
     eyeTracker = 1;
     el=EyelinkInitDefaults(window);
@@ -979,8 +956,8 @@ if eyeTracker == 1
     el.imgtitlecolour = WhiteIndex(el.window);
     el.targetbeep = 0;
     el.calibrationtargetcolour= WhiteIndex(el.window);
-    el.calibrationtargetsize= 0.5;
-    el.calibrationtargetwidth=0.15;
+    el.calibrationtargetsize= 1;
+    el.calibrationtargetwidth=0.5;
     el.displayCalResults = 1;
     el.eyeimgsize=30;
     EyelinkUpdateDefaults(el);
@@ -991,6 +968,17 @@ if eyeTracker == 1
     end
     [v vs]=Eyelink('GetTrackerVersion');
     fprintf('Running experiment on a ''%s'' tracker.\n', vs );
+
+    % Tell the tracker the real screen size. Without this the host keeps whatever
+    % resolution it last had (often smaller), so all calibration targets are computed
+    % in that smaller space and end up squeezed into the left/top part of the screen.
+    [winW, winH] = Screen('WindowSize', window);
+    Eyelink('command', 'screen_pixel_coords = %ld %ld %ld %ld', 0, 0, winW-1, winH-1);
+    Eyelink('message', 'DISPLAY_COORDS %ld %ld %ld %ld', 0, 0, winW-1, winH-1);   % for DataViewer
+    Eyelink('command', 'calibration_type = HV9');
+    % same as the lab's MGS MEG script; increase (e.g. 0.7) if stimuli extend beyond the calibrated area
+    Eyelink('command', 'calibration_area_proportion = 0.5 0.5');
+    Eyelink('command', 'validation_area_proportion = 0.5 0.5');
     Eyelink('command', 'file_event_filter = LEFT,RIGHT,FIXATION,SACCADE,BLINK,MESSAGE,BUTTON');
     Eyelink('command', 'link_sample_data  = LEFT,RIGHT,GAZE,AREA');
     Eyelink('command', 'link_event_data = GAZE,GAZERES,HREF,AREA,VELOCITY');
