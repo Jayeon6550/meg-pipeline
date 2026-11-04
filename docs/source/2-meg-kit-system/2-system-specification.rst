@@ -63,10 +63,14 @@ Boxes currently used in the MEG lab
 
 10 buttons in total coded on 10 bits (bit 0 to bit 9)
 
+.. _kit_forp_dial:
+
 Current Designs fORP dial and 905 interface
 """""""""""""""""""""""""""""""""""""""""""
 
-In addition to the Responsepixx boxes, the lab has a fiber-optic rotary dial from Current Designs (fORP system), for rating or continuous-response tasks.
+In addition to the Responsepixx boxes, the lab has a fiber-optic rotary dial from Current Designs (fORP system), for rating, tracking and adjustment tasks.
+How to read it from Psychtoolbox, with ready-to-use functions and a rating-task example, is on the
+:doc:`dial experiment page </4-meg-experiments-gallery/experiments/general/dial>`.
 
 .. list-table:: fORP dial hardware
    :header-rows: 1
@@ -77,61 +81,46 @@ In addition to the Responsepixx boxes, the lab has a fiber-optic rotary dial fro
      - Details
    * - Dial (response device)
      - `HHSC-1x1-DIAL <https://www.curdes.com/product/HHSC-1x1-DIAL/>`_
-     - All plastic, no metal or electronics, so it is MR/MEG safe and is used inside the MSR. Circular dial (4.8 cm diameter) turned left or right, 1 degree resolution, 3 m (10 ft) fiber pigtail.
+     - All plastic, no metal or electronics, so it is MR/MEG safe and is used inside the MSR. Circular dial (4.8 cm diameter) turned left or right, nominally 1 degree per step (360 steps per turn), 3 m (10 ft) fiber pigtail.
    * - Interface unit
      - `FIU-905 <https://www.curdes.com/product/FIU-905/>`_
-     - Converts the optical signals from the dial into USB for the stimulus PC. Contains metal and electronics: keep it **outside** the MSR.
+     - Converts the optical signals from the dial into USB keyboard taps for the stimulus PC. Contains metal and electronics: keep it **outside** the MSR.
 
-Because the dial pigtail is only 3 m long, a Current Designs fiber bundle extension is normally used through the MSR waveguide between the dial and the 905.
+Because the dial pigtail is only 3 m long, a Current Designs fiber bundle extension is used through the MSR waveguide between the dial and the 905.
 
-**FIU-905 ports**
+**FIU-905 ports** (from the *905 Getting Started* guide in the Current Designs Tech Docs, which need a customer login at https://www.curdes.com/docs/)
 
 - Front panel
 
-  - Mini-USB (5-pin): the only data output, and it also powers the unit (no power supply needed). Connect it to the stimulus PC. The 905 appears as a standard USB HID device, no driver needed.
-  - Row of 6 LEDs: live indicators for response and trigger activity. Use them to check that the dial and fiber work before checking the PC.
+  - P1, mini-USB (5-pin): the only data output, and it also powers the unit (no power supply). Connect it to the stimulus PC. The 905 appears as a standard USB HID device (keyboard + mouse + joystick interfaces, named "904"); no driver needed.
+  - 6 LEDs: TRIGGER, B1, B2, B3, B4, B5. With the dial, TRIGGER flashes on every clockwise step and B1 on every counter-clockwise step; B2 to B5 stay off. Both blinking continuously while nobody touches the dial is *rest chatter* (see below), not a fault.
 
 - Rear panel
 
-  - Large black square optical port: connects the fiber bundle extension, or the dial pigtail directly.
-  - Gold SMB coaxial connector: TTL trigger input. Use a BNC-to-SMB cable (Current Designs CB-SMB-BNC-1) for a BNC source.
-  - Small grey optical connector: optical trigger input (HFBR type), meant for optical triggers from MRI scanners. Not used on the KIT MEG.
+  - P4, optical port: the fiber bundle extension, or the dial pigtail directly.
+  - P3, TTL trigger input: gold SMB coaxial connector, positive edge triggered, weak 47 kOhm internal pull-up, no minimum pulse width. Use the CB-SMB-BNC-1 cable for a BNC source.
+  - P2, optical trigger input (HFBR type): for optical triggers from MRI scanners. Not used on the KIT MEG.
+
+**What the 905 sends**
+
+- Button boxes: buttons 1 to 5 send the keys ``1`` to ``5`` (``6`` to ``0`` on a unit configured as LEFT); a TTL or optical trigger sends ``t``.
+- Dial: the 905 recognises the dial and decodes it itself. Every step is one short (about 1 ms) key tap: ``t`` for one step **clockwise**, ``b`` for one step **counter-clockwise**. The position is the number of ``t`` taps minus the number of ``b`` taps.
+- Rest chatter: when the dial rests exactly on an encoder edge, the 905 may send alternating ``t b t b ...`` taps at more than 100 per second (TRIGGER and B1 LEDs blink). They cancel out in the ``t - b`` count, but they are typed into whatever window has focus, so unplug the 905 USB when it is not in use.
+
+**Connecting the dial and setting the gain**
+
+The 905 sets its optical gain **at the moment its USB cable is plugged in**, from the light it sees at that moment. For a button box that is enough. For the dial, if the dial is still at that moment the gain is wrong for a rotary encoder and the 905 mis-decodes the direction (one turn gives about as many ``b`` as ``t``, in a repeating pattern). Therefore:
+
+1. Dial inside the MSR, fiber bundle through the waveguide, 905 outside the MSR next to the stimulus PC.
+2. Connect the dial (and the bundle) to P4 **before** the USB cable.
+3. Have someone turn the dial continuously, plug in the 905 USB cable **while the dial is turning**, and keep turning for a few seconds.
+4. Check with ``dial_dot_demo`` (see the dial experiment page): one full turn of the dial should move the dot once round the circle, in the same direction.
+
+This procedure has to be repeated whenever the 905 loses USB power (cable unplugged, PC cold boot). It does not need repeating between MATLAB sessions.
 
 .. note::
 
-   There is no public manual for the 905: it has no settings or mode selection. The port descriptions above come from the Current Designs product pages and the manual of the FIU-932 interface, which uses the same connector types (on the 932 the TTL trigger input detects rising edges, with no minimum pulse width). Current Designs technical documentation: https://www.curdes.com/docs/
-
-**Connecting**
-
-1. Dial inside the MSR, fiber extension through the waveguide, 905 outside the MSR next to the stimulus PC.
-2. Connect the fiber to the 905 **before** plugging in the USB cable. The 905 identifies the handheld device and sets its optical gain at power-up. If you swap or reconnect the device, unplug and replug the USB cable.
-3. Plug the 905 into the stimulus PC with the mini-USB cable.
-
-**Checking what the dial sends**
-
-1. Turn the dial and watch the 905 LEDs. No LED activity means the problem is in the optical path (dial, fiber, connectors).
-2. Open Notepad and turn the dial. If characters appear, the 905 sends keyboard keys: note which keys are sent for left and right rotation.
-3. If nothing appears in Notepad, check in MATLAB how the 905 is recognised:
-
-.. code-block:: matlab
-
-   d = PsychHID('Devices');
-   idx = find(contains({d.manufacturer}, 'Current', 'IgnoreCase', true) | ...
-              contains({d.product}, 'fORP', 'IgnoreCase', true));
-   for k = idx
-       fprintf('%d  %s | %s | usageValue=%d\n', d(k).index, d(k).manufacturer, d(k).product, d(k).usageValue);
-   end
-   % usageValue: 6 = keyboard, 2 = mouse, 4 or 5 = joystick/gamepad
-
-In Psychtoolbox, read a keyboard-type device with ``KbQueueCreate`` / ``KbQueueCheck`` on its device index (not plain ``KbCheck``), so dial input is not mixed with the operator keyboard. Read a mouse-type device with ``GetMouse`` and a joystick-type device with ``Gamepad``.
-
-.. warning::
-
-   The Current Designs 905 page says the 905 supports HHSC devices with up to 5 buttons and does not support pointing devices, while the dial page lists the 905 as a compatible interface.
-   If the dial does not respond through the 905, contact Current Designs support (support@curdes.com, +1 215-387-5456) with the 905 serial number: the 905 firmware can be updated over USB.
-   Otherwise the dial needs a FIU-932 or Birch interface.
-
-
+   Measured on 2026-11-04 with the bundle in the path: gain set with the dial at rest gave 5 taps per encoder cycle with a net of only 1 step (about 10% decode quality); gain set with the dial turning gave runs of 300 consecutive same-letter taps per turn. The Current Designs product page says the 905 does not support pointing devices, but the dial page lists the 905 as compatible, and with the procedure above it works. Support: support@curdes.com, +1 215-387-5456.
 
 Lab setup: Inside the MSR
 ^^^^^^^^^^^^^^^^^^^^^^^^^
