@@ -1,0 +1,5 @@
+identifier,condition,tar_pos,t_x,t_y,correct_sac_tar_pos,cor_sac_x,cor_sac_y,col
+1,pro,left,-350,0,left,-350,0,red
+2,pro,right,350,0,right,350,0,red
+3,anti,left,-350,0,right,350,0,blue
+4,anti,right,350,0,left,-350,0,blue

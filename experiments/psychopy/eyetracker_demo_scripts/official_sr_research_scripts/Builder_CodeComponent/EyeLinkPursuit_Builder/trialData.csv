@@ -1,0 +1,13 @@
+identifier,speed,movement,amp_x,amp_y,phase_x,phase_y,freq_x,freq_y
+1,slow,Eliptical_L,350,350,270,0,0.125,0.125
+2,slow,Eliptical_R,350,350,90,0,0.125,0.125
+3,slow,Horizontal_L,350,350,270,0,0.125,0
+4,slow,Horizontal_R,350,350,90,0,0.125,0
+5,slow,Vertical_U,350,350,0,90,0,0.125
+6,slow,Vertical_D,350,350,0,90,0,0.125
+7,fast,Eliptical_L,350,350,270,0,0.25,0.25
+8,fast,Eliptical_R,350,350,90,0,0.25,0.25
+9,fast,Horizontal_L,350,350,270,0,0.25,0
+10,fast,Horizontal_R,350,350,90,0,0.25,0
+11,fast,Vertical_U,350,350,0,90,0,0.25
+12,fast,Vertical_D,350,350,0,90,0,0.25
