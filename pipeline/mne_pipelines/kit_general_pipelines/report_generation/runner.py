@@ -1061,7 +1061,10 @@ def comments_settings(cfg: Mapping | None) -> dict | None:
         "group_name": str(block.get("group_name") or "").strip(),
         "group_url": str(block.get("group_url") or "").strip(),
         "client": {
-            "theme": "clean",
+            # The classic theme keeps a toolbar on the right edge of the window
+            # (open arrow, highlight toggle, the strip marking where notes are)
+            # while the panel is closed; the "clean" theme hides it entirely.
+            "theme": "classic",
             "openSidebar": _truthy(block.get("open_sidebar", False)),
             "showHighlights": highlights,
             "branding": {"accentColor": "#1f3a5f"},

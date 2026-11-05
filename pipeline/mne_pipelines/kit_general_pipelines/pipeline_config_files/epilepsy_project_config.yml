@@ -517,7 +517,7 @@ reports:
   comments:
     enabled: true
     document_id: null       # null = urn:x-neurowaves-report:<project.name>; keep it fixed, notes are attached to it
-    group_name: ""          # the private Hypothesis group reviewers post in
-    group_url: ""           # its invite link (https://hypothes.is/groups/<id>/<name>), shown in the report
+    group_name: "Epilepsy MEG Analysis"   # the private Hypothesis group reviewers post in
+    group_url: "https://hypothes.is/groups/pAipx5Gy/epilepsy-meg-analysis"   # its invite link, shown in the report
     open_sidebar: false     # open the sidebar when the report loads
     show_highlights: always # always | never | whenSidebarOpen
