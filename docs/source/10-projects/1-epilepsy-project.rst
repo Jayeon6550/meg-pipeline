@@ -426,8 +426,9 @@ We follow the recommendation of the ACMS with applying a high-pass filter at 1 H
 Epileptic Activity
 ^^^^^^^^^^^^^^^^^^
 
-While this project is intended for research only, epileptic activity may appear on the MEG scan, as a change of rhytms or IIEDS (Interictal Epileptiform Discharges).
+While this project is intended for research only, epileptic activity may appear on the MEG scan, as a change of rhythms or IIEDS (Interictal Epileptiform Discharges).
 Today, IIEDS are the main form of abnormal activity used in localizing the epileptic focus of the seizures.
+Although, slow-wave activity or fast waves are also being investigated to be used in source localizing the focus.
 
 
 If a seizure happens during an MEG scan (an ictal MEG scan), the onset of the seizure can be used to localize the focus of the Epilepsy. Since a seizure can spread fast to other areas of the brain, only the beginning
@@ -440,15 +441,42 @@ Interictal spikes are also used to localize the focus of the epilepsy, these can
 - Spikes last 20-70 ms typically
 - Sharp waves last 70-200 milliseconds
 Both are equivalently significant according to the ACMEG.
+Different qualitative properties of the IIEDS should be reported including: morphology, how sharp the peak, the descent, the rising phase, localization: are all spikes localized in the same area or not, what is the dispersion of the location, and so on and temporal characteristics (rise time to peak, descent time, )
+
+
+Knowing an estimation of the background noise is important.
+
+
 
 PCA and ICA can be used to estimate the number of signals participating in the signal that is not noise.
 
 is IIEDS both spikes and sharp waves?
 
-Choice of the specific points for source analysis
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Head Shape model
+^^^^^^^^^^^^^^^^
+
+In the current pipeline, we are using the BEM model and not a spherical head model as advised by the ACMEGS
+
+Choice of the specific points for source analysis for focus localization
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 - For source analysing of the IIEDS, points are picked from the rising part of the spike, or the peak of the spike.
+- The peak offer a high SNR, which means less source computation errors, however it might not indicate the best the focus because the spike started earlier, the actual location might have propagated in the short lapse of time corresponding to the rise
+- to assess if the peak is stable enough to source localize, it would be advisable to pick points on the rise, localize and then see if there is a field rotation, if the rotation is evident then the peak might not be stable to, if it is not the case, we can assume the peak is stable enough
+
+
+
+Source localization method: Single Equivalent Current Dipoles (ECD)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+ECD's are the accepted method for source localization applied on IIEDs.
+
+To asess the number of needed ECD's to fit the data to, it is important to look at the isofield lines. The isofield lines give an idea on the the number of dipoles and their spatial distribution. The maps will look different depending on the sensor type in the MEG.
+
+If the isofield lines showing a single dipole-like fields, then fitting with a single dipole is probably the best way to go. If the field look more complex then perhaps more than one dipole are needed.
+
+On a single spike, it is important not to consider the result from a single time-point even if the isofields look like a single-dipole fit. Multiple time-points should be picked to see if the isofield lines are decreasing/increasing in amplitude but not beign rotated/or changed in shape. If this is the case, then the source is stable, if not then there is less confidence in the localization.
+If a rotation is observed during a single spike, then the source might be propagating. 
 
 
 
