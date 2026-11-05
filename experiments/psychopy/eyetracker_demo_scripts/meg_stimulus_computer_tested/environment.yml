@@ -1,0 +1,24 @@
+# Conda environment for eyelink_gaze_demo.py
+#
+#   conda env create -f environment.yml
+#   conda activate eyelink-psychopy
+#   python eyelink_gaze_demo.py
+#
+# Alternative (no conda): use PsychoPy Standalone and install the EyeLink
+# plugin from PsychoPy > Tools > Plugins / packages manager.
+#
+# If pylink fails to import or cannot reach the tracker, also install the
+# EyeLink Developers Kit from SR Research (not a pip package):
+# https://www.sr-research.com/support/thread-13.html
+
+name: eyelink-psychopy
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10          # PsychoPy's recommended Python version
+  - pip
+  - pip:
+      - psychopy                          # stimulus presentation
+      - psychopy-eyelink                  # SR Research plugin for PsychoPy
+      - psychopy-eyelink-coregraphics     # calibration graphics (EyeLinkCoreGraphicsPsychoPy)
+      - sr-research-pylink                # pylink: Python API for EyeLink trackers

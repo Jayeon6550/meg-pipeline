@@ -1,0 +1,1 @@
+This script shows how to manipulate visual stimuli based on real-time gaze data.  A window at the current gaze position will reveal the image hidden behind the mask.
