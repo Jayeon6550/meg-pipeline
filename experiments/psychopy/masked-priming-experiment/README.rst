@@ -4,19 +4,43 @@ Masked Priming English (PsychoPy, KIT MEG)
 Masked priming lexical decision task for the KIT MEG system, written as a
 plain PsychoPy script (no Builder). Two projects share the code and differ
 only by their entry in ``mp_config.USERS``: stimulus lists, prime duration,
-condition-to-trigger mapping, keyboard keys and break schedule.
+keyboard keys and default break schedule. Documentation page:
+``docs/source/4-meg-experiments-gallery/experiments/psychopy/masked-priming-english.rst``.
 
-======================= ============================== ==============================
-                        Crystal Jemy (``crystal``)     Roberto Petrosino (``roberto``)
-======================= ============================== ==============================
-Lists                   ``users/crystal/LIST01a..04e`` ``users/roberto/winter-priming_list1a..4b``
-Trials per list         160                            200
-Practice                ``Practice.csv`` (12)          ``winter-priming_warm-up.csv`` (10)
-Prime duration          50 ms (6 frames at 120 Hz)     33.3 ms (4 frames at 120 Hz)
-Breaks                  every 20 trials                every 40 trials
-Keyboard keys           F = word, J = non-word         J = word, F = non-word
-Condition column        ``RELATIONSHIP``               ``condition`` (+ ``primetype``)
-======================= ============================== ==============================
+.. list-table::
+   :header-rows: 1
+   :widths: 22 39 39
+
+   * -
+     - Crystal Jemy (``crystal``)
+     - Roberto Petrosino (``roberto``)
+   * - Lists
+     - ``users/crystal/crystal_masked-priming_list1..4.csv``
+     - ``users/roberto/stem-priming-experiment_list1..2.csv``
+   * - Trials per list
+     - 80
+     - 512
+   * - Conditions
+     - identity, decomposition_w, decomposition_pw, control
+     - identity, transparent, opaque, orthographic, ortho_syll, ortho_nsyll,
+       semantic, ww_fillers, nw_fillers; primetype related / unrelated
+   * - Practice
+     - ``practice.csv`` (12 trials)
+     - ``stem-priming-experiment_practice.csv`` (10 trials)
+   * - Prime duration
+     - 50 ms (6 frames at 120 Hz)
+     - 33.3 ms (4 frames at 120 Hz)
+   * - Breaks (default)
+     - every 20 trials
+     - every 64 trials
+   * - Keyboard keys
+     - J = word, F = non-word
+     - J = word, F = non-word
+
+The practice files are placeholders derived from the 2025 practice lists
+(keys converted to the current J/F scheme); replace them with the real ones
+when available. The 2025 lists (``LIST01a..04e``, ``winter-priming_*``) are
+kept in ``legacy/lists-2025/`` and are not used.
 
 Trial timeline
 --------------
@@ -24,8 +48,8 @@ Trial timeline
 ::
 
    ITI blank 0.9-1.5 s | ###### 500 ms | prime | TARGET until response, max 2.5 s | ...
-                                                 ^ trigger pulse(s), photodiode patch on
-                                                                   ^ response pulse on the first flip after the press
+                                        ^ pulse 224                ^ pulse 225, photodiode patch white
+                                                                              ^ pulse 226 on the first flip after the press
 
 Durations are rounded to whole frames of the refresh rate measured at
 start-up (the PROPixx runs at 120 Hz; production warns when it measures
@@ -36,45 +60,26 @@ or 2.5 s; a trial without response is logged with ``response = n/a``.
 Trigger protocol
 ----------------
 
-Single-channel pulses on the KIT lines 224-231 (MNE ``MISC 001``-``MISC 008``),
-one frame long, sent through the DataPixx digital output (``DPxSetDoutValue``
-registered with ``win.callOnFlip`` so the register changes right after the
-vertical blank). Pixel mode is available too (``trigger_method='pixel'`` in a
-mode). Practice trials send no triggers.
+Three single-line pulses per trial, as agreed on the docs page (26 October
+2026 version): the condition of a trial is **not** coded in the pulses, it is
+merged offline from ``beh.tsv`` / ``events.tsv`` by trial index. Pulses are one
+frame long, sent through the DataPixx digital output (``DPxSetDoutValue``
+registered with ``win.callOnFlip``, so the register changes right after the
+vertical blank). Pixel mode is available too (``trigger_method='pixel'`` in
+a mode). Practice trials send no pulses. Lines are set in
+``mp_config.EVENT_LINES``:
 
-Crystal (one line per ``RELATIONSHIP`` value, pulsed at target onset):
-
-===== ========== ====================
-Line  MNE        Condition
-===== ========== ====================
-224   MISC 001   UNREL
-225   MISC 002   ND_W
-226   MISC 003   D_W
-227   MISC 004   ND_PW
-228   MISC 005   D_PW
-229   MISC 006   PSEUDOW (non-word)
-231   MISC 008   response (any button press, after target onset)
-===== ========== ====================
-
-Roberto (condition line, plus line 224 on the same frame when
-``primetype = related``):
-
-===== ========== ====================
-Line  MNE        Condition
-===== ========== ====================
-224   MISC 001   relatedness flag (``primetype = related``)
-225   MISC 002   word-identity
-226   MISC 003   word-transparent (morphological)
-227   MISC 004   word-opaque
-228   MISC 005   word-pseudopaque (orthographic)
-229   MISC 006   word-semantic
-230   MISC 007   pseudo-* (all non-word targets)
-231   MISC 008   response (any button press, after target onset)
-===== ========== ====================
+========== ===== ========== ==============================================
+Event      Line  MNE        When
+========== ===== ========== ==============================================
+prime      224   MISC 001   first frame of the prime
+target     225   MISC 002   first frame of the TARGET (photodiode patch on)
+response   226   MISC 003   first flip after a word / non-word button press
+========== ===== ========== ==============================================
 
 Two pulses are never on adjacent frames; a response pulse that would collide
 with another pulse is moved to the next free frame and the delay is logged
-(``delay_frames`` in ``events.tsv``, 0 in practice).
+(``delay_frames`` in ``events.tsv``; 0 for prime and target onsets).
 
 A white photodiode patch (``DISPLAY['photodiode_patch']``, top-right corner,
 60 px) is drawn on every frame the target is on screen, so a photodiode on it
@@ -97,7 +102,7 @@ Running
 -------
 
 From the PsychoPy environment of the stimulus PC (``pypixxlib`` installed,
-see ``experiments/psychopy/README.md``)::
+see ``experiments/psychopy/general/install_pypixxlib.cmd``)::
 
    cd experiments/psychopy/masked-priming-experiment
    python main.py                 # launcher
@@ -105,11 +110,11 @@ see ``experiments/psychopy/README.md``)::
 
 The launcher has two dialogs: **step 1** action (run / test buttons / test
 triggers / screen info), user and mode; **step 2** participant, session, run,
-list (the lists of that user), prime duration, number of trials, screen
-index and seed. Without dialogs::
+list (the lists of that user), prime duration, break schedule, number of
+trials, screen index and seed. Without dialogs::
 
-   python main.py --no-gui --user crystal --list 01a --participant 07
-   python main.py --no-gui --user roberto --list 2b --participant 03 --mode keyboard
+   python main.py --no-gui --user crystal --list 1 --participant 07
+   python main.py --no-gui --user roberto --list 2 --participant 03 --mode keyboard --break-every 64
 
 Modes (``mp_config.MODES``):
 
@@ -148,12 +153,14 @@ BIDS-like layout under ``data/<user>/`` (mirrors the lab's Psychtoolbox tasks)::
                                      <base>_desc-console_log.txt      everything printed
                                      <base>_desc-psychopy_log.txt     PsychoPy log
 
-``beh.tsv`` has one row per trial (prime, target, condition, correct answer,
-response, RT, trigger lines, onset times of mask/prime/target, frames used,
-dropped frames). ``events.tsv`` has one row per trigger pulse sent, with
-``onset = n/a``: it is filled from the trigger channels of the recording
-during preprocessing (lab convention). The run number increments
-automatically for the same participant and session.
+``beh.tsv`` has one row per trial (prime, target, condition and the other
+list columns, correct answer, response, RT, onset times of mask/prime/target,
+frames used, dropped frames). ``events.tsv`` has one row per trigger pulse
+sent (prime, target, response_word / response_nonword) with the trial index,
+condition, prime and target of that trial, and ``onset = n/a``: it is filled
+from the trigger channels of the recording during preprocessing (lab
+convention). The run number increments automatically for the same
+participant and session.
 
 After each acquisition
 ----------------------
@@ -162,21 +169,29 @@ After each acquisition
 
    python sanity_check_masked_priming.py --con <recording.con> --events <..._events.tsv>
 
-checks pulse counts per channel, the order of the pulses and the recorded
-response delays against the logged reaction times, and writes a log next to
-the .con file.
+checks pulse counts per channel, the order of the pulses, the prime-to-target
+intervals and the recorded response delays against the logged reaction
+times, and writes a log next to the .con file.
 
 Files
 -----
 
 - ``main.py`` entry point, launcher, ``--validate`` self-test, hardware tests
-- ``mp_config.py`` users, modes, timing, display, buttons, screen texts
+- ``mp_config.py`` users, event lines, modes, timing, display, buttons, screen texts
 - ``mp_experiment.py`` the frame loop
 - ``mp_hardware.py`` DataPixx triggers (digital out / pixel mode), ResponsePixx, keyboard, auto-responder
 - ``mp_data.py`` list loading and output writers
 - ``sanity_check_masked_priming.py`` post-acquisition check
 - ``users/<user>/`` stimulus lists
-- ``legacy/`` the 2025 Builder implementation and its sanity check (kept for reference, not used)
+- ``legacy/`` the 2025 Builder implementation, its sanity check and lists, and the 2017
+  keyboard script (``winter-priming``); kept for reference, not used
 
-Note on the lists: ``users/roberto/winter-priming_list3b.csv`` had its first
-column spelled ``priime``; it was renamed to ``prime`` so the list loads.
+Notes on the lists
+------------------
+
+- ``crystal_masked-priming_list*.csv``: the 20 ``decomposition_pw`` trials have
+  ``LEXICALITY = PW`` and ``COR_ANS = F`` although their targets are words
+  (``pilly -> PILL``); the lists contain no other non-word targets. The
+  experiment uses ``COR_ANS`` as given; check with Crystal before scoring.
+- ``stem-priming-experiment_list*.csv``: 512 trials, roughly 30 min with the
+  default breaks every 64 trials (7 breaks).

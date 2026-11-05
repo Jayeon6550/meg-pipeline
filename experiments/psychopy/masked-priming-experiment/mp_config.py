@@ -2,21 +2,29 @@
 
 Everything an experimenter may want to change lives here:
 
-* ``USERS``   - one entry per project owner (stimulus lists, prime duration,
-               condition -> KIT trigger-line mapping, keyboard keys, breaks).
-* ``MODES``   - run presets (``production`` is the real MEG run; the others
-               are test modes for visuals, triggers, the ResponsePixx box or a
-               keyboard-only rehearsal).
-* ``TIMING``  - the trial timeline shared by all users (mask, target, ITI...).
-* ``DISPLAY`` - screen index, full screen, photodiode patch.
-* ``BUTTONS`` - which ResponsePixx buttons mean "word" / "non-word".
-* ``TEXT``    - the participant screens.
+* ``USERS``        - one entry per project owner (stimulus lists, prime
+                     duration, keyboard keys, default break schedule).
+* ``EVENT_LINES``  - the KIT trigger line of each event (prime, target,
+                     response). Same for every user.
+* ``MODES``        - run presets (``production`` is the real MEG run; the
+                     others are test modes for visuals, triggers, the
+                     ResponsePixx box or a keyboard-only rehearsal).
+* ``TIMING``       - the trial timeline shared by all users (mask, target, ITI...).
+* ``DISPLAY``      - screen index, full screen, photodiode patch.
+* ``BUTTONS``      - which ResponsePixx buttons mean "word" / "non-word".
+* ``TEXT``         - the participant screens.
 
 Nothing in the experiment code (``mp_experiment.py``) hard-codes a list file,
 a trigger line or a key: it only reads this module. ``python main.py
---validate`` checks that every entry is consistent (every condition value in
-every list has a trigger line, lines are unique per user, timings are whole
-frames, ...).
+--validate`` checks that every entry is consistent (every list readable,
+every row with a correct answer, lines distinct, timings whole frames, ...).
+
+Trigger protocol (docs page "Masked Priming English", 26 Oct 2026 version)
+---------------------------------------------------------------------------
+Three single-line pulses per trial: one at prime onset, one at TARGET onset
+and one after the button press. Conditions, stimuli and reaction times are
+not coded in the pulses; they are merged offline from ``beh.tsv`` /
+``events.tsv`` by trial index. Pulses are one frame long.
 
 KIT trigger lines
 -----------------
@@ -39,7 +47,7 @@ KIT ch  MNE name  DOUT value pixel RGB
 ======= ========= ========== ===========
 """
 
-CODE_VERSION = "masked_priming_psychopy_v1.0"
+CODE_VERSION = "masked_priming_psychopy_v1.1"
 TASK_NAME = "maskedpriming"          # BIDS task label
 TASK_LONG_NAME = "Masked priming lexical decision"
 
@@ -56,68 +64,61 @@ TRIGGER_LINE_MNE = {
 }
 ALL_TRIGGER_LINES = sorted(TRIGGER_LINE_DOUT)
 
+# Event -> KIT line pulsed (None = no pulse for that event). Practice trials
+# never send pulses.
+EVENT_LINES = {
+    "prime": 224,        # first frame of the prime
+    "target": 225,       # first frame of the TARGET (photodiode patch turns white)
+    "response": 226,     # first flip after a word / non-word button press
+}
+
 # ---------------------------------------------------------------------------
 # Users (project owners). Add a new dict here for a new project.
 # ---------------------------------------------------------------------------
 # ``columns`` names the CSV columns of that user's lists.
 #   prime / target     - strings shown on screen (shown as they are in the csv)
-#   condition          - the column used for ``trigger_map`` and ``trial_type``
+#   condition          - the column written as ``condition`` in beh.tsv / events.tsv
 #   correct            - the column holding the correct *key* of that user's
 #                        keyboard scheme (see ``keys``); it is translated to
-#                        'word' / 'nonword' when the list is loaded.
-#   extra (optional)   - further columns copied to the behavioural file and
-#                        usable in ``extra_trigger_maps``.
-#
-# ``trigger_map`` maps every value of ``columns['condition']`` to the KIT line
-# pulsed on the first frame of the TARGET. ``extra_trigger_maps`` is a list of
-# (column, {value: line}) pulsed *together* with the condition line on the
-# same frame (Roberto's relatedness flag). Values absent from a map send
-# nothing, so a map may deliberately leave a value out.
-#
-# ``response_line`` is pulsed on the first frame after a button press is
-# detected (None = no response pulses).
+#                        'word' / 'nonword' when the list is loaded ('J'/'j'
+#                        and 'F'/'f' are accepted, as are 'word' / 'nonword').
+#   extra (optional)   - further columns copied to the behavioural file.
+# ``practice_file`` is relative to ``lists_dir``; ``practice_columns`` may
+# differ from ``columns`` when the practice csv has other headers.
+# ``break_every`` is the default; the launcher lets the experimenter change
+# it for a run (0 = no breaks).
 USERS = {
     "crystal": {
         "label": "Crystal Jemy",
         "lists_dir": "users/crystal",
-        "list_file": "LIST{list}.csv",
-        "lists": [f"{n:02d}{v}" for n in (1, 2, 3, 4) for v in "abcde"],
-        "practice_file": "Practice.csv",
+        "list_file": "crystal_masked-priming_list{list}.csv",
+        "lists": ["1", "2", "3", "4"],
+        "practice_file": "practice.csv",
         "columns": {
+            "prime": "PRIME",
+            "target": "TARGET",
+            "condition": "RELATIONSHIP",
+            "correct": "COR_ANS",
+            "extra": ["LEXICALITY", "list"],
+        },
+        "practice_columns": {
             "prime": "PRIME",
             "target": "TARGET",
             "condition": "RELATIONSHIP",
             "correct": "COR_ANS",
             "extra": ["LEXICALITY"],
         },
-        "practice_columns": {
-            "prime": "PRIME",
-            "target": "TARGET",
-            "condition": "CONDITION",
-            "correct": "COR_ANS",
-            "extra": ["LEXICALITY"],
-        },
         # keyboard keys of the COR_ANS column / keyboard test modes
-        "keys": {"word": "f", "nonword": "j"},
+        "keys": {"word": "j", "nonword": "f"},
         "prime_ms": 50.0,
-        "break_every": 20,                 # trials between breaks
-        "trigger_map": {                   # RELATIONSHIP -> KIT line (one line per value)
-            "UNREL": 224,
-            "ND_W": 225,
-            "D_W": 226,
-            "ND_PW": 227,
-            "D_PW": 228,
-            "PSEUDOW": 229,
-        },
-        "extra_trigger_maps": [],
-        "response_line": 231,
+        "break_every": 20,                 # 80 trials -> 3 breaks
     },
     "roberto": {
         "label": "Roberto Petrosino",
         "lists_dir": "users/roberto",
-        "list_file": "winter-priming_list{list}.csv",
-        "lists": ["1a", "1b", "2a", "2b", "3a", "3b", "4a", "4b"],
-        "practice_file": "winter-priming_warm-up.csv",
+        "list_file": "stem-priming-experiment_list{list}.csv",
+        "lists": ["1", "2"],
+        "practice_file": "stem-priming-experiment_practice.csv",
         "columns": {
             "prime": "prime",
             "target": "target",
@@ -134,23 +135,7 @@ USERS = {
         },
         "keys": {"word": "j", "nonword": "f"},
         "prime_ms": 33.3,                  # 4 frames at 120 Hz (2 frames at 60 Hz)
-        "break_every": 40,
-        "trigger_map": {                   # condition -> KIT line
-            "word-identity": 225,
-            "word-transparent": 226,       # morphological
-            "word-opaque": 227,
-            "word-pseudopaque": 228,       # orthographic
-            "word-semantic": 229,
-            "pseudo-identity": 230,        # all non-word targets share line 230
-            "pseudo-transparent": 230,
-            "pseudo-orthographic": 230,
-            "pseudo-unrelated": 230,
-            "pseudo-filler": 230,
-        },
-        "extra_trigger_maps": [            # relatedness flag, same frame as the condition line
-            ("primetype", {"related": 224}),
-        ],
-        "response_line": 231,
+        "break_every": 64,                 # 512 trials -> 7 breaks
     },
 }
 DEFAULT_USER = "crystal"
@@ -161,7 +146,7 @@ DEFAULT_USER = "crystal"
 # ---------------------------------------------------------------------------
 TIMING = {
     "mask_ms": 500.0,              # forward mask "######"
-    # prime_ms comes from the user entry
+    # prime_ms comes from the user entry (and can be changed in the launcher)
     "backward_mask_ms": 0.0,       # 0 = no backward mask (prime -> target directly)
     "target_max_ms": 2500.0,       # target stays until response, at most this long
     "iti_min_ms": 900.0,           # blank screen between trials, uniform jitter

@@ -5,8 +5,9 @@ Lists
 ``load_trials(user_cfg, list_name, base_dir)`` reads one list CSV and returns
 plain dicts, one per trial, already translated to the vocabulary used by the
 experiment: ``prime``, ``target``, ``condition``, ``correct`` ('word' |
-'nonword'), ``lines`` (KIT trigger lines pulsed at target onset) and
-``extra`` (other columns kept for the behavioural file).
+'nonword') and ``extra`` (other columns kept for the behavioural file). The
+trigger lines are not per trial: every main trial sends the prime, target and
+response pulses of ``mp_config.EVENT_LINES``.
 
 Output (BIDS-like, same layout as the lab's Psychtoolbox tasks)
 ---------------------------------------------------------------
@@ -32,7 +33,7 @@ import json
 import os
 import re
 
-from mp_config import CODE_VERSION, TASK_LONG_NAME, TASK_NAME, TRIGGER_LINE_MNE
+from mp_config import CODE_VERSION, TASK_LONG_NAME, TASK_NAME
 
 
 # ---------------------------------------------------------------------------
@@ -65,20 +66,6 @@ def _translate_correct(value, keys):
     raise ValueError("Cannot translate correct answer %r with keys %r" % (value, keys))
 
 
-def lines_for_row(row, user_cfg, columns):
-    """KIT lines pulsed at target onset for this row (empty for practice)."""
-    lines = set()
-    cond = row.get(columns["condition"], "")
-    line = user_cfg["trigger_map"].get(cond)
-    if line is not None:
-        lines.add(int(line))
-    for column, mapping in user_cfg.get("extra_trigger_maps", []):
-        line = mapping.get(row.get(column, ""))
-        if line is not None:
-            lines.add(int(line))
-    return sorted(lines)
-
-
 def load_trials(user_cfg, list_name, base_dir, practice=False):
     """Return (trials, path). ``practice=True`` loads the practice file."""
     if practice:
@@ -104,7 +91,6 @@ def load_trials(user_cfg, list_name, base_dir, practice=False):
             "target": row[columns["target"]],
             "condition": row[columns["condition"]],
             "correct": _translate_correct(row[columns["correct"]], user_cfg["keys"]),
-            "lines": [] if practice else lines_for_row(row, user_cfg, columns),
             "extra": extra,
         })
     return trials, path
@@ -122,7 +108,6 @@ def check_user_lists(user_cfg, base_dir):
                 problems.append("practice row %d has no correct answer" % t["source_row"])
     except Exception as exc:   # noqa: BLE001
         problems.append("practice file: %s" % exc)
-    lines_used = {}
     for name in user_cfg["lists"]:
         try:
             trials, path = load_trials(user_cfg, name, base_dir)
@@ -132,31 +117,10 @@ def check_user_lists(user_cfg, base_dir):
         if not trials:
             problems.append("list %s is empty" % name)
         for t in trials:
-            if not t["lines"]:
-                problems.append("list %s row %d: condition %r has no trigger line"
-                                % (name, t["source_row"], t["condition"]))
             if t["correct"] is None:
                 problems.append("list %s row %d: no correct answer" % (name, t["source_row"]))
-            for ln in t["lines"]:
-                lines_used.setdefault(ln, set()).add(t["condition"])
-    rl = user_cfg.get("response_line")
-    if rl is not None and rl in lines_used:
-        problems.append("response line %d is also used for conditions %s"
-                        % (rl, sorted(lines_used[rl])))
-    for ln, conds in lines_used.items():
-        if ln not in TRIGGER_LINE_MNE:
-            problems.append("line %d is not a KIT trigger channel (224-231)" % ln)
-    # every value in the trigger map should exist in at least one list
-    seen = set()
-    for name in user_cfg["lists"]:
-        try:
-            trials, _ = load_trials(user_cfg, name, base_dir)
-            seen.update(t["condition"] for t in trials)
-        except Exception:   # noqa: BLE001
-            pass
-    for cond in user_cfg["trigger_map"]:
-        if seen and cond not in seen:
-            problems.append("trigger_map value %r never occurs in the lists" % cond)
+            if not t["prime"] or not t["target"]:
+                problems.append("list %s row %d: empty prime or target" % (name, t["source_row"]))
     return problems
 
 
@@ -268,15 +232,16 @@ def write_json(path, data):
 BEH_COLUMNS = [
     "trial_index", "phase", "list", "prime", "target", "condition",
     "correct_response", "response", "response_button", "response_time",
-    "correct", "trigger_lines", "trigger_channel_names",
+    "correct", "triggers_sent",
     "mask_onset", "prime_onset", "target_onset", "target_offset",
     "mask_frames", "prime_frames", "target_frames", "iti_s",
-    "target_trigger_time", "response_trigger_time", "response_trigger_delay_frames",
-    "frames_dropped",
+    "prime_trigger_time", "target_trigger_time", "response_trigger_time",
+    "response_trigger_delay_frames", "frames_dropped",
 ]
 EVENTS_COLUMNS = [
     "onset", "duration", "trial_type", "channel", "value", "trial_index", "phase",
-    "label", "stim_time", "delay_frames", "response", "response_time", "sent",
+    "condition", "prime", "target", "stim_time", "delay_frames", "response",
+    "response_time", "sent",
 ]
 
 
@@ -295,7 +260,7 @@ def beh_json(user, mode, timing_info):
         "response_time": {"Description": "seconds from the target onset flip to the press",
                           "Units": "s"},
         "correct": {"Description": "1 correct, 0 wrong, n/a no response"},
-        "trigger_lines": {"Description": "KIT channels pulsed on the target onset frame"},
+        "triggers_sent": {"Description": "1 if this trial sent trigger pulses (main trials with triggers on)"},
         "mask_onset": {"Description": "PsychoPy global clock time of the mask onset flip", "Units": "s"},
         "prime_onset": {"Units": "s"},
         "target_onset": {"Units": "s"},
@@ -311,13 +276,13 @@ def events_json():
         "onset": {"Description": "n/a here: filled from the KIT trigger channels during preprocessing",
                   "Units": "s"},
         "duration": {"Description": "trigger pulse duration", "Units": "s"},
-        "trial_type": {"Description": "target_<condition> or response_<word|nonword>"},
-        "channel": {"Description": "KIT trigger channel(s) pulsed (224-231), comma separated when "
-                                   "two lines go high on the same frame"},
+        "trial_type": {"Description": "prime, target, response_word or response_nonword"},
+        "channel": {"Description": "KIT trigger channel pulsed (224-231)"},
+        "condition": {"Description": "condition column of the stimulus list for this trial"},
         "value": {"Description": "DataPixx 24-bit digital output value written for the pulse"},
         "stim_time": {"Description": "PsychoPy global clock time of the flip carrying the pulse",
                       "Units": "s"},
-        "delay_frames": {"Description": "frames between the request and the pulse (0 for target onsets)"},
+        "delay_frames": {"Description": "frames between the request and the pulse (0 for prime and target onsets)"},
         "sent": {"Description": "1 if the pulse was written to the DataPixx, 0 if triggers were off"},
     }
 

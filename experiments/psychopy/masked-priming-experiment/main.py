@@ -8,8 +8,8 @@ Run from the PsychoPy environment of the stimulus PC::
 
 Scripted (no dialogs)::
 
-    python main.py --no-gui --user crystal --list 01a --participant 07 --mode production
-    python main.py --no-gui --user roberto --list 2b --participant 03 --mode keyboard
+    python main.py --no-gui --user crystal --list 1 --participant 07 --mode production
+    python main.py --no-gui --user roberto --list 2 --participant 03 --mode keyboard --break-every 64
 
 Hardware checks (from the launcher's "Action" menu or the command line)::
 
@@ -31,8 +31,8 @@ if HERE not in sys.path:
 os.chdir(HERE)
 
 from mp_config import (   # noqa: E402
-    BUTTONS, DEFAULT_MODE, DEFAULT_USER, DIN_BITS, DISPLAY, MODES, TEXT, TIMING,
-    TRIGGER_LINE_DOUT, USERS,
+    BUTTONS, DEFAULT_MODE, DEFAULT_USER, DIN_BITS, DISPLAY, EVENT_LINES, MODES, TEXT,
+    TIMING, TRIGGER_LINE_DOUT, USERS,
 )
 
 ACTIONS = [
@@ -53,10 +53,18 @@ def validate(base_dir=HERE, verbose=True):
     problems = []
     say = print if verbose else (lambda *a, **k: None)
 
+    lines_used = [l for l in EVENT_LINES.values() if l is not None]
+    for event, line in EVENT_LINES.items():
+        if line is not None and line not in TRIGGER_LINE_DOUT:
+            problems.append("EVENT_LINES[%s] = %s is not a KIT channel 224-231" % (event, line))
+    if len(set(lines_used)) != len(lines_used):
+        problems.append("EVENT_LINES: two events share a line")
+    say("Trigger lines: %s" % EVENT_LINES)
+
     for name, user in USERS.items():
         say("User %s (%s)" % (name, user["label"]))
         for key in ("lists_dir", "list_file", "lists", "practice_file", "columns", "keys",
-                    "prime_ms", "break_every", "trigger_map", "response_line"):
+                    "prime_ms", "break_every"):
             if key not in user:
                 problems.append("user %s: missing key %r" % (name, key))
         if user["keys"]["word"] == user["keys"]["nonword"]:
@@ -65,15 +73,6 @@ def validate(base_dir=HERE, verbose=True):
             if ms_to_frames(user["prime_ms"], hz, 0) < 1:
                 problems.append("user %s: prime %.1f ms is less than one frame at %.0f Hz"
                                 % (name, user["prime_ms"], hz))
-        lines = set(user["trigger_map"].values())
-        for _, mapping in user.get("extra_trigger_maps", []):
-            lines |= set(mapping.values())
-        bad = [l for l in lines if l not in TRIGGER_LINE_DOUT]
-        if bad:
-            problems.append("user %s: trigger lines %s are not KIT channels 224-231" % (name, bad))
-        if user["response_line"] in lines:
-            problems.append("user %s: response line %d also codes a condition"
-                            % (name, user["response_line"]))
         for p in mp_data.check_user_lists(user, base_dir):
             problems.append("user %s: %s" % (name, p))
         try:
@@ -84,12 +83,11 @@ def validate(base_dir=HERE, verbose=True):
                 conds = {}
                 for t in trials:
                     conds[t["condition"]] = conds.get(t["condition"], 0) + 1
-                say("  list %-4s %3d trials, lines %s" % (
-                    ln, len(trials),
-                    sorted(set(x for t in trials for x in t["lines"]))))
-            say("  trigger map: %s  response line: %s" % (user["trigger_map"], user["response_line"]))
-            if user.get("extra_trigger_maps"):
-                say("  extra lines: %s" % user["extra_trigger_maps"])
+                n_word = sum(1 for t in trials if t["correct"] == "word")
+                say("  list %-4s %3d trials (%d word, %d non-word), conditions %s"
+                    % (ln, len(trials), n_word, len(trials) - n_word, conds))
+            say("  prime %.1f ms, breaks every %d trials, keys word=%s nonword=%s"
+                % (user["prime_ms"], user["break_every"], user["keys"]["word"], user["keys"]["nonword"]))
         except Exception as exc:   # noqa: BLE001
             problems.append("user %s: %s" % (name, exc))
 
@@ -138,8 +136,8 @@ def validate(base_dir=HERE, verbose=True):
         for p in problems:
             say("  - " + p)
     else:
-        say("Validation passed: %d users, %d modes, all lists readable, every condition "
-            "has a trigger line." % (len(USERS), len(MODES)))
+        say("Validation passed: %d users, %d modes, all lists readable, every row has a "
+            "correct answer." % (len(USERS), len(MODES)))
     return problems
 
 
@@ -182,6 +180,7 @@ def launcher():
         "Run (blank = next)": "",
         "List": list(ucfg["lists"]),
         "Prime (ms)": str(ucfg["prime_ms"]),
+        "Break every N trials (0 = none)": str(ucfg["break_every"]),
         "Trials (blank = %s)" % ("all" if mcfg["n_trials"] is None else mcfg["n_trials"]): "",
         "Screen index": str(DISPLAY["screen"]),
         "Seed (blank = random)": "",
@@ -202,7 +201,9 @@ def launcher():
         "run": int(second["Run (blank = next)"]) if second["Run (blank = next)"].strip() else None,
         "list": second["List"],
         "prime_ms": float(second["Prime (ms)"]) if second["Prime (ms)"].strip() else None,
-        "n_trials": int(second[order[5]]) if second[order[5]].strip() else None,
+        "break_every": int(second["Break every N trials (0 = none)"])
+        if second["Break every N trials (0 = none)"].strip() else None,
+        "n_trials": int(second[order[6]]) if second[order[6]].strip() else None,
         "screen": int(second["Screen index"]) if second["Screen index"].strip() else None,
         "seed": int(second["Seed (blank = random)"]) if second["Seed (blank = random)"].strip() else None,
     }
@@ -229,6 +230,7 @@ def parse_args(argv):
     p.add_argument("--screen", type=int, default=None)
     p.add_argument("--n-trials", type=int, default=None)
     p.add_argument("--prime-ms", type=float, default=None)
+    p.add_argument("--break-every", type=int, default=None, help="trials between breaks (0 = none)")
     p.add_argument("--trigger-method", choices=["dout", "pixel"], default="dout",
                    help="for --test-triggers")
     return p.parse_args(argv)
@@ -268,7 +270,7 @@ def main(argv=None):
             "action": "run", "user": args.user, "mode": args.mode or DEFAULT_MODE,
             "list": args.list_name, "participant": args.participant, "session": args.session,
             "run": args.run, "seed": args.seed, "screen": args.screen,
-            "n_trials": args.n_trials, "prime_ms": args.prime_ms,
+            "n_trials": args.n_trials, "prime_ms": args.prime_ms, "break_every": args.break_every,
         }
     else:
         spec = launcher()

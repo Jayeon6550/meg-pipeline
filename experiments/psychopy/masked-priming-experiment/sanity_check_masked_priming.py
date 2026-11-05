@@ -7,12 +7,14 @@ Run after every acquisition::
 What is checked
 ---------------
 1. Pulse counts per trigger channel (MISC 001..008 = KIT 224..231) in the
-   .con file against the pulses the experiment reports it sent.
+   .con file against the pulses the experiment reports it sent (prime 224,
+   target 225, response 226 by default).
 2. The sequence of pulses: the recording must show the same ordered list of
-   channel sets (target lines, response line, target lines, ...) as
-   events.tsv. Lines pulsed on the same frame (Roberto's relatedness flag)
-   count as one event.
-3. Reaction times: for every response pulse, the recorded delay from the
+   channels (prime, target, response, prime, ...) as events.tsv.
+3. Prime-to-target intervals: the recorded interval between the prime pulse
+   and the target pulse of each trial against the one logged by the
+   experiment (the prime duration, e.g. 4 frames = 33.3 ms).
+4. Reaction times: for every response pulse, the recorded delay from the
    preceding target pulse is compared with ``response_time`` in events.tsv.
    The pulse follows the press on the next flip, so the recorded delay is
    expected to exceed the reaction time by 0 to ~2 frames.
@@ -106,7 +108,7 @@ def main():
         print("  %d (%s): expected %4d, recorded %4d%s" % (line, CHANNELS[line], exp, act, flag))
     print("  total: expected %d, recorded %d" % (sum(expected_counts.values()), sum(actual_counts.values())))
 
-    # group pulses on the same frame into events
+    # group pulses on the same sample into events (none expected with single lines)
     grouped = []
     for t, line in detected:
         if grouped and t - grouped[-1][0] <= SAME_FRAME_S:
@@ -132,13 +134,33 @@ def main():
     else:
         print("  the first %d events match in order" % n)
 
-    print("\n3) REACTION TIMES (response pulse - target pulse)")
+    print("\n3) PRIME-TO-TARGET INTERVALS (recorded minus logged)")
+    ok_int = True
+    if ok_seq:
+        devs = []
+        for i in range(1, len(events)):
+            if events[i]["trial_type"] == "target" and events[i - 1]["trial_type"] == "prime" \
+                    and events[i]["trial_index"] == events[i - 1]["trial_index"]:
+                logged = float(events[i]["stim_time"]) - float(events[i - 1]["stim_time"])
+                devs.append((rec_seq[i][0] - rec_seq[i - 1][0]) - logged)
+        if devs:
+            devs = np.array(devs) * 1000
+            print("  %d trials: mean %.2f ms, min %.2f, max %.2f" % (len(devs), devs.mean(), devs.min(), devs.max()))
+            if abs(devs).max() > args.frame_ms:
+                ok_int = False
+                print("  <-- an interval differs from the log by more than one frame")
+        else:
+            print("  no prime/target pairs in events.tsv")
+    else:
+        print("  skipped (sequence mismatch)")
+
+    print("\n4) REACTION TIMES (response pulse - target pulse)")
     ok_rt = True
     if ok_seq:
         devs = []
         last_target = None
         for i, ev in enumerate(events):
-            if ev["trial_type"].startswith("target_"):
+            if ev["trial_type"] == "target":
                 last_target = rec_seq[i][0]
             elif ev["trial_type"].startswith("response_") and last_target is not None:
                 rt = float(ev["response_time"]) if ev["response_time"] not in ("n/a", "") else None
@@ -156,12 +178,13 @@ def main():
     else:
         print("  skipped (sequence mismatch)")
 
-    print("\nRESULT: %s" % ("ALL CHECKS PASSED" if (ok_counts and ok_seq and ok_rt) else "CHECK FAILED"))
-    print("  counts %s, sequence %s, reaction times %s"
-          % tuple("ok" if x else "FAIL" for x in (ok_counts, ok_seq, ok_rt)))
+    all_ok = ok_counts and ok_seq and ok_int and ok_rt
+    print("\nRESULT: %s" % ("ALL CHECKS PASSED" if all_ok else "CHECK FAILED"))
+    print("  counts %s, sequence %s, prime-target intervals %s, reaction times %s"
+          % tuple("ok" if x else "FAIL" for x in (ok_counts, ok_seq, ok_int, ok_rt)))
     sys.stdout = sys.__stdout__
     logfile.close()
-    return 0 if (ok_counts and ok_seq and ok_rt) else 1
+    return 0 if all_ok else 1
 
 
 if __name__ == "__main__":

@@ -9,8 +9,8 @@ rate.
 Trial timeline (times rounded to whole frames of the measured refresh rate)::
 
     ITI (blank, jittered) | mask ###### | prime | [backward mask] | TARGET ... until response, max 2.5 s
-                                                                  ^ trigger pulse(s) on this frame
-                                                                              ^ response pulse on the
+                                         ^ prime pulse (224)      ^ target pulse (225), photodiode patch white
+                                                                              ^ response pulse (226) on the
                                                                                 first flip after the press
 
 Phases: hold screen (experimenter SPACE) -> instructions (experimenter SPACE)
@@ -28,7 +28,7 @@ import traceback
 
 import mp_data
 from mp_config import (
-    BUTTONS, BUTTON_NAMES, DISPLAY, EXPERIMENTER_KEYS, MODES, TEXT, TIMING,
+    BUTTONS, BUTTON_NAMES, DISPLAY, EVENT_LINES, EXPERIMENTER_KEYS, MODES, TEXT, TIMING,
     TRIGGER_LINE_MNE, USERS,
 )
 from mp_hardware import (
@@ -83,7 +83,8 @@ def response_names(mode_cfg, user_cfg):
 class Experiment:
     """One run. ``spec`` keys: user, mode, list, participant, session, run
     (None = next), seed (None = random), screen (None = DISPLAY), n_trials
-    (None = mode default), prime_ms (None = user default), base_dir."""
+    (None = mode default), prime_ms (None = user default), break_every
+    (None = user default, 0 = no breaks), base_dir."""
 
     def __init__(self, spec, log=print):
         self.spec = dict(spec)
@@ -223,8 +224,10 @@ class Experiment:
             self.auto = AutoResponder(core.Clock(), seed=self.spec.get("seed"))
             readers.append(self.auto)
         self.device = CombinedReader(*readers)
-        self.log("Triggers: %s (%s). Responses: %s. Word = %s, non-word = %s."
+        self.log("Triggers: %s (%s) prime -> %s, target -> %s, response -> %s. Responses: %s. "
+                 "Word = %s, non-word = %s."
                  % ("ON" if self.trig.enabled else "OFF (logged only)", self.mode_cfg["trigger_method"],
+                    EVENT_LINES["prime"], EVENT_LINES["target"], EVENT_LINES["response"],
                     self.device.name, self.names["word"], self.names["nonword"]))
 
     def compute_frames(self):
@@ -345,17 +348,18 @@ class Experiment:
             "prime": trial["prime"], "target": trial["target"], "condition": trial["condition"],
             "correct_response": trial["correct"], "response": None, "response_button": None,
             "response_time": None, "correct": None,
-            "trigger_lines": trial["lines"] if triggers else [],
-            "trigger_channel_names": [TRIGGER_LINE_MNE[l] for l in trial["lines"]] if triggers else [],
+            "triggers_sent": bool(triggers),
             "mask_onset": None, "prime_onset": None, "target_onset": None, "target_offset": None,
             "mask_frames": f["mask"], "prime_frames": f["prime"], "target_frames": None,
-            "iti_s": iti_frames * self.frame_dur, "target_trigger_time": None,
-            "response_trigger_time": None, "response_trigger_delay_frames": None,
-            "frames_dropped": None,
+            "iti_s": iti_frames * self.frame_dur, "prime_trigger_time": None,
+            "target_trigger_time": None, "response_trigger_time": None,
+            "response_trigger_delay_frames": None, "frames_dropped": None,
         }
         for key, value in trial.get("extra", {}).items():
             row.setdefault(key, value)       # extra csv columns never overwrite the fixed ones
         dropped_before = self.dropped
+        ev_extra = {"phase": trial["phase"], "condition": trial["condition"],
+                    "prime": trial["prime"], "target": trial["target"]}
         self.stim.text = DISPLAY["mask_text"]
         # --- ITI: blank -------------------------------------------------
         for _ in range(iti_frames):
@@ -374,9 +378,15 @@ class Experiment:
                     row["mask_onset"] = t
             elif frame < f["mask"] + f["prime"]:
                 self.stim.text = trial["prime"]
+                if frame == f["mask"] and triggers and EVENT_LINES.get("prime") is not None:
+                    self.trig.request([EVENT_LINES["prime"]], "prime", trial["trial_index"],
+                                      extra=ev_extra)
                 t = self.flip([self.stim])
                 if frame == f["mask"]:
                     row["prime_onset"] = t
+                    sent = self.trig.sent[n_sent_before:]
+                    if sent and sent[-1]["label"] == "prime":
+                        row["prime_trigger_time"] = sent[-1]["flip_time"]
             elif frame < pre:
                 self.stim.text = DISPLAY["mask_text"]
                 self.flip([self.stim])
@@ -386,10 +396,9 @@ class Experiment:
                     break
                 self.stim.text = trial["target"]
                 if k == 0:
-                    if triggers and trial["lines"]:
-                        self.trig.request(trial["lines"], "target_" + trial["condition"],
-                                          trial["trial_index"],
-                                          extra={"phase": trial["phase"]})
+                    if triggers and EVENT_LINES.get("target") is not None:
+                        self.trig.request([EVENT_LINES["target"]], "target", trial["trial_index"],
+                                          extra=ev_extra)
                     if self.auto is not None:
                         self.auto.set_correct(trial["correct"])
                     self.win.callOnFlip(self.device.start)
@@ -398,16 +407,15 @@ class Experiment:
                 if k == 0:
                     row["target_onset"] = t
                     sent = self.trig.sent[n_sent_before:]
-                    if sent:
+                    if sent and sent[-1]["label"] == "target":
                         row["target_trigger_time"] = sent[-1]["flip_time"]
                 for kind, name, rt in self.poll_until_next_flip(t):
                     if kind in ("word", "nonword") and response is None:
                         response = (kind, name, rt)
-                        if triggers and self.user_cfg.get("response_line") is not None:
-                            self.trig.request([self.user_cfg["response_line"]], "response_" + kind,
+                        if triggers and EVENT_LINES.get("response") is not None:
+                            self.trig.request([EVENT_LINES["response"]], "response_" + kind,
                                               trial["trial_index"],
-                                              extra={"phase": trial["phase"], "response": kind,
-                                                     "response_time": rt})
+                                              extra=dict(ev_extra, response=kind, response_time=rt))
                         break
             frame += 1
         # the next flip (blank) removes the target and carries the response pulse
@@ -461,7 +469,10 @@ class Experiment:
             self.run_block(self.practice, triggers=False)
             self.show_text(TEXT["after_practice"], wait="experimenter")
             self.show_text(TEXT["start_experiment"], wait="participant")
-            self.run_block(self.main, triggers=True, break_every=self.user_cfg["break_every"])
+            break_every = self.spec.get("break_every")
+            if break_every is None:
+                break_every = self.user_cfg["break_every"]
+            self.run_block(self.main, triggers=True, break_every=break_every)
             self.settle()
             self.status = "completed"
             self.show_text(TEXT["end"], wait="experimenter")
@@ -527,7 +538,8 @@ class Experiment:
             events.append({
                 "onset": None, "duration": TIMING["pulse_frames"] * self.frame_dur,
                 "trial_type": rec["label"], "channel": rec["channel"], "value": rec["dout"],
-                "trial_index": rec["trial_index"], "phase": rec.get("phase"), "label": rec["label"],
+                "trial_index": rec["trial_index"], "phase": rec.get("phase"),
+                "condition": rec.get("condition"), "prime": rec.get("prime"), "target": rec.get("target"),
                 "stim_time": rec["flip_time"], "delay_frames": rec["delay_frames"],
                 "response": rec.get("response"), "response_time": rec.get("response_time"),
                 "sent": rec["sent"],
@@ -539,7 +551,9 @@ class Experiment:
         mp_data.write_json(self.paths["snapshot"], mp_data.snapshot(
             self.spec, self.user_cfg, self.mode_cfg, dict(TIMING, **timing_info), DISPLAY,
             {"summary": summary, "lists": self.list_paths, "buttons": {k: v for k, v in BUTTONS.items()},
-             "trigger_lines_mne": TRIGGER_LINE_MNE}))
+             "event_lines": EVENT_LINES, "trigger_lines_mne": TRIGGER_LINE_MNE,
+             "break_every": self.spec.get("break_every") if self.spec.get("break_every") is not None
+             else self.user_cfg["break_every"]}))
         self.log("Saved %s (%d trials, %d pulses). Summary: %s"
                  % (self.paths["beh"], len(self.beh_rows), summary["pulses_total"], summary))
 
