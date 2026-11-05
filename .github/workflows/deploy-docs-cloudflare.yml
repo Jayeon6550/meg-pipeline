@@ -66,6 +66,16 @@ jobs:
         shell: bash
 
     steps:
+      # Windows caps paths at 260 characters unless git is told otherwise, and
+      # some files (e.g. the SR Research PsychoPy examples under
+      # experiments/psychopy/eyetracker_demo_scripts/) exceed it once the
+      # runner's _work prefix is added, which makes the checkout fail with
+      # "Filename too long". Enable long paths before actions/checkout runs.
+      - name: Enable long paths for git (Windows runners)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: git config --global core.longpaths true
+
       - name: Check out repository
         uses: actions/checkout@v4
 
