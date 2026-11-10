@@ -62,6 +62,12 @@ something else). Every frame count actually used is printed and saved in the
 ``beh.json`` / snapshot files. The target stays on screen until the response
 or 2.5 s; a trial without response is logged with ``response = n/a``.
 
+Mask, prime and target are drawn in Courier New (``DISPLAY['stim_font']``), a
+monospaced font, so the six-character mask is as wide as a six-letter word.
+Do not set the font to ``Courier``: on Windows that name is an old bitmap font
+that PsychoPy cannot draw, and the words then come out in Arial shapes with
+overlapping letters and cut-off tails.
+
 Trigger protocol
 ----------------
 
@@ -119,9 +125,10 @@ What happens during a run:
    opens the data file there. If the Host PC does not answer, a dialog offers
    to try again, to run without the eye tracker, or to stop.
 2. After the hold screen a screen announces the set-up. SPACE opens the
-   EyeLink set-up screen on the participant display. Keys on the stimulus-PC
+   EyeLink set-up on the participant display. Keys on the stimulus-PC
    keyboard: ENTER shows / hides the camera image, C calibrates, V validates,
-   O (or ESC) leaves the set-up when the calibration is good.
+   O (or ESC) leaves the set-up when the calibration is good. This list of
+   keys stays on screen until ENTER shows the camera image.
 3. The tracker records every stretch of trials (the practice, and the main
    trials between two breaks). It is stopped while a waiting screen is shown.
 4. On the instructions, "press any button" and break screens the experimenter

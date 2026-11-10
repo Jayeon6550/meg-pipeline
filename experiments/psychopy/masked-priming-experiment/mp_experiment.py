@@ -271,9 +271,17 @@ class Experiment:
             self.win, text="", font=DISPLAY["instruction_font"],
             height=DISPLAY["instruction_height"], wrapWidth=DISPLAY["instruction_wrap"],
             color=DISPLAY["text_color"], alignText="center", units="height")
-        self.stim = visual.TextStim(
-            self.win, text="", font=DISPLAY["stim_font"], height=DISPLAY["stim_height"],
-            color=DISPLAY["text_color"], units="height")
+        # One text object per stimulus. The mask never changes; the prime and
+        # the target get their word during the blank before the trial, so
+        # nothing is laid out on the frame a stimulus appears, and no object
+        # ever holds the text of another stimulus.
+        def word(text=""):
+            return visual.TextStim(
+                self.win, text=text, font=DISPLAY["stim_font"], height=DISPLAY["stim_height"],
+                color=DISPLAY["text_color"], units="height")
+        self.mask_stim = word(DISPLAY["mask_text"])
+        self.prime_stim = word()
+        self.target_stim = word()
         size = DISPLAY["photodiode_size_px"] * (2 if self.run_cfg["show_patches"] else 1)
         px, py = DISPLAY["photodiode_pos_norm"]
         self.patch = visual.Rect(
@@ -412,7 +420,8 @@ class Experiment:
         ``eyetracker_key`` the experimenter can press C on this screen to open
         the eye tracker set-up (calibrate again); the screen comes back
         afterwards."""
-        self.text_stim.text = text.format(**self.names) if "{" in text else text
+        shown = text.format(**self.names) if "{" in text else text
+        self.text_stim.text = shown
         if auto is None:
             auto = self.run_cfg["auto_respond"]
         can_setup = eyetracker_key and self.eye is not None and not self._eye_done
@@ -437,6 +446,7 @@ class Experiment:
             if can_setup and self.kb.getKeys(keyList=EXPERIMENTER_KEYS["eyetracker"],
                                              waitRelease=False):
                 self.eyetracker_setup("C on a waiting screen")
+                self.text_stim.text = shown      # back to this screen
                 self._arm_screen(wait)
                 t0 = None
                 continue
@@ -457,6 +467,12 @@ class Experiment:
             return
         self.settle()                    # no trigger line stays high while we wait
         self.eye.stop_recording()
+        if not self.eye.dummy:
+            # The EyeLink screen draws nothing until a key is pressed, so leave
+            # the list of keys on screen: without it nobody knows that ENTER
+            # shows the camera image.
+            self.text_stim.text = TEXT["eyetracker_keys"]
+            self.flip([self.text_stim])
         self.log("Eye tracker set-up (%s). Keys on this keyboard: ENTER camera image, "
                  "C calibrate, V validate, O (or ESC) when done." % reason)
         self.kb.clearEvents()            # the set-up screen reads the same keyboard buffer
@@ -601,7 +617,8 @@ class Experiment:
         dropped_before = self.dropped
         ev_extra = {"phase": trial["phase"], "condition": trial["condition"],
                     "prime": trial["prime"], "target": trial["target"]}
-        self.stim.text = DISPLAY["mask_text"]
+        self.prime_stim.text = trial["prime"]
+        self.target_stim.text = trial["target"]
         self._trial_number += 1
         row["eye_recording"] = self.eye_trial_start(trial)
         # --- ITI: blank -------------------------------------------------
@@ -615,16 +632,14 @@ class Experiment:
         target_frames = 0
         while True:
             if frame < f["mask"]:
-                self.stim.text = DISPLAY["mask_text"]
-                t = self.flip([self.stim], messages=("MASK_ONSET",) if frame == 0 else ())
+                t = self.flip([self.mask_stim], messages=("MASK_ONSET",) if frame == 0 else ())
                 if frame == 0:
                     row["mask_onset"] = t
             elif frame < f["mask"] + f["prime"]:
-                self.stim.text = trial["prime"]
                 if frame == f["mask"] and triggers and EVENT_LINES.get("prime") is not None:
                     self.trig.request([EVENT_LINES["prime"]], "prime", trial["trial_index"],
                                       extra=ev_extra)
-                t = self.flip([self.stim],
+                t = self.flip([self.prime_stim],
                               messages=("PRIME_ONSET",) if frame == f["mask"] else ())
                 if frame == f["mask"]:
                     row["prime_onset"] = t
@@ -632,14 +647,12 @@ class Experiment:
                     if sent and sent[-1]["label"] == "prime":
                         row["prime_trigger_time"] = sent[-1]["flip_time"]
             elif frame < pre:
-                self.stim.text = DISPLAY["mask_text"]
-                self.flip([self.stim], messages=("BACKWARD_MASK_ONSET",)
+                self.flip([self.mask_stim], messages=("BACKWARD_MASK_ONSET",)
                           if frame == f["mask"] + f["prime"] else ())
             else:
                 k = frame - pre
                 if response is not None or k >= f["target_max"]:
                     break
-                self.stim.text = trial["target"]
                 if k == 0:
                     if triggers and EVENT_LINES.get("target") is not None:
                         self.trig.request([EVENT_LINES["target"]], "target", trial["trial_index"],
@@ -647,7 +660,7 @@ class Experiment:
                     if self.auto is not None:
                         self.auto.set_correct(trial["correct"])
                     self.win.callOnFlip(self.device.start)
-                t = self.flip([self.stim], patch_white=True,
+                t = self.flip([self.target_stim], patch_white=True,
                               messages=("TARGET_ONSET",) if k == 0 else ())
                 target_frames += 1
                 if k == 0:

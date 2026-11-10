@@ -174,13 +174,17 @@ TIMING = {
 # Display
 # ---------------------------------------------------------------------------
 DISPLAY = {
-    "screen": 0,                   # index of the projector screen on the stimulus PC
+    "screen": 1,                   # index of the projector screen on the stimulus PC
     "window_size_px": [1920, 1080],
     "windowed_size_px": [1280, 720],
     "monitor": "testMonitor",
     "background": [0, 0, 0],       # psychopy 'rgb' units (-1..1): 0 = mid grey
     "text_color": "white",
-    "stim_font": "Courier",
+    # A monospaced font: the six-character mask is as wide as a six-letter word.
+    # Not "Courier": on Windows that name is an old bitmap font which PsychoPy
+    # cannot draw; it then uses Arial shapes with Courier spacing, so the
+    # letters overlap and their tails are cut (seen on the stimulus PC, Nov 2026).
+    "stim_font": "Courier New",
     "stim_height": 0.05,           # 'height' units (fraction of screen height)
     "mask_text": "######",
     "instruction_font": "Arial",
@@ -324,7 +328,18 @@ TEXT = {
         "We will now set up the eye tracker.\n\n"
         "Please keep your head still.\n"
         "When a dot appears, look at it and follow it with your eyes.\n\n"
-        "(experimenter: press SPACE to open the camera set-up)"
+        "(experimenter: press SPACE to open the set-up,\n"
+        "then ENTER to see the camera image)"
+    ),
+    # stays on screen from the moment the set-up opens until ENTER shows the
+    # camera image (also when the set-up is opened again with C)
+    "eyetracker_keys": (
+        "Eye tracker set-up\n\n"
+        "Keys for the experimenter:\n\n"
+        "ENTER  =  show / hide the camera image\n"
+        "C  =  calibrate\n"
+        "V  =  validate\n"
+        "O or ESC  =  finish, when the calibration is good"
     ),
     "instructions": (
         "In this experiment, you will be reading strings of letters on the screen.\n\n"

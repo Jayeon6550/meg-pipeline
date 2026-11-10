@@ -208,7 +208,7 @@ def validate(base_dir=HERE, verbose=True, lists=True):
                     text.replace("{remaining}", "0").format(**names)
                 except (KeyError, IndexError, ValueError) as exc:
                     problems.append("TEXT[%s]: bad placeholder (%s)" % (key, exc))
-    for key in ("hold", "eyetracker_setup", "instructions", "start_practice", "after_practice",
+    for key in ("hold", "eyetracker_setup", "eyetracker_keys", "instructions", "start_practice", "after_practice",
                 "start_experiment", "break", "end", "aborted"):
         if key not in TEXT:
             problems.append("TEXT[%s] is missing" % key)
@@ -218,6 +218,11 @@ def validate(base_dir=HERE, verbose=True, lists=True):
         problems.append("TIMING: pulse_frames and min_frames_between_pulses must be >= 1")
     if DISPLAY["photodiode_size_px"] < 1:
         problems.append("DISPLAY: photodiode_size_px must be >= 1")
+    if sys.platform == "win32":
+        for key in ("stim_font", "instruction_font"):
+            if str(DISPLAY[key]).strip().lower() == "courier":
+                problems.append("DISPLAY[%s]: 'Courier' cannot be drawn correctly on Windows "
+                                "(letters overlap); use 'Courier New'" % key)
 
     say("")
     if problems:
