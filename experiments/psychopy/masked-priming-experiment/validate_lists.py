@@ -1,20 +1,20 @@
 #!/usr/bin/env python
 """Check and approve the stimulus lists of the masked priming experiment.
 
-The launcher (``main.py``) offers every list file it finds in a user's
+The launcher (``main.py``) offers every list file it finds in a project's
 folder. This script is the step in between: it reads a list, shows what the
 experiment will make of it (number of trials, word / non-word split, trials
 per condition) and, when you approve, stores that approval in
-``users/<user>/validation.json`` together with a fingerprint of the list.
+``projects/<project>/validation.json`` together with a fingerprint of the list.
 ``main.py`` warns before a production run when the chosen list has no
 approval, or was edited after it.
 
 Usage::
 
-    python validate_lists.py                 # dialogs: pick the user, then the list
+    python validate_lists.py                 # dialogs: pick the project, then the list
     python validate_lists.py --status        # every list and its status (writes nothing)
-    python validate_lists.py --user crystal --list 5                  # check, then ask on the console
-    python validate_lists.py --user crystal --all --approve --by HZ   # check and approve, no question
+    python validate_lists.py --project plp --list 5                  # check, then ask on the console
+    python validate_lists.py --project plp --all --approve --by HZ   # check and approve, no question
 
 A list with a problem that would break a run (column missing, correct answer
 not understood or empty, empty prime or target, no trial) cannot be approved:
@@ -32,7 +32,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import mp_data   # noqa: E402
-from mp_config import DEFAULT_USER, USERS   # noqa: E402
+from mp_config import DEFAULT_PROJECT, PROJECTS   # noqa: E402
 
 TITLE = "Masked priming - validate lists"
 
@@ -45,16 +45,16 @@ def default_name():
         return ""
 
 
-def user_label(user):
-    return "%s (%s)" % (USERS[user]["label"], user)
+def project_label(project):
+    return "%s (%s)" % (PROJECTS[project]["label"], project.upper())
 
 
-def inspect(user, name):
+def inspect(project, name):
     """Check one list. Returns (result, status, record, text)."""
-    ucfg = USERS[user]
-    result = mp_data.check_list(ucfg, name, HERE)
-    status, record = mp_data.validation_status(ucfg, name, HERE, result["fingerprint"])
-    lines = ["List %s of %s" % (name, ucfg["label"]), result["file"], ""]
+    pcfg = PROJECTS[project]
+    result = mp_data.check_list(pcfg, name, HERE)
+    status, record = mp_data.validation_status(pcfg, name, HERE, result["fingerprint"])
+    lines = ["List %s of %s" % (name, pcfg["label"]), result["file"], ""]
     lines += mp_data.describe_check(result)
     lines.append("")
     if status == "validated":
@@ -67,26 +67,26 @@ def inspect(user, name):
     return result, status, record, "\n".join(lines)
 
 
-def approve(user, name, result, by):
-    path = mp_data.record_validation(USERS[user], name, HERE, result, validated_by=by)
+def approve(project, name, result, by):
+    path = mp_data.record_validation(PROJECTS[project], name, HERE, result, validated_by=by)
     return os.path.relpath(path, HERE)
 
 
-def print_status(users):
-    """Table of every list of the given users. Returns the number of lists with problems."""
+def print_status(projects):
+    """Table of every list of the given projects. Returns the number of lists with problems."""
     bad = 0
-    for user in users:
-        ucfg = USERS[user]
-        print(user_label(user))
-        for p in mp_data.check_practice(ucfg, HERE):
+    for project in projects:
+        pcfg = PROJECTS[project]
+        print(project_label(project))
+        for p in mp_data.check_practice(pcfg, HERE):
             print("  PROBLEM  %s" % p)
-        names, ignored = mp_data.discover_lists(ucfg, HERE, with_ignored=True)
+        names, ignored = mp_data.discover_lists(pcfg, HERE, with_ignored=True)
         if not names:
             print("  no list file matching %s in %s"
-                  % (ucfg["list_file"].replace("{list}", "*"), ucfg["lists_dir"]))
+                  % (pcfg["list_file"].replace("{list}", "*"), pcfg["lists_dir"]))
         for name in names:
-            result = mp_data.check_list(ucfg, name, HERE)
-            status = mp_data.validation_status(ucfg, name, HERE, result["fingerprint"])[0]
+            result = mp_data.check_list(pcfg, name, HERE)
+            status = mp_data.validation_status(pcfg, name, HERE, result["fingerprint"])[0]
             s = result["summary"]
             what = ("%d trials (%d word, %d non-word)" % (s["n_trials"], s["n_word"], s["n_nonword"])
                     if s else "unreadable")
@@ -124,30 +124,30 @@ def _pick(prompt, options, extra=None):
 
 
 def console_flow(args):
-    user = args.user
-    if user is None:
-        print("Whose lists?")
-        user = _pick("Number: ", [(u, user_label(u)) for u in USERS])
-        if user is None:
+    project = args.project
+    if project is None:
+        print("Which project?")
+        project = _pick("Number: ", [(u, project_label(u)) for u in PROJECTS])
+        if project is None:
             print("Cancelled.")
             return 0
-    ucfg = USERS[user]
-    names = mp_data.discover_lists(ucfg, HERE)
+    pcfg = PROJECTS[project]
+    names = mp_data.discover_lists(pcfg, HERE)
     if not names:
         print("No list file matching %s in %s."
-              % (ucfg["list_file"].replace("{list}", "*"), ucfg["lists_dir"]))
+              % (pcfg["list_file"].replace("{list}", "*"), pcfg["lists_dir"]))
         return 1
     if args.all:
         chosen = names
     elif args.list_name is not None:
         if str(args.list_name) not in names:
             print("List %r not found for %s. Lists in %s: %s"
-                  % (args.list_name, user, ucfg["lists_dir"], ", ".join(names)))
+                  % (args.list_name, project, pcfg["lists_dir"], ", ".join(names)))
             return 2
         chosen = [str(args.list_name)]
     else:
-        print("Which list of %s?" % user_label(user))
-        options = [(n, "%s  (%s)" % (n, mp_data.STATUS_TEXT[mp_data.validation_status(ucfg, n, HERE)[0]]))
+        print("Which list of %s?" % project_label(project))
+        options = [(n, "%s  (%s)" % (n, mp_data.STATUS_TEXT[mp_data.validation_status(pcfg, n, HERE)[0]]))
                    for n in names]
         pick = _pick("Number or a: ", options, extra=("a", "all lists"))
         if pick is None:
@@ -155,11 +155,11 @@ def console_flow(args):
             return 0
         chosen = names if pick == "a" else [pick]
     by = args.by if args.by is not None else default_name()
-    for p in mp_data.check_practice(ucfg, HERE):
+    for p in mp_data.check_practice(pcfg, HERE):
         print("PROBLEM (the experiment will not start): %s" % p)
     failed = 0
     for name in chosen:
-        result, status, record, text = inspect(user, name)
+        result, status, record, text = inspect(project, name)
         print("")
         print(text)
         if result["problems"]:
@@ -174,7 +174,7 @@ def console_flow(args):
         else:
             ok, hint = False, " (add --approve to approve)"
         if ok:
-            print("-> Approved (written to %s)." % approve(user, name, result, by))
+            print("-> Approved (written to %s)." % approve(project, name, result, by))
         elif status == "validated":
             print("-> Left as it was: still validated%s." % hint.replace("approve)", "approve again)"))
         else:
@@ -194,26 +194,26 @@ def _text_dialog(gui, title, text):
 
 
 def gui_flow(gui, args):
-    user = args.user
-    if user is None:
-        labels = {user_label(u): u for u in USERS}
-        first = user_label(DEFAULT_USER) if DEFAULT_USER in USERS else list(labels)[0]
-        fields = {"User": [first] + [l for l in labels if l != first]}
+    project = args.project
+    if project is None:
+        labels = {project_label(u): u for u in PROJECTS}
+        first = project_label(DEFAULT_PROJECT) if DEFAULT_PROJECT in PROJECTS else list(labels)[0]
+        fields = {"Project": [first] + [l for l in labels if l != first]}
         dlg = gui.DlgFromDict(dictionary=fields, title=TITLE + " - step 1/2", sortKeys=False)
         if not dlg.OK:
             print("Cancelled.")
             return 0
-        user = labels[fields["User"]]
-    ucfg = USERS[user]
-    names, ignored = mp_data.discover_lists(ucfg, HERE, with_ignored=True)
+        project = labels[fields["Project"]]
+    pcfg = PROJECTS[project]
+    names, ignored = mp_data.discover_lists(pcfg, HERE, with_ignored=True)
     if not names:
         text = ("No file matching %s in %s.\n\nPut the list there and run this script again."
-                % (ucfg["list_file"].replace("{list}", "*"), ucfg["lists_dir"]))
+                % (pcfg["list_file"].replace("{list}", "*"), pcfg["lists_dir"]))
         print(text)
         _text_dialog(gui, TITLE, text)
         return 1
     # lists that still need an approval come first, so they are the default choice
-    status_of = {n: mp_data.validation_status(ucfg, n, HERE)[0] for n in names}
+    status_of = {n: mp_data.validation_status(pcfg, n, HERE)[0] for n in names}
     ordered = [n for n in names if status_of[n] != "validated"] + \
               [n for n in names if status_of[n] == "validated"]
     labels = {"%s  (%s)" % (n, mp_data.STATUS_TEXT[status_of[n]]): n for n in ordered}
@@ -221,7 +221,7 @@ def gui_flow(gui, args):
     by_field = "Validated by (name or initials)"
     fields = {"List": list(labels) + [all_label],
               by_field: args.by if args.by is not None else default_name()}
-    dlg = gui.DlgFromDict(dictionary=fields, title="%s - step 2/2: %s" % (TITLE, ucfg["label"]),
+    dlg = gui.DlgFromDict(dictionary=fields, title="%s - step 2/2: %s" % (TITLE, pcfg["label"]),
                           order=["List", by_field], sortKeys=False)
     if not dlg.OK:
         print("Cancelled.")
@@ -231,10 +231,10 @@ def gui_flow(gui, args):
 
     outcome = []
     failed = 0
-    for p in mp_data.check_practice(ucfg, HERE):
+    for p in mp_data.check_practice(pcfg, HERE):
         outcome.append("PROBLEM (the experiment will not start): %s" % p)
     for name in chosen:
-        result, status, record, text = inspect(user, name)
+        result, status, record, text = inspect(project, name)
         print("")
         print(text)
         if result["problems"]:
@@ -246,7 +246,7 @@ def gui_flow(gui, args):
             continue
         if _text_dialog(gui, "List %s - approve?" % name,
                         text + "\n\nOK = approve this list.     Cancel = do not approve."):
-            where = approve(user, name, result, by)
+            where = approve(project, name, result, by)
             outcome.append("List %s: approved (written to %s)" % (name, where))
         elif status == "validated":
             outcome.append("List %s: left as it was, still validated" % name)
@@ -263,9 +263,9 @@ def gui_flow(gui, args):
 # ---------------------------------------------------------------------------
 def parse_args(argv):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--user", choices=sorted(USERS), default=None)
+    p.add_argument("--project", choices=sorted(PROJECTS), default=None)
     p.add_argument("--list", dest="list_name", default=None, help="list name, e.g. 5")
-    p.add_argument("--all", action="store_true", help="every list of the user")
+    p.add_argument("--all", action="store_true", help="every list of the project")
     p.add_argument("--approve", action="store_true",
                    help="approve without asking (lists with problems are never approved)")
     p.add_argument("--by", default=None, help="name or initials stored with the approval")
@@ -277,11 +277,11 @@ def parse_args(argv):
 def main(argv=None):
     args = parse_args(sys.argv[1:] if argv is None else argv)
     if args.status:
-        return 1 if print_status([args.user] if args.user else list(USERS)) else 0
-    if (args.list_name is not None or args.all) and args.user is None:
-        print("--list / --all need --user")
+        return 1 if print_status([args.project] if args.project else list(PROJECTS)) else 0
+    if (args.list_name is not None or args.all) and args.project is None:
+        print("--list / --all need --project")
         return 2
-    scripted = args.user is not None and (args.list_name is not None or args.all)
+    scripted = args.project is not None and (args.list_name is not None or args.all)
     if scripted or args.no_gui:
         return console_flow(args)
     try:

@@ -2,15 +2,15 @@
 
 Lists
 -----
-The lists of a user are not registered anywhere: ``discover_lists`` returns
-the files of the user's folder whose name fits the user's ``list_file``
+The lists of a project are not registered anywhere: ``discover_lists`` returns
+the files of the project's folder whose name fits the project's ``list_file``
 pattern, so adding or removing a list is adding or removing a CSV file.
 ``check_list`` finds the problems that would break a run, and
 ``list_fingerprint`` / ``validation_status`` tell whether a list was approved
 with ``validate_lists.py`` and is unchanged since (approvals are stored in
-``users/<user>/validation.json``).
+``projects/<project>/validation.json``).
 
-``load_trials(user_cfg, list_name, base_dir)`` reads one list CSV and returns
+``load_trials(project_cfg, list_name, base_dir)`` reads one list CSV and returns
 plain dicts, one per trial, already translated to the vocabulary used by the
 experiment: ``prime``, ``target``, ``condition``, ``correct`` ('word' |
 'nonword') and ``extra`` (other columns kept for the behavioural file). The
@@ -21,7 +21,7 @@ Output (BIDS-like, same layout as the lab's Psychtoolbox tasks)
 ---------------------------------------------------------------
 ::
 
-    <output_root>/<user>/
+    <output_root>/<project>/
         dataset_description.json, README
         sub-<ID>/ses-<SS>/beh/<base>_beh.tsv + .json      one row per trial
         sub-<ID>/ses-<SS>/meg/<base>_events.tsv + .json   one row per trigger pulse sent
@@ -44,7 +44,7 @@ import re
 
 from mp_config import CODE_VERSION, TASK_LONG_NAME, TASK_NAME
 
-VALIDATION_FILE = "validation.json"       # one per user, next to the lists
+VALIDATION_FILE = "validation.json"       # one per project, next to the lists
 LIST_NAME_PATTERN = r"[A-Za-z0-9_-]+"     # what may replace {list} in a list file name
 STATUS_TEXT = {                           # validation_status() -> words for the screens
     "validated": "validated",
@@ -83,14 +83,14 @@ def _translate_correct(value, keys):
     raise ValueError("Cannot translate correct answer %r with keys %r" % (value, keys))
 
 
-def load_trials(user_cfg, list_name, base_dir, practice=False):
+def load_trials(project_cfg, list_name, base_dir, practice=False):
     """Return (trials, path). ``practice=True`` loads the practice file."""
     if practice:
-        path = os.path.join(base_dir, user_cfg["lists_dir"], user_cfg["practice_file"])
-        columns = user_cfg.get("practice_columns", user_cfg["columns"])
+        path = os.path.join(base_dir, project_cfg["lists_dir"], project_cfg["practice_file"])
+        columns = project_cfg.get("practice_columns", project_cfg["columns"])
     else:
-        path = list_path(user_cfg, list_name, base_dir)
-        columns = user_cfg["columns"]
+        path = list_path(project_cfg, list_name, base_dir)
+        columns = project_cfg["columns"]
     rows = read_csv_rows(path)
     trials = []
     for i, row in enumerate(rows):
@@ -100,7 +100,7 @@ def load_trials(user_cfg, list_name, base_dir, practice=False):
                                  % (path, columns[key], i + 2, sorted(row)))
         extra = {c: row.get(c, "") for c in columns.get("extra", []) if c in row}
         try:
-            correct = _translate_correct(row[columns["correct"]], user_cfg["keys"])
+            correct = _translate_correct(row[columns["correct"]], project_cfg["keys"])
         except ValueError as exc:
             raise ValueError("%s: row %d: %s" % (path, i + 2, exc))
         trials.append({
@@ -123,26 +123,26 @@ def _natural_key(name):
     return [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", str(name))]
 
 
-def _list_pattern(user_cfg):
-    template = str(user_cfg["list_file"])
+def _list_pattern(project_cfg):
+    template = str(project_cfg["list_file"])
     if template.count("{list}") != 1:
         raise ValueError("list_file %r must contain {list} exactly once" % template)
     head, tail = template.split("{list}")
     return head, tail
 
 
-def discover_lists(user_cfg, base_dir, with_ignored=False):
-    """Names of the lists present in the user's folder, in natural order.
+def discover_lists(project_cfg, base_dir, with_ignored=False):
+    """Names of the lists present in the project's folder, in natural order.
 
-    A file is a list when its name is the user's ``list_file`` pattern with
+    A file is a list when its name is the project's ``list_file`` pattern with
     ``{list}`` replaced by a name made of letters, digits, ``_`` or ``-``
     (``..._list5.csv`` -> ``5``). The practice file is never a list. Files
     that fit the pattern but have another kind of name (``..._list1 - Copy.csv``)
     are ignored; ``with_ignored=True`` also returns their file names.
     """
-    head, tail = _list_pattern(user_cfg)
-    folder = os.path.join(base_dir, user_cfg["lists_dir"])
-    practice = str(user_cfg.get("practice_file", "")).lower()
+    head, tail = _list_pattern(project_cfg)
+    folder = os.path.join(base_dir, project_cfg["lists_dir"])
+    practice = str(project_cfg.get("practice_file", "")).lower()
     try:
         files = sorted(os.listdir(folder))
     except OSError:
@@ -164,10 +164,10 @@ def discover_lists(user_cfg, base_dir, with_ignored=False):
     return (names, ignored) if with_ignored else names
 
 
-def list_path(user_cfg, list_name, base_dir):
+def list_path(project_cfg, list_name, base_dir):
     """Path of a list file (upper / lower case of the file name is tolerated)."""
-    head, tail = _list_pattern(user_cfg)
-    folder = os.path.join(base_dir, user_cfg["lists_dir"])
+    head, tail = _list_pattern(project_cfg)
+    folder = os.path.join(base_dir, project_cfg["lists_dir"])
     fname = head + str(list_name) + tail
     if not os.path.exists(os.path.join(folder, fname)):
         try:
@@ -180,7 +180,7 @@ def list_path(user_cfg, list_name, base_dir):
     return os.path.join(folder, fname)
 
 
-def list_fingerprint(user_cfg, list_name, base_dir):
+def list_fingerprint(project_cfg, list_name, base_dir):
     """SHA-256 of what the experiment reads from a list.
 
     It covers every row and column of the CSV (rows in file order) and how the
@@ -189,22 +189,22 @@ def list_fingerprint(user_cfg, list_name, base_dir):
     rows and the order of the columns do not change it, so the same list has
     the same fingerprint on every computer.
     """
-    rows = read_csv_rows(list_path(user_cfg, list_name, base_dir))
-    columns = user_cfg["columns"]
+    rows = read_csv_rows(list_path(project_cfg, list_name, base_dir))
+    columns = project_cfg["columns"]
     payload = {
         "rows": [sorted(row.items()) for row in rows],
         "columns": {key: columns[key] for key in ("prime", "target", "condition", "correct")},
-        "keys": {kind: str(key).lower() for kind, key in user_cfg["keys"].items()},
+        "keys": {kind: str(key).lower() for kind, key in project_cfg["keys"].items()},
     }
     text = json.dumps(payload, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def check_practice(user_cfg, base_dir):
-    """Problems of the user's practice file (empty list = fine)."""
+def check_practice(project_cfg, base_dir):
+    """Problems of the project's practice file (empty list = fine)."""
     problems = []
     try:
-        trials, _ = load_trials(user_cfg, None, base_dir, practice=True)
+        trials, _ = load_trials(project_cfg, None, base_dir, practice=True)
     except UnicodeDecodeError:
         return ["practice file: not UTF-8 text (in Excel, save as 'CSV UTF-8')"]
     except Exception as exc:   # noqa: BLE001
@@ -217,7 +217,7 @@ def check_practice(user_cfg, base_dir):
     return problems
 
 
-def check_list(user_cfg, list_name, base_dir):
+def check_list(project_cfg, list_name, base_dir):
     """Check one list.
 
     Returns ``{'list', 'file', 'path', 'problems', 'summary', 'fingerprint'}``.
@@ -227,12 +227,12 @@ def check_list(user_cfg, list_name, base_dir):
     count, word / non-word split, trials per condition) and ``fingerprint``
     are ``None`` when the file cannot be read at all.
     """
-    path = list_path(user_cfg, list_name, base_dir)
+    path = list_path(project_cfg, list_name, base_dir)
     out = {"list": str(list_name), "file": os.path.basename(path), "path": path,
            "problems": [], "summary": None, "fingerprint": None}
     try:
-        trials, _ = load_trials(user_cfg, list_name, base_dir)
-        out["fingerprint"] = list_fingerprint(user_cfg, list_name, base_dir)
+        trials, _ = load_trials(project_cfg, list_name, base_dir)
+        out["fingerprint"] = list_fingerprint(project_cfg, list_name, base_dir)
     except UnicodeDecodeError:
         out["problems"].append("not UTF-8 text (in Excel, save as 'CSV UTF-8')")
         return out
@@ -276,16 +276,16 @@ def describe_check(result, max_problems=12):
     return lines
 
 
-def check_user_lists(user_cfg, base_dir):
-    """Validate the practice file and every list found for a user. Returns a
+def check_project_lists(project_cfg, base_dir):
+    """Validate the practice file and every list found for a project. Returns a
     list of problem strings."""
-    problems = check_practice(user_cfg, base_dir)
-    names = discover_lists(user_cfg, base_dir)
+    problems = check_practice(project_cfg, base_dir)
+    names = discover_lists(project_cfg, base_dir)
     if not names:
         problems.append("no list file matching %s in %s"
-                        % (str(user_cfg["list_file"]).replace("{list}", "*"), user_cfg["lists_dir"]))
+                        % (str(project_cfg["list_file"]).replace("{list}", "*"), project_cfg["lists_dir"]))
     for name in names:
-        for p in check_list(user_cfg, name, base_dir)["problems"]:
+        for p in check_list(project_cfg, name, base_dir)["problems"]:
             problems.append("list %s: %s" % (name, p))
     return problems
 
@@ -293,45 +293,45 @@ def check_user_lists(user_cfg, base_dir):
 # ---------------------------------------------------------------------------
 # Approval records (written by validate_lists.py, read by main.py)
 # ---------------------------------------------------------------------------
-def validation_path(user_cfg, base_dir):
-    return os.path.join(base_dir, user_cfg["lists_dir"], VALIDATION_FILE)
+def validation_path(project_cfg, base_dir):
+    return os.path.join(base_dir, project_cfg["lists_dir"], VALIDATION_FILE)
 
 
-def load_validation(user_cfg, base_dir):
-    """The ``{list name: record}`` dict of the user's validation file ({} if none)."""
+def load_validation(project_cfg, base_dir):
+    """The ``{list name: record}`` dict of the project's validation file ({} if none)."""
     try:
-        with open(validation_path(user_cfg, base_dir), encoding="utf-8") as fh:
+        with open(validation_path(project_cfg, base_dir), encoding="utf-8") as fh:
             lists = json.load(fh).get("lists", {})
     except (OSError, ValueError, AttributeError):
         return {}
     return lists if isinstance(lists, dict) else {}
 
 
-def validation_status(user_cfg, list_name, base_dir, fingerprint=None):
+def validation_status(project_cfg, list_name, base_dir, fingerprint=None):
     """Return ``(status, record)``.
 
     ``'validated'``: the list was approved and is unchanged since.
     ``'changed'``: it was approved, but the list (or the way its columns /
     answer keys are read) is different now. ``'not validated'``: no record.
     """
-    record = load_validation(user_cfg, base_dir).get(str(list_name))
+    record = load_validation(project_cfg, base_dir).get(str(list_name))
     if not isinstance(record, dict):
         return "not validated", None
     if fingerprint is None:
         try:
-            fingerprint = list_fingerprint(user_cfg, list_name, base_dir)
+            fingerprint = list_fingerprint(project_cfg, list_name, base_dir)
         except Exception:   # noqa: BLE001
             return "changed", record
     return ("validated" if record.get("fingerprint") == fingerprint else "changed"), record
 
 
-def record_validation(user_cfg, list_name, base_dir, result, validated_by=""):
+def record_validation(project_cfg, list_name, base_dir, result, validated_by=""):
     """Store the approval of a list checked with ``check_list``. Records of
     lists that are no longer in the folder are dropped. Returns the file path."""
     if result["problems"] or not result["fingerprint"]:
         raise ValueError("list %s has problems and cannot be approved" % list_name)
-    present = discover_lists(user_cfg, base_dir)
-    records = {name: rec for name, rec in load_validation(user_cfg, base_dir).items()
+    present = discover_lists(project_cfg, base_dir)
+    records = {name: rec for name, rec in load_validation(project_cfg, base_dir).items()
                if name in present}
     record = {
         "file": result["file"],
@@ -342,7 +342,7 @@ def record_validation(user_cfg, list_name, base_dir, result, validated_by=""):
     }
     record.update(result["summary"])
     records[str(list_name)] = record
-    path = validation_path(user_cfg, base_dir)
+    path = validation_path(project_cfg, base_dir)
     write_json(path, {
         "description": ("Approvals of the stimulus lists in this folder, written by "
                         "validate_lists.py. Do not edit by hand: main.py compares each "
@@ -473,10 +473,10 @@ EVENTS_COLUMNS = [
 ]
 
 
-def beh_json(user, mode, timing_info):
+def beh_json(project, mode, timing_info):
     return {
         "TaskName": TASK_NAME,
-        "TaskDescription": TASK_LONG_NAME + " (user %s, mode %s)" % (user, mode),
+        "TaskDescription": TASK_LONG_NAME + " (project %s, mode %s)" % (project, mode),
         "trial_index": {"Description": "0-based trial index within the phase"},
         "phase": {"Levels": {"practice": "practice trials, no triggers", "main": "experiment"}},
         "list": {"Description": "stimulus list presented"},
@@ -515,12 +515,12 @@ def events_json():
     }
 
 
-def snapshot(spec, user_cfg, mode_cfg, timing, display, extra):
+def snapshot(spec, project_cfg, mode_cfg, timing, display, extra):
     data = {
         "code_version": CODE_VERSION,
         "created": _dt.datetime.now().isoformat(timespec="seconds"),
         "spec": spec,
-        "user": user_cfg,
+        "project": project_cfg,
         "mode": mode_cfg,
         "timing": timing,
         "display": display,

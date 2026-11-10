@@ -3,8 +3,10 @@ Masked Priming English (PsychoPy, KIT MEG)
 
 Masked priming lexical decision task for the KIT MEG system, written as a
 plain PsychoPy script (no Builder). Two projects share the code and differ
-only by their entry in ``mp_config.USERS``: stimulus lists, prime duration,
-keyboard keys and default break schedule. Documentation page:
+only by their entry in ``mp_config.PROJECTS``: stimulus lists, prime duration,
+keyboard keys and default break schedule. A project is referred to by its
+short name (``spp``, ``plp``) everywhere: ``--project``, the lists folder, the
+list files and the output folder. Documentation page:
 ``docs/source/4-meg-experiments-gallery/experiments/psychopy/masked-priming-english.rst``.
 
 .. list-table::
@@ -12,11 +14,14 @@ keyboard keys and default break schedule. Documentation page:
    :widths: 22 39 39
 
    * -
-     - Crystal Jemy (``crystal``)
-     - Roberto Petrosino (``roberto``)
+     - Prime Lexicality Project (``plp``)
+     - Stem Priming Project (``spp``)
+   * - Led by
+     - Crystal Jemy
+     - Roberto Petrosino
    * - Lists
-     - every ``users/crystal/crystal_masked-priming_list*.csv``
-     - every ``users/roberto/stem-priming-experiment_list*.csv``
+     - every ``projects/plp/plp_list*.csv``
+     - every ``projects/spp/spp_list*.csv``
    * - Trials per list
      - 80
      - 512
@@ -25,8 +30,8 @@ keyboard keys and default break schedule. Documentation page:
      - identity, transparent, opaque, orthographic, ortho_syll, ortho_nsyll,
        semantic, ww_fillers, nw_fillers; primetype related / unrelated
    * - Practice
-     - ``practice.csv`` (12 trials)
-     - ``stem-priming-experiment_practice.csv`` (10 trials)
+     - ``plp_practice.csv`` (12 trials)
+     - ``spp_practice.csv`` (10 trials)
    * - Prime duration
      - 50 ms (6 frames at 120 Hz)
      - 33.3 ms (4 frames at 120 Hz)
@@ -110,13 +115,13 @@ see ``experiments/psychopy/general/install_pypixxlib.cmd``)::
    python validate_lists.py       # check one list, look at its summary and approve it
 
 The launcher has two dialogs: **step 1** action (run / test buttons / test
-triggers / screen info), user and mode; **step 2** participant, session, run,
-list (the list files found in that user's folder; the entry says when a list
+triggers / screen info), project and mode; **step 2** participant, session, run,
+list (the list files found in that project's folder; the entry says when a list
 is not validated), prime duration, break schedule, number of trials, screen
 index and seed. Without dialogs::
 
-   python main.py --no-gui --user crystal --list 1 --participant 07
-   python main.py --no-gui --user roberto --list 2 --participant 03 --mode keyboard --break-every 64
+   python main.py --no-gui --project plp --list 1 --participant 07
+   python main.py --no-gui --project spp --list 2 --participant 03 --mode keyboard --break-every 64
 
 Modes (``mp_config.MODES``):
 
@@ -137,17 +142,17 @@ Adding or removing a list
 -------------------------
 
 Lists are not registered anywhere: the launcher offers every file of the
-user's folder that fits the user's ``list_file`` pattern
-(``crystal_masked-priming_list5.csv`` is list ``5`` of ``crystal``). The part
+project's folder that fits the project's ``list_file`` pattern
+(``projects/plp/plp_list5.csv`` is list ``5`` of ``plp``). The part
 of the name that replaces ``{list}`` may contain letters, digits, ``_`` and
 ``-``; other files (``..._list1 - Copy.csv``) are ignored.
 
-1. Copy the CSV into ``users/<user>/`` with the right name and the same
-   column headers as the other lists of that user (to remove a list, remove
+1. Copy the CSV into ``projects/<project>/`` with the right name and the same
+   column headers as the other lists of that project (to remove a list, remove
    the file).
-2. Run ``python validate_lists.py``, pick the user and the list, read the
+2. Run ``python validate_lists.py``, pick the project and the list, read the
    summary (number of trials, word / non-word split, trials per condition) and
-   approve it. The approval is written to ``users/<user>/validation.json``
+   approve it. The approval is written to ``projects/<project>/validation.json``
    with a fingerprint of the list; commit that file together with the list.
    ``python validate_lists.py --status`` prints every list and its status.
 
@@ -160,7 +165,7 @@ What ``main.py`` does with this before a run:
 - A list that was never approved, or that was edited after its approval,
   gives a warning: a dialog to confirm in production mode, a console line in
   the test modes and with ``--no-gui``. Editing a list (or changing the
-  ``columns`` / ``keys`` of the user) always means validating it again; line
+  ``columns`` / ``keys`` of the project) always means validating it again; line
   endings and the order of the columns do not count as a change.
 
 The snapshot of every run stores the fingerprint and the validation status of
@@ -181,7 +186,7 @@ Before a real session
 Output
 ------
 
-BIDS-like layout under ``data/<user>/`` (mirrors the lab's Psychtoolbox tasks)::
+BIDS-like layout under ``data/<project>/`` (mirrors the lab's Psychtoolbox tasks)::
 
    sub-<ID>/ses-<SS>/beh/sub-<ID>_ses-<SS>_task-maskedpriming_run-<RR>_beh.tsv (+ .json)
    sub-<ID>/ses-<SS>/meg/sub-<ID>_ses-<SS>_task-maskedpriming_run-<RR>_events.tsv (+ .json)
@@ -213,22 +218,22 @@ Files
 -----
 
 - ``main.py`` entry point, launcher, ``--validate`` self-test, hardware tests
-- ``mp_config.py`` users, event lines, modes, timing, display, buttons, screen texts
+- ``mp_config.py`` projects, event lines, modes, timing, display, buttons, screen texts
 - ``mp_experiment.py`` the frame loop
 - ``mp_hardware.py`` DataPixx triggers (digital out / pixel mode), ResponsePixx, keyboard, auto-responder
 - ``mp_data.py`` list detection, checks and loading, approval records, output writers
 - ``validate_lists.py`` check a list, show its summary, store the approval
 - ``sanity_check_masked_priming.py`` post-acquisition check
-- ``users/<user>/`` stimulus lists and ``validation.json`` (their approvals)
+- ``projects/<project>/`` stimulus lists and ``validation.json`` (their approvals)
 - ``legacy/`` the 2025 Builder implementation, its sanity check and lists, and the 2017
   keyboard script (``winter-priming``); kept for reference, not used
 
 Notes on the lists
 ------------------
 
-- ``crystal_masked-priming_list*.csv``: the 20 ``decomposition_pw`` trials have
+- ``plp_list*.csv``: the 20 ``decomposition_pw`` trials have
   ``LEXICALITY = PW`` and ``COR_ANS = F`` although their targets are words
   (``pilly -> PILL``); the lists contain no other non-word targets. The
-  experiment uses ``COR_ANS`` as given; check with Crystal before scoring.
-- ``stem-priming-experiment_list*.csv``: 512 trials, roughly 30 min with the
+  experiment uses ``COR_ANS`` as given; check with the project lead before scoring.
+- ``spp_list*.csv``: 512 trials, roughly 30 min with the
   default breaks every 64 trials (7 breaks).
