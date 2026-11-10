@@ -20,8 +20,8 @@ D. Break screen: break from the experiment every n number of trials
 
 With respect to (2) and (3), a typical trial of a masked priming lexical decision experiment consists of the following:
 
-- a series of ###### (`mask`): 500 ms (not coded in the stimulus files but directly in the script, since it does not change across conditions)
-- a `prime` stimulus (a lower-case word): a fixed value per experiment: This may change from experiment to experiment, and is settable at the beginning of each run.
+- a series of six hashtag symbols ###### (`mask`): 500 ms (not coded in the stimulus files but directly in the script, since it does not change across conditions neither across project)
+- a `prime` stimulus (a lower-case word): a fixed value per experiment: This may change from experiment to experiment, and can be set at the beginning of each run.
 - a `TARGET` stimulus (an all-caps word): 2500 ms (or until participant's response). The participant is asked to decide whether the `TARGET` is a word or not as fast as possible by pressing two buttons on the response box; in the original script, a keyboard was used, so the `j` and `f` keys were used for word and non-word decision, respectively.
 
 Two different projects implement the masked priming paradigm:
