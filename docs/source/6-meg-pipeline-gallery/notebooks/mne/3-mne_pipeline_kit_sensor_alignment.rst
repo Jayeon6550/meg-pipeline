@@ -147,7 +147,7 @@ Edge cases & safeguards
 Troubleshooting
 ---------------
 
-- **``3D backend unavailable``**: ``pyvistaqt`` or ``vtk`` cannot initialise.
+- ``3D backend unavailable``: ``pyvistaqt`` or ``vtk`` cannot initialise.
   Run on a machine with a desktop session and OpenGL, with the ``neurowaves``
   interpreter selected; on a remote Linux box set up a virtual display
   (``xvfb-run``) for the off-screen render.

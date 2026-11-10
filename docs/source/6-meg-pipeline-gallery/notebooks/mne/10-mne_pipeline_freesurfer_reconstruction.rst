@@ -219,7 +219,7 @@ Edge cases & safeguards
 Troubleshooting
 ---------------
 
-- **``No module named yaml`` inside WSL**: ``sudo apt install python3-yaml``
+- ``No module named yaml`` inside WSL: ``sudo apt install python3-yaml``
   in the distribution.
 - **FreeSurfer not found**: set ``freesurfer.freesurfer_home`` or source
   ``SetUpFreeSurfer.sh`` in the shell that starts the stage; in WSL the

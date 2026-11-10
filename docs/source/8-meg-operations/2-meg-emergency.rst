@@ -2,16 +2,18 @@
 Emergency procedures
 --------------------
 
-Helium leak:
-- Contact maintenance team
+Helium leak
+^^^^^^^^^^^
 
-If the helium tank leaks, the liquid helium will immediately boil off.
-This can cause rapid suffocation and severe frostbite. Handle with care.
-Especially don’t shock the dewar.
-If you feel anything strange while doing an experiment (i.e., you suspect a helium leak),
+- Contact the maintenance team.
+
+If the helium tank leaks, the liquid helium immediately boils off.
+This can cause rapid suffocation and severe frostbite. Handle the system with care and, in particular, never subject the dewar to shocks.
+If you notice anything unusual during an experiment (for example, you suspect a helium leak), open the MSR and release the participant immediately.
 
 
-MSR door locked:
-- push the Red emergency button
-- if that don't work use the manual
+MSR door locked
+^^^^^^^^^^^^^^^
 
+- Push the red emergency button.
+- If that does not work, use the manual handle.

@@ -2,8 +2,8 @@
 Contributing experiment code
 ------------------------------
 
-After building an initial draft of your experiment code and you wish to start
-testing it, collect all the files relative to your experiment into one
+Once you have an initial draft of your experiment code and wish to start
+testing it, collect all the files related to your experiment into one
 directory, and name that directory after your experiment.
 
 The contribution is submitted for review through GitHub. If you already have a

@@ -19,11 +19,10 @@ hence the names "standard stimulus" and "deviant stimulus." In the classic Oddba
 paradigm, the deviant stimulus typically has an occurrence probability of about 20%,
 while the standard stimulus has a probability of about 80%.
 
-The experiment is adapted from `sijiazhao` code, the original one is `found here. <https://github.com/sijiazhao/oddball_eyetracking>`_
+The experiment is adapted from code by ``sijiazhao``; the original is `available here <https://github.com/sijiazhao/oddball_eyetracking>`_.
 
-
-The code below is the main script, to make it work you will need to download the full directory containing the sound files as well from
-`Download oddball full directory <https://github.com/hzaatiti-NYU/meg-pipeline/tree/main/experiments/psychtoolbox/sound/oddball>`_
+The code below is the main script. To make it work, you also need the full directory containing the sound files:
+:github-file:`oddball full directory <experiments/psychtoolbox/sound/oddball/>`
 
 .. literalinclude:: ../../../../../experiments/psychtoolbox/sound/oddball/run_oddball_KIT.m
   :language: matlab

@@ -21,12 +21,7 @@ The team
 Specialties and primary contact per use case
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-For requesting help or enquiries, please refer to the below table to address your request to the delegated primary contact.
-
-
-
-
-
+For help or enquiries, use the table below to find the primary contact for your request.
 
 
 MEG

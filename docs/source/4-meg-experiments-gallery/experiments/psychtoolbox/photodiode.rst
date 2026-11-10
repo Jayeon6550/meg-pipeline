@@ -130,10 +130,10 @@ provided in two independent implementations that agree to the last digit:
 
 - :doc:`MNE / Python pipeline notebook
   </6-meg-pipeline-gallery/notebooks/mne/mne_kit_photodiode_pipeline>`
-  (code: :github-file:`pipeline/mne_pipelines/photodiode_pipelines`)
+  (code: :github-file:`pipeline/mne_pipelines/photodiode_pipelines/`)
 - :doc:`FieldTrip / MATLAB pipeline notebook
   </6-meg-pipeline-gallery/notebooks/fieldtrip/fieldtrip_kit_photodiode_pipeline>`
-  (code: :github-file:`pipeline/field_trip_pipelines/photodiode`)
+  (code: :github-file:`pipeline/field_trip_pipelines/photodiode/`)
 
 Experiment code
 ---------------

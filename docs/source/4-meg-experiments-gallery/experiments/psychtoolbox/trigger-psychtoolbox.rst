@@ -1,11 +1,8 @@
 Experiment example (Psychtoolbox): Triggering all channels on KIT
 -----------------------------------------------------------------
 
-- Triggering all channels on the KIT machine one by one
-
-The following script triggers each event channel on the KIT from 224 to 231,
-
-`test_all_meg_channels_triggers.m <https://github.com/hzaatiti-NYU/meg-pipeline/blob/main/experiments/psychtoolbox/general/test_all_meg_channels_triggers.m>`_.
+The following script triggers each event channel of the KIT system, from 224 to 231, one by one:
+:github-file:`experiments/psychtoolbox/general/test_all_meg_channels_triggers.m`
 
 .. literalinclude:: ../../../../../experiments/psychtoolbox/general/test_all_meg_channels_triggers.m
   :language: matlab

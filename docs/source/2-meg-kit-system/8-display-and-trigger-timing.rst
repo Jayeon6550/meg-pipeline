@@ -344,7 +344,7 @@ the same trigger criterion, the stimulus-to-projector difference is unaffected.
 percent of a logic level) plus one driven pulse per run from the start-flash
 block of the script; it is not a trial trigger and is ignored.
 
-**Use the PicoScope ``.mat`` export, not ``.psdata``.** The ``.mat`` files load in
+**Use the PicoScope .mat export, not .psdata.** The ``.mat`` files load in
 one line with ``scipy.io.loadmat``; there is no open Python reader for
 ``.psdata``. The PicoScope also drops ~1 s between its sequential capture files,
 so those ``.mat`` files must not be concatenated as if continuous.
@@ -352,10 +352,10 @@ so those ``.mat`` files must not be concatenated as if continuous.
 Code, data and pipelines
 ========================
 
-- Python pipeline: :github-file:`pipeline/mne_pipelines/photodiode_pipelines`
+- Python pipeline: :github-file:`pipeline/mne_pipelines/photodiode_pipelines/`
   (rendered notebook:
   :doc:`MNE </6-meg-pipeline-gallery/notebooks/mne/mne_kit_photodiode_pipeline>`)
-- MATLAB / FieldTrip pipeline: :github-file:`pipeline/field_trip_pipelines/photodiode`
+- MATLAB / FieldTrip pipeline: :github-file:`pipeline/field_trip_pipelines/photodiode/`
   (rendered notebook:
   :doc:`FieldTrip </6-meg-pipeline-gallery/notebooks/fieldtrip/fieldtrip_kit_photodiode_pipeline>`)
 - Stimulus script:

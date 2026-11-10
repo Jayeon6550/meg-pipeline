@@ -8,107 +8,102 @@ Description
 
 This experiment is implemented using the `Presentation` framework.
 
-The study is about analysing brain signals in two states:
+The study analyses brain signals in two states:
 
 - a context is given
 - no context is given
 
 In each state there are two conditions.
-The type of used stimuli is auditory and visual.
+The stimuli are auditory and visual.
 
-In the context (also called dialogue) task:
+In the context task (also called the dialogue task):
 
-- a visual stimulus shows you two objects colored differently
-- in the phrase condition, the computer will say both words for object name and color (e.g., Red House) and the participant will say both words for the other object (green cup)
-- in the adjective/object (called noun-only) condition, the computer will say "mmmm", Red (the computer will hide the name of the object or the adjective), and then the participant should "Green"
-- there is a third condition serving as baseline, where the computer is simply saying "mmmm"
+- a visual stimulus shows two objects in different colors
+- in the phrase condition, the computer says both words, the color and the name of one object (e.g., "Red House"), and the participant says both words for the other object ("Green Cup")
+- in the adjective/object condition (also called noun-only), the computer says "mmmm" and one word, e.g. "mmmm, Red" (the computer hides either the name of the object or the adjective), and the participant should then say "Green"
+- a third condition serves as a baseline, in which the computer simply says "mmmm"
 
-In the non-context given task (listening task):
+In the task without context (the listening task):
 
-- the computer will name an object, and the participant has to select the object that was named from a visual stimuli
-- There are two conditions:
+- the computer names an object, and the participant has to select the named object among the visual stimuli
+- there are two conditions:
 
-  - computer will say object+adjective and the participant has to select the object (the visual stimuli to pick from are colored objects)
-  - the computer will say "mmmm" glass and the participant has to select the object (the visual stimuli to pick from are colorless objects)
+  - the computer says object + adjective, and the participant has to select the object (the visual stimuli to pick from are colored objects)
+  - the computer says "mmmm glass", and the participant has to select the object (the visual stimuli to pick from are colorless objects)
 
-We care about the variables "dialogue" and "listening"
+The variables of interest are "dialogue" and "listening".
 
-Time window of analysis:
+Time window of analysis: each trial, for both dialogue and listening, spans -0.7 to 2 seconds.
 
-- each trial for dialogue and listening is -0.7 to 2 seconds, where 0 corresponds to ?
+.. TODO: document which event defines time 0 of the analysis window.
 
-In the Presentation code, the trigger ID's are:
+Trigger codes
+^^^^^^^^^^^^^
+
+In the Presentation code, the trigger IDs are:
 
 - Dialogue:
+
   - Phrase: 18
   - Object: 34
+
 - Listening:
+
   - Phrase: 20
   - Object: 36
 
+Only the channels ``MISC 001`` to ``MISC 008`` are used to code the triggers.
 
+The pulses must be mapped to these event IDs. In the MNE kit2fiff GUI, the following settings are needed to detect the codes correctly:
+Peak (0 to 5 V) and value coding Little-endian.
+When you press *Find events*, the GUI computes the ``STI 014`` channel according to the parameters you set (trough, peak, little-endian, etc.).
+In the pipeline, the same parameters are set in
+:github-file:`pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml`.
 
+The next step is to make sure that the produced ``.fif`` file has a correctly constructed ``STI 014`` channel containing the IDs above.
 
-Need to map the pulses to the event ID from the mne GUI,
-From the mne kit2fiff GUI, to detect correctly the upper labels, we need to set the following settings:
-Peak (0 to 5V) and value coding: Little-endian.
-When you press Find events on the GUI, it computes the STI 014 channel according to the parameters you set in the GUI (trough, peak, little endian etc...)
-In the pipeline, we constructed the same parameters using the `pipeline\mne_pipelines\kit_general_pipelines\pipeline_config_files\kidlang_config_file.yml`
+Acquired data
+^^^^^^^^^^^^^
 
-The next step is to make sure the produced .fif has a correctly constructed STI 014 channel, in which we have the ID's above.
+Data was acquired from 21 participants:
 
+- 20 participants have a count of 1000 pulses over all their ``.con`` files, from all the trigger channels (224 to 231)
+- 1 participant (Y0392) has a count of 946 pulses; apparently the recording was stopped during the "reading" task, but the data should be good for the dialogue and listening tasks
 
+Twelve trigger IDs should be found (3 conditions for each of the four tasks), but this study only uses 4 of them.
+The acquired data has 50 events per run, so there should be 600 trigger codes per data acquisition session
+(possibly spread over several files, if the participant took many breaks or completed the tasks over several days):
 
-Only channels from MISC 001 to MISC 008 are used to code the triggers
+- 20 participants were verified to have 600 trigger codes
+- 1 participant (Y0392) has fewer than 600 trigger codes (but should have what is needed for the tasks that will be analysed)
 
+The stimuli comprise 6 objects and 6 colors.
 
-
-21 subjects total data acquisitions
-    - 20 subjects have a count of 1000 pulses over all their .con files from all the trigger channels (224-231)
-    - 1 subject Y0392 have a count of 946 counts, apparently the recording was stopped for the "reading" task, but should be good for the dialogue/listening task
-
-
-
-12 trigger ID's should be found because (3 conditions for every task and four tasks = 12), but for this study we care about 4 of them only.
-The acquired data has 50 events per run. The total number of events per file is therefore. Meaning there should be 600 trigger codes per data acquisition session (could span over multiple files if the participant took alot of breaks or completed the task over multiple days).
-
-- verified that 20 subjects have 600 trigger codes
-- 1 subject Y0392 has less than 600 trigger codes (but should have what's needed for the tasks that we will analyse)
-
-The stimuli has 6 objects and 6 colors
-
-(ICA before and filter of 50Hz with harmonics and bandpass most probably)
-
-Next is to compute the epochs for the events
-
-
+Planned analysis steps: ICA, a 50 Hz notch filter with its harmonics and most probably a band-pass filter, then computing the epochs for the events.
 
 
 Stimulus Code access
 ^^^^^^^^^^^^^^^^^^^^
 
-Available upon request. 
-6 different `.exp` files that use the four same `.sce` files (each is for dialogue, listening, reading, production). The `.sce` are saved on Gdrive.
-The `.exp` is shuffled for participants, first participant uses the first `.exp`, second participant uses second `.exp` etc...
-For each subject, the order of the four tasks would change.
+Available upon request.
+There are 6 different ``.exp`` files, which use the same four ``.sce`` files (one each for dialogue, listening, reading and production). The ``.sce`` files are saved on Google Drive.
+The ``.exp`` files are rotated across participants: the first participant uses the first ``.exp``, the second participant uses the second ``.exp``, and so on.
+The order of the four tasks changes for each participant.
 
 
 Data access
 ^^^^^^^^^^^
 
-Acquired datasets are stored safely on NYU Box under `kidlang`.
+Acquired datasets are stored safely on NYU Box under ``kidlang``.
 
 .. only:: internal
 
    `MEG Data Directory <https://nyu.box.com/v/meg-datafiles>`_
 
 
-Local data on MEG workstation under: `D:\MEG_Data\kidlang`
+Local data on the MEG workstation is under ``D:\MEG_Data\kidlang``.
 
 Analysis results
 ^^^^^^^^^^^^^^^^
 
-Operations that are already performed:
-
 Not documented yet.
-

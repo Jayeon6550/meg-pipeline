@@ -1,8 +1,4 @@
 Experiment Project: Language studies
 ------------------------------------
 
-Authors:
-
-
-
-
+This page is a placeholder: the language studies project has not been documented yet.

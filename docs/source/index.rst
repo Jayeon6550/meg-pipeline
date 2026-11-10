@@ -91,15 +91,15 @@ Lab Address
 
 .. admonition:: Lab Address
 
-   📍 **NeuroWaves Research Lab**
-   A2, 008, Ground Floor,
-   New York University,
-   Abu Dhabi, Saadiyat Island
+   | 📍 **NeuroWaves Research Lab**
+   | A2, 008, Ground Floor,
+   | New York University,
+   | Abu Dhabi, Saadiyat Island
 
 .. admonition:: Contact
 
-   📧 Email: nyuad.meg@nyu.edu
-   ☎ Phone: +971 02 556 8066
+   | 📧 Email: nyuad.meg@nyu.edu
+   | ☎ Phone: +971 02 556 8066
 
 
 

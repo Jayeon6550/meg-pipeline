@@ -8,31 +8,28 @@ Authors: Karima Raafat <karima.raafat@nyu.edu>, Hadi Zaatiti <hadi.zaatiti@nyu.e
 Description
 ^^^^^^^^^^^
 
-In this experiment, the participant is asked to pay attention (attend) to the left side of the screen, then
-targets will appear randomly either on the right or the left side for 10 minutes every 1.3 seconds.
-The participant is then asked again to attend to the right side of the screen and the targets will appear aswell randomly
-either left or right side.
+In this experiment, the participant is first asked to pay attention (attend) to the left side of the screen.
+Targets then appear every 1.3 seconds, randomly on either the right or the left side, for 10 minutes.
+The participant is then asked to attend to the right side of the screen, and the targets again appear randomly
+on either the left or the right side.
 
+.. figure:: figures-attention/fixation.png
+   :alt: Fixation cross
+   :width: 80%
 
-    .. figure:: figures-attention/fixation.png
-        :alt: Visual Stimulus
-        :width: 80%
+   Fixation cross maintained throughout the experiment.
 
-        Fixation cross maintained throughout the experiment.
+.. figure:: figures-attention/target_right.png
+   :alt: Target shown on the right side
+   :width: 80%
 
+   Target shown on the right side.
 
-    .. figure:: figures-attention/target_right.png
-        :alt: Visual Stimulus
-        :width: 80%
+The target is almost isoluminant with the background, in order to minimise visual sensory confounds and to ensure that the measurements reflect the attentional preparation mechanism of the brain rather than obvious visual differences.
+The target appears randomly on either the right or the left side regardless of the cued spatial location, since the goal is not to study motor reflexes or anticipatory behavior.
 
-        Target shown on the right side.
-
-
-The target is almost isoluminant with the background in order to minimise the effect of the visual sensory confounds, ensuring that the measurements reflect the attentional preparation mechanism of the brain rather than obvious visual differences.
-The target appears randomly either to the right or left regardless of the cued spatial location, since the goal is not to study motor reflexes or anticipatory behavior.
-
-[Worden2000]_ investigates the brain oscillations, specifically the :math:`\alpha`-band (8-14 Hz) when attention is directed to a spatial location (right or left side).
-The paper shows that :math:`\alpha`-band power increases ipsilateral to the attended side and contralateral to the ignored side, prior to the appearence of a visual target.
+[Worden2000]_ investigates brain oscillations, specifically in the :math:`\alpha`-band (8-14 Hz), when attention is directed to a spatial location (right or left side).
+The paper shows that :math:`\alpha`-band power increases ipsilateral to the attended side and contralateral to the ignored side, prior to the appearance of a visual target.
 
 
 .. [Worden2000] Worden MS, Foxe JJ, Wang N, Simpson GV. Anticipatory biasing of visuospatial attention indexed by

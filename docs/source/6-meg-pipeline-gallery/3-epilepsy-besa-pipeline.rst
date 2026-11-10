@@ -88,7 +88,7 @@ Tasks for Participants with Epilepsy
 * **fMRI-EEG**: resting state (5 minutes minimum, more if possible)
 * **Somatosensory Evoked Fields (SEF)**: using an electric stimulator (median nerve, thumb, index, radial nerve)
 
-  - Stimulator reference: `Digitimer DS7A/DS7AH <https://www.digitimer.com/product/human-neurophysiology/peripheral-stimulators/ds7a-ds7ah-hv-current-stimulator/>`_
+  - Stimulator reference: `Digitimer DS7A/DS7AH <https://www.digitimer.com/product/life-science-research/stimulators/ds7a-ds7ah-hv-current-stimulator/>`_
   - Developed in collaboration with Professor Veikko Jousmäki (Aalto University, Finland)
 
 * **Visual Evoked Fields (VEF)**: checker pattern to map the visual field in the occipital region
@@ -106,7 +106,7 @@ Data Processing Pipeline in BESA
 Display Settings
 """"""""""""""""
 
-* **30 mm/s** screen size per second is the typical reading speed for a neurologist/epileptologist.
+* A display speed of **30 mm/s** is the typical reading speed for a neurologist/epileptologist.
 
 
 Identifying Epileptic Spikes
@@ -135,17 +135,14 @@ Spike Marking and Averaging Workflow
 4. Pick a time window (typically **–250 ms to +250 ms**).
 
 
-MRI segmentation and processing in BESA and create EEG leadfield
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
+MRI segmentation in BESA and creation of the EEG leadfield
+""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 
-Set target points make sure to select BEM and FEM models
+1. Set the target points, and make sure to select the BEM and FEM models.
+2. Coregister the EEG electrodes with the MRI: the nasion, LPA and RPA have already been marked during the EEG scan.
+3. Select the coregistration file.
 
-
-During the EEG scan, the nasion, lpa and rpa have already been marked
-Coregistering the EEG electrodes with the MRI
-
-Select coregistration file
-
+.. TODO: these steps are brief notes and should be expanded into a full procedure.
 
 
 Source Analysis
