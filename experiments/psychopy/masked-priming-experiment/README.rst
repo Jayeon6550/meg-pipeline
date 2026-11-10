@@ -188,9 +188,10 @@ The launcher:
 - **Step 2**: participant, session and list (the list files found in that
   project's folder; the entry says when a list is not validated). The first
   line says whether this is an official or a test run and where it is saved.
-- **Advanced settings**, only when its box in step 2 is ticked: run number,
-  prime duration, break schedule, number of trials and of practice trials,
-  screen index, seed.
+- **Advanced settings**: folded away at the bottom of step 2. Click the line
+  to show them in the same window: run number, prime duration, break
+  schedule, number of trials and of practice trials, screen index, seed.
+  Left alone, they keep their defaults.
 
 A run is **official** with the ResponsePixx, the MEG triggers and full
 screen: it is saved under ``data/``. Any other combination is a **test** and

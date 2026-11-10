@@ -74,6 +74,15 @@ CHECKBOXES = [      # (run option of mp_config.RUN_OPTIONS, label in the launche
     ("debug", "Debug mode (window, not full screen)"),
 ]
 ADVANCED = "Advanced settings (run, prime, breaks, trials, screen, seed)"
+ADVANCED_FIELDS = {     # advanced setting -> its field in step 2 of the launcher
+    "run": "Run number (blank = next free)",
+    "prime_ms": "Prime duration (ms)",
+    "break_every": "Break every N trials (0 = no breaks)",
+    "n_trials": "Number of trials (blank = whole list)",
+    "n_practice": "Number of practice trials (blank = all)",
+    "screen": "Screen index",
+    "seed": "Seed (blank = random)",
+}
 LIBRARIES = [       # (module, what needs it)
     ("psychopy", "always"),
     ("pypixxlib", "ResponsePixx and MEG triggers"),
@@ -236,12 +245,35 @@ def validate(base_dir=HERE, verbose=True, lists=True):
 # ---------------------------------------------------------------------------
 # Launcher dialogs
 # ---------------------------------------------------------------------------
-def _dlg(title, fields, order, fixed=None):
+def _foldable():
+    """True when this PsychoPy can fold dialog fields away: the fields whose
+    key ends in ``|cfg`` then sit behind a line that is clicked to show them
+    (PsychoPy 2023.2 and later)."""
+    try:
+        from psychopy.gui import util
+        return hasattr(util, "makeDisplayParams")
+    except Exception:   # noqa: BLE001
+        return False
+
+
+def _dlg(title, fields, order, fixed=None, fold_label=None, unfold=False):
     """DlgFromDict wrapper returning the dict or None when cancelled. A bool
-    is shown as a checkbox, a list as a drop-down menu."""
+    is shown as a checkbox, a list as a drop-down menu. Fields whose key ends
+    in ``|cfg`` are folded away behind a line reading ``fold_label``;
+    ``unfold`` opens that section from the start."""
     from psychopy import gui
     dlg = gui.DlgFromDict(dictionary=fields, title=title, order=order, fixed=fixed or [],
-                          sortKeys=False)
+                          sortKeys=False, show=False)
+    fold = getattr(dlg, "readmore", None)
+    if fold is not None:
+        try:
+            if fold_label:
+                fold.setLabel(fold_label)
+            if unfold and not fold.state:
+                fold.onToggle()
+        except Exception:   # noqa: BLE001
+            pass
+    dlg.show()
     if not dlg.OK:
         return None
     return fields
@@ -334,9 +366,10 @@ def check_picked_list(spec, use_gui=True, base_dir=HERE):
 def launcher(preset=None):
     """The dialogs before a run. Step 1: project and one checkbox per run
     option (ticked as in ``mp_config.RUN_OPTIONS``, the official run). Step 2:
-    participant, session and list. A third dialog with the rarely changed
-    settings opens only when asked for. ``preset`` (from the command line)
-    changes what the dialogs show at first.
+    participant, session and list; the rarely changed settings are in the same
+    window, folded away behind the "Advanced settings" line (click it to show
+    them). ``preset`` (from the command line) changes what the dialogs show at
+    first.
 
     Returns the run specification, ``{'action': ...}`` for a hardware check,
     or None when a dialog was cancelled."""
@@ -385,59 +418,48 @@ def launcher(preset=None):
     participant = str(preset.get("participant") or "")
     session = str(preset.get("session") or "01")
     picked = str(preset.get("list") or "")
-    advanced_wanted = False
+    # the rarely changed settings: same window, folded away until their line is clicked
+    flag = "|cfg" if _foldable() else ""
+    defaults = {"prime_ms": pcfg["prime_ms"], "break_every": pcfg["break_every"],
+                "screen": DISPLAY["screen"]}
+    typed = {key: str(defaults.get(key, "") if preset.get(key) is None else preset[key])
+             for key in ADVANCED_FIELDS}
+    unfold = any(preset.get(key) is not None for key in ADVANCED_FIELDS)   # show what was preset
     while True:
         second = {
             "This run": this_run,
             "Participant": participant,
             "Session": session,
             "List": sorted(list_labels, key=lambda label: list_labels[label] != picked),
-            ADVANCED: advanced_wanted,
         }
+        for key, name in ADVANCED_FIELDS.items():
+            second[name + flag] = typed[key]
         if _dlg("Masked priming - step 2/2: %s" % pcfg["label"], second, list(second),
-                fixed=["This run"]) is None:
+                fixed=["This run"], fold_label=ADVANCED, unfold=unfold) is None:
             return None
         participant = str(second["Participant"]).strip()
         session = str(second["Session"]).strip() or "01"
         picked = list_labels.get(second["List"], picked)
-        advanced_wanted = bool(second[ADVANCED])
-        if any(ch.isalnum() for ch in participant) and any(ch.isalnum() for ch in session):
+        for key, name in ADVANCED_FIELDS.items():
+            typed[key] = str(second[name + flag]).strip()
+        if not (any(ch.isalnum() for ch in participant) and any(ch.isalnum() for ch in session)):
+            _message("Masked priming - participant",
+                     "Type a participant ID and a session (letters and digits).")
+            continue
+        try:
+            advanced = {
+                "run": _number(typed["run"], int, "Run number", 1),
+                "prime_ms": _number(typed["prime_ms"], float, "Prime duration", 1),
+                "break_every": _number(typed["break_every"], int, "Break every N trials", 0),
+                "n_trials": _number(typed["n_trials"], int, "Number of trials", 1),
+                "n_practice": _number(typed["n_practice"], int, "Number of practice trials", 1),
+                "screen": _number(typed["screen"], int, "Screen index", 0),
+                "seed": _number(typed["seed"], int, "Seed"),
+            }
             break
-        _message("Masked priming - participant",
-                 "Type a participant ID and a session (letters and digits).")
-
-    # ---- step 3, only when asked for: the rarely changed settings ---------------
-    advanced = {key: preset.get(key) for key in
-                ("run", "prime_ms", "break_every", "n_trials", "n_practice", "screen", "seed")}
-    if advanced_wanted:
-        def shown(key, default=""):
-            return str(default if advanced[key] is None else advanced[key])
-        third = {
-            "Run number (blank = next free)": shown("run"),
-            "Prime duration (ms)": shown("prime_ms", pcfg["prime_ms"]),
-            "Break every N trials (0 = no breaks)": shown("break_every", pcfg["break_every"]),
-            "Number of trials (blank = whole list)": shown("n_trials"),
-            "Number of practice trials (blank = all)": shown("n_practice"),
-            "Screen index": shown("screen", DISPLAY["screen"]),
-            "Seed (blank = random)": shown("seed"),
-        }
-        names = list(third)
-        while True:
-            if _dlg("Masked priming - advanced settings: %s" % pcfg["label"], third, names) is None:
-                return None
-            try:
-                advanced = {
-                    "run": _number(third[names[0]], int, "Run number", 1),
-                    "prime_ms": _number(third[names[1]], float, "Prime duration", 1),
-                    "break_every": _number(third[names[2]], int, "Break every N trials", 0),
-                    "n_trials": _number(third[names[3]], int, "Number of trials", 1),
-                    "n_practice": _number(third[names[4]], int, "Number of practice trials", 1),
-                    "screen": _number(third[names[5]], int, "Screen index", 0),
-                    "seed": _number(third[names[6]], int, "Seed"),
-                }
-                break
-            except ValueError as err:
-                _message("Masked priming - check the values", str(err))
+        except ValueError as err:
+            unfold = True                # reopen with the advanced settings showing
+            _message("Masked priming - check the advanced settings", str(err))
 
     spec = {"action": "run", "project": project, "participant": participant,
             "session": session, "list": picked}
