@@ -108,6 +108,7 @@ class Experiment:
         self.status = "not started"
         self.paths = None
         self.frames = {}
+        self.list_info = {}
         self.names = response_names(self.mode_cfg, self.user_cfg)
         self.rng = random.Random(spec.get("seed"))
 
@@ -147,6 +148,17 @@ class Experiment:
             t["trial_index"] = i
         self.practice, self.main = practice, main
         self.list_paths = {"practice": ppath, "main": mpath}
+        fingerprint = mp_data.list_fingerprint(self.user_cfg, self.spec["list"], self.base_dir)
+        status, record = mp_data.validation_status(self.user_cfg, self.spec["list"], self.base_dir,
+                                                   fingerprint)
+        self.list_info = {
+            "list": str(self.spec["list"]), "file": os.path.basename(mpath),
+            "fingerprint": fingerprint, "validation": status,
+            "validated": (record or {}).get("validated"),
+            "validated_by": (record or {}).get("validated_by"),
+        }
+        self.log("List %s: %s, fingerprint %s" % (self.spec["list"], mp_data.STATUS_TEXT[status],
+                                                  fingerprint[:12]))
         self.log("Lists: practice %s (%d trials), main %s (%d trials), seed %s"
                  % (os.path.basename(ppath), len(practice), os.path.basename(mpath),
                     len(main), self.spec.get("seed")))
@@ -550,7 +562,8 @@ class Experiment:
         summary["elapsed_s"] = elapsed_s
         mp_data.write_json(self.paths["snapshot"], mp_data.snapshot(
             self.spec, self.user_cfg, self.mode_cfg, dict(TIMING, **timing_info), DISPLAY,
-            {"summary": summary, "lists": self.list_paths, "buttons": {k: v for k, v in BUTTONS.items()},
+            {"summary": summary, "lists": self.list_paths,
+             "list_info": self.list_info, "buttons": {k: v for k, v in BUTTONS.items()},
              "event_lines": EVENT_LINES, "trigger_lines_mne": TRIGGER_LINE_MNE,
              "break_every": self.spec.get("break_every") if self.spec.get("break_every") is not None
              else self.user_cfg["break_every"]}))

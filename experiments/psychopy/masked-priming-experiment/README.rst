@@ -15,8 +15,8 @@ keyboard keys and default break schedule. Documentation page:
      - Crystal Jemy (``crystal``)
      - Roberto Petrosino (``roberto``)
    * - Lists
-     - ``users/crystal/crystal_masked-priming_list1..4.csv``
-     - ``users/roberto/stem-priming-experiment_list1..2.csv``
+     - every ``users/crystal/crystal_masked-priming_list*.csv``
+     - every ``users/roberto/stem-priming-experiment_list*.csv``
    * - Trials per list
      - 80
      - 512
@@ -107,11 +107,13 @@ see ``experiments/psychopy/general/install_pypixxlib.cmd``)::
    cd experiments/psychopy/masked-priming-experiment
    python main.py                 # launcher
    python main.py --validate      # check the configuration and every list (no window)
+   python validate_lists.py       # check one list, look at its summary and approve it
 
 The launcher has two dialogs: **step 1** action (run / test buttons / test
 triggers / screen info), user and mode; **step 2** participant, session, run,
-list (the lists of that user), prime duration, break schedule, number of
-trials, screen index and seed. Without dialogs::
+list (the list files found in that user's folder; the entry says when a list
+is not validated), prime duration, break schedule, number of trials, screen
+index and seed. Without dialogs::
 
    python main.py --no-gui --user crystal --list 1 --participant 07
    python main.py --no-gui --user roberto --list 2 --participant 03 --mode keyboard --break-every 64
@@ -131,10 +133,44 @@ visual_debug       windowed   off      keyboard     check the screens, patches e
 Test modes write to ``data_test/`` instead of ``data/``. Both folders are
 git-ignored.
 
+Adding or removing a list
+-------------------------
+
+Lists are not registered anywhere: the launcher offers every file of the
+user's folder that fits the user's ``list_file`` pattern
+(``crystal_masked-priming_list5.csv`` is list ``5`` of ``crystal``). The part
+of the name that replaces ``{list}`` may contain letters, digits, ``_`` and
+``-``; other files (``..._list1 - Copy.csv``) are ignored.
+
+1. Copy the CSV into ``users/<user>/`` with the right name and the same
+   column headers as the other lists of that user (to remove a list, remove
+   the file).
+2. Run ``python validate_lists.py``, pick the user and the list, read the
+   summary (number of trials, word / non-word split, trials per condition) and
+   approve it. The approval is written to ``users/<user>/validation.json``
+   with a fingerprint of the list; commit that file together with the list.
+   ``python validate_lists.py --status`` prints every list and its status.
+
+What ``main.py`` does with this before a run:
+
+- A problem that would break the run stops it, in every mode: column missing,
+  correct answer not understood or empty, empty prime or target, no trial (in
+  the chosen list or in the practice file). Lists that are not being run are
+  not looked at, so an unfinished CSV in the folder does not block anything.
+- A list that was never approved, or that was edited after its approval,
+  gives a warning: a dialog to confirm in production mode, a console line in
+  the test modes and with ``--no-gui``. Editing a list (or changing the
+  ``columns`` / ``keys`` of the user) always means validating it again; line
+  endings and the order of the columns do not count as a change.
+
+The snapshot of every run stores the fingerprint and the validation status of
+the list that was shown (``list_info``).
+
 Before a real session
 ---------------------
 
 - ``python main.py --validate`` passes.
+- The list to run is validated (``python validate_lists.py --status``).
 - The Vpixx boxes are on; ``python main.py --test-buttons`` shows GREEN and
   RED of the right box as ``word`` / ``nonword``.
 - MEG160 open: ``python main.py --test-triggers`` pulses 224..231 in turn.
@@ -180,9 +216,10 @@ Files
 - ``mp_config.py`` users, event lines, modes, timing, display, buttons, screen texts
 - ``mp_experiment.py`` the frame loop
 - ``mp_hardware.py`` DataPixx triggers (digital out / pixel mode), ResponsePixx, keyboard, auto-responder
-- ``mp_data.py`` list loading and output writers
+- ``mp_data.py`` list detection, checks and loading, approval records, output writers
+- ``validate_lists.py`` check a list, show its summary, store the approval
 - ``sanity_check_masked_priming.py`` post-acquisition check
-- ``users/<user>/`` stimulus lists
+- ``users/<user>/`` stimulus lists and ``validation.json`` (their approvals)
 - ``legacy/`` the 2025 Builder implementation, its sanity check and lists, and the 2017
   keyboard script (``winter-priming``); kept for reference, not used
 

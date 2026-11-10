@@ -15,7 +15,10 @@ Everything an experimenter may want to change lives here:
 * ``TEXT``         - the participant screens.
 
 Nothing in the experiment code (``mp_experiment.py``) hard-codes a list file,
-a trigger line or a key: it only reads this module. ``python main.py
+a trigger line or a key: it only reads this module. The lists themselves are
+not registered here: every file of a user's folder that fits the user's
+``list_file`` pattern is offered by the launcher, and ``python
+validate_lists.py`` is where a list is checked and approved. ``python main.py
 --validate`` checks that every entry is consistent (every list readable,
 every row with a correct answer, lines distinct, timings whole frames, ...).
 
@@ -75,6 +78,11 @@ EVENT_LINES = {
 # ---------------------------------------------------------------------------
 # Users (project owners). Add a new dict here for a new project.
 # ---------------------------------------------------------------------------
+# ``list_file`` is the file name pattern of that user's lists inside
+# ``lists_dir``: ``{list}`` stands for the list name (letters, digits, _ or -).
+# Every file that fits is a list, e.g. ``crystal_masked-priming_list5.csv`` is
+# list ``5``. To add or remove a list, add or remove the CSV; then run
+# ``python validate_lists.py`` to check and approve it.
 # ``columns`` names the CSV columns of that user's lists.
 #   prime / target     - strings shown on screen (shown as they are in the csv)
 #   condition          - the column written as ``condition`` in beh.tsv / events.tsv
@@ -92,7 +100,6 @@ USERS = {
         "label": "Crystal Jemy",
         "lists_dir": "users/crystal",
         "list_file": "crystal_masked-priming_list{list}.csv",
-        "lists": ["1", "2", "3", "4"],
         "practice_file": "practice.csv",
         "columns": {
             "prime": "PRIME",
@@ -117,7 +124,6 @@ USERS = {
         "label": "Roberto Petrosino",
         "lists_dir": "users/roberto",
         "list_file": "stem-priming-experiment_list{list}.csv",
-        "lists": ["1", "2"],
         "practice_file": "stem-priming-experiment_practice.csv",
         "columns": {
             "prime": "prime",
