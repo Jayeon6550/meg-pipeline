@@ -25,6 +25,7 @@ With respect to (2) and (3), a typical trial of a masked priming lexical decisio
 - a `TARGET` stimulus (an all-caps word): 2500 ms (or until participant's response). The participant is asked to decide whether the `TARGET` is a word or not as fast as possible by pressing two buttons on the response box; in the original script, a keyboard was used, so the `j` and `f` keys were used for word and non-word decision, respectively.
 
 Two different projects implement the masked priming paradigm:
+
 - Stem Priming Project (SPP): Led by Roberto Petrosino: the prime duration is set to 33 ms.
 - Prime Lexicality Project (PLP): Led by Crystal Jemy: the prime duration is set to 50 ms.
 
