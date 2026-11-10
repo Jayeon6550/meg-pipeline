@@ -15,7 +15,7 @@ B. Practice: short practice so to ensure the participant familiarizes with the t
 C. Experiment: actual experiment
 D. Break screen: break from the experiment every n number of trials
 
-With respect to (B) and (C), a typical trial of a masked priming lexical decision experiment consists of the following:
+With respect to (2) and (3), a typical trial of a masked priming lexical decision experiment consists of the following:
 
 - a series of ###### (`mask`): 500 ms (not coded in the stimulus files but directly in the script, since it does not change across conditions)
 - a `prime` stimulus (in our case, a lower-case word): variable duration, typically between 33 and 50 ms. Crystal's project: 50 ms. Roberto's project: 33 ms. This may change from experiment to experiment, and is settable at the beginning of each run.
