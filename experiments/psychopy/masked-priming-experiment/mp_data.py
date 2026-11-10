@@ -28,6 +28,7 @@ Output (BIDS-like, same layout as the lab's Psychtoolbox tasks)
         sourcedata/sub-<ID>/ses-<SS>/beh/<base>_desc-snapshot_beh.json
                                         <base>_desc-console_log.txt
                                         <base>_desc-psychopy_log.txt
+        sourcedata/sub-<ID>/ses-<SS>/eyetrack/<base>_eyetrack.edf   (eye tracker on)
 
 ``<base>`` is ``sub-<ID>_ses-<SS>_task-maskedpriming_run-<RR>``. The
 ``onset`` column of ``events.tsv`` is left ``n/a``: it is filled from the
@@ -391,6 +392,8 @@ def make_paths(root, subject, session, run, create=True):
         "beh_dir": os.path.join(root, sub_ses, "beh"),
         "meg_dir": os.path.join(root, sub_ses, "meg"),
         "source_dir": os.path.join(root, "sourcedata", sub_ses, "beh"),
+        # created by the experiment only when the eye tracker is on
+        "eye_dir": os.path.join(root, "sourcedata", sub_ses, "eyetrack"),
     }
     paths["beh"] = os.path.join(paths["beh_dir"], base + "_beh.tsv")
     paths["beh_json"] = os.path.join(paths["beh_dir"], base + "_beh.json")
@@ -399,6 +402,7 @@ def make_paths(root, subject, session, run, create=True):
     paths["snapshot"] = os.path.join(paths["source_dir"], base + "_desc-snapshot_beh.json")
     paths["console_log"] = os.path.join(paths["source_dir"], base + "_desc-console_log.txt")
     paths["psychopy_log"] = os.path.join(paths["source_dir"], base + "_desc-psychopy_log.txt")
+    paths["edf"] = os.path.join(paths["eye_dir"], base + "_eyetrack.edf")
     if create:
         for d in (paths["beh_dir"], paths["meg_dir"], paths["source_dir"]):
             os.makedirs(d, exist_ok=True)
@@ -426,7 +430,8 @@ def write_dataset_files(root):
                 "Stimulus-computer logs of the masked priming lexical decision task.\n"
                 "beh/*_beh.tsv: one row per trial. meg/*_events.tsv: one row per trigger\n"
                 "pulse sent to the KIT system (onset is filled from the recording during\n"
-                "preprocessing). sourcedata/: configuration snapshot and console logs.\n")
+                "preprocessing). sourcedata/: configuration snapshot, console logs and,\n"
+                "in eyetrack/, the EyeLink recordings (EDF) of the runs with eye tracking.\n")
 
 
 # ---------------------------------------------------------------------------
@@ -464,7 +469,7 @@ BEH_COLUMNS = [
     "mask_onset", "prime_onset", "target_onset", "target_offset",
     "mask_frames", "prime_frames", "target_frames", "iti_s",
     "prime_trigger_time", "target_trigger_time", "response_trigger_time",
-    "response_trigger_delay_frames", "frames_dropped",
+    "response_trigger_delay_frames", "frames_dropped", "eye_recording",
 ]
 EVENTS_COLUMNS = [
     "onset", "duration", "trial_type", "channel", "value", "trial_index", "phase",
@@ -473,10 +478,10 @@ EVENTS_COLUMNS = [
 ]
 
 
-def beh_json(project, mode, timing_info):
+def beh_json(project, run_name, timing_info):
     return {
         "TaskName": TASK_NAME,
-        "TaskDescription": TASK_LONG_NAME + " (project %s, mode %s)" % (project, mode),
+        "TaskDescription": TASK_LONG_NAME + " (project %s, %s run)" % (project, run_name),
         "trial_index": {"Description": "0-based trial index within the phase"},
         "phase": {"Levels": {"practice": "practice trials, no triggers", "main": "experiment"}},
         "list": {"Description": "stimulus list presented"},
@@ -495,6 +500,8 @@ def beh_json(project, mode, timing_info):
         "target_offset": {"Units": "s"},
         "iti_s": {"Description": "blank inter-trial interval before this trial", "Units": "s"},
         "frames_dropped": {"Description": "frames whose flip came more than 1.5 frames after the previous one"},
+        "eye_recording": {"Description": "1 if the eye tracker was recording when the trial started, "
+                                         "0 if it was not, n/a when the run had no eye tracking"},
         "Timing": timing_info,
     }
 
@@ -515,13 +522,13 @@ def events_json():
     }
 
 
-def snapshot(spec, project_cfg, mode_cfg, timing, display, extra):
+def snapshot(spec, project_cfg, run_cfg, timing, display, extra):
     data = {
         "code_version": CODE_VERSION,
         "created": _dt.datetime.now().isoformat(timespec="seconds"),
         "spec": spec,
         "project": project_cfg,
-        "mode": mode_cfg,
+        "run_settings": run_cfg,
         "timing": timing,
         "display": display,
     }

@@ -3,14 +3,29 @@
 
 Run from the PsychoPy environment of the stimulus PC::
 
-    python main.py                 # launcher: pick the project, then the list
+    python main.py                 # launcher: project and options, then participant and list
     python main.py --validate      # self-test of the configuration and lists (no PsychoPy window)
     python validate_lists.py       # check one list, look at its summary and approve it
 
-Scripted (no dialogs)::
+The launcher has one checkbox per option. They open ticked for the official
+run with a participant in the MEG (``mp_config.RUN_OPTIONS``)::
 
-    python main.py --no-gui --project plp --list 1 --participant 07 --mode production
-    python main.py --no-gui --project spp --list 2 --participant 03 --mode keyboard --break-every 64
+    Eye tracker (EyeLink)           untick = no eye tracking
+    ResponsePixx button box         untick = keyboard
+    MEG triggers (DataPixx)         untick = no pulses
+    Debug mode                      tick   = a window instead of full screen
+
+Only the official combination (ResponsePixx, MEG triggers, full screen) is
+saved under ``data/``; any other combination is a test and goes to
+``data_test/``. The eye tracker does not change that.
+
+Scripted (no dialogs); each flag switches one option away from the official run::
+
+    python main.py --no-gui --project plp --list 1 --participant 07
+    python main.py --no-gui --project spp --list 2 --participant 03 --no-eyetracker
+    python main.py --no-gui --project plp --list 1 --participant test --keyboard --no-triggers --no-eyetracker --debug
+
+With the launcher the same flags preset the checkboxes (``python main.py --debug``).
 
 Hardware checks (from the launcher's "Action" menu or the command line)::
 
@@ -18,17 +33,19 @@ Hardware checks (from the launcher's "Action" menu or the command line)::
     python main.py --test-triggers       # pulses KIT lines 224..231 in turn (open MEG160)
     python main.py --screen-info         # screens seen by PsychoPy + measured refresh rate
 
-Modes (``mp_config.MODES``): production (default, the real run), responsepixx_test,
-trigger_test, keyboard, visual_debug. Projects: ``mp_config.PROJECTS``.
+The eye tracker and the DataPixx are reached before anything is written or
+shown: when one of them is off, a dialog says so and offers to try again, to
+run without it, or to stop.
 
 The lists of a project are the files found in the project's folder: adding or
 removing a CSV is all it takes. Before a run the practice file and the chosen
 list are checked; a problem that would break the run stops it. A list that
 was not approved with ``validate_lists.py``, or was edited since, only gives a
-warning (a dialog to confirm in production mode).
+warning (a dialog to confirm for an official run).
 """
 
 import argparse
+import importlib.util
 import os
 import sys
 
@@ -38,16 +55,30 @@ if HERE not in sys.path:
 os.chdir(HERE)
 
 from mp_config import (   # noqa: E402
-    BUTTONS, DEFAULT_MODE, DEFAULT_PROJECT, DIN_BITS, DISPLAY, EVENT_LINES, MODES, TEXT,
-    TIMING, TRIGGER_LINE_DOUT, PROJECTS,
+    BUTTONS, DEFAULT_PROJECT, DIN_BITS, DISPLAY, EVENT_LINES, EXPERIMENTER_KEYS, EYETRACKER,
+    PROJECTS, RUN_OPTIONS, TEXT, TIMING, TRIGGER_LINE_DOUT, TRIGGER_METHOD, describe_run,
+    run_settings,
 )
 import mp_data   # noqa: E402
 
 ACTIONS = [
-    "Run experiment",
-    "Test ResponsePixx buttons (30 s, console)",
-    "Test triggers on all KIT lines (open MEG160)",
-    "Screen info (screens + refresh rate)",
+    "Run the experiment",
+    "Check the ResponsePixx buttons (30 s, console)",
+    "Check the triggers on all KIT lines (open MEG160)",
+    "Check the screens and the refresh rate",
+]
+CHECKBOXES = [      # (run option of mp_config.RUN_OPTIONS, label in the launcher)
+    ("eyetracker", "Eye tracker (EyeLink)"),
+    ("responsepixx", "ResponsePixx button box (untick = keyboard)"),
+    ("triggers", "MEG triggers (DataPixx)"),
+    ("debug", "Debug mode (window, not full screen)"),
+]
+ADVANCED = "Advanced settings (run, prime, breaks, trials, screen, seed)"
+LIBRARIES = [       # (module, what needs it)
+    ("psychopy", "always"),
+    ("pypixxlib", "ResponsePixx and MEG triggers"),
+    ("pylink", "eye tracker"),
+    ("EyeLinkCoreGraphicsPsychoPy", "eye tracker calibration screen"),
 ]
 
 
@@ -124,31 +155,54 @@ def validate(base_dir=HERE, verbose=True, lists=True):
     if set(map(tuple, BUTTONS["word"])) & set(map(tuple, BUTTONS["nonword"])):
         problems.append("BUTTONS: a button is both word and nonword")
 
-    for name, mode in MODES.items():
-        for key in ("fullscreen", "use_datapixx", "triggers", "trigger_method", "response",
-                    "auto_respond", "check_refresh", "n_trials", "n_practice", "show_patches",
-                    "output_root"):
-            if key not in mode:
-                problems.append("mode %s: missing key %r" % (name, key))
-        if mode["response"] not in ("responsepixx", "keyboard"):
-            problems.append("mode %s: response must be responsepixx or keyboard" % name)
-        if mode["response"] == "responsepixx" and not mode["use_datapixx"]:
-            problems.append("mode %s: responsepixx needs use_datapixx" % name)
-        if mode["triggers"] and not mode["use_datapixx"]:
-            problems.append("mode %s: triggers need use_datapixx" % name)
-        if mode["trigger_method"] not in ("dout", "pixel"):
-            problems.append("mode %s: trigger_method must be dout or pixel" % name)
-    if DEFAULT_MODE not in MODES or DEFAULT_PROJECT not in PROJECTS:
-        problems.append("DEFAULT_MODE / DEFAULT_PROJECT not defined")
+    # run options and what they turn into
+    for key, _ in CHECKBOXES:
+        if not isinstance(RUN_OPTIONS.get(key), bool):
+            problems.append("RUN_OPTIONS[%s] must be True or False" % key)
+    if TRIGGER_METHOD not in ("dout", "pixel"):
+        problems.append("TRIGGER_METHOD must be dout or pixel")
+    if DEFAULT_PROJECT not in PROJECTS:
+        problems.append("DEFAULT_PROJECT not defined")
+    if not problems:
+        say("Launcher opens with: %s" % describe_run(run_settings()))
+        if run_settings()["name"] != "official":
+            say("  NOTE: RUN_OPTIONS is not the official run (ResponsePixx, MEG triggers, full screen).")
 
-    for mode in MODES.values():
+    # eye tracker settings
+    et = EYETRACKER
+    if et["calibration_type"] not in ("H3", "HV3", "HV5", "HV9", "HV13"):
+        problems.append("EYETRACKER: calibration_type %r is not H3, HV3, HV5, HV9 or HV13"
+                        % et["calibration_type"])
+    area = et["calibration_area"]
+    if area is not None and not (len(area) == 2 and all(0 < float(a) <= 1 for a in area)):
+        problems.append("EYETRACKER: calibration_area must be None or two numbers between 0 and 1")
+    if et["tracked_eye"] not in (None, "LEFT", "RIGHT"):
+        problems.append("EYETRACKER: tracked_eye must be 'LEFT', 'RIGHT' or None")
+    if not str(et["tracker_ip"]).strip():
+        problems.append("EYETRACKER: tracker_ip is empty")
+
+    # the experimenter keys must not be response keys
+    reserved = set(k for keys in EXPERIMENTER_KEYS.values() for k in keys)
+    for name, project in PROJECTS.items():
+        clash = reserved & set(str(k).lower() for k in project.get("keys", {}).values())
+        if clash:
+            problems.append("project %s: key %s is also an experimenter key (EXPERIMENTER_KEYS)"
+                            % (name, ", ".join(sorted(clash))))
+
+    for responsepixx in (True, False):
         for project in PROJECTS.values():
-            names = response_names(mode, project)
+            if "keys" not in project:
+                continue
+            names = response_names(run_settings({"responsepixx": responsepixx}), project)
             for key, text in TEXT.items():
                 try:
                     text.replace("{remaining}", "0").format(**names)
                 except (KeyError, IndexError, ValueError) as exc:
                     problems.append("TEXT[%s]: bad placeholder (%s)" % (key, exc))
+    for key in ("hold", "eyetracker_setup", "instructions", "start_practice", "after_practice",
+                "start_experiment", "break", "end", "aborted"):
+        if key not in TEXT:
+            problems.append("TEXT[%s] is missing" % key)
     if TIMING["iti_min_ms"] > TIMING["iti_max_ms"]:
         problems.append("TIMING: iti_min_ms > iti_max_ms")
     if TIMING["pulse_frames"] < 1 or TIMING["min_frames_between_pulses"] < 1:
@@ -162,21 +216,32 @@ def validate(base_dir=HERE, verbose=True, lists=True):
         for p in problems:
             say("  - " + p)
     else:
-        say("Validation passed: %d projects, %d modes, all lists readable, every row has a "
-            "correct answer." % (len(PROJECTS), len(MODES)))
+        say("Validation passed: %d projects, all lists readable, every row has a correct "
+            "answer." % len(PROJECTS))
     if pending:
-        say("Not approved yet (production runs will warn; run `python validate_lists.py`): %s"
+        say("Not approved yet (official runs will warn; run `python validate_lists.py`): %s"
             % ", ".join(pending))
+    # which of the libraries this Python can import (nothing is imported here)
+    say("")
+    say("Libraries in this Python (%s):" % sys.executable)
+    for module, use in LIBRARIES:
+        try:
+            found = importlib.util.find_spec(module) is not None
+        except (ImportError, ValueError):
+            found = False
+        say("  %-28s %-10s needed for: %s" % (module, "found" if found else "NOT FOUND", use))
     return problems
 
 
 # ---------------------------------------------------------------------------
 # Launcher dialogs
 # ---------------------------------------------------------------------------
-def _dlg(title, fields, order):
-    """DlgFromDict wrapper returning the dict or None when cancelled."""
+def _dlg(title, fields, order, fixed=None):
+    """DlgFromDict wrapper returning the dict or None when cancelled. A bool
+    is shown as a checkbox, a list as a drop-down menu."""
     from psychopy import gui
-    dlg = gui.DlgFromDict(dictionary=fields, title=title, order=order, sortKeys=False)
+    dlg = gui.DlgFromDict(dictionary=fields, title=title, order=order, fixed=fixed or [],
+                          sortKeys=False)
     if not dlg.OK:
         return None
     return fields
@@ -191,13 +256,41 @@ def _message(title, text):
     return bool(dlg.OK)
 
 
+def _choose(title, text, choices):
+    """Show ``text`` and a menu of choices. Returns the choice, or None when cancelled."""
+    from psychopy import gui
+    dlg = gui.Dlg(title=title)
+    dlg.addText(text)
+    dlg.addField("What now?", choices=list(choices))
+    data = dlg.show()
+    if not dlg.OK:
+        return None
+    value = data.get("What now?") if isinstance(data, dict) else (data[-1] if data else None)
+    return value if value in choices else choices[0]
+
+
+def _number(text, kind, name, minimum=None):
+    """Typed value of a dialog field: None when blank, ValueError with a
+    message for the experimenter when it is not a number."""
+    text = str("" if text is None else text).strip()
+    if not text:
+        return None
+    try:
+        value = kind(text)
+    except ValueError:
+        raise ValueError("%s: '%s' is not a %s." % (name, text, "whole number" if kind is int else "number"))
+    if minimum is not None and value < minimum:
+        raise ValueError("%s must be %s or more." % (name, minimum))
+    return value
+
+
 def check_picked_list(spec, use_gui=True, base_dir=HERE):
     """Gate before a run. Returns an exit code to stop, or None to go on.
 
     A problem of the practice file or of the chosen list that would break the
-    run stops it, in every mode. A list that was not approved with
+    run stops it, whatever the options. A list that was not approved with
     ``validate_lists.py``, or that changed since its approval, only gives a
-    warning: a dialog to confirm in production mode (with the launcher), a
+    warning: a dialog to confirm for an official run (with the launcher), a
     console line otherwise.
     """
     pcfg = PROJECTS[spec["project"]]
@@ -230,7 +323,7 @@ def check_picked_list(spec, use_gui=True, base_dir=HERE):
     text = ("List %s of %s %s.\n\nRun `python validate_lists.py` to look at its summary "
             "and approve it." % (spec["list"], pcfg["label"], what))
     print("WARNING: " + text.replace("\n\n", " "))
-    if use_gui and spec["mode"] == "production":
+    if use_gui and run_settings(spec)["name"] == "official":
         if not _message("Masked priming - list not validated",
                         text + "\n\nOK = run anyway.     Cancel = stop."):
             print("Cancelled.")
@@ -238,27 +331,43 @@ def check_picked_list(spec, use_gui=True, base_dir=HERE):
     return None
 
 
-def launcher():
-    project_labels = {"%s (%s)" % (PROJECTS[u]["label"], u.upper()): u for u in PROJECTS}
-    mode_labels = {MODES[m]["label"]: m for m in MODES}
-    default_project_label = "%s (%s)" % (PROJECTS[DEFAULT_PROJECT]["label"], DEFAULT_PROJECT.upper())
-    first = {
-        "Action": ACTIONS,
-        "Project": [default_project_label] + [l for l in project_labels if l != default_project_label],
-        "Mode": [MODES[DEFAULT_MODE]["label"]] + [l for l in mode_labels if mode_labels[l] != DEFAULT_MODE],
-    }
-    if _dlg("Masked priming - step 1/2", first, ["Action", "Project", "Mode"]) is None:
+def launcher(preset=None):
+    """The dialogs before a run. Step 1: project and one checkbox per run
+    option (ticked as in ``mp_config.RUN_OPTIONS``, the official run). Step 2:
+    participant, session and list. A third dialog with the rarely changed
+    settings opens only when asked for. ``preset`` (from the command line)
+    changes what the dialogs show at first.
+
+    Returns the run specification, ``{'action': ...}`` for a hardware check,
+    or None when a dialog was cancelled."""
+    preset = preset or {}
+    options = {key: RUN_OPTIONS[key] for key, _ in CHECKBOXES}
+    for key in options:
+        if preset.get(key) is not None:
+            options[key] = preset[key]
+
+    # ---- step 1: what to run ------------------------------------------------
+    project_labels = {"%s (%s)" % (PROJECTS[p]["label"], p.upper()): p for p in PROJECTS}
+    wanted = preset.get("project") or DEFAULT_PROJECT
+    first = {"Project": sorted(project_labels, key=lambda label: project_labels[label] != wanted)}
+    for key, label in CHECKBOXES:
+        first[label] = bool(options[key])
+    first["Action"] = list(ACTIONS)
+    if _dlg("Masked priming - step 1/2", first, list(first)) is None:
         return None
-    action = ACTIONS.index(first["Action"])
-    if action == 1:
-        return {"action": "test_buttons"}
-    if action == 2:
-        return {"action": "test_triggers"}
-    if action == 3:
-        return {"action": "screen_info"}
+    action = ACTIONS.index(first["Action"]) if first["Action"] in ACTIONS else 0
+    if action:
+        return {"action": ("test_buttons", "test_triggers", "screen_info")[action - 1]}
     project = project_labels[first["Project"]]
-    mode = mode_labels[first["Mode"]]
-    pcfg, mcfg = PROJECTS[project], MODES[mode]
+    pcfg = PROJECTS[project]
+    for key, label in CHECKBOXES:
+        options[key] = bool(first[label])
+    if options["eyetracker"] and preset.get("eyetracker") == "dummy":
+        options["eyetracker"] = "dummy"
+    options["auto_respond"] = preset.get("auto_respond")
+    settings = run_settings(options)
+
+    # ---- step 2: who, and which list ------------------------------------------
     # the lists are the files present in the project's folder; the label says
     # which ones were not approved with validate_lists.py (or changed since)
     list_labels = {}
@@ -272,40 +381,105 @@ def launcher():
         print(text)
         _message("Masked priming - no list found", text)
         return None
-    second = {
-        "Participant": "",
-        "Session": "01",
-        "Run (blank = next)": "",
-        "List": list(list_labels),
-        "Prime (ms)": str(pcfg["prime_ms"]),
-        "Break every N trials (0 = none)": str(pcfg["break_every"]),
-        "Trials (blank = %s)" % ("all" if mcfg["n_trials"] is None else mcfg["n_trials"]): "",
-        "Screen index": str(DISPLAY["screen"]),
-        "Seed (blank = random)": "",
-    }
-    order = list(second.keys())
-    title = "Masked priming - step 2/2: %s, %s" % (pcfg["label"], mode)
+    this_run = "%s run, saved in %s/%s" % (settings["name"].upper(), settings["output_root"], project)
+    participant = str(preset.get("participant") or "")
+    session = str(preset.get("session") or "01")
+    picked = str(preset.get("list") or "")
+    advanced_wanted = False
     while True:
-        if _dlg(title, second, order) is None:
+        second = {
+            "This run": this_run,
+            "Participant": participant,
+            "Session": session,
+            "List": sorted(list_labels, key=lambda label: list_labels[label] != picked),
+            ADVANCED: advanced_wanted,
+        }
+        if _dlg("Masked priming - step 2/2: %s" % pcfg["label"], second, list(second),
+                fixed=["This run"]) is None:
             return None
-        if second["Participant"].strip():
+        participant = str(second["Participant"]).strip()
+        session = str(second["Session"]).strip() or "01"
+        picked = list_labels.get(second["List"], picked)
+        advanced_wanted = bool(second[ADVANCED])
+        if any(ch.isalnum() for ch in participant) and any(ch.isalnum() for ch in session):
             break
-    spec = {
-        "action": "run",
-        "project": project,
-        "mode": mode,
-        "participant": second["Participant"].strip(),
-        "session": second["Session"].strip() or "01",
-        "run": int(second["Run (blank = next)"]) if second["Run (blank = next)"].strip() else None,
-        "list": list_labels[second["List"]],
-        "prime_ms": float(second["Prime (ms)"]) if second["Prime (ms)"].strip() else None,
-        "break_every": int(second["Break every N trials (0 = none)"])
-        if second["Break every N trials (0 = none)"].strip() else None,
-        "n_trials": int(second[order[6]]) if second[order[6]].strip() else None,
-        "screen": int(second["Screen index"]) if second["Screen index"].strip() else None,
-        "seed": int(second["Seed (blank = random)"]) if second["Seed (blank = random)"].strip() else None,
-    }
+        _message("Masked priming - participant",
+                 "Type a participant ID and a session (letters and digits).")
+
+    # ---- step 3, only when asked for: the rarely changed settings ---------------
+    advanced = {key: preset.get(key) for key in
+                ("run", "prime_ms", "break_every", "n_trials", "n_practice", "screen", "seed")}
+    if advanced_wanted:
+        def shown(key, default=""):
+            return str(default if advanced[key] is None else advanced[key])
+        third = {
+            "Run number (blank = next free)": shown("run"),
+            "Prime duration (ms)": shown("prime_ms", pcfg["prime_ms"]),
+            "Break every N trials (0 = no breaks)": shown("break_every", pcfg["break_every"]),
+            "Number of trials (blank = whole list)": shown("n_trials"),
+            "Number of practice trials (blank = all)": shown("n_practice"),
+            "Screen index": shown("screen", DISPLAY["screen"]),
+            "Seed (blank = random)": shown("seed"),
+        }
+        names = list(third)
+        while True:
+            if _dlg("Masked priming - advanced settings: %s" % pcfg["label"], third, names) is None:
+                return None
+            try:
+                advanced = {
+                    "run": _number(third[names[0]], int, "Run number", 1),
+                    "prime_ms": _number(third[names[1]], float, "Prime duration", 1),
+                    "break_every": _number(third[names[2]], int, "Break every N trials", 0),
+                    "n_trials": _number(third[names[3]], int, "Number of trials", 1),
+                    "n_practice": _number(third[names[4]], int, "Number of practice trials", 1),
+                    "screen": _number(third[names[5]], int, "Screen index", 0),
+                    "seed": _number(third[names[6]], int, "Seed"),
+                }
+                break
+            except ValueError as err:
+                _message("Masked priming - check the values", str(err))
+
+    spec = {"action": "run", "project": project, "participant": participant,
+            "session": session, "list": picked}
+    spec.update(options)
+    spec.update(advanced)
     return spec
+
+
+def run_experiment(spec, use_gui=True):
+    """Run the experiment. When the eye tracker or the DataPixx cannot be
+    reached, nothing has been written or shown yet: say so and, with the
+    launcher, let the experimenter try again, go on without it, or stop.
+    Returns the exit code."""
+    from mp_experiment import Experiment
+    from mp_hardware import HardwareError
+    while True:
+        print("Spec: %s" % spec)
+        try:
+            status = Experiment(spec).run()
+        except HardwareError as err:
+            eye = err.device == "eyetracker"
+            print("\nThe run did not start: %s\nNothing was written." % err)
+            if not use_gui:
+                return 4
+            choices = ["Try again",
+                       "Run WITHOUT the eye tracker" if eye else
+                       "Run as a TEST without the Vpixx hardware (keyboard, no triggers)",
+                       "Stop"]
+            pick = _choose("Masked priming - %s not available" % ("eye tracker" if eye else "DataPixx"),
+                           "%s\n\nThe run has not started and nothing was written." % err, choices)
+            if pick == choices[0]:
+                continue
+            if pick == choices[1]:
+                if eye:
+                    spec["eyetracker"] = False
+                else:
+                    spec["responsepixx"] = spec["triggers"] = False
+                continue
+            print("Stopped.")
+            return 4
+        print("Finished: %s" % status)
+        return 0 if status == "completed" else 3
 
 
 # ---------------------------------------------------------------------------
@@ -319,19 +493,40 @@ def parse_args(argv):
     p.add_argument("--screen-info", action="store_true", help="list screens and measure the refresh rate")
     p.add_argument("--no-gui", action="store_true", help="do not show the dialogs (needs --project/--list/--participant)")
     p.add_argument("--project", choices=sorted(PROJECTS), default=None)
-    p.add_argument("--mode", choices=sorted(MODES), default=None)
     p.add_argument("--list", dest="list_name", default=None)
     p.add_argument("--participant", default=None)
     p.add_argument("--session", default="01")
-    p.add_argument("--run", type=int, default=None)
-    p.add_argument("--seed", type=int, default=None)
-    p.add_argument("--screen", type=int, default=None)
-    p.add_argument("--n-trials", type=int, default=None)
-    p.add_argument("--prime-ms", type=float, default=None)
-    p.add_argument("--break-every", type=int, default=None, help="trials between breaks (0 = none)")
-    p.add_argument("--trigger-method", choices=["dout", "pixel"], default="dout",
+    o = p.add_argument_group("run options (default: the official run of mp_config.RUN_OPTIONS)")
+    o.add_argument("--no-eyetracker", action="store_true", help="no eye tracking")
+    o.add_argument("--eyetracker-dummy", action="store_true",
+                   help="pylink's dummy tracker: rehearse the eye tracking steps without an EyeLink")
+    o.add_argument("--keyboard", action="store_true", help="keyboard responses instead of the ResponsePixx")
+    o.add_argument("--no-triggers", action="store_true", help="no MEG triggers")
+    o.add_argument("--debug", action="store_true", help="a window instead of full screen")
+    o.add_argument("--auto-respond", action="store_true",
+                   help="the script answers for the participant (unattended trigger tests)")
+    a = p.add_argument_group("advanced settings")
+    a.add_argument("--run", type=int, default=None)
+    a.add_argument("--seed", type=int, default=None)
+    a.add_argument("--screen", type=int, default=None)
+    a.add_argument("--n-trials", type=int, default=None)
+    a.add_argument("--n-practice", type=int, default=None)
+    a.add_argument("--prime-ms", type=float, default=None)
+    a.add_argument("--break-every", type=int, default=None, help="trials between breaks (0 = none)")
+    a.add_argument("--trigger-method", choices=["dout", "pixel"], default="dout",
                    help="for --test-triggers")
     return p.parse_args(argv)
+
+
+def options_from_args(args):
+    """Run options given on the command line; None = not given (keep the default)."""
+    return {
+        "eyetracker": "dummy" if args.eyetracker_dummy else (False if args.no_eyetracker else None),
+        "responsepixx": False if args.keyboard else None,
+        "triggers": False if args.no_triggers else None,
+        "debug": True if args.debug else None,
+        "auto_respond": True if args.auto_respond else None,
+    }
 
 
 def main(argv=None):
@@ -358,25 +553,25 @@ def main(argv=None):
             print("  - " + p)
         return 1
 
+    given = options_from_args(args)
+    given.update({
+        "project": args.project, "list": args.list_name, "participant": args.participant,
+        "session": args.session, "run": args.run, "seed": args.seed, "screen": args.screen,
+        "n_trials": args.n_trials, "n_practice": args.n_practice, "prime_ms": args.prime_ms,
+        "break_every": args.break_every,
+    })
     if args.no_gui:
         missing = [n for n, v in (("--project", args.project), ("--list", args.list_name),
                                   ("--participant", args.participant)) if not v]
         if missing:
             print("--no-gui needs " + ", ".join(missing))
             return 2
-        spec = {
-            "action": "run", "project": args.project, "mode": args.mode or DEFAULT_MODE,
-            "list": args.list_name, "participant": args.participant, "session": args.session,
-            "run": args.run, "seed": args.seed, "screen": args.screen,
-            "n_trials": args.n_trials, "prime_ms": args.prime_ms, "break_every": args.break_every,
-        }
+        spec = dict(given, action="run")
     else:
-        spec = launcher()
+        spec = launcher(given)
         if spec is None:
             print("Cancelled.")
             return 0
-        if args.mode and spec.get("action") == "run":
-            spec["mode"] = args.mode
 
     if spec["action"] == "test_buttons":
         from mp_experiment import test_buttons
@@ -398,11 +593,7 @@ def main(argv=None):
         import random
         spec["seed"] = random.randrange(1, 2 ** 31)
     spec["base_dir"] = HERE
-    print("Spec: %s" % spec)
-    from mp_experiment import Experiment
-    status = Experiment(spec).run()
-    print("Finished: %s" % status)
-    return 0 if status == "completed" else 3
+    return run_experiment(spec, use_gui=not args.no_gui)
 
 
 if __name__ == "__main__":

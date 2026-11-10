@@ -57,7 +57,7 @@ Trial timeline
                                                                               ^ pulse 226 on the first flip after the press
 
 Durations are rounded to whole frames of the refresh rate measured at
-start-up (the PROPixx runs at 120 Hz; production warns when it measures
+start-up (the PROPixx runs at 120 Hz; a full-screen run warns when it measures
 something else). Every frame count actually used is printed and saved in the
 ``beh.json`` / snapshot files. The target stays on screen until the response
 or 2.5 s; a trial without response is logged with ``response = n/a``.
@@ -70,8 +70,8 @@ Three single-line pulses per trial, as agreed on the docs page (26 October
 merged offline from ``beh.tsv`` / ``events.tsv`` by trial index. Pulses are one
 frame long, sent through the DataPixx digital output (``DPxSetDoutValue``
 registered with ``win.callOnFlip``, so the register changes right after the
-vertical blank). Pixel mode is available too (``trigger_method='pixel'`` in
-a mode). Practice trials send no pulses. Lines are set in
+vertical blank). Pixel mode is available too (``TRIGGER_METHOD = 'pixel'`` in
+``mp_config.py``). Practice trials send no pulses. Lines are set in
 ``mp_config.EVENT_LINES``:
 
 ========== ===== ========== ==============================================
@@ -103,40 +103,126 @@ button" screens accept any button of either box; screens for the
 experimenter wait for SPACE on the stimulus-PC keyboard. ESC stops the run
 at any time and saves what was recorded.
 
+Eye tracking
+------------
+
+With the eye tracker option on (it is on by default) the EyeLink records the
+run. The code is ``mp_eyetracker.py``, built from the lab's tested starter
+script (``experiments/psychopy/eyetracker_demo_scripts/meg_stimulus_computer_tested``)
+with the same settings, in ``mp_config.EYETRACKER``: Host PC ``100.1.1.1``,
+right eye only, 9-point calibration over the central 50% of the screen,
+saccade thresholds 35 deg/s and 9500 deg/s^2.
+
+What happens during a run:
+
+1. Before anything is written or shown the script connects to the Host PC and
+   opens the data file there. If the Host PC does not answer, a dialog offers
+   to try again, to run without the eye tracker, or to stop.
+2. After the hold screen a screen announces the set-up. SPACE opens the
+   EyeLink set-up screen on the participant display. Keys on the stimulus-PC
+   keyboard: ENTER shows / hides the camera image, C calibrates, V validates,
+   O (or ESC) leaves the set-up when the calibration is good.
+3. The tracker records every stretch of trials (the practice, and the main
+   trials between two breaks). It is stopped while a waiting screen is shown.
+4. On the instructions, "press any button" and break screens the experimenter
+   can press **C** to open the set-up again and recalibrate. The screen comes
+   back afterwards.
+5. When the task is over, and also after ESC or an error, the recording is
+   closed, copied from the Host PC and checked. The console says where it is.
+
+ESC inside the set-up screen only leaves the set-up. For 2 s after it closes
+ESC is ignored, so that one ESC too many does not stop the experiment.
+
+If the tracker stops recording during the task the console warns, one new
+start is tried, and the experiment goes on. The ``eye_recording`` column of
+``beh.tsv`` says for each trial whether the tracker was recording when the
+trial started.
+
+While the EyeLink set-up screen is shown the photodiode patch is not drawn:
+the corner of the screen is the grey background.
+
+Messages in the EDF, time-stamped by the tracker. The onset messages are sent
+on the flip, right after the MEG trigger of that flip:
+
+- ``TRIALID <n>``: start of a trial (its blank interval); ``n`` counts the
+  practice and the main trials
+- ``MASK_ONSET``, ``PRIME_ONSET``, ``TARGET_ONSET``: first frame of each
+- ``RESPONSE_WORD`` / ``RESPONSE_NONWORD``: when the press is read
+- ``TARGET_OFFSET``: the target is removed
+- ``!V TRIAL_VAR <name> <value>``: phase, trial_index, list, condition, prime,
+  target, correct_response, response, correct, rt_ms
+- ``TRIAL_RESULT 0``: end of the trial
+- ``BLOCK_START <label>`` / ``BLOCK_END``: recording started / about to stop
+- ``MASKED_PRIMING <run name>`` at the start of the file
+
 Running
 -------
 
-From the PsychoPy environment of the stimulus PC (``pypixxlib`` installed,
-see ``experiments/psychopy/general/install_pypixxlib.cmd``)::
+From a Python environment that has PsychoPy, ``pypixxlib`` (see
+``experiments/psychopy/general/install_pypixxlib.cmd``) and, for the eye
+tracker, PsychoPy's EyeLink plugin (``pylink`` and
+``EyeLinkCoreGraphicsPsychoPy``). ``python main.py --validate`` prints which
+of them it finds::
 
    cd experiments/psychopy/masked-priming-experiment
    python main.py                 # launcher
    python main.py --validate      # check the configuration and every list (no window)
    python validate_lists.py       # check one list, look at its summary and approve it
 
-The launcher has two dialogs: **step 1** action (run / test buttons / test
-triggers / screen info), project and mode; **step 2** participant, session, run,
-list (the list files found in that project's folder; the entry says when a list
-is not validated), prime duration, break schedule, number of trials, screen
-index and seed. Without dialogs::
+The launcher:
+
+- **Step 1**: the project and one checkbox per option. The boxes open as for
+  the official run with a participant (``mp_config.RUN_OPTIONS``):
+
+  ======================== ======= ====================================
+  Checkbox                 Opens   Changing it
+  ======================== ======= ====================================
+  Eye tracker (EyeLink)    ticked  unticked = no eye tracking
+  ResponsePixx button box  ticked  unticked = keyboard (J word, F non-word)
+  MEG triggers (DataPixx)  ticked  unticked = no pulses
+  Debug mode               empty   ticked = a window, not full screen
+  ======================== ======= ====================================
+
+  The "Action" menu at the bottom also gives the hardware checks (buttons,
+  triggers, screens).
+- **Step 2**: participant, session and list (the list files found in that
+  project's folder; the entry says when a list is not validated). The first
+  line says whether this is an official or a test run and where it is saved.
+- **Advanced settings**, only when its box in step 2 is ticked: run number,
+  prime duration, break schedule, number of trials and of practice trials,
+  screen index, seed.
+
+A run is **official** with the ResponsePixx, the MEG triggers and full
+screen: it is saved under ``data/``. Any other combination is a **test** and
+is saved under ``data_test/``. Both folders are git-ignored. The eye tracker
+does not change that.
+
+The eye tracker and the DataPixx are reached before anything is written or
+shown. If one of them does not answer, a dialog offers to try again, to run
+without it, or to stop.
+
+Without dialogs, each flag switches one option away from the official run::
 
    python main.py --no-gui --project plp --list 1 --participant 07
-   python main.py --no-gui --project spp --list 2 --participant 03 --mode keyboard --break-every 64
+   python main.py --no-gui --project spp --list 2 --participant 03 --no-eyetracker
+   python main.py --no-gui --project plp --list 1 --participant test --keyboard --no-triggers --no-eyetracker --debug
 
-Modes (``mp_config.MODES``):
+====================== ====================================================
+Flag                   Effect
+====================== ====================================================
+``--no-eyetracker``    no eye tracking
+``--keyboard``         keyboard responses instead of the ResponsePixx
+``--no-triggers``      no MEG triggers
+``--debug``            a window instead of full screen
+``--auto-respond``     the script answers (unattended trigger check)
+``--eyetracker-dummy`` pylink's dummy tracker: rehearse without an EyeLink
+====================== ====================================================
 
-================== ========== ======== ============ =============================================
-Mode               Screen     Triggers Responses    Use
-================== ========== ======== ============ =============================================
-production         full       on       ResponsePixx the real run (default)
-responsepixx_test  full       off      ResponsePixx check the button box with 20 trials
-trigger_test       full       on       auto         check the pulses in MEG160, 24 trials, unattended
-keyboard           full       off      keyboard     full rehearsal without the DataPixx
-visual_debug       windowed   off      keyboard     check the screens, patches enlarged, 10 trials
-================== ========== ======== ============ =============================================
-
-Test modes write to ``data_test/`` instead of ``data/``. Both folders are
-git-ignored.
+With the launcher the same flags preset the checkboxes (``python main.py
+--debug``). The run presets of version 1.1 (``--mode``) are gone: ``keyboard``
+is now ``--keyboard --no-triggers``, ``visual_debug`` adds ``--debug``,
+``trigger_test`` is ``--keyboard --auto-respond --n-trials 24`` and
+``responsepixx_test`` is ``--no-triggers --n-trials 20``.
 
 Adding or removing a list
 -------------------------
@@ -163,8 +249,8 @@ What ``main.py`` does with this before a run:
   the chosen list or in the practice file). Lists that are not being run are
   not looked at, so an unfinished CSV in the folder does not block anything.
 - A list that was never approved, or that was edited after its approval,
-  gives a warning: a dialog to confirm in production mode, a console line in
-  the test modes and with ``--no-gui``. Editing a list (or changing the
+  gives a warning: a dialog to confirm for an official run, a console line
+  for a test run and with ``--no-gui``. Editing a list (or changing the
   ``columns`` / ``keys`` of the project) always means validating it again; line
   endings and the order of the columns do not count as a change.
 
@@ -174,8 +260,10 @@ the list that was shown (``list_info``).
 Before a real session
 ---------------------
 
-- ``python main.py --validate`` passes.
+- ``python main.py --validate`` passes and finds the libraries (``pypixxlib``,
+  ``pylink``, ``EyeLinkCoreGraphicsPsychoPy``).
 - The list to run is validated (``python validate_lists.py --status``).
+- The EyeLink Host PC is on and showing the EyeLink software.
 - The Vpixx boxes are on; ``python main.py --test-buttons`` shows GREEN and
   RED of the right box as ``word`` / ``nonword``.
 - MEG160 open: ``python main.py --test-triggers`` pulses 224..231 in turn.
@@ -193,6 +281,7 @@ BIDS-like layout under ``data/<project>/`` (mirrors the lab's Psychtoolbox tasks
    sourcedata/sub-<ID>/ses-<SS>/beh/<base>_desc-snapshot_beh.json   configuration + summary
                                      <base>_desc-console_log.txt      everything printed
                                      <base>_desc-psychopy_log.txt     PsychoPy log
+   sourcedata/sub-<ID>/ses-<SS>/eyetrack/<base>_eyetrack.edf        EyeLink recording (eye tracker on)
 
 ``beh.tsv`` has one row per trial (prime, target, condition and the other
 list columns, correct answer, response, RT, onset times of mask/prime/target,
@@ -202,6 +291,17 @@ condition, prime and target of that trial, and ``onset = n/a``: it is filled
 from the trigger channels of the recording during preprocessing (lab
 convention). The run number increments automatically for the same
 participant and session.
+
+The EDF is copied from the Host PC when the run ends: first under a temporary
+name, then, once the copy is there and not empty, under its final name. An
+existing file is never overwritten. On the Host PC the recording keeps the
+name it was made under, the start time of the run (``MMDDHHMM.EDF``, written
+in the console log and in the snapshot), so a recording whose copy failed can
+be fetched from there. The snapshot (``eyetracker``) says whether the copy
+succeeded, its size, the tracker, the eye, and every visit of the set-up
+screen with the calibration message of the tracker. When the task is complete
+the trial data and the EDF are saved before the end screen waits for the
+experimenter.
 
 After each acquisition
 ----------------------
@@ -217,9 +317,11 @@ times, and writes a log next to the .con file.
 Files
 -----
 
-- ``main.py`` entry point, launcher, ``--validate`` self-test, hardware tests
-- ``mp_config.py`` projects, event lines, modes, timing, display, buttons, screen texts
+- ``main.py`` entry point, launcher (checkboxes), ``--validate`` self-test, hardware tests
+- ``mp_config.py`` projects, event lines, run options, eye tracker settings, timing,
+  display, buttons, screen texts
 - ``mp_experiment.py`` the frame loop
+- ``mp_eyetracker.py`` EyeLink: connection, set-up screen, recording, messages, EDF copy
 - ``mp_hardware.py`` DataPixx triggers (digital out / pixel mode), ResponsePixx, keyboard, auto-responder
 - ``mp_data.py`` list detection, checks and loading, approval records, output writers
 - ``validate_lists.py`` check a list, show its summary, store the approval
