@@ -2,7 +2,15 @@
 
 Lists
 -----
-``load_trials(user_cfg, list_name, base_dir)`` reads one list CSV and returns
+The lists of a project are not registered anywhere: ``discover_lists`` returns
+the files of the project's folder whose name fits the project's ``list_file``
+pattern, so adding or removing a list is adding or removing a CSV file.
+``check_list`` finds the problems that would break a run, and
+``list_fingerprint`` / ``validation_status`` tell whether a list was approved
+with ``validate_lists.py`` and is unchanged since (approvals are stored in
+``projects/<project>/validation.json``).
+
+``load_trials(project_cfg, list_name, base_dir)`` reads one list CSV and returns
 plain dicts, one per trial, already translated to the vocabulary used by the
 experiment: ``prime``, ``target``, ``condition``, ``correct`` ('word' |
 'nonword') and ``extra`` (other columns kept for the behavioural file). The
@@ -13,7 +21,7 @@ Output (BIDS-like, same layout as the lab's Psychtoolbox tasks)
 ---------------------------------------------------------------
 ::
 
-    <output_root>/<user>/
+    <output_root>/<project>/
         dataset_description.json, README
         sub-<ID>/ses-<SS>/beh/<base>_beh.tsv + .json      one row per trial
         sub-<ID>/ses-<SS>/meg/<base>_events.tsv + .json   one row per trigger pulse sent
@@ -29,11 +37,20 @@ see docs "Define your events and trigger protocol").
 
 import csv
 import datetime as _dt
+import hashlib
 import json
 import os
 import re
 
 from mp_config import CODE_VERSION, TASK_LONG_NAME, TASK_NAME
+
+VALIDATION_FILE = "validation.json"       # one per project, next to the lists
+LIST_NAME_PATTERN = r"[A-Za-z0-9_-]+"     # what may replace {list} in a list file name
+STATUS_TEXT = {                           # validation_status() -> words for the screens
+    "validated": "validated",
+    "changed": "changed since validation",
+    "not validated": "not validated",
+}
 
 
 # ---------------------------------------------------------------------------
@@ -66,15 +83,14 @@ def _translate_correct(value, keys):
     raise ValueError("Cannot translate correct answer %r with keys %r" % (value, keys))
 
 
-def load_trials(user_cfg, list_name, base_dir, practice=False):
+def load_trials(project_cfg, list_name, base_dir, practice=False):
     """Return (trials, path). ``practice=True`` loads the practice file."""
     if practice:
-        fname = user_cfg["practice_file"]
-        columns = user_cfg.get("practice_columns", user_cfg["columns"])
+        path = os.path.join(base_dir, project_cfg["lists_dir"], project_cfg["practice_file"])
+        columns = project_cfg.get("practice_columns", project_cfg["columns"])
     else:
-        fname = user_cfg["list_file"].format(list=list_name)
-        columns = user_cfg["columns"]
-    path = os.path.join(base_dir, user_cfg["lists_dir"], fname)
+        path = list_path(project_cfg, list_name, base_dir)
+        columns = project_cfg["columns"]
     rows = read_csv_rows(path)
     trials = []
     for i, row in enumerate(rows):
@@ -83,6 +99,10 @@ def load_trials(user_cfg, list_name, base_dir, practice=False):
                 raise ValueError("%s: column %r missing (row %d has %s)"
                                  % (path, columns[key], i + 2, sorted(row)))
         extra = {c: row.get(c, "") for c in columns.get("extra", []) if c in row}
+        try:
+            correct = _translate_correct(row[columns["correct"]], project_cfg["keys"])
+        except ValueError as exc:
+            raise ValueError("%s: row %d: %s" % (path, i + 2, exc))
         trials.append({
             "phase": "practice" if practice else "main",
             "list": "practice" if practice else str(list_name),
@@ -90,38 +110,246 @@ def load_trials(user_cfg, list_name, base_dir, practice=False):
             "prime": row[columns["prime"]],
             "target": row[columns["target"]],
             "condition": row[columns["condition"]],
-            "correct": _translate_correct(row[columns["correct"]], user_cfg["keys"]),
+            "correct": correct,
             "extra": extra,
         })
     return trials, path
 
 
-def check_user_lists(user_cfg, base_dir):
-    """Validate every list of a user. Returns a list of problem strings."""
+# ---------------------------------------------------------------------------
+# Which lists exist (auto-detected), checks, fingerprint
+# ---------------------------------------------------------------------------
+def _natural_key(name):
+    return [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", str(name))]
+
+
+def _list_pattern(project_cfg):
+    template = str(project_cfg["list_file"])
+    if template.count("{list}") != 1:
+        raise ValueError("list_file %r must contain {list} exactly once" % template)
+    head, tail = template.split("{list}")
+    return head, tail
+
+
+def discover_lists(project_cfg, base_dir, with_ignored=False):
+    """Names of the lists present in the project's folder, in natural order.
+
+    A file is a list when its name is the project's ``list_file`` pattern with
+    ``{list}`` replaced by a name made of letters, digits, ``_`` or ``-``
+    (``..._list5.csv`` -> ``5``). The practice file is never a list. Files
+    that fit the pattern but have another kind of name (``..._list1 - Copy.csv``)
+    are ignored; ``with_ignored=True`` also returns their file names.
+    """
+    head, tail = _list_pattern(project_cfg)
+    folder = os.path.join(base_dir, project_cfg["lists_dir"])
+    practice = str(project_cfg.get("practice_file", "")).lower()
+    try:
+        files = sorted(os.listdir(folder))
+    except OSError:
+        files = []
+    names, ignored = [], []
+    for fname in files:
+        low = fname.lower()
+        if low == practice or not os.path.isfile(os.path.join(folder, fname)):
+            continue
+        if not (low.startswith(head.lower()) and low.endswith(tail.lower())
+                and len(fname) > len(head) + len(tail)):
+            continue
+        name = fname[len(head):len(fname) - len(tail)]
+        if not re.fullmatch(LIST_NAME_PATTERN, name):
+            ignored.append(fname)
+        elif name not in names:
+            names.append(name)
+    names.sort(key=_natural_key)
+    return (names, ignored) if with_ignored else names
+
+
+def list_path(project_cfg, list_name, base_dir):
+    """Path of a list file (upper / lower case of the file name is tolerated)."""
+    head, tail = _list_pattern(project_cfg)
+    folder = os.path.join(base_dir, project_cfg["lists_dir"])
+    fname = head + str(list_name) + tail
+    if not os.path.exists(os.path.join(folder, fname)):
+        try:
+            for other in os.listdir(folder):
+                if other.lower() == fname.lower():
+                    fname = other
+                    break
+        except OSError:
+            pass
+    return os.path.join(folder, fname)
+
+
+def list_fingerprint(project_cfg, list_name, base_dir):
+    """SHA-256 of what the experiment reads from a list.
+
+    It covers every row and column of the CSV (rows in file order) and how the
+    prime / target / condition / correct columns and the answer keys are
+    interpreted. Line endings, a byte-order mark, blanks around a value, empty
+    rows and the order of the columns do not change it, so the same list has
+    the same fingerprint on every computer.
+    """
+    rows = read_csv_rows(list_path(project_cfg, list_name, base_dir))
+    columns = project_cfg["columns"]
+    payload = {
+        "rows": [sorted(row.items()) for row in rows],
+        "columns": {key: columns[key] for key in ("prime", "target", "condition", "correct")},
+        "keys": {kind: str(key).lower() for kind, key in project_cfg["keys"].items()},
+    }
+    text = json.dumps(payload, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def check_practice(project_cfg, base_dir):
+    """Problems of the project's practice file (empty list = fine)."""
     problems = []
     try:
-        trials, path = load_trials(user_cfg, None, base_dir, practice=True)
-        if not trials:
-            problems.append("practice file is empty")
-        for t in trials:
-            if t["correct"] is None:
-                problems.append("practice row %d has no correct answer" % t["source_row"])
+        trials, _ = load_trials(project_cfg, None, base_dir, practice=True)
+    except UnicodeDecodeError:
+        return ["practice file: not UTF-8 text (in Excel, save as 'CSV UTF-8')"]
     except Exception as exc:   # noqa: BLE001
-        problems.append("practice file: %s" % exc)
-    for name in user_cfg["lists"]:
-        try:
-            trials, path = load_trials(user_cfg, name, base_dir)
-        except Exception as exc:   # noqa: BLE001
-            problems.append("list %s: %s" % (name, exc))
-            continue
-        if not trials:
-            problems.append("list %s is empty" % name)
-        for t in trials:
-            if t["correct"] is None:
-                problems.append("list %s row %d: no correct answer" % (name, t["source_row"]))
-            if not t["prime"] or not t["target"]:
-                problems.append("list %s row %d: empty prime or target" % (name, t["source_row"]))
+        return ["practice file: %s" % exc]
+    if not trials:
+        problems.append("practice file is empty")
+    for t in trials:
+        if t["correct"] is None:
+            problems.append("practice row %d has no correct answer" % t["source_row"])
     return problems
+
+
+def check_list(project_cfg, list_name, base_dir):
+    """Check one list.
+
+    Returns ``{'list', 'file', 'path', 'problems', 'summary', 'fingerprint'}``.
+    ``problems`` are the things that would break a run or leave trials that
+    cannot be scored (file unreadable, column missing, correct answer not
+    understood or empty, empty prime or target, no trial). ``summary`` (trial
+    count, word / non-word split, trials per condition) and ``fingerprint``
+    are ``None`` when the file cannot be read at all.
+    """
+    path = list_path(project_cfg, list_name, base_dir)
+    out = {"list": str(list_name), "file": os.path.basename(path), "path": path,
+           "problems": [], "summary": None, "fingerprint": None}
+    try:
+        trials, _ = load_trials(project_cfg, list_name, base_dir)
+        out["fingerprint"] = list_fingerprint(project_cfg, list_name, base_dir)
+    except UnicodeDecodeError:
+        out["problems"].append("not UTF-8 text (in Excel, save as 'CSV UTF-8')")
+        return out
+    except Exception as exc:   # noqa: BLE001
+        out["problems"].append(str(exc).replace(path + ": ", ""))
+        return out
+    if not trials:
+        out["problems"].append("the list is empty")
+    conditions = {}
+    for t in trials:
+        if t["correct"] is None:
+            out["problems"].append("row %d: no correct answer" % t["source_row"])
+        if not t["prime"] or not t["target"]:
+            out["problems"].append("row %d: empty prime or target" % t["source_row"])
+        conditions[t["condition"]] = conditions.get(t["condition"], 0) + 1
+    out["summary"] = {
+        "n_trials": len(trials),
+        "n_word": sum(1 for t in trials if t["correct"] == "word"),
+        "n_nonword": sum(1 for t in trials if t["correct"] == "nonword"),
+        "conditions": conditions,
+    }
+    return out
+
+
+def describe_check(result, max_problems=12):
+    """Lines of text for a ``check_list`` result (summary, then problems)."""
+    lines = []
+    s = result["summary"]
+    if s:
+        lines.append("%d trials: %d word, %d non-word" % (s["n_trials"], s["n_word"], s["n_nonword"]))
+        lines.append("Trials per condition:")
+        for cond, n in s["conditions"].items():
+            lines.append("    %s: %d" % (cond or "(empty)", n))
+    problems = result["problems"]
+    if problems:
+        lines.append("%d problem%s:" % (len(problems), "" if len(problems) == 1 else "s"))
+        for p in problems[:max_problems]:
+            lines.append("  - " + p)
+        if len(problems) > max_problems:
+            lines.append("  ... and %d more" % (len(problems) - max_problems))
+    return lines
+
+
+def check_project_lists(project_cfg, base_dir):
+    """Validate the practice file and every list found for a project. Returns a
+    list of problem strings."""
+    problems = check_practice(project_cfg, base_dir)
+    names = discover_lists(project_cfg, base_dir)
+    if not names:
+        problems.append("no list file matching %s in %s"
+                        % (str(project_cfg["list_file"]).replace("{list}", "*"), project_cfg["lists_dir"]))
+    for name in names:
+        for p in check_list(project_cfg, name, base_dir)["problems"]:
+            problems.append("list %s: %s" % (name, p))
+    return problems
+
+
+# ---------------------------------------------------------------------------
+# Approval records (written by validate_lists.py, read by main.py)
+# ---------------------------------------------------------------------------
+def validation_path(project_cfg, base_dir):
+    return os.path.join(base_dir, project_cfg["lists_dir"], VALIDATION_FILE)
+
+
+def load_validation(project_cfg, base_dir):
+    """The ``{list name: record}`` dict of the project's validation file ({} if none)."""
+    try:
+        with open(validation_path(project_cfg, base_dir), encoding="utf-8") as fh:
+            lists = json.load(fh).get("lists", {})
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return lists if isinstance(lists, dict) else {}
+
+
+def validation_status(project_cfg, list_name, base_dir, fingerprint=None):
+    """Return ``(status, record)``.
+
+    ``'validated'``: the list was approved and is unchanged since.
+    ``'changed'``: it was approved, but the list (or the way its columns /
+    answer keys are read) is different now. ``'not validated'``: no record.
+    """
+    record = load_validation(project_cfg, base_dir).get(str(list_name))
+    if not isinstance(record, dict):
+        return "not validated", None
+    if fingerprint is None:
+        try:
+            fingerprint = list_fingerprint(project_cfg, list_name, base_dir)
+        except Exception:   # noqa: BLE001
+            return "changed", record
+    return ("validated" if record.get("fingerprint") == fingerprint else "changed"), record
+
+
+def record_validation(project_cfg, list_name, base_dir, result, validated_by=""):
+    """Store the approval of a list checked with ``check_list``. Records of
+    lists that are no longer in the folder are dropped. Returns the file path."""
+    if result["problems"] or not result["fingerprint"]:
+        raise ValueError("list %s has problems and cannot be approved" % list_name)
+    present = discover_lists(project_cfg, base_dir)
+    records = {name: rec for name, rec in load_validation(project_cfg, base_dir).items()
+               if name in present}
+    record = {
+        "file": result["file"],
+        "fingerprint": result["fingerprint"],
+        "validated": _dt.datetime.now().isoformat(timespec="seconds"),
+        "validated_by": str(validated_by or "").strip(),
+        "code_version": CODE_VERSION,
+    }
+    record.update(result["summary"])
+    records[str(list_name)] = record
+    path = validation_path(project_cfg, base_dir)
+    write_json(path, {
+        "description": ("Approvals of the stimulus lists in this folder, written by "
+                        "validate_lists.py. Do not edit by hand: main.py compares each "
+                        "fingerprint with the list file before a run."),
+        "lists": {name: records[name] for name in sorted(records, key=_natural_key)},
+    })
+    return path
 
 
 # ---------------------------------------------------------------------------
@@ -245,10 +473,10 @@ EVENTS_COLUMNS = [
 ]
 
 
-def beh_json(user, mode, timing_info):
+def beh_json(project, mode, timing_info):
     return {
         "TaskName": TASK_NAME,
-        "TaskDescription": TASK_LONG_NAME + " (user %s, mode %s)" % (user, mode),
+        "TaskDescription": TASK_LONG_NAME + " (project %s, mode %s)" % (project, mode),
         "trial_index": {"Description": "0-based trial index within the phase"},
         "phase": {"Levels": {"practice": "practice trials, no triggers", "main": "experiment"}},
         "list": {"Description": "stimulus list presented"},
@@ -287,12 +515,12 @@ def events_json():
     }
 
 
-def snapshot(spec, user_cfg, mode_cfg, timing, display, extra):
+def snapshot(spec, project_cfg, mode_cfg, timing, display, extra):
     data = {
         "code_version": CODE_VERSION,
         "created": _dt.datetime.now().isoformat(timespec="seconds"),
         "spec": spec,
-        "user": user_cfg,
+        "project": project_cfg,
         "mode": mode_cfg,
         "timing": timing,
         "display": display,

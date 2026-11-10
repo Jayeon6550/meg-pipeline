@@ -29,7 +29,7 @@ import traceback
 import mp_data
 from mp_config import (
     BUTTONS, BUTTON_NAMES, DISPLAY, EVENT_LINES, EXPERIMENTER_KEYS, MODES, TEXT, TIMING,
-    TRIGGER_LINE_MNE, USERS,
+    TRIGGER_LINE_MNE, PROJECTS,
 )
 from mp_hardware import (
     AutoResponder, CombinedReader, DataPixx, KeyboardReader, ResponsePixxReader,
@@ -67,28 +67,28 @@ def ms_to_frames(ms, refresh_hz, minimum=0):
     return max(int(minimum), int(round(float(ms) / 1000.0 * float(refresh_hz))))
 
 
-def response_names(mode_cfg, user_cfg):
+def response_names(mode_cfg, project_cfg):
     """Return the {word}/{nonword}/{go} words for the participant screens."""
     if mode_cfg["response"] == "responsepixx":
         word = BUTTON_NAMES.get(tuple(BUTTONS["word"][0]), str(BUTTONS["word"][0]))
         nonword = BUTTON_NAMES.get(tuple(BUTTONS["nonword"][0]), str(BUTTONS["nonword"][0]))
         go = "any button"
     else:
-        word = "the %s key" % str(user_cfg["keys"]["word"]).upper()
-        nonword = "the %s key" % str(user_cfg["keys"]["nonword"]).upper()
+        word = "the %s key" % str(project_cfg["keys"]["word"]).upper()
+        nonword = "the %s key" % str(project_cfg["keys"]["nonword"]).upper()
         go = "the space bar"
     return {"word": word, "nonword": nonword, "go": go}
 
 
 class Experiment:
-    """One run. ``spec`` keys: user, mode, list, participant, session, run
+    """One run. ``spec`` keys: project, mode, list, participant, session, run
     (None = next), seed (None = random), screen (None = DISPLAY), n_trials
-    (None = mode default), prime_ms (None = user default), break_every
-    (None = user default, 0 = no breaks), base_dir."""
+    (None = mode default), prime_ms (None = project default), break_every
+    (None = project default, 0 = no breaks), base_dir."""
 
     def __init__(self, spec, log=print):
         self.spec = dict(spec)
-        self.user_cfg = USERS[spec["user"]]
+        self.project_cfg = PROJECTS[spec["project"]]
         self.mode_cfg = MODES[spec["mode"]]
         self.base_dir = spec.get("base_dir") or os.path.dirname(os.path.abspath(__file__))
         self.log = log
@@ -108,14 +108,15 @@ class Experiment:
         self.status = "not started"
         self.paths = None
         self.frames = {}
-        self.names = response_names(self.mode_cfg, self.user_cfg)
+        self.list_info = {}
+        self.names = response_names(self.mode_cfg, self.project_cfg)
         self.rng = random.Random(spec.get("seed"))
 
     # ------------------------------------------------------------------
     # Set-up
     # ------------------------------------------------------------------
     def prepare_output(self):
-        root = os.path.join(self.base_dir, self.mode_cfg["output_root"], self.spec["user"])
+        root = os.path.join(self.base_dir, self.mode_cfg["output_root"], self.spec["project"])
         subject = mp_data.bids_label(self.spec["participant"], "participant")
         session = mp_data.bids_label(self.spec.get("session") or "01", "session")
         run = self.spec.get("run") or mp_data.next_run(root, subject, session)
@@ -131,8 +132,8 @@ class Experiment:
         self.log("Output base: %s" % self.paths["base"])
 
     def load_lists(self):
-        practice, ppath = mp_data.load_trials(self.user_cfg, None, self.base_dir, practice=True)
-        main, mpath = mp_data.load_trials(self.user_cfg, self.spec["list"], self.base_dir)
+        practice, ppath = mp_data.load_trials(self.project_cfg, None, self.base_dir, practice=True)
+        main, mpath = mp_data.load_trials(self.project_cfg, self.spec["list"], self.base_dir)
         self.rng.shuffle(practice)
         self.rng.shuffle(main)
         n_main = self.spec.get("n_trials") or self.mode_cfg["n_trials"]
@@ -147,6 +148,17 @@ class Experiment:
             t["trial_index"] = i
         self.practice, self.main = practice, main
         self.list_paths = {"practice": ppath, "main": mpath}
+        fingerprint = mp_data.list_fingerprint(self.project_cfg, self.spec["list"], self.base_dir)
+        status, record = mp_data.validation_status(self.project_cfg, self.spec["list"], self.base_dir,
+                                                   fingerprint)
+        self.list_info = {
+            "list": str(self.spec["list"]), "file": os.path.basename(mpath),
+            "fingerprint": fingerprint, "validation": status,
+            "validated": (record or {}).get("validated"),
+            "validated_by": (record or {}).get("validated_by"),
+        }
+        self.log("List %s: %s, fingerprint %s" % (self.spec["list"], mp_data.STATUS_TEXT[status],
+                                                  fingerprint[:12]))
         self.log("Lists: practice %s (%d trials), main %s (%d trials), seed %s"
                  % (os.path.basename(ppath), len(practice), os.path.basename(mpath),
                     len(main), self.spec.get("seed")))
@@ -218,7 +230,7 @@ class Experiment:
         if self.mode_cfg["response"] == "responsepixx":
             readers.append(ResponsePixxReader(self.dpx, BUTTONS, core.Clock()))
         else:
-            readers.append(KeyboardReader(self.kb, self.user_cfg["keys"],
+            readers.append(KeyboardReader(self.kb, self.project_cfg["keys"],
                                           continue_keys=EXPERIMENTER_KEYS["continue"]))
         if self.mode_cfg["auto_respond"]:
             self.auto = AutoResponder(core.Clock(), seed=self.spec.get("seed"))
@@ -231,7 +243,7 @@ class Experiment:
                     self.device.name, self.names["word"], self.names["nonword"]))
 
     def compute_frames(self):
-        prime_ms = self.spec.get("prime_ms") or self.user_cfg["prime_ms"]
+        prime_ms = self.spec.get("prime_ms") or self.project_cfg["prime_ms"]
         hz = self.refresh_hz
         self.frames = {
             "mask": ms_to_frames(TIMING["mask_ms"], hz, 1),
@@ -471,7 +483,7 @@ class Experiment:
             self.show_text(TEXT["start_experiment"], wait="participant")
             break_every = self.spec.get("break_every")
             if break_every is None:
-                break_every = self.user_cfg["break_every"]
+                break_every = self.project_cfg["break_every"]
             self.run_block(self.main, triggers=True, break_every=break_every)
             self.settle()
             self.status = "completed"
@@ -529,10 +541,10 @@ class Experiment:
         mp_data.write_tsv(self.paths["beh"], self.beh_rows, mp_data.BEH_COLUMNS + extra_cols)
         timing_info = {
             "refresh_hz_measured": self.refresh_hz, "frame_s": self.frame_dur,
-            "frames": self.frames, "prime_ms_requested": self.spec.get("prime_ms") or self.user_cfg["prime_ms"],
+            "frames": self.frames, "prime_ms_requested": self.spec.get("prime_ms") or self.project_cfg["prime_ms"],
         }
         mp_data.write_json(self.paths["beh_json"], mp_data.beh_json(
-            self.spec["user"], self.spec["mode"], timing_info))
+            self.spec["project"], self.spec["mode"], timing_info))
         events = []
         for rec in (self.trig.sent if self.trig else []):
             events.append({
@@ -549,11 +561,12 @@ class Experiment:
         summary = self.summary()
         summary["elapsed_s"] = elapsed_s
         mp_data.write_json(self.paths["snapshot"], mp_data.snapshot(
-            self.spec, self.user_cfg, self.mode_cfg, dict(TIMING, **timing_info), DISPLAY,
-            {"summary": summary, "lists": self.list_paths, "buttons": {k: v for k, v in BUTTONS.items()},
+            self.spec, self.project_cfg, self.mode_cfg, dict(TIMING, **timing_info), DISPLAY,
+            {"summary": summary, "lists": self.list_paths,
+             "list_info": self.list_info, "buttons": {k: v for k, v in BUTTONS.items()},
              "event_lines": EVENT_LINES, "trigger_lines_mne": TRIGGER_LINE_MNE,
              "break_every": self.spec.get("break_every") if self.spec.get("break_every") is not None
-             else self.user_cfg["break_every"]}))
+             else self.project_cfg["break_every"]}))
         self.log("Saved %s (%d trials, %d pulses). Summary: %s"
                  % (self.paths["beh"], len(self.beh_rows), summary["pulses_total"], summary))
 

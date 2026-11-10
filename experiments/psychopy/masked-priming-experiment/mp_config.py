@@ -2,20 +2,23 @@
 
 Everything an experimenter may want to change lives here:
 
-* ``USERS``        - one entry per project owner (stimulus lists, prime
+* ``PROJECTS``     - one entry per project (stimulus lists, prime
                      duration, keyboard keys, default break schedule).
 * ``EVENT_LINES``  - the KIT trigger line of each event (prime, target,
-                     response). Same for every user.
+                     response). Same for every project.
 * ``MODES``        - run presets (``production`` is the real MEG run; the
                      others are test modes for visuals, triggers, the
                      ResponsePixx box or a keyboard-only rehearsal).
-* ``TIMING``       - the trial timeline shared by all users (mask, target, ITI...).
+* ``TIMING``       - the trial timeline shared by all projects (mask, target, ITI...).
 * ``DISPLAY``      - screen index, full screen, photodiode patch.
 * ``BUTTONS``      - which ResponsePixx buttons mean "word" / "non-word".
 * ``TEXT``         - the participant screens.
 
 Nothing in the experiment code (``mp_experiment.py``) hard-codes a list file,
-a trigger line or a key: it only reads this module. ``python main.py
+a trigger line or a key: it only reads this module. The lists themselves are
+not registered here: every file of a project's folder that fits the project's
+``list_file`` pattern is offered by the launcher, and ``python
+validate_lists.py`` is where a list is checked and approved. ``python main.py
 --validate`` checks that every entry is consistent (every list readable,
 every row with a correct answer, lines distinct, timings whole frames, ...).
 
@@ -73,12 +76,21 @@ EVENT_LINES = {
 }
 
 # ---------------------------------------------------------------------------
-# Users (project owners). Add a new dict here for a new project.
+# Projects. Add a new dict here for a new project.
 # ---------------------------------------------------------------------------
-# ``columns`` names the CSV columns of that user's lists.
+# The key (``plp``, ``spp``) is the short name of the project: it is what
+# ``--project`` takes, the name of the output folder under ``data/`` and, by
+# convention, the name of the lists folder and the prefix of the list files.
+# ``label`` is the name shown in the dialogs; ``lead`` is for information only.
+# ``list_file`` is the file name pattern of that project's lists inside
+# ``lists_dir``: ``{list}`` stands for the list name (letters, digits, _ or -).
+# Every file that fits is a list, e.g. ``plp_list5.csv`` is
+# list ``5``. To add or remove a list, add or remove the CSV; then run
+# ``python validate_lists.py`` to check and approve it.
+# ``columns`` names the CSV columns of that project's lists.
 #   prime / target     - strings shown on screen (shown as they are in the csv)
 #   condition          - the column written as ``condition`` in beh.tsv / events.tsv
-#   correct            - the column holding the correct *key* of that user's
+#   correct            - the column holding the correct *key* of that project's
 #                        keyboard scheme (see ``keys``); it is translated to
 #                        'word' / 'nonword' when the list is loaded ('J'/'j'
 #                        and 'F'/'f' are accepted, as are 'word' / 'nonword').
@@ -87,13 +99,13 @@ EVENT_LINES = {
 # differ from ``columns`` when the practice csv has other headers.
 # ``break_every`` is the default; the launcher lets the experimenter change
 # it for a run (0 = no breaks).
-USERS = {
-    "crystal": {
-        "label": "Crystal Jemy",
-        "lists_dir": "users/crystal",
-        "list_file": "crystal_masked-priming_list{list}.csv",
-        "lists": ["1", "2", "3", "4"],
-        "practice_file": "practice.csv",
+PROJECTS = {
+    "plp": {
+        "label": "Prime Lexicality Project",
+        "lead": "Crystal Jemy",
+        "lists_dir": "projects/plp",
+        "list_file": "plp_list{list}.csv",
+        "practice_file": "plp_practice.csv",
         "columns": {
             "prime": "PRIME",
             "target": "TARGET",
@@ -113,12 +125,12 @@ USERS = {
         "prime_ms": 50.0,
         "break_every": 20,                 # 80 trials -> 3 breaks
     },
-    "roberto": {
-        "label": "Roberto Petrosino",
-        "lists_dir": "users/roberto",
-        "list_file": "stem-priming-experiment_list{list}.csv",
-        "lists": ["1", "2"],
-        "practice_file": "stem-priming-experiment_practice.csv",
+    "spp": {
+        "label": "Stem Priming Project",
+        "lead": "Roberto Petrosino",
+        "lists_dir": "projects/spp",
+        "list_file": "spp_list{list}.csv",
+        "practice_file": "spp_practice.csv",
         "columns": {
             "prime": "prime",
             "target": "target",
@@ -138,7 +150,7 @@ USERS = {
         "break_every": 64,                 # 512 trials -> 7 breaks
     },
 }
-DEFAULT_USER = "crystal"
+DEFAULT_PROJECT = "plp"
 
 # ---------------------------------------------------------------------------
 # Trial timeline (shared). Durations in ms are rounded to whole frames of the
@@ -146,7 +158,7 @@ DEFAULT_USER = "crystal"
 # ---------------------------------------------------------------------------
 TIMING = {
     "mask_ms": 500.0,              # forward mask "######"
-    # prime_ms comes from the user entry (and can be changed in the launcher)
+    # prime_ms comes from the project entry (and can be changed in the launcher)
     "backward_mask_ms": 0.0,       # 0 = no backward mask (prime -> target directly)
     "target_max_ms": 2500.0,       # target stays until response, at most this long
     "iti_min_ms": 900.0,           # blank screen between trials, uniform jitter

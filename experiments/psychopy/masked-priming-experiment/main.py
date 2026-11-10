@@ -3,13 +3,14 @@
 
 Run from the PsychoPy environment of the stimulus PC::
 
-    python main.py                 # launcher: pick the user, then the list
+    python main.py                 # launcher: pick the project, then the list
     python main.py --validate      # self-test of the configuration and lists (no PsychoPy window)
+    python validate_lists.py       # check one list, look at its summary and approve it
 
 Scripted (no dialogs)::
 
-    python main.py --no-gui --user crystal --list 1 --participant 07 --mode production
-    python main.py --no-gui --user roberto --list 2 --participant 03 --mode keyboard --break-every 64
+    python main.py --no-gui --project plp --list 1 --participant 07 --mode production
+    python main.py --no-gui --project spp --list 2 --participant 03 --mode keyboard --break-every 64
 
 Hardware checks (from the launcher's "Action" menu or the command line)::
 
@@ -18,7 +19,13 @@ Hardware checks (from the launcher's "Action" menu or the command line)::
     python main.py --screen-info         # screens seen by PsychoPy + measured refresh rate
 
 Modes (``mp_config.MODES``): production (default, the real run), responsepixx_test,
-trigger_test, keyboard, visual_debug. Users and their lists: ``mp_config.USERS``.
+trigger_test, keyboard, visual_debug. Projects: ``mp_config.PROJECTS``.
+
+The lists of a project are the files found in the project's folder: adding or
+removing a CSV is all it takes. Before a run the practice file and the chosen
+list are checked; a problem that would break the run stops it. A list that
+was not approved with ``validate_lists.py``, or was edited since, only gives a
+warning (a dialog to confirm in production mode).
 """
 
 import argparse
@@ -31,9 +38,10 @@ if HERE not in sys.path:
 os.chdir(HERE)
 
 from mp_config import (   # noqa: E402
-    BUTTONS, DEFAULT_MODE, DEFAULT_USER, DIN_BITS, DISPLAY, EVENT_LINES, MODES, TEXT,
-    TIMING, TRIGGER_LINE_DOUT, USERS,
+    BUTTONS, DEFAULT_MODE, DEFAULT_PROJECT, DIN_BITS, DISPLAY, EVENT_LINES, MODES, TEXT,
+    TIMING, TRIGGER_LINE_DOUT, PROJECTS,
 )
+import mp_data   # noqa: E402
 
 ACTIONS = [
     "Run experiment",
@@ -46,11 +54,13 @@ ACTIONS = [
 # ---------------------------------------------------------------------------
 # Validation (no PsychoPy needed)
 # ---------------------------------------------------------------------------
-def validate(base_dir=HERE, verbose=True):
-    import mp_data
+def validate(base_dir=HERE, verbose=True, lists=True):
+    """Check the configuration and, with ``lists=True``, the practice file and
+    every list found in each project's folder. Returns the problems (empty = fine)."""
     from mp_experiment import ms_to_frames, response_names
 
     problems = []
+    pending = []
     say = print if verbose else (lambda *a, **k: None)
 
     lines_used = [l for l in EVENT_LINES.values() if l is not None]
@@ -61,35 +71,51 @@ def validate(base_dir=HERE, verbose=True):
         problems.append("EVENT_LINES: two events share a line")
     say("Trigger lines: %s" % EVENT_LINES)
 
-    for name, user in USERS.items():
-        say("User %s (%s)" % (name, user["label"]))
-        for key in ("lists_dir", "list_file", "lists", "practice_file", "columns", "keys",
-                    "prime_ms", "break_every"):
-            if key not in user:
-                problems.append("user %s: missing key %r" % (name, key))
-        if user["keys"]["word"] == user["keys"]["nonword"]:
-            problems.append("user %s: word and nonword keys are identical" % name)
+    for name, project in PROJECTS.items():
+        say("Project %s (%s)" % (name, project["label"]))
+        missing = [key for key in ("lists_dir", "list_file", "practice_file", "columns", "keys",
+                                   "prime_ms", "break_every") if key not in project]
+        for key in missing:
+            problems.append("project %s: missing key %r" % (name, key))
+        if missing:
+            continue
+        if str(project["list_file"]).count("{list}") != 1:
+            problems.append("project %s: list_file must contain {list} exactly once" % name)
+            continue
+        if project["keys"]["word"] == project["keys"]["nonword"]:
+            problems.append("project %s: word and nonword keys are identical" % name)
         for hz in (120.0, 60.0):
-            if ms_to_frames(user["prime_ms"], hz, 0) < 1:
-                problems.append("user %s: prime %.1f ms is less than one frame at %.0f Hz"
-                                % (name, user["prime_ms"], hz))
-        for p in mp_data.check_user_lists(user, base_dir):
-            problems.append("user %s: %s" % (name, p))
-        try:
-            practice, _ = mp_data.load_trials(user, None, base_dir, practice=True)
+            if ms_to_frames(project["prime_ms"], hz, 0) < 1:
+                problems.append("project %s: prime %.1f ms is less than one frame at %.0f Hz"
+                                % (name, project["prime_ms"], hz))
+        if not lists:
+            continue
+        practice_problems = mp_data.check_practice(project, base_dir)
+        for p in practice_problems:
+            problems.append("project %s: %s" % (name, p))
+        if not practice_problems:
+            practice, _ = mp_data.load_trials(project, None, base_dir, practice=True)
             say("  practice: %d trials" % len(practice))
-            for ln in user["lists"]:
-                trials, path = mp_data.load_trials(user, ln, base_dir)
-                conds = {}
-                for t in trials:
-                    conds[t["condition"]] = conds.get(t["condition"], 0) + 1
-                n_word = sum(1 for t in trials if t["correct"] == "word")
-                say("  list %-4s %3d trials (%d word, %d non-word), conditions %s"
-                    % (ln, len(trials), n_word, len(trials) - n_word, conds))
-            say("  prime %.1f ms, breaks every %d trials, keys word=%s nonword=%s"
-                % (user["prime_ms"], user["break_every"], user["keys"]["word"], user["keys"]["nonword"]))
-        except Exception as exc:   # noqa: BLE001
-            problems.append("user %s: %s" % (name, exc))
+        found, ignored = mp_data.discover_lists(project, base_dir, with_ignored=True)
+        if not found:
+            problems.append("project %s: no list file matching %s in %s"
+                            % (name, project["list_file"].replace("{list}", "*"), project["lists_dir"]))
+        for ln in found:
+            res = mp_data.check_list(project, ln, base_dir)
+            for p in res["problems"]:
+                problems.append("project %s: list %s: %s" % (name, ln, p))
+            status = mp_data.validation_status(project, ln, base_dir, res["fingerprint"])[0]
+            if status != "validated":
+                pending.append("%s %s" % (name, ln))
+            s = res["summary"]
+            if s:
+                say("  list %-4s %3d trials (%d word, %d non-word), conditions %s  [%s]"
+                    % (ln, s["n_trials"], s["n_word"], s["n_nonword"], s["conditions"],
+                       mp_data.STATUS_TEXT[status]))
+        for fname in ignored:
+            say("  ignored: %s (a list name may only contain letters, digits, _ and -)" % fname)
+        say("  prime %.1f ms, breaks every %d trials, keys word=%s nonword=%s"
+            % (project["prime_ms"], project["break_every"], project["keys"]["word"], project["keys"]["nonword"]))
 
     for kind in ("word", "nonword", "continue"):
         for b in BUTTONS[kind]:
@@ -112,12 +138,12 @@ def validate(base_dir=HERE, verbose=True):
             problems.append("mode %s: triggers need use_datapixx" % name)
         if mode["trigger_method"] not in ("dout", "pixel"):
             problems.append("mode %s: trigger_method must be dout or pixel" % name)
-    if DEFAULT_MODE not in MODES or DEFAULT_USER not in USERS:
-        problems.append("DEFAULT_MODE / DEFAULT_USER not defined")
+    if DEFAULT_MODE not in MODES or DEFAULT_PROJECT not in PROJECTS:
+        problems.append("DEFAULT_MODE / DEFAULT_PROJECT not defined")
 
     for mode in MODES.values():
-        for user in USERS.values():
-            names = response_names(mode, user)
+        for project in PROJECTS.values():
+            names = response_names(mode, project)
             for key, text in TEXT.items():
                 try:
                     text.replace("{remaining}", "0").format(**names)
@@ -136,8 +162,11 @@ def validate(base_dir=HERE, verbose=True):
         for p in problems:
             say("  - " + p)
     else:
-        say("Validation passed: %d users, %d modes, all lists readable, every row has a "
-            "correct answer." % (len(USERS), len(MODES)))
+        say("Validation passed: %d projects, %d modes, all lists readable, every row has a "
+            "correct answer." % (len(PROJECTS), len(MODES)))
+    if pending:
+        say("Not approved yet (production runs will warn; run `python validate_lists.py`): %s"
+            % ", ".join(pending))
     return problems
 
 
@@ -153,16 +182,72 @@ def _dlg(title, fields, order):
     return fields
 
 
+def _message(title, text):
+    """Show a text dialog. True when it was closed with OK."""
+    from psychopy import gui
+    dlg = gui.Dlg(title=title)
+    dlg.addText(text)
+    dlg.show()
+    return bool(dlg.OK)
+
+
+def check_picked_list(spec, use_gui=True, base_dir=HERE):
+    """Gate before a run. Returns an exit code to stop, or None to go on.
+
+    A problem of the practice file or of the chosen list that would break the
+    run stops it, in every mode. A list that was not approved with
+    ``validate_lists.py``, or that changed since its approval, only gives a
+    warning: a dialog to confirm in production mode (with the launcher), a
+    console line otherwise.
+    """
+    pcfg = PROJECTS[spec["project"]]
+    spec["list"] = str(spec["list"])
+    available = mp_data.discover_lists(pcfg, base_dir)
+    if spec["list"] not in available:
+        print("List %r not found for %s. Lists in %s: %s"
+              % (spec["list"], spec["project"], pcfg["lists_dir"], ", ".join(available) or "none"))
+        return 2
+    result = mp_data.check_list(pcfg, spec["list"], base_dir)
+    problems = mp_data.check_practice(pcfg, base_dir)
+    problems += ["list %s: %s" % (spec["list"], p) for p in result["problems"]]
+    if problems:
+        shown = problems[:12]
+        if len(problems) > len(shown):
+            shown.append("... and %d more" % (len(problems) - len(shown)))
+        text = ("The run cannot start. Fix the file in %s and start again "
+                "(`python validate_lists.py` shows the details):\n\n%s"
+                % (pcfg["lists_dir"], "\n".join("- " + p for p in shown)))
+        print(text)
+        if use_gui:
+            _message("Masked priming - list problem", text)
+        return 2
+    status, record = mp_data.validation_status(pcfg, spec["list"], base_dir, result["fingerprint"])
+    if status == "validated":
+        by = (" by %s" % record["validated_by"]) if record.get("validated_by") else ""
+        print("List %s: validated on %s%s." % (spec["list"], record.get("validated"), by))
+        return None
+    what = "was changed after it was validated" if status == "changed" else "has not been validated"
+    text = ("List %s of %s %s.\n\nRun `python validate_lists.py` to look at its summary "
+            "and approve it." % (spec["list"], pcfg["label"], what))
+    print("WARNING: " + text.replace("\n\n", " "))
+    if use_gui and spec["mode"] == "production":
+        if not _message("Masked priming - list not validated",
+                        text + "\n\nOK = run anyway.     Cancel = stop."):
+            print("Cancelled.")
+            return 0
+    return None
+
+
 def launcher():
-    user_labels = {USERS[u]["label"] + " (%s)" % u: u for u in USERS}
+    project_labels = {"%s (%s)" % (PROJECTS[u]["label"], u.upper()): u for u in PROJECTS}
     mode_labels = {MODES[m]["label"]: m for m in MODES}
-    default_user_label = USERS[DEFAULT_USER]["label"] + " (%s)" % DEFAULT_USER
+    default_project_label = "%s (%s)" % (PROJECTS[DEFAULT_PROJECT]["label"], DEFAULT_PROJECT.upper())
     first = {
         "Action": ACTIONS,
-        "User": [default_user_label] + [l for l in user_labels if l != default_user_label],
+        "Project": [default_project_label] + [l for l in project_labels if l != default_project_label],
         "Mode": [MODES[DEFAULT_MODE]["label"]] + [l for l in mode_labels if mode_labels[l] != DEFAULT_MODE],
     }
-    if _dlg("Masked priming - step 1/2", first, ["Action", "User", "Mode"]) is None:
+    if _dlg("Masked priming - step 1/2", first, ["Action", "Project", "Mode"]) is None:
         return None
     action = ACTIONS.index(first["Action"])
     if action == 1:
@@ -171,22 +256,35 @@ def launcher():
         return {"action": "test_triggers"}
     if action == 3:
         return {"action": "screen_info"}
-    user = user_labels[first["User"]]
+    project = project_labels[first["Project"]]
     mode = mode_labels[first["Mode"]]
-    ucfg, mcfg = USERS[user], MODES[mode]
+    pcfg, mcfg = PROJECTS[project], MODES[mode]
+    # the lists are the files present in the project's folder; the label says
+    # which ones were not approved with validate_lists.py (or changed since)
+    list_labels = {}
+    for ln in mp_data.discover_lists(pcfg, HERE):
+        status = mp_data.validation_status(pcfg, ln, HERE)[0]
+        label = ln if status == "validated" else "%s  (%s)" % (ln, mp_data.STATUS_TEXT[status])
+        list_labels[label] = ln
+    if not list_labels:
+        text = ("No file matching %s in %s.\n\nPut a list there and start again."
+                % (pcfg["list_file"].replace("{list}", "*"), pcfg["lists_dir"]))
+        print(text)
+        _message("Masked priming - no list found", text)
+        return None
     second = {
         "Participant": "",
         "Session": "01",
         "Run (blank = next)": "",
-        "List": list(ucfg["lists"]),
-        "Prime (ms)": str(ucfg["prime_ms"]),
-        "Break every N trials (0 = none)": str(ucfg["break_every"]),
+        "List": list(list_labels),
+        "Prime (ms)": str(pcfg["prime_ms"]),
+        "Break every N trials (0 = none)": str(pcfg["break_every"]),
         "Trials (blank = %s)" % ("all" if mcfg["n_trials"] is None else mcfg["n_trials"]): "",
         "Screen index": str(DISPLAY["screen"]),
         "Seed (blank = random)": "",
     }
     order = list(second.keys())
-    title = "Masked priming - step 2/2: %s, %s" % (ucfg["label"], mode)
+    title = "Masked priming - step 2/2: %s, %s" % (pcfg["label"], mode)
     while True:
         if _dlg(title, second, order) is None:
             return None
@@ -194,12 +292,12 @@ def launcher():
             break
     spec = {
         "action": "run",
-        "user": user,
+        "project": project,
         "mode": mode,
         "participant": second["Participant"].strip(),
         "session": second["Session"].strip() or "01",
         "run": int(second["Run (blank = next)"]) if second["Run (blank = next)"].strip() else None,
-        "list": second["List"],
+        "list": list_labels[second["List"]],
         "prime_ms": float(second["Prime (ms)"]) if second["Prime (ms)"].strip() else None,
         "break_every": int(second["Break every N trials (0 = none)"])
         if second["Break every N trials (0 = none)"].strip() else None,
@@ -219,8 +317,8 @@ def parse_args(argv):
     p.add_argument("--test-buttons", action="store_true", help="print ResponsePixx presses for 30 s")
     p.add_argument("--test-triggers", action="store_true", help="pulse every KIT line in turn")
     p.add_argument("--screen-info", action="store_true", help="list screens and measure the refresh rate")
-    p.add_argument("--no-gui", action="store_true", help="do not show the dialogs (needs --user/--list/--participant)")
-    p.add_argument("--user", choices=sorted(USERS), default=None)
+    p.add_argument("--no-gui", action="store_true", help="do not show the dialogs (needs --project/--list/--participant)")
+    p.add_argument("--project", choices=sorted(PROJECTS), default=None)
     p.add_argument("--mode", choices=sorted(MODES), default=None)
     p.add_argument("--list", dest="list_name", default=None)
     p.add_argument("--participant", default=None)
@@ -253,7 +351,7 @@ def main(argv=None):
         screen_info()
         return 0
 
-    problems = validate(verbose=False)
+    problems = validate(verbose=False, lists=False)
     if problems:
         print("Configuration problems (run `python main.py --validate`):")
         for p in problems:
@@ -261,13 +359,13 @@ def main(argv=None):
         return 1
 
     if args.no_gui:
-        missing = [n for n, v in (("--user", args.user), ("--list", args.list_name),
+        missing = [n for n, v in (("--project", args.project), ("--list", args.list_name),
                                   ("--participant", args.participant)) if not v]
         if missing:
             print("--no-gui needs " + ", ".join(missing))
             return 2
         spec = {
-            "action": "run", "user": args.user, "mode": args.mode or DEFAULT_MODE,
+            "action": "run", "project": args.project, "mode": args.mode or DEFAULT_MODE,
             "list": args.list_name, "participant": args.participant, "session": args.session,
             "run": args.run, "seed": args.seed, "screen": args.screen,
             "n_trials": args.n_trials, "prime_ms": args.prime_ms, "break_every": args.break_every,
@@ -293,9 +391,9 @@ def main(argv=None):
         screen_info()
         return 0
 
-    if spec["list"] not in USERS[spec["user"]]["lists"]:
-        print("List %r is not one of %s" % (spec["list"], USERS[spec["user"]]["lists"]))
-        return 2
+    code = check_picked_list(spec, use_gui=not args.no_gui)
+    if code is not None:
+        return code
     if spec.get("seed") is None:
         import random
         spec["seed"] = random.randrange(1, 2 ** 31)
