@@ -15,11 +15,19 @@ B. Practice: short practice so to ensure the participant familiarizes with the t
 C. Experiment: actual experiment
 D. Break screen: break from the experiment every n number of trials
 
+
+
+
 With respect to (2) and (3), a typical trial of a masked priming lexical decision experiment consists of the following:
 
 - a series of ###### (`mask`): 500 ms (not coded in the stimulus files but directly in the script, since it does not change across conditions)
-- a `prime` stimulus (in our case, a lower-case word): a fixed value per experiment: Crystal's project: 50 ms, Roberto's project: 33 ms. This may change from experiment to experiment, and is settable at the beginning of each run.
-- a `TARGET` stimulus (in our case, an all-caps word): 2500 ms (or until participant's response). The participant is asked to decide whether the `TARGET` is a word or not as fast as possible by pressing two buttons on the response box; in the original script, a keyboard was used, so the `j` and `f` keys were used for word and non-word decision, respectively.
+- a `prime` stimulus (a lower-case word): a fixed value per experiment: This may change from experiment to experiment, and is settable at the beginning of each run.
+- a `TARGET` stimulus (an all-caps word): 2500 ms (or until participant's response). The participant is asked to decide whether the `TARGET` is a word or not as fast as possible by pressing two buttons on the response box; in the original script, a keyboard was used, so the `j` and `f` keys were used for word and non-word decision, respectively.
+
+Two different projects implement the masked priming paradigm:
+- Stem Priming Project (SPP): Led by Roberto Petrosino: the prime duration is set to 33 ms.
+- Prime Lexicality Project (PLP): Led by Crystal Jemy: the prime duration is set to 50 ms.
+
 
 The loop of #####-prime-TARGET triplets will be fed from a csv file containing all pairs to be presented in a single recording (prime and target words, as well as other variables such as condition(s), correct response, etc.). Typically, an experiment will have at least two different stimulus lists (but there may be more), and each participant is assigned one at the beginning of the recording. This is to guarantee proper counter-balancing across participants. The choice of the wordlist is settable at the beginning of each run of the experiment.
 
