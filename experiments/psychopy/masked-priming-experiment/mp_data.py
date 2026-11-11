@@ -43,7 +43,7 @@ import json
 import os
 import re
 
-from mp_config import CODE_VERSION, TASK_LONG_NAME, TASK_NAME
+from mp_config import CODE_VERSION, EVENT_LINES, TASK_LONG_NAME, TASK_NAME, TRIGGER_LINE_MNE
 
 VALIDATION_FILE = "validation.json"       # one per project, next to the lists
 LIST_NAME_PATTERN = r"[A-Za-z0-9_-]+"     # what may replace {list} in a list file name
@@ -428,10 +428,13 @@ def write_dataset_files(root):
         with open(readme, "w", encoding="utf-8") as fh:
             fh.write(
                 "Stimulus-computer logs of the masked priming lexical decision task.\n"
-                "beh/*_beh.tsv: one row per trial. meg/*_events.tsv: one row per trigger\n"
-                "pulse sent to the KIT system (onset is filled from the recording during\n"
-                "preprocessing). sourcedata/: configuration snapshot, console logs and,\n"
-                "in eyetrack/, the EyeLink recordings (EDF) of the runs with eye tracking.\n")
+                "beh/*_beh.tsv: one row per trial. meg/*_events.tsv (+ .json): one row per\n"
+                "trigger pulse sent to the KIT system, in the form read by the lab's KIT\n"
+                "general pipeline (single_channel trigger mode; onset is filled from the\n"
+                "recording during preprocessing). Put each recording next to its events\n"
+                "files as meg/<same name>_meg.con. sourcedata/: configuration snapshot,\n"
+                "console logs and, in eyetrack/, the EyeLink recordings (EDF) of the runs\n"
+                "with eye tracking.\n")
 
 
 # ---------------------------------------------------------------------------
@@ -472,9 +475,9 @@ BEH_COLUMNS = [
     "response_trigger_delay_frames", "frames_dropped", "eye_recording",
 ]
 EVENTS_COLUMNS = [
-    "onset", "duration", "trial_type", "channel", "value", "trial_index", "phase",
-    "condition", "prime", "target", "stim_time", "delay_frames", "response",
-    "response_time", "sent",
+    "onset", "duration", "trial_type", "channel", "value", "trigger_delay",
+    "trial_index", "phase", "condition", "prime", "target", "stim_time",
+    "delay_frames", "response", "response_time", "sent", "dout",
 ]
 
 
@@ -506,19 +509,109 @@ def beh_json(project, run_name, timing_info):
     }
 
 
-def events_json():
+EVENT_DESCRIPTIONS = {
+    "prime": "first frame of the prime",
+    "target": "first frame of the target",
+    "response": "word / non-word button press (trial_type response_word or response_nonword)",
+}
+
+
+def events_rows(sent, frame_s, pulse_frames=1):
+    """The rows of events.tsv, one per trigger pulse, in the order the pulses
+    were sent. ``sent`` is ``TriggerController.sent``.
+
+    The table is what the lab's KIT general pipeline compares with the
+    recording (stage 1: number of pulses per line and their order; stage 8:
+    event times), so:
+
+    * ``channel`` is the KIT line of the pulse, and ``n/a`` when no pulse
+      went out (triggers switched off, or the run stopped before the flip):
+      the pipeline does not count such rows.
+    * ``value`` is the code the pipeline gives the event (the KIT line).
+    * ``trigger_delay`` is the time from the event to its pulse, in seconds
+      (event = pulse - trigger_delay). A prime or a target is drawn on the
+      flip that carries its pulse: 0. A button press is followed by its pulse
+      on the next flip: the delay is that flip minus the press, both measured
+      from the target flip.
+    * the other columns of the stimulus list (``primetype`` of the SPP lists,
+      ``LEXICALITY`` of the PLP lists) follow the fixed columns, so the table
+      alone says which condition every pulse belongs to.
+    """
+    target_flip = {}
+    for rec in sent:
+        if rec["label"] == "target" and rec.get("flip_time") is not None:
+            target_flip[(rec.get("phase"), rec["trial_index"])] = rec["flip_time"]
+    rows = []
+    for rec in sent:
+        flip = rec.get("flip_time")
+        on_wire = bool(rec["sent"]) and flip is not None
+        lines = list(rec["lines"])
+        delay = rec["delay_frames"] * frame_s
+        if rec["label"].startswith("response"):
+            t0 = target_flip.get((rec.get("phase"), rec["trial_index"]))
+            rt = rec.get("response_time")
+            delay = (flip - (t0 + rt)) if None not in (flip, t0, rt) else None
+        row = {
+            "onset": None, "duration": pulse_frames * frame_s,
+            "trial_type": rec["label"],
+            "channel": rec["channel"] if on_wire else None,
+            "value": lines[0] if (on_wire and len(lines) == 1) else None,
+            "trigger_delay": delay,
+            "trial_index": rec["trial_index"], "phase": rec.get("phase"),
+            "condition": rec.get("condition"), "prime": rec.get("prime"), "target": rec.get("target"),
+            "stim_time": flip, "delay_frames": rec["delay_frames"],
+            "response": rec.get("response"), "response_time": rec.get("response_time"),
+            "sent": on_wire, "dout": rec["dout"],
+        }
+        for key, value in (rec.get("list_columns") or {}).items():
+            row.setdefault(key, value)       # list columns never overwrite the fixed ones
+        rows.append(row)
+    return rows
+
+
+def events_json(event_lines=None):
+    """Sidecar of events.tsv. ``TriggerMode`` and ``TriggerChannels`` are read
+    by the KIT general pipeline: without ``TriggerMode`` it skips the
+    recording, and ``TrialType`` names each line in its tables and report."""
+    event_lines = EVENT_LINES if event_lines is None else event_lines
+    channels = {}
+    for event, line in sorted(event_lines.items(), key=lambda kv: (kv[1] is None, kv[1])):
+        if line is None:
+            continue
+        channels["KIT%d" % line] = {
+            "TrialType": event,
+            "MNEChannel": TRIGGER_LINE_MNE.get(line, "n/a"),
+            "Description": EVENT_DESCRIPTIONS.get(event, event),
+        }
     return {
+        "TriggerMode": "single_channel",
+        "TriggerChannels": channels,
+        "OnsetRule": "onset = time of the pulse in the recording - trigger_delay",
         "onset": {"Description": "n/a here: filled from the KIT trigger channels during preprocessing",
                   "Units": "s"},
         "duration": {"Description": "trigger pulse duration", "Units": "s"},
         "trial_type": {"Description": "prime, target, response_word or response_nonword"},
-        "channel": {"Description": "KIT trigger channel pulsed (224-231)"},
+        "channel": {"Description": "KIT trigger channel pulsed (224-231); n/a = no pulse was sent "
+                                   "for this row (triggers off), so it is not in the recording"},
+        "value": {"Description": "event code given by the KIT general pipeline to this pulse "
+                                 "(single_channel mode: the KIT trigger channel); n/a = no pulse"},
+        "trigger_delay": {"Description": "time from the event to its trigger pulse: 0 for prime and "
+                                         "target (drawn on the flip that carries the pulse); for a "
+                                         "response, from the button press to the next flip",
+                          "Units": "s"},
+        "trial_index": {"Description": "0-based index of the trial in the main block (same as beh.tsv)"},
+        "phase": {"Description": "main (practice trials send no pulses)"},
         "condition": {"Description": "condition column of the stimulus list for this trial"},
-        "value": {"Description": "DataPixx 24-bit digital output value written for the pulse"},
+        "prime": {"Description": "prime of this trial"},
+        "target": {"Description": "target of this trial"},
         "stim_time": {"Description": "PsychoPy global clock time of the flip carrying the pulse",
                       "Units": "s"},
         "delay_frames": {"Description": "frames between the request and the pulse (0 for prime and target onsets)"},
-        "sent": {"Description": "1 if the pulse was written to the DataPixx, 0 if triggers were off"},
+        "response": {"Description": "word or nonword (response rows only)"},
+        "response_time": {"Description": "time of the button press from the target flip (response rows only)",
+                          "Units": "s"},
+        "sent": {"Description": "1 if the pulse was written to the DataPixx, 0 if not (triggers off)"},
+        "dout": {"Description": "DataPixx 24-bit digital output value of the pulse"},
     }
 
 

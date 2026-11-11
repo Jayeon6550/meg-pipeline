@@ -77,8 +77,10 @@ Trigger protocol
 
 Three single-line pulses per trial, as agreed on the docs page (26 October
 2026 version): the condition of a trial is **not** coded in the pulses, it is
-merged offline from ``beh.tsv`` / ``events.tsv`` by trial index. Pulses are one
-frame long, sent through the DataPixx digital output (``DPxSetDoutValue``
+merged offline from ``beh.tsv`` / ``events.tsv`` by trial index. One line per
+event is the ``single_channel`` trigger mode of the lab's KIT general
+pipeline, and every ``events.json`` says so (see `After each acquisition`_).
+Pulses are one frame long, sent through the DataPixx digital output (``DPxSetDoutValue``
 registered with ``win.callOnFlip``, so the register changes right after the
 vertical blank). Pixel mode is available too (``TRIGGER_METHOD = 'pixel'`` in
 ``mp_config.py``). Practice trials send no pulses. Lines are set in
@@ -194,8 +196,8 @@ The launcher:
   Debug mode               empty   ticked = a window, not full screen
   ======================== ======= ====================================
 
-  The "Action" menu at the bottom also gives the hardware checks (buttons,
-  triggers, screens).
+  The "Action" menu at the bottom also gives the trigger test (see
+  `Trigger test`_) and the hardware checks (buttons, triggers, screens).
 - **Step 2**: participant, session and list (the list files found in that
   project's folder; the entry says when a list is not validated). The first
   line says whether this is an official or a test run and where it is saved.
@@ -226,15 +228,76 @@ Flag                   Effect
 ``--keyboard``         keyboard responses instead of the ResponsePixx
 ``--no-triggers``      no MEG triggers
 ``--debug``            a window instead of full screen
-``--auto-respond``     the script answers (unattended trigger check)
+``--auto-respond``     the script answers for the participant
+``--trigger-test``     the trigger test: see `Trigger test`_
 ``--eyetracker-dummy`` pylink's dummy tracker: rehearse without an EyeLink
 ====================== ====================================================
 
 With the launcher the same flags preset the checkboxes (``python main.py
 --debug``). The run presets of version 1.1 (``--mode``) are gone: ``keyboard``
 is now ``--keyboard --no-triggers``, ``visual_debug`` adds ``--debug``,
-``trigger_test`` is ``--keyboard --auto-respond --n-trials 24`` and
-``responsepixx_test`` is ``--no-triggers --n-trials 20``.
+``trigger_test`` is ``--trigger-test`` and ``responsepixx_test`` is
+``--no-triggers --n-trials 20``.
+
+Trigger test
+------------
+
+The whole run by itself, with nobody in the MSR: the same screens, the
+practice, every trial of the list, the breaks and the same pulses as an
+official run (224 prime, 225 target, 226 response). The script answers for
+the participant and passes the waiting screens, so nothing has to be pressed.
+A recording of it can go through the trigger count of the KIT general
+pipeline.
+
+1. Start the MEG recording.
+2. ``python main.py``, Action **Trigger test with the MEG recording**, OK. Step
+   2 opens filled in (participant ``trigplp`` / ``trigspp``, first list, whole
+   list, the project's breaks): OK again. A countdown of 10 s takes the place
+   of the hold screen, then the run goes through by itself, the screen says
+   the test is finished and the window closes. About 5 minutes for a ``plp``
+   list (80 trials), about 25 minutes for an ``spp`` list (512 trials).
+3. Stop the MEG recording.
+4. The console prints the folder of the run and the name to give the
+   recording, next to the events files of the run::
+
+      data_test/<project>/sub-trig<project>/ses-01/meg/sub-trig<project>_ses-01_task-maskedpriming_run-<RR>_meg.con
+
+5. On the analysis computer, copy ``data_test/<project>/sub-trig<project>/``
+   (with the recording in it) to ``<MEG_DATA>/maskedpriming_triggertest/`` and
+   run, from the pipeline folder::
+
+      python 1-kit_count_sanity_check_single_channel.py -c pipeline_config_files/maskedpriming_triggertest_config.yml
+
+   ``pass`` in ``derivatives/1-kit_count_sanity_check_single_channel/sanity_check_overview.csv``
+   means the recording has the pulses of ``events.tsv``, line by line and in
+   the same order.
+
+What differs from an official run:
+
+- The answers are simulated: 0.4 to 0.9 s after the target, and about one
+  trial in seven is left unanswered, as happens with a participant (line 226
+  then has fewer pulses than lines 224 and 225). The ResponsePixx is still
+  read as usual, so a real press would count too.
+- Every waiting screen (instructions, "press any button", breaks) passes by
+  itself after 3 s, and a 10 s countdown replaces the hold screen. SPACE ends
+  the countdown at once, ESC stops the test.
+- No eye tracker: a calibration needs an eye. The checkboxes of step 1 do not
+  apply; only *Debug mode* is kept (a window instead of full screen).
+- The run is saved under ``data_test/``.
+
+These settings are in ``mp_config.TRIGGER_TEST``. For a shorter test, type a
+number of trials in step 2 (Advanced settings) or use ``--n-trials``.
+
+Without dialogs::
+
+   python main.py --no-gui --trigger-test --project plp                 # first list, whole run
+   python main.py --no-gui --trigger-test --project spp --list 2
+   python main.py --no-gui --trigger-test --project spp --n-trials 60   # a shorter test
+   python main.py --trigger-test          # launcher with the trigger test preselected
+
+This is not ``--test-triggers`` (Action "Check the triggers on all KIT
+lines"), which pulses the eight lines in turn to look at them in MEG160 and
+writes no events file.
 
 Adding or removing a list
 -------------------------
@@ -279,6 +342,9 @@ Before a real session
 - The Vpixx boxes are on; ``python main.py --test-buttons`` shows RED and
   YELLOW of the right box as ``word`` / ``nonword``.
 - MEG160 open: ``python main.py --test-triggers`` pulses 224..231 in turn.
+  Do this before the recording of the run starts, not during it.
+- After a change of the set-up (cables, DataPixx, KIT trigger lines, a new
+  version of this code): a `Trigger test`_, recorded and counted.
 - ``python main.py --screen-info`` reports the projector screen at 120 Hz;
   set ``DISPLAY['screen']`` accordingly.
 - The participant is told RED = word, YELLOW = non-word (the screens say so).
@@ -299,12 +365,53 @@ BIDS-like layout under ``data/<project>/`` (mirrors the lab's Psychtoolbox tasks
 
 ``beh.tsv`` has one row per trial (prime, target, condition and the other
 list columns, correct answer, response, RT, onset times of mask/prime/target,
-frames used, dropped frames). ``events.tsv`` has one row per trigger pulse
-sent (prime, target, response_word / response_nonword) with the trial index,
-condition, prime and target of that trial, and ``onset = n/a``: it is filled
-from the trigger channels of the recording during preprocessing (lab
-convention). The run number increments automatically for the same
-participant and session.
+frames used, dropped frames). The run number increments automatically for the
+same participant and session.
+
+``events.tsv`` has one row per trigger pulse, in the order the pulses were
+sent, in the form the KIT general pipeline reads:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 72
+
+   * - Column
+     - Content
+   * - ``onset``
+     - ``n/a``: filled from the trigger channels of the recording during
+       preprocessing (lab convention)
+   * - ``trial_type``
+     - ``prime``, ``target``, ``response_word`` or ``response_nonword``
+   * - ``channel``
+     - KIT line of the pulse (224, 225, 226). ``n/a`` when no pulse went out
+       (triggers off): the pipeline does not count such rows
+   * - ``value``
+     - the code the pipeline gives the event: the KIT line
+   * - ``trigger_delay``
+     - seconds from the event to its pulse. 0 for prime and target; for a
+       response, from the button press to the flip that carries the pulse
+       (0 to about 11 ms). The pipeline subtracts it, so its response events
+       are the presses
+   * - ``trial_index``, ``condition``, ``prime``, ``target``
+     - the trial of the pulse, as in ``beh.tsv``
+   * - ``stim_time``
+     - PsychoPy clock time of the flip that carried the pulse
+   * - ``delay_frames``
+     - frames a pulse had to wait for a free frame (normally 0)
+   * - ``response``, ``response_time``
+     - the answer and its reaction time (response rows)
+   * - ``sent``
+     - 1 = the pulse was written to the DataPixx
+   * - ``dout``
+     - DataPixx value of the pulse
+   * - other list columns
+     - the remaining columns of the stimulus list, after the fixed ones
+       (``primetype`` for ``spp``, ``LEXICALITY`` for ``plp``)
+
+``events.json`` describes the columns and carries what the pipeline needs to
+accept the table: ``"TriggerMode": "single_channel"`` and ``TriggerChannels``
+(``KIT224`` = prime, ``KIT225`` = target, ``KIT226`` = response, taken from
+``mp_config.EVENT_LINES``). Practice trials send no pulses and have no rows.
 
 The EDF is copied from the Host PC when the run ends: first under a temporary
 name, then, once the copy is there and not empty, under its final name. An
@@ -320,13 +427,41 @@ experimenter.
 After each acquisition
 ----------------------
 
-::
+The recording is checked and processed with the lab's KIT general pipeline
+(``pipeline/mne_pipelines/kit_general_pipelines``); this folder has no check
+of its own.
 
-   python sanity_check_masked_priming.py --con <recording.con> --events <..._events.tsv>
+1. Record one ``.con`` per run of the experiment: start the MEG recording
+   before *Run the experiment* and stop it after the end screen. Pulses that
+   are in the recording but not in ``events.tsv`` (a ``--test-triggers`` during
+   the recording, two runs in one recording) make the check fail.
+2. Build the dataset: copy ``data/<project>/`` as it is to the analysis
+   storage (``<MEG_DATA>/<project>/``) and save each recording next to the
+   events files of its run, under the same name::
 
-checks pulse counts per channel, the order of the pulses, the prime-to-target
-intervals and the recorded response delays against the logged reaction
-times, and writes a log next to the .con file.
+      sub-<ID>/ses-<SS>/meg/sub-<ID>_ses-<SS>_task-maskedpriming_run-<RR>_meg.con
+      sub-<ID>/ses-<SS>/meg/sub-<ID>_ses-<SS>_task-maskedpriming_run-<RR>_events.tsv
+      sub-<ID>/ses-<SS>/meg/sub-<ID>_ses-<SS>_task-maskedpriming_run-<RR>_events.json
+
+3. Run the sanity check, from the pipeline folder, with the config of the
+   project (``maskedpriming_plp_config.yml`` or ``maskedpriming_spp_config.yml``)::
+
+      python 1-kit_count_sanity_check_single_channel.py -c pipeline_config_files/maskedpriming_plp_config.yml
+
+   It compares, per trigger line, the number of pulses in the recording with
+   the rows of ``events.tsv``, and the order of the pulses with the order of
+   the rows. The result is in
+   ``<MEG_DATA>/<project>/derivatives/1-kit_count_sanity_check_single_channel/``
+   (``sanity_check_overview.csv`` and one log per recording) and in the
+   pipeline report.
+4. The same config is the starting point for the other stages: conversion,
+   bad channels, ICA, 1 to 40 Hz filter, events (stage 8, which moves each
+   response event back to the button press with ``trigger_delay``) and epochs
+   around prime, target and response (stage 9).
+
+The pipeline names an event by its trigger line, so its averages are over all
+trials of a line (every prime, every target, every response). The condition
+of each pulse is in ``events.tsv``, row by row.
 
 Files
 -----
@@ -339,7 +474,6 @@ Files
 - ``mp_hardware.py`` DataPixx triggers (digital out / pixel mode), ResponsePixx, keyboard, auto-responder
 - ``mp_data.py`` list detection, checks and loading, approval records, output writers
 - ``validate_lists.py`` check a list, show its summary, store the approval
-- ``sanity_check_masked_priming.py`` post-acquisition check
 - ``projects/<project>/`` stimulus lists and ``validation.json`` (their approvals)
 - ``legacy/`` the 2025 Builder implementation, its sanity check and lists, and the 2017
   keyboard script (``winter-priming``); kept for reference, not used

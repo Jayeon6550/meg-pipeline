@@ -40,7 +40,7 @@ import traceback
 import mp_data
 from mp_config import (
     BUTTONS, BUTTON_NAMES, DISPLAY, EVENT_LINES, EXPERIMENTER_KEYS, EYETRACKER, PROJECTS, TEXT,
-    TIMING, TRIGGER_LINE_MNE, describe_run, run_settings,
+    TIMING, TRIGGER_LINE_MNE, TRIGGER_TEST, describe_run, run_settings,
 )
 from mp_eyetracker import EyeTracker, clean
 from mp_hardware import (
@@ -99,7 +99,8 @@ class Experiment:
     (None = ``DISPLAY['mask_text']``),
     break_every (None = project default, 0 = no breaks), base_dir, and the
     run options of ``mp_config.run_settings``: eyetracker, responsepixx,
-    triggers, debug, auto_respond (None = ``mp_config.RUN_OPTIONS``)."""
+    triggers, debug, auto_respond (None = ``mp_config.RUN_OPTIONS``) and
+    trigger_test (the run without participant of ``mp_config.TRIGGER_TEST``)."""
 
     def __init__(self, spec, log=print):
         self.spec = dict(spec)
@@ -138,6 +139,8 @@ class Experiment:
         self.list_info = {}
         self.names = response_names(self.run_cfg, self.project_cfg)
         self.mask_text = str(spec.get("mask") or DISPLAY["mask_text"])
+        # with simulated answers the waiting screens pass by themselves after this long
+        self.auto_screen_s = float(TRIGGER_TEST["screen_s"]) if self.run_cfg["trigger_test"] else 2.0
         self.rng = random.Random(spec.get("seed"))
 
     def log(self, text):
@@ -311,7 +314,11 @@ class Experiment:
             readers.append(KeyboardReader(self.kb, self.project_cfg["keys"],
                                           continue_keys=EXPERIMENTER_KEYS["continue"]))
         if self.run_cfg["auto_respond"]:
-            self.auto = AutoResponder(core.Clock(), seed=self.spec.get("seed"))
+            if self.run_cfg["trigger_test"]:
+                self.auto = AutoResponder(core.Clock(), delay_s=tuple(TRIGGER_TEST["response_s"]),
+                                          p_miss=TRIGGER_TEST["p_miss"], seed=self.spec.get("seed"))
+            else:
+                self.auto = AutoResponder(core.Clock(), seed=self.spec.get("seed"))
             readers.append(self.auto)
         self.device = CombinedReader(*readers)
         self.log("Triggers: %s (%s) prime -> %s, target -> %s, response -> %s. Responses: %s. "
@@ -358,6 +365,9 @@ class Experiment:
                "Press SPACE to continue anyway (frame counts were computed for %.2f Hz)\n"
                "or ESC to stop." % (self.refresh_hz, exp, self.refresh_hz))
         self.log(msg.replace("\n", " "))
+        if self.run_cfg["trigger_test"]:     # nobody to press SPACE: say it, then go on
+            self.show_text(msg.split("\n\nPress SPACE")[0], wait=5.0)
+            return
         self.show_text(msg, wait="experimenter", auto=False)
 
     # ------------------------------------------------------------------
@@ -418,6 +428,8 @@ class Experiment:
             self.device.start()
             if self.auto is not None:
                 self.auto.set_correct(None)
+                if self.run_cfg["trigger_test"]:
+                    self.auto.fired = True      # the screen passes after screen_s, not on a simulated press
 
     def show_text(self, text, wait="experimenter", auto=None, min_s=0.3, eyetracker_key=False):
         """Show a screen. ``wait``: 'experimenter' (SPACE), 'participant' (any
@@ -458,7 +470,28 @@ class Experiment:
             if wait == "participant":
                 if any(kind in ("word", "nonword", "continue") for kind, _, _ in self.device.poll()):
                     break
-            if auto and t - t0 >= 2.0:
+            if auto and t - t0 >= self.auto_screen_s:
+                break
+        self.settle()
+
+    def countdown(self, text, seconds):
+        """A screen that counts the seconds down (``%d`` in ``text``) and goes
+        on by itself; SPACE ends it at once, ESC stops the run."""
+        self.kb.clearEvents()
+        t0, shown = None, None
+        while True:
+            left = seconds if t0 is None else seconds - (self.last_flip - t0)
+            if left <= 0:
+                break
+            whole = int(left) + (0 if left == int(left) else 1)
+            if whole != shown:           # new text only once per second
+                shown = whole
+                self.text_stim.text = text % whole
+            t = self.flip([self.text_stim])
+            if t0 is None:
+                t0 = t
+            if t - t0 >= 0.3 and self.kb.getKeys(keyList=EXPERIMENTER_KEYS["continue"],
+                                                 waitRelease=False):
                 break
         self.settle()
 
@@ -621,7 +654,8 @@ class Experiment:
             row.setdefault(key, value)       # extra csv columns never overwrite the fixed ones
         dropped_before = self.dropped
         ev_extra = {"phase": trial["phase"], "condition": trial["condition"],
-                    "prime": trial["prime"], "target": trial["target"]}
+                    "prime": trial["prime"], "target": trial["target"],
+                    "list_columns": dict(trial.get("extra", {}))}
         self.prime_stim.text = trial["prime"]
         self.target_stim.text = trial["target"]
         self._trial_number += 1
@@ -746,7 +780,17 @@ class Experiment:
             self.status = "running"
             self.flip()
             self.check_refresh()
-            self.show_text(TEXT["hold"], wait="experimenter", auto=False)
+            trigger_test = self.run_cfg["trigger_test"]
+            if trigger_test:
+                # nobody in the MSR and nothing to press: a countdown in place of
+                # the hold screen, then the run as it is, every waiting screen
+                # passing by itself
+                self.log("Trigger test: the whole run (%d practice trials, %d trials), starts in %s s. "
+                         "The MEG recording must be running."
+                         % (len(self.practice), len(self.main), TRIGGER_TEST["start_delay_s"]))
+                self.countdown(TEXT["trigger_test_start"], float(TRIGGER_TEST["start_delay_s"]))
+            else:
+                self.show_text(TEXT["hold"], wait="experimenter", auto=False)
             if self.eye is not None:
                 self.show_text(TEXT["eyetracker_setup"], wait="experimenter", auto=False)
                 self.eyetracker_setup("before the task")
@@ -763,11 +807,16 @@ class Experiment:
             self.status = "completed"
             # The task is over: bring the data to safety before waiting for the
             # experimenter. The end screen stays up while the EDF is copied.
-            self.text_stim.text = TEXT["end"].format(**self.names) if "{" in TEXT["end"] else TEXT["end"]
+            end = TEXT["trigger_test_end"] if trigger_test else TEXT["end"]
+            self.text_stim.text = end.format(**self.names) if "{" in end else end
             self.flip([self.text_stim])
             self.finish_eyetracker()
             self.save(time.time() - started, final=False)
-            self.show_text(TEXT["end"], wait="experimenter")
+            if trigger_test:
+                self.show_text(end, wait=4.0)
+                self.trigger_test_report()
+            else:
+                self.show_text(end, wait="experimenter")
         except Aborted:
             self.status = "aborted"
             self.log("ABORTED by the experimenter (ESC).")
@@ -795,6 +844,23 @@ class Experiment:
             finally:
                 self.close()
         return self.status
+
+    def trigger_test_report(self):
+        """What was sent, and what to do with the recording."""
+        counts = self.summary()["pulses_sent_per_channel"]
+        lines = ", ".join("%s on %s (%s)" % (counts.get(str(line), 0), line, event)
+                          for event, line in EVENT_LINES.items() if line is not None)
+        base = self.paths["base"]
+        self.log("\nTRIGGER TEST DONE. Pulses sent: %s.\n"
+                 "Stop the MEG recording. For the trigger count of the KIT general pipeline, save "
+                 "the recording next to the events files of this run, under the same name:\n"
+                 "    %s\n"
+                 "    %s_meg.con      <- the recording\n"
+                 "    %s_events.tsv   (written)\n"
+                 "    %s_events.json  (written)\n"
+                 "then run 1-kit_count_sanity_check_single_channel.py on that dataset (README, "
+                 "\"Trigger test\")."
+                 % (lines, os.path.abspath(self.paths["meg_dir"]), base, base, base))
 
     # ------------------------------------------------------------------
     # Save / close
@@ -839,18 +905,14 @@ class Experiment:
         }
         mp_data.write_json(self.paths["beh_json"], mp_data.beh_json(
             self.spec["project"], self.run_cfg["name"], timing_info))
-        events = []
-        for rec in (self.trig.sent if self.trig else []):
-            events.append({
-                "onset": None, "duration": TIMING["pulse_frames"] * self.frame_dur,
-                "trial_type": rec["label"], "channel": rec["channel"], "value": rec["dout"],
-                "trial_index": rec["trial_index"], "phase": rec.get("phase"),
-                "condition": rec.get("condition"), "prime": rec.get("prime"), "target": rec.get("target"),
-                "stim_time": rec["flip_time"], "delay_frames": rec["delay_frames"],
-                "response": rec.get("response"), "response_time": rec.get("response_time"),
-                "sent": rec["sent"],
-            })
-        mp_data.write_tsv(self.paths["events"], events, mp_data.EVENTS_COLUMNS)
+        events = mp_data.events_rows(self.trig.sent if self.trig else [], self.frame_dur,
+                                     TIMING["pulse_frames"])
+        event_cols = []
+        for r in events:
+            for k in r:
+                if k not in mp_data.EVENTS_COLUMNS and k not in event_cols:
+                    event_cols.append(k)
+        mp_data.write_tsv(self.paths["events"], events, mp_data.EVENTS_COLUMNS + event_cols)
         mp_data.write_json(self.paths["events_json"], mp_data.events_json())
         summary = self.summary()
         summary["elapsed_s"] = elapsed_s

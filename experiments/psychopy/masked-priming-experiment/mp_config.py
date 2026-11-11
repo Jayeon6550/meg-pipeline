@@ -51,7 +51,7 @@ KIT ch  MNE name  DOUT value pixel RGB
 ======= ========= ========== ===========
 """
 
-CODE_VERSION = "masked_priming_psychopy_v1.2"
+CODE_VERSION = "masked_priming_psychopy_v1.5"
 TASK_NAME = "maskedpriming"          # BIDS task label
 TASK_LONG_NAME = "Masked priming lexical decision"
 
@@ -69,7 +69,11 @@ TRIGGER_LINE_MNE = {
 ALL_TRIGGER_LINES = sorted(TRIGGER_LINE_DOUT)
 
 # Event -> KIT line pulsed (None = no pulse for that event). Practice trials
-# never send pulses.
+# never send pulses. One line per event, each event on its own line: this is
+# the "single_channel" trigger mode of the lab's KIT general pipeline
+# (pipeline/mne_pipelines/kit_general_pipelines), which names an event by the
+# line that carried it. The lines and their meaning are written into every
+# events.json (TriggerMode, TriggerChannels) for the pipeline.
 EVENT_LINES = {
     "prime": 224,        # first frame of the prime
     "target": 225,       # first frame of the TARGET (photodiode patch turns white)
@@ -243,31 +247,57 @@ RUN_OPTIONS = {
 }
 TRIGGER_METHOD = "dout"       # 'dout' (DataPixx digital out) | 'pixel' (top-left pixel)
 
+# ---------------------------------------------------------------------------
+# Trigger test ("Trigger test with the MEG recording" in the launcher, or
+# --trigger-test): the whole run by itself, nobody in the MSR. Same screens,
+# same practice, every trial of the list, same breaks and same pulses as an
+# official run; the script answers for the participant and passes the waiting
+# screens (instructions, "press any button", breaks), so nothing has to be
+# pressed. The ResponsePixx is read as in an official run (a real press would
+# count too). Record it and run the trigger count of the KIT general pipeline
+# on the recording. Only the eye tracker is left out (a calibration needs an
+# eye). Saved under data_test/.
+# ---------------------------------------------------------------------------
+TRIGGER_TEST = {
+    "start_delay_s": 10,       # countdown in place of the hold screen: the recording must be running
+    "screen_s": 3.0,           # how long each waiting screen stays (instructions, breaks...)
+    "response_s": (0.4, 0.9),  # simulated reaction times, uniform
+    "p_miss": 0.15,            # share of trials left unanswered: no response pulse, as in a real run
+    "participant": "trig{project}",   # default participant ID: trigplp, trigspp
+}
+
 
 def run_settings(options=None):
     """Translate the run options into the settings the experiment reads.
 
     ``options`` may hold ``eyetracker`` (True, False or 'dummy': pylink's
     dummy tracker, to rehearse without an EyeLink), ``responsepixx``,
-    ``triggers``, ``debug`` and ``auto_respond`` (the script answers for the
-    participant). A missing or None entry takes its value from
-    ``RUN_OPTIONS``. Other entries (participant, list...) are ignored.
+    ``triggers``, ``debug``, ``auto_respond`` (the script answers for the
+    participant) and ``trigger_test`` (see ``TRIGGER_TEST``: the whole run
+    with triggers on, the ResponsePixx read as usual, answers simulated and
+    no eye tracker, whatever the other options say; only ``debug`` is kept). A missing or None entry takes its
+    value from ``RUN_OPTIONS``. Other entries (participant, list...) are
+    ignored.
 
     A run is "official" when it is the real thing: ResponsePixx, MEG
     triggers, full screen, a person answering. Only official runs are saved
     under ``data/``; every other combination is a test and goes to
     ``data_test/``. The eye tracker does not change that.
     """
-    o = dict(RUN_OPTIONS, auto_respond=False)
+    o = dict(RUN_OPTIONS, auto_respond=False, trigger_test=False)
     for key in o:
         if options and options.get(key) is not None:
             o[key] = options[key]
+    trigger_test = bool(o["trigger_test"])
+    if trigger_test:
+        o.update(eyetracker=False, responsepixx=True, triggers=True, auto_respond=True)
     dummy = o["eyetracker"] == "dummy"
     responsepixx, triggers, debug = bool(o["responsepixx"]), bool(o["triggers"]), bool(o["debug"])
     auto = bool(o["auto_respond"])
     official = responsepixx and triggers and not debug and not auto and not dummy
     return {
-        "name": "official" if official else "test",
+        "name": "official" if official else ("trigger test" if trigger_test else "test"),
+        "trigger_test": trigger_test,
         "eyetracker": bool(o["eyetracker"]),
         "eyetracker_dummy": dummy,
         "response": "responsepixx" if responsepixx else "keyboard",
@@ -284,6 +314,10 @@ def run_settings(options=None):
 
 def describe_run(settings):
     """One line for the console and the dialogs."""
+    if settings.get("trigger_test"):
+        return ("TRIGGER TEST (the whole run without participant: MEG triggers, simulated answers, "
+                "no eye tracker, %s), saved in %s/" % ("full screen" if settings["fullscreen"] else "DEBUG window",
+                                  settings["output_root"]))
     parts = [
         ("eye tracker (dummy)" if settings["eyetracker_dummy"] else "eye tracker")
         if settings["eyetracker"] else "NO eye tracker",
@@ -377,6 +411,18 @@ TEXT = {
         "Please remain still and wait until the experimenter comes to help you out of the room."
     ),
     "aborted": "The experiment was stopped by the experimenter.",
+    # trigger test (nobody in the MSR); %d = seconds left
+    "trigger_test_start": (
+        "TRIGGER TEST\n\n"
+        "The whole run without participant: the answers are simulated.\n"
+        "The MEG recording must be running now.\n\n"
+        "Starts in %d s\n\n"
+        "(SPACE = start now, ESC = stop)"
+    ),
+    "trigger_test_end": (
+        "Trigger test finished.\n\n"
+        "Stop the MEG recording."
+    ),
 }
 BUTTON_NAMES = {       # how a (box, colour) button is called on screen
     ("right", "green"): "the GREEN button",
