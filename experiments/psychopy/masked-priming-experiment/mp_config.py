@@ -148,7 +148,7 @@ PROJECTS = {
         },
         "keys": {"word": "j", "nonword": "f"},
         "prime_ms": 33.3,                  # 4 frames at 120 Hz (2 frames at 60 Hz)
-        "break_every": 64,                 # 512 trials -> 7 breaks
+        "break_every": 20,                 # 512 trials -> 25 breaks
     },
 }
 DEFAULT_PROJECT = "plp"
@@ -158,7 +158,7 @@ DEFAULT_PROJECT = "plp"
 # measured refresh rate at start-up; the frame counts actually used are logged.
 # ---------------------------------------------------------------------------
 TIMING = {
-    "mask_ms": 500.0,              # forward mask "######"
+    "mask_ms": 500.0,              # forward mask (DISPLAY["mask_text"])
     # prime_ms comes from the project entry (and can be changed in the launcher)
     "backward_mask_ms": 0.0,       # 0 = no backward mask (prime -> target directly)
     "target_max_ms": 2500.0,       # target stays until response, at most this long
@@ -178,15 +178,19 @@ DISPLAY = {
     "window_size_px": [1920, 1080],
     "windowed_size_px": [1280, 720],
     "monitor": "testMonitor",
-    "background": [0, 0, 0],       # psychopy 'rgb' units (-1..1): 0 = mid grey
-    "text_color": "white",
-    # A monospaced font: the six-character mask is as wide as a six-letter word.
+    # Black background and yellow text: easier to read and less tiring in the
+    # dark MSR (the room lights are off during the task).
+    "background": [-1, -1, -1],    # psychopy 'rgb' units (-1..1): -1 = black, 0 = mid grey
+    "text_color": "yellow",        # instructions, mask, prime and target
+    # A monospaced font: every character is as wide as a character of the mask.
     # Not "Courier": on Windows that name is an old bitmap font which PsychoPy
     # cannot draw; it then uses Arial shapes with Courier spacing, so the
     # letters overlap and their tails are cut (seen on the stimulus PC, Nov 2026).
     "stim_font": "Courier New",
     "stim_height": 0.05,           # 'height' units (fraction of screen height)
-    "mask_text": "######",
+    # Default mask: 10 hashes. The experimenter can type another one for a run
+    # in the launcher (Advanced settings) or with --mask.
+    "mask_text": "##########",
     "instruction_font": "Arial",
     "instruction_height": 0.045,
     "instruction_wrap": 1.4,
@@ -213,8 +217,9 @@ DIN_BITS = {
 }
 BUTTONS = {
     # response buttons for the lexical decision
-    "word": [("right", "green")],
-    "nonword": [("right", "red")],
+    # right box: RED = word, YELLOW = non-word
+    "word": [("right", "red")],
+    "nonword": [("right", "yellow")],
     # buttons that let the participant continue a "press any button" screen
     "continue": list(DIN_BITS.keys()),
 }
@@ -315,7 +320,7 @@ EYETRACKER = {
 
 # ---------------------------------------------------------------------------
 # Participant screens. ``{word}`` / ``{nonword}`` are replaced by the button
-# or key names of the run ("the GREEN button" / "the J key"), ``{go}`` by the
+# or key names of the run ("the RED button" / "the J key"), ``{go}`` by the
 # participant's continue action ("any button" / "the space bar").
 # ---------------------------------------------------------------------------
 TEXT = {

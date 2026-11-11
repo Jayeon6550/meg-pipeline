@@ -37,7 +37,7 @@ list files and the output folder. Documentation page:
      - 33.3 ms (4 frames at 120 Hz)
    * - Breaks (default)
      - every 20 trials
-     - every 64 trials
+     - every 20 trials
    * - Keyboard keys
      - J = word, F = non-word
      - J = word, F = non-word
@@ -52,7 +52,7 @@ Trial timeline
 
 ::
 
-   ITI blank 0.9-1.5 s | ###### 500 ms | prime | TARGET until response, max 2.5 s | ...
+   ITI blank 0.9-1.5 s | ##### 500 ms  | prime | TARGET until response, max 2.5 s | ...
                                         ^ pulse 224                ^ pulse 225, photodiode patch white
                                                                               ^ pulse 226 on the first flip after the press
 
@@ -63,7 +63,11 @@ something else). Every frame count actually used is printed and saved in the
 or 2.5 s; a trial without response is logged with ``response = n/a``.
 
 Mask, prime and target are drawn in Courier New (``DISPLAY['stim_font']``), a
-monospaced font, so the six-character mask is as wide as a six-letter word.
+monospaced font, so every letter is as wide as one character of the mask.
+The mask is ten hashes (``DISPLAY['mask_text']``); another mask can be typed
+for a run in the launcher (Advanced settings) or given with ``--mask``. The
+text is yellow on a black background (``DISPLAY['text_color']``,
+``DISPLAY['background']``), chosen for the dark MSR.
 Do not set the font to ``Courier``: on Windows that name is an old bitmap font
 that PsychoPy cannot draw, and the words then come out in Arial shapes with
 overlapping letters and cut-off tails.
@@ -99,7 +103,7 @@ gives the true onset of the target on the projector.
 Responses
 ---------
 
-ResponsePixx, right box: **GREEN = word, RED = non-word**
+ResponsePixx, right box: **RED = word, YELLOW = non-word**
 (``mp_config.BUTTONS``). Buttons are read from the DataPixx digital inputs
 (lab mapping: DIN bits 0-4 right box red, yellow, green, blue, white; bits
 5-9 left box), polled every 0.5 ms between flips; only presses that start
@@ -145,8 +149,8 @@ start is tried, and the experiment goes on. The ``eye_recording`` column of
 ``beh.tsv`` says for each trial whether the tracker was recording when the
 trial started.
 
-While the EyeLink set-up screen is shown the photodiode patch is not drawn:
-the corner of the screen is the grey background.
+The EyeLink set-up and calibration use the background of the task (black),
+so the eye is calibrated at the light level of the trials.
 
 Messages in the EDF, time-stamped by the tracker. The onset messages are sent
 on the flip, right after the MEG trigger of that flip:
@@ -196,7 +200,7 @@ The launcher:
   project's folder; the entry says when a list is not validated). The first
   line says whether this is an official or a test run and where it is saved.
 - **Advanced settings**: folded away at the bottom of step 2. Click the line
-  to show them in the same window: run number, prime duration, break
+  to show them in the same window: run number, prime duration, mask, break
   schedule, number of trials and of practice trials, screen index, seed.
   Left alone, they keep their defaults.
 
@@ -272,12 +276,14 @@ Before a real session
   ``pylink``, ``EyeLinkCoreGraphicsPsychoPy``).
 - The list to run is validated (``python validate_lists.py --status``).
 - The EyeLink Host PC is on and showing the EyeLink software.
-- The Vpixx boxes are on; ``python main.py --test-buttons`` shows GREEN and
-  RED of the right box as ``word`` / ``nonword``.
+- The Vpixx boxes are on; ``python main.py --test-buttons`` shows RED and
+  YELLOW of the right box as ``word`` / ``nonword``.
 - MEG160 open: ``python main.py --test-triggers`` pulses 224..231 in turn.
 - ``python main.py --screen-info`` reports the projector screen at 120 Hz;
   set ``DISPLAY['screen']`` accordingly.
-- The participant is told GREEN = word, RED = non-word (the screens say so).
+- The participant is told RED = word, YELLOW = non-word (the screens say so).
+- The MSR lights are off for the whole task, including the eye tracker
+  calibration.
 
 Output
 ------
@@ -346,4 +352,4 @@ Notes on the lists
   (``pilly -> PILL``); the lists contain no other non-word targets. The
   experiment uses ``COR_ANS`` as given; check with the project lead before scoring.
 - ``spp_list*.csv``: 512 trials, roughly 30 min with the
-  default breaks every 64 trials (7 breaks).
+  default break every 20 trials (25 breaks).

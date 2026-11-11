@@ -8,7 +8,7 @@ rate.
 
 Trial timeline (times rounded to whole frames of the measured refresh rate)::
 
-    ITI (blank, jittered) | mask ###### | prime | [backward mask] | TARGET ... until response, max 2.5 s
+    ITI (blank, jittered) | mask ##### | prime  | [backward mask] | TARGET ... until response, max 2.5 s
                                          ^ prime pulse (224)      ^ target pulse (225), photodiode patch white
                                                                               ^ response pulse (226) on the
                                                                                 first flip after the press
@@ -95,7 +95,8 @@ def response_names(run_cfg, project_cfg):
 class Experiment:
     """One run. ``spec`` keys: project, list, participant, session, run
     (None = next), seed (None = random), screen (None = DISPLAY), n_trials
-    and n_practice (None = all), prime_ms (None = project default),
+    and n_practice (None = all), prime_ms (None = project default), mask
+    (None = ``DISPLAY['mask_text']``),
     break_every (None = project default, 0 = no breaks), base_dir, and the
     run options of ``mp_config.run_settings``: eyetracker, responsepixx,
     triggers, debug, auto_respond (None = ``mp_config.RUN_OPTIONS``)."""
@@ -136,6 +137,7 @@ class Experiment:
         self.list_paths = {}
         self.list_info = {}
         self.names = response_names(self.run_cfg, self.project_cfg)
+        self.mask_text = str(spec.get("mask") or DISPLAY["mask_text"])
         self.rng = random.Random(spec.get("seed"))
 
     def log(self, text):
@@ -279,7 +281,7 @@ class Experiment:
             return visual.TextStim(
                 self.win, text=text, font=DISPLAY["stim_font"], height=DISPLAY["stim_height"],
                 color=DISPLAY["text_color"], units="height")
-        self.mask_stim = word(DISPLAY["mask_text"])
+        self.mask_stim = word(self.mask_text)
         self.prime_stim = word()
         self.target_stim = word()
         size = DISPLAY["photodiode_size_px"] * (2 if self.run_cfg["show_patches"] else 1)
@@ -288,6 +290,9 @@ class Experiment:
             self.win, units="pix", width=size, height=size, lineColor=None,
             fillColor="black", pos=(px * (W / 2.0 - size / 2.0), py * (H / 2.0 - size / 2.0)))
         self.patch_on = DISPLAY["photodiode_patch"] or self.run_cfg["show_patches"]
+        self.log("Display: %s text on background %s, words in %s, mask %s (%d characters)"
+                 % (DISPLAY["text_color"], DISPLAY["background"], DISPLAY["stim_font"],
+                    self.mask_text, len(self.mask_text)))
 
     def open_hardware(self):
         """The parts that need the window: trigger controller, response
@@ -830,6 +835,7 @@ class Experiment:
         timing_info = {
             "refresh_hz_measured": self.refresh_hz, "frame_s": self.frame_dur,
             "frames": self.frames, "prime_ms_requested": self.spec.get("prime_ms") or self.project_cfg["prime_ms"],
+            "mask": self.mask_text,
         }
         mp_data.write_json(self.paths["beh_json"], mp_data.beh_json(
             self.spec["project"], self.run_cfg["name"], timing_info))

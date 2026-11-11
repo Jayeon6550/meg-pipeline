@@ -73,10 +73,11 @@ CHECKBOXES = [      # (run option of mp_config.RUN_OPTIONS, label in the launche
     ("triggers", "MEG triggers (DataPixx)"),
     ("debug", "Debug mode (window, not full screen)"),
 ]
-ADVANCED = "Advanced settings (run, prime, breaks, trials, screen, seed)"
+ADVANCED = "Advanced settings (run, prime, mask, breaks, trials, screen, seed)"
 ADVANCED_FIELDS = {     # advanced setting -> its field in step 2 of the launcher
     "run": "Run number (blank = next free)",
     "prime_ms": "Prime duration (ms)",
+    "mask": "Mask shown before the prime",
     "break_every": "Break every N trials (0 = no breaks)",
     "n_trials": "Number of trials (blank = whole list)",
     "n_practice": "Number of practice trials (blank = all)",
@@ -218,6 +219,8 @@ def validate(base_dir=HERE, verbose=True, lists=True):
         problems.append("TIMING: pulse_frames and min_frames_between_pulses must be >= 1")
     if DISPLAY["photodiode_size_px"] < 1:
         problems.append("DISPLAY: photodiode_size_px must be >= 1")
+    if not str(DISPLAY["mask_text"]).strip():
+        problems.append("DISPLAY: mask_text is empty")
     if sys.platform == "win32":
         for key in ("stim_font", "instruction_font"):
             if str(DISPLAY[key]).strip().lower() == "courier":
@@ -319,6 +322,14 @@ def _number(text, kind, name, minimum=None):
     if minimum is not None and value < minimum:
         raise ValueError("%s must be %s or more." % (name, minimum))
     return value
+
+
+def _mask(text):
+    """Mask typed in the launcher: None when blank (the default mask is used)."""
+    text = str("" if text is None else text).strip()
+    if len(text) > 40:
+        raise ValueError("Mask: at most 40 characters.")
+    return text or None
 
 
 def check_picked_list(spec, use_gui=True, base_dir=HERE):
@@ -425,7 +436,8 @@ def launcher(preset=None):
     picked = str(preset.get("list") or "")
     # the rarely changed settings: same window, folded away until their line is clicked
     flag = "|cfg" if _foldable() else ""
-    defaults = {"prime_ms": pcfg["prime_ms"], "break_every": pcfg["break_every"],
+    defaults = {"prime_ms": pcfg["prime_ms"], "mask": DISPLAY["mask_text"],
+                "break_every": pcfg["break_every"],
                 "screen": DISPLAY["screen"]}
     typed = {key: str(defaults.get(key, "") if preset.get(key) is None else preset[key])
              for key in ADVANCED_FIELDS}
@@ -455,6 +467,7 @@ def launcher(preset=None):
             advanced = {
                 "run": _number(typed["run"], int, "Run number", 1),
                 "prime_ms": _number(typed["prime_ms"], float, "Prime duration", 1),
+                "mask": _mask(typed["mask"]),
                 "break_every": _number(typed["break_every"], int, "Break every N trials", 0),
                 "n_trials": _number(typed["n_trials"], int, "Number of trials", 1),
                 "n_practice": _number(typed["n_practice"], int, "Number of practice trials", 1),
@@ -539,6 +552,7 @@ def parse_args(argv):
     a.add_argument("--n-trials", type=int, default=None)
     a.add_argument("--n-practice", type=int, default=None)
     a.add_argument("--prime-ms", type=float, default=None)
+    a.add_argument("--mask", default=None, help="mask shown before the prime (default: 10 hashes)")
     a.add_argument("--break-every", type=int, default=None, help="trials between breaks (0 = none)")
     a.add_argument("--trigger-method", choices=["dout", "pixel"], default="dout",
                    help="for --test-triggers")
@@ -585,7 +599,7 @@ def main(argv=None):
         "project": args.project, "list": args.list_name, "participant": args.participant,
         "session": args.session, "run": args.run, "seed": args.seed, "screen": args.screen,
         "n_trials": args.n_trials, "n_practice": args.n_practice, "prime_ms": args.prime_ms,
-        "break_every": args.break_every,
+        "break_every": args.break_every, "mask": args.mask,
     })
     if args.no_gui:
         missing = [n for n, v in (("--project", args.project), ("--list", args.list_name),
