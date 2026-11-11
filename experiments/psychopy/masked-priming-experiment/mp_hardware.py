@@ -1,8 +1,9 @@
 """Hardware layer: DataPixx triggers, ResponsePixx buttons, keyboard, auto-responder.
 
-Everything here degrades gracefully: when a mode has ``use_datapixx=False``
-the :class:`DataPixx` object is a no-op, triggers are only logged and the
-responses come from the keyboard (or from :class:`AutoResponder`).
+Everything here degrades gracefully: when a run uses neither the ResponsePixx
+nor the MEG triggers the :class:`DataPixx` object is a no-op, triggers are
+only logged and the responses come from the keyboard (or from
+:class:`AutoResponder`). The eye tracker has its own module, ``mp_eyetracker``.
 
 Trigger pulses
 --------------
@@ -25,6 +26,16 @@ import random
 import time
 
 from mp_config import DIN_BITS, TRIGGER_LINE_DOUT
+
+
+class HardwareError(RuntimeError):
+    """A device the run needs cannot be used. ``device`` is 'eyetracker' or
+    'datapixx'; the text is written for the experimenter. It is raised before
+    anything is written or shown, so the run can simply be started again."""
+
+    def __init__(self, device, message):
+        RuntimeError.__init__(self, message)
+        self.device = device
 
 
 def rgb_from_dout(value):
@@ -54,9 +65,9 @@ class DataPixx:
 
     def open(self):
         if not self.enabled:
-            self.log("DataPixx: disabled in this mode (no triggers, no ResponsePixx).")
+            self.log("DataPixx: not used in this run (no triggers, no ResponsePixx).")
             return
-        from pypixxlib import _libdpx as dp   # import here so modes without hardware work
+        from pypixxlib import _libdpx as dp   # import here so runs without the hardware work
         self.dp = dp
         dp.DPxOpen()
         if hasattr(dp, "DPxIsReady") and not dp.DPxIsReady():

@@ -6,7 +6,7 @@ folder. This script is the step in between: it reads a list, shows what the
 experiment will make of it (number of trials, word / non-word split, trials
 per condition) and, when you approve, stores that approval in
 ``projects/<project>/validation.json`` together with a fingerprint of the list.
-``main.py`` warns before a production run when the chosen list has no
+``main.py`` warns before an official run when the chosen list has no
 approval, or was edited after it.
 
 Usage::

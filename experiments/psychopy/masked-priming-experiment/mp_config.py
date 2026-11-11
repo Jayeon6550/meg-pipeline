@@ -6,9 +6,10 @@ Everything an experimenter may want to change lives here:
                      duration, keyboard keys, default break schedule).
 * ``EVENT_LINES``  - the KIT trigger line of each event (prime, target,
                      response). Same for every project.
-* ``MODES``        - run presets (``production`` is the real MEG run; the
-                     others are test modes for visuals, triggers, the
-                     ResponsePixx box or a keyboard-only rehearsal).
+* ``RUN_OPTIONS``  - the four switches of a run (eye tracker, ResponsePixx,
+                     MEG triggers, debug window) as the launcher shows them
+                     when it opens: the official run with a participant.
+* ``EYETRACKER``   - EyeLink settings (Host PC address, calibration, eye).
 * ``TIMING``       - the trial timeline shared by all projects (mask, target, ITI...).
 * ``DISPLAY``      - screen index, full screen, photodiode patch.
 * ``BUTTONS``      - which ResponsePixx buttons mean "word" / "non-word".
@@ -50,7 +51,7 @@ KIT ch  MNE name  DOUT value pixel RGB
 ======= ========= ========== ===========
 """
 
-CODE_VERSION = "masked_priming_psychopy_v1.1"
+CODE_VERSION = "masked_priming_psychopy_v1.5"
 TASK_NAME = "maskedpriming"          # BIDS task label
 TASK_LONG_NAME = "Masked priming lexical decision"
 
@@ -68,7 +69,11 @@ TRIGGER_LINE_MNE = {
 ALL_TRIGGER_LINES = sorted(TRIGGER_LINE_DOUT)
 
 # Event -> KIT line pulsed (None = no pulse for that event). Practice trials
-# never send pulses.
+# never send pulses. One line per event, each event on its own line: this is
+# the "single_channel" trigger mode of the lab's KIT general pipeline
+# (pipeline/mne_pipelines/kit_general_pipelines), which names an event by the
+# line that carried it. The lines and their meaning are written into every
+# events.json (TriggerMode, TriggerChannels) for the pipeline.
 EVENT_LINES = {
     "prime": 224,        # first frame of the prime
     "target": 225,       # first frame of the TARGET (photodiode patch turns white)
@@ -120,7 +125,7 @@ PROJECTS = {
             "correct": "COR_ANS",
             "extra": ["LEXICALITY"],
         },
-        # keyboard keys of the COR_ANS column / keyboard test modes
+        # keyboard keys of the COR_ANS column / of the runs with keyboard responses
         "keys": {"word": "j", "nonword": "f"},
         "prime_ms": 50.0,
         "break_every": 20,                 # 80 trials -> 3 breaks
@@ -147,7 +152,7 @@ PROJECTS = {
         },
         "keys": {"word": "j", "nonword": "f"},
         "prime_ms": 33.3,                  # 4 frames at 120 Hz (2 frames at 60 Hz)
-        "break_every": 64,                 # 512 trials -> 7 breaks
+        "break_every": 20,                 # 512 trials -> 25 breaks
     },
 }
 DEFAULT_PROJECT = "plp"
@@ -157,7 +162,7 @@ DEFAULT_PROJECT = "plp"
 # measured refresh rate at start-up; the frame counts actually used are logged.
 # ---------------------------------------------------------------------------
 TIMING = {
-    "mask_ms": 500.0,              # forward mask "######"
+    "mask_ms": 500.0,              # forward mask (DISPLAY["mask_text"])
     # prime_ms comes from the project entry (and can be changed in the launcher)
     "backward_mask_ms": 0.0,       # 0 = no backward mask (prime -> target directly)
     "target_max_ms": 2500.0,       # target stays until response, at most this long
@@ -165,7 +170,7 @@ TIMING = {
     "iti_max_ms": 1500.0,
     "min_frames_between_pulses": 1,  # a line is never high on two adjacent frames
     "pulse_frames": 1,             # trigger pulse length (frames)
-    "expected_refresh_hz": 120.0,  # PROPixx in the MEG; production warns if different
+    "expected_refresh_hz": 120.0,  # PROPixx in the MEG; a full-screen run warns if different
     "refresh_tolerance_hz": 1.0,
 }
 
@@ -173,15 +178,23 @@ TIMING = {
 # Display
 # ---------------------------------------------------------------------------
 DISPLAY = {
-    "screen": 0,                   # index of the projector screen on the stimulus PC
+    "screen": 1,                   # index of the projector screen on the stimulus PC
     "window_size_px": [1920, 1080],
     "windowed_size_px": [1280, 720],
     "monitor": "testMonitor",
-    "background": [0, 0, 0],       # psychopy 'rgb' units (-1..1): 0 = mid grey
-    "text_color": "white",
-    "stim_font": "Courier",
+    # Black background and yellow text: easier to read and less tiring in the
+    # dark MSR (the room lights are off during the task).
+    "background": [-1, -1, -1],    # psychopy 'rgb' units (-1..1): -1 = black, 0 = mid grey
+    "text_color": "yellow",        # instructions, mask, prime and target
+    # A monospaced font: every character is as wide as a character of the mask.
+    # Not "Courier": on Windows that name is an old bitmap font which PsychoPy
+    # cannot draw; it then uses Arial shapes with Courier spacing, so the
+    # letters overlap and their tails are cut (seen on the stimulus PC, Nov 2026).
+    "stim_font": "Courier New",
     "stim_height": 0.05,           # 'height' units (fraction of screen height)
-    "mask_text": "######",
+    # Default mask: 10 hashes. The experimenter can type another one for a run
+    # in the launcher (Advanced settings) or with --mask.
+    "mask_text": "##########",
     "instruction_font": "Arial",
     "instruction_height": 0.045,
     "instruction_wrap": 1.4,
@@ -208,109 +221,164 @@ DIN_BITS = {
 }
 BUTTONS = {
     # response buttons for the lexical decision
-    "word": [("right", "green")],
-    "nonword": [("right", "red")],
+    # right box: RED = word, YELLOW = non-word
+    "word": [("right", "red")],
+    "nonword": [("right", "yellow")],
     # buttons that let the participant continue a "press any button" screen
     "continue": list(DIN_BITS.keys()),
 }
 EXPERIMENTER_KEYS = {
     "continue": ["space"],
     "abort": ["escape"],
+    "eyetracker": ["c"],      # opens the eye tracker set-up from a waiting screen
 }
 
 # ---------------------------------------------------------------------------
-# Run presets. ``production`` is the real experiment. The test modes exist so
-# that each part of the chain can be checked on its own.
+# Run options: the four switches of a run. The launcher shows one checkbox
+# per option, ticked or not as written here. These defaults are the official
+# run with a participant in the MEG; change one for a session in the launcher
+# (or with --no-eyetracker / --keyboard / --no-triggers / --debug), not here.
 # ---------------------------------------------------------------------------
-# response      : 'responsepixx' | 'keyboard'
-# triggers      : send DataPixx triggers (needs use_datapixx)
-# trigger_method: 'dout' (digital out, default) | 'pixel' (top-left pixel)
-# auto_respond  : the script answers for the participant (unattended runs)
-# n_trials      : None = whole list, int = first n trials (after shuffling)
-# n_practice    : None = whole practice file
-MODES = {
-    "production": {
-        "label": "Production: real MEG run (DataPixx triggers + ResponsePixx)",
-        "fullscreen": True,
-        "use_datapixx": True,
-        "triggers": True,
-        "trigger_method": "dout",
-        "response": "responsepixx",
-        "auto_respond": False,
-        "check_refresh": True,
-        "n_trials": None,
-        "n_practice": None,
-        "show_patches": False,         # trigger/photodiode patch enlarged and visible
-        "output_root": "data",
-    },
-    "responsepixx_test": {
-        "label": "ResponsePixx test: box responses, no triggers, short list",
-        "fullscreen": True,
-        "use_datapixx": True,
-        "triggers": False,
-        "trigger_method": "dout",
-        "response": "responsepixx",
-        "auto_respond": False,
-        "check_refresh": False,
-        "n_trials": 20,
-        "n_practice": 4,
-        "show_patches": False,
-        "output_root": "data_test",
-    },
-    "trigger_test": {
-        "label": "Trigger test: DataPixx triggers, auto responses, short list (watch MEG160)",
-        "fullscreen": True,
-        "use_datapixx": True,
-        "triggers": True,
-        "trigger_method": "dout",
-        "response": "keyboard",
-        "auto_respond": True,
-        "check_refresh": True,
-        "n_trials": 24,
-        "n_practice": 2,
-        "show_patches": False,
-        "output_root": "data_test",
-    },
-    "keyboard": {
-        "label": "Keyboard rehearsal: full list, keyboard responses, no DataPixx",
-        "fullscreen": True,
-        "use_datapixx": False,
-        "triggers": False,
-        "trigger_method": "dout",
-        "response": "keyboard",
-        "auto_respond": False,
-        "check_refresh": False,
-        "n_trials": None,
-        "n_practice": None,
-        "show_patches": False,
-        "output_root": "data_test",
-    },
-    "visual_debug": {
-        "label": "Visual debug: windowed, keyboard, visible patches, short list",
-        "fullscreen": False,
-        "use_datapixx": False,
-        "triggers": False,
-        "trigger_method": "dout",
-        "response": "keyboard",
-        "auto_respond": False,
-        "check_refresh": False,
-        "n_trials": 10,
-        "n_practice": 3,
-        "show_patches": True,
-        "output_root": "data_test",
-    },
+RUN_OPTIONS = {
+    "eyetracker": True,       # EyeLink: calibration before the task, EDF saved with the run
+    "responsepixx": True,     # ResponsePixx button box; False = keyboard
+    "triggers": True,         # pulses to the KIT system through the DataPixx
+    "debug": False,           # True = a window instead of full screen
 }
-DEFAULT_MODE = "production"
+TRIGGER_METHOD = "dout"       # 'dout' (DataPixx digital out) | 'pixel' (top-left pixel)
+
+# ---------------------------------------------------------------------------
+# Trigger test ("Trigger test with the MEG recording" in the launcher, or
+# --trigger-test): the whole run by itself, nobody in the MSR. Same screens,
+# same practice, every trial of the list, same breaks and same pulses as an
+# official run; the script answers for the participant and passes the waiting
+# screens (instructions, "press any button", breaks), so nothing has to be
+# pressed. The ResponsePixx is read as in an official run (a real press would
+# count too). Record it and run the trigger count of the KIT general pipeline
+# on the recording. Only the eye tracker is left out (a calibration needs an
+# eye). Saved under data_test/.
+# ---------------------------------------------------------------------------
+TRIGGER_TEST = {
+    "start_delay_s": 10,       # countdown in place of the hold screen: the recording must be running
+    "screen_s": 3.0,           # how long each waiting screen stays (instructions, breaks...)
+    "response_s": (0.4, 0.9),  # simulated reaction times, uniform
+    "p_miss": 0.15,            # share of trials left unanswered: no response pulse, as in a real run
+    "participant": "trig{project}",   # default participant ID: trigplp, trigspp
+}
+
+
+def run_settings(options=None):
+    """Translate the run options into the settings the experiment reads.
+
+    ``options`` may hold ``eyetracker`` (True, False or 'dummy': pylink's
+    dummy tracker, to rehearse without an EyeLink), ``responsepixx``,
+    ``triggers``, ``debug``, ``auto_respond`` (the script answers for the
+    participant) and ``trigger_test`` (see ``TRIGGER_TEST``: the whole run
+    with triggers on, the ResponsePixx read as usual, answers simulated and
+    no eye tracker, whatever the other options say; only ``debug`` is kept). A missing or None entry takes its
+    value from ``RUN_OPTIONS``. Other entries (participant, list...) are
+    ignored.
+
+    A run is "official" when it is the real thing: ResponsePixx, MEG
+    triggers, full screen, a person answering. Only official runs are saved
+    under ``data/``; every other combination is a test and goes to
+    ``data_test/``. The eye tracker does not change that.
+    """
+    o = dict(RUN_OPTIONS, auto_respond=False, trigger_test=False)
+    for key in o:
+        if options and options.get(key) is not None:
+            o[key] = options[key]
+    trigger_test = bool(o["trigger_test"])
+    if trigger_test:
+        o.update(eyetracker=False, responsepixx=True, triggers=True, auto_respond=True)
+    dummy = o["eyetracker"] == "dummy"
+    responsepixx, triggers, debug = bool(o["responsepixx"]), bool(o["triggers"]), bool(o["debug"])
+    auto = bool(o["auto_respond"])
+    official = responsepixx and triggers and not debug and not auto and not dummy
+    return {
+        "name": "official" if official else ("trigger test" if trigger_test else "test"),
+        "trigger_test": trigger_test,
+        "eyetracker": bool(o["eyetracker"]),
+        "eyetracker_dummy": dummy,
+        "response": "responsepixx" if responsepixx else "keyboard",
+        "triggers": triggers,
+        "trigger_method": TRIGGER_METHOD,
+        "use_datapixx": responsepixx or triggers,   # the ResponsePixx is read through the DataPixx
+        "fullscreen": not debug,
+        "check_refresh": not debug,                 # warn when the screen is not at 120 Hz
+        "show_patches": debug,                      # trigger / photodiode patch enlarged
+        "auto_respond": auto,
+        "output_root": "data" if official else "data_test",
+    }
+
+
+def describe_run(settings):
+    """One line for the console and the dialogs."""
+    if settings.get("trigger_test"):
+        return ("TRIGGER TEST (the whole run without participant: MEG triggers, simulated answers, "
+                "no eye tracker, %s), saved in %s/" % ("full screen" if settings["fullscreen"] else "DEBUG window",
+                                  settings["output_root"]))
+    parts = [
+        ("eye tracker (dummy)" if settings["eyetracker_dummy"] else "eye tracker")
+        if settings["eyetracker"] else "NO eye tracker",
+        "ResponsePixx" if settings["response"] == "responsepixx" else "KEYBOARD responses",
+        "MEG triggers" if settings["triggers"] else "NO MEG triggers",
+        "full screen" if settings["fullscreen"] else "DEBUG window",
+    ]
+    if settings["auto_respond"]:
+        parts.append("AUTOMATIC responses")
+    return "%s run (%s), saved in %s/" % (settings["name"].upper(), ", ".join(parts),
+                                         settings["output_root"])
+
+
+# ---------------------------------------------------------------------------
+# Eye tracker (EyeLink). Same values as the lab's tested starter script
+# (experiments/psychopy/eyetracker_demo_scripts/meg_stimulus_computer_tested),
+# which follow the lab's MATLAB MGS task.
+# ---------------------------------------------------------------------------
+EYETRACKER = {
+    "tracker_ip": "100.1.1.1",             # EyeLink Host PC
+    "calibration_type": "HV9",             # 9 points; HV5 is quicker, HV13 more thorough
+    "calibration_area": [0.5, 0.5],        # calibration / validation points span the central
+                                           # 50% of the screen (None = tracker default)
+    "tracked_eye": "RIGHT",                # 'LEFT', 'RIGHT' or None (keep the Host PC setting)
+    "saccade_velocity_threshold": 35,      # deg/s
+    "saccade_acceleration_threshold": 9500,  # deg/s^2
+    "sample_rate": None,                   # e.g. 1000; None = keep the Host PC setting
+    "target_color_255": [200, 200, 200],   # calibration target, on the background of the task
+    "target_size_pct": 1.0,                # target diameter, % of the screen width
+    # after the set-up screen is closed, ESC is ignored for this long, so that
+    # one ESC too many does not stop the experiment
+    "esc_grace_s": 2.0,
+}
 
 # ---------------------------------------------------------------------------
 # Participant screens. ``{word}`` / ``{nonword}`` are replaced by the button
-# or key names of the run ("the GREEN button" / "the J key"), ``{go}`` by the
+# or key names of the run ("the RED button" / "the J key"), ``{go}`` by the
 # participant's continue action ("any button" / "the space bar").
 # ---------------------------------------------------------------------------
 TEXT = {
     "hold": (
         "Please hold while the MEG recording is being set up.\n\n"
-        "(experimenter: press SPACE to show the instructions)"
+        "(experimenter: press SPACE to continue)"
+    ),
+    # only shown when the eye tracker is on, before the EyeLink set-up screen
+    "eyetracker_setup": (
+        "We will now set up the eye tracker.\n\n"
+        "Please keep your head still.\n"
+        "When a dot appears, look at it and follow it with your eyes.\n\n"
+        "(experimenter: press SPACE to open the set-up,\n"
+        "then ENTER to see the camera image)"
+    ),
+    # stays on screen from the moment the set-up opens until ENTER shows the
+    # camera image (also when the set-up is opened again with C)
+    "eyetracker_keys": (
+        "Eye tracker set-up\n\n"
+        "Keys for the experimenter:\n\n"
+        "ENTER  =  show / hide the camera image\n"
+        "C  =  calibrate\n"
+        "V  =  validate\n"
+        "O or ESC  =  finish, when the calibration is good"
     ),
     "instructions": (
         "In this experiment, you will be reading strings of letters on the screen.\n\n"
@@ -343,6 +411,18 @@ TEXT = {
         "Please remain still and wait until the experimenter comes to help you out of the room."
     ),
     "aborted": "The experiment was stopped by the experimenter.",
+    # trigger test (nobody in the MSR); %d = seconds left
+    "trigger_test_start": (
+        "TRIGGER TEST\n\n"
+        "The whole run without participant: the answers are simulated.\n"
+        "The MEG recording must be running now.\n\n"
+        "Starts in %d s\n\n"
+        "(SPACE = start now, ESC = stop)"
+    ),
+    "trigger_test_end": (
+        "Trigger test finished.\n\n"
+        "Stop the MEG recording."
+    ),
 }
 BUTTON_NAMES = {       # how a (box, colour) button is called on screen
     ("right", "green"): "the GREEN button",
