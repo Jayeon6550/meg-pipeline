@@ -1,7 +1,7 @@
 Masked Priming English (PsychoPy, KIT MEG)
 ==========================================
 
-Masked priming lexical decision task for the KIT MEG system, written as a
+Masked priming lexical decision task for the KIT-MEG system, written as a
 plain PsychoPy script (no Builder). Two projects share the code and differ
 only by their entry in ``mp_config.PROJECTS``: stimulus lists, prime duration,
 keyboard keys and default break schedule. A project is referred to by its
