@@ -54,22 +54,22 @@ class EyeTracker:
     accepted, there is no set-up screen and no EDF."""
 
     def __init__(self, settings, dummy=False, log=print):
-        self.cfg = dict(settings)
+        self.cfg = dict(settings)    # mp_config.EYETRACKER
         self.dummy = bool(dummy)
         self.log = log
-        self.pylink = None
-        self.tracker = None
-        self.genv = None
-        self.win = None
-        self.win_units = None
-        self.version = 0
+        self.pylink = None           # the pylink module, imported in connect()
+        self.tracker = None          # the link to the Host PC (None = not connected)
+        self.genv = None             # the calibration graphics drawn in our window
+        self.win = None              # the PsychoPy window of the experiment
+        self.win_units = None        # the units of that window, to put them back
+        self.version = 0             # EyeLink software version (a number: 4 for 4.594)
         self.version_string = "dummy mode (no tracker)" if self.dummy else None
         self.host_file = None        # name of the EDF on the Host PC
-        self.file_open = False
-        self.eye_name = None
+        self.file_open = False       # an EDF is open on the Host PC
+        self.eye_name = None         # the eye the tracker reports: LEFT / RIGHT / BINOCULAR
         self.recording = False
         self.calibrations = []       # one dict per visit of the set-up screen
-        self.failed_messages = 0
+        self.failed_messages = 0     # messages the tracker did not take (lost link)
         self.result = None           # what finish() did
 
     # ---- connect, open the EDF, send the settings -----------------------
@@ -81,6 +81,7 @@ class EyeTracker:
         experimenter, when the libraries are missing or the tracker does not
         answer."""
         cfg = self.cfg
+        # 1. the two libraries
         try:
             import pylink
         except Exception as exc:   # noqa: BLE001
@@ -96,6 +97,7 @@ class EyeTracker:
                 "EyeLinkCoreGraphicsPsychoPy (the calibration screen) is not installed in "
                 "this Python.\nInstall PsychoPy's EyeLink plugin (psychopy-eyelink), or run "
                 "without the eye tracker.")
+        # 2. the link to the Host PC
         try:
             # pylink.EyeLink(None) gives the dummy tracker
             self.tracker = pylink.EyeLink(None if self.dummy else cfg["tracker_ip"])
@@ -108,6 +110,7 @@ class EyeTracker:
                 "this computer's tracker network port is 100.1.1.2 / 255.255.255.0."
                 % (cfg["tracker_ip"], exc))
         tracker = self.tracker
+        # 3. the data file on the Host PC
         self.host_file = name + ".EDF"
         try:
             tracker.openDataFile(self.host_file)
@@ -121,6 +124,7 @@ class EyeTracker:
         tracker.sendCommand("add_file_preamble_text 'RECORDED BY %s'" % clean(note or "masked-priming"))
         tracker.setOfflineMode()            # change settings only while offline
 
+        # 4. the recording settings
         # monocular tracking must be set before calibration (filters alone are not enough)
         eye = cfg["tracked_eye"]
         if eye:
@@ -168,6 +172,9 @@ class EyeTracker:
 
     # ---- tell the tracker about the window, hook up the calibration ------
     def attach_window(self, win):
+        """Give the tracker the size of the screen and let its set-up screen
+        (camera image, calibration targets) draw in the window of the
+        experiment."""
         self.win = win
         self.win_units = win.units
         w, h = [int(v) for v in win.size]
@@ -193,6 +200,8 @@ class EyeTracker:
             return
         if self.win_units and win.units != self.win_units:
             win.units = self.win_units
+        # the help texts of the set-up screen draw themselves on every frame
+        # (autoDraw): switch that off, or they would cover the experiment
         for name in ("_calibInst", "_title", "_msgMouseSim", "_camImgRect"):
             stim = getattr(self.genv, name, None)
             if stim is not None and getattr(stim, "autoDraw", False):
@@ -280,6 +289,7 @@ class EyeTracker:
         return self.recording
 
     def stop_recording(self):
+        """Stop recording (the EDF stays open). Never raises."""
         tracker = self.tracker
         if tracker is None:
             return
@@ -292,6 +302,7 @@ class EyeTracker:
         self.recording = False
 
     def is_recording(self):
+        """True when the tracker says it is recording right now."""
         if self.tracker is None:
             return False
         if self.dummy:
@@ -310,7 +321,7 @@ class EyeTracker:
             self.tracker.sendMessage(text)
         except Exception as exc:   # noqa: BLE001
             self.failed_messages += 1
-            if self.failed_messages in (1, 10, 100, 1000):
+            if self.failed_messages in (1, 10, 100, 1000):      # warn, but do not fill the console
                 self.log("WARNING: eye tracker message not sent (%d so far): %s"
                          % (self.failed_messages, exc))
 
@@ -324,6 +335,7 @@ class EyeTracker:
 
     # ---- shutdown: close the EDF and copy it to this computer ---------------
     def _close_link(self):
+        """Close the link to the Host PC. Never raises."""
         try:
             if self.tracker is not None:
                 self.tracker.close()
@@ -347,7 +359,7 @@ class EyeTracker:
             self.stop_recording()
             tracker.setOfflineMode()
             tracker.sendCommand("clear_screen 0")
-            self.pylink.msecDelay(500)
+            self.pylink.msecDelay(500)       # give the Host PC time to write the last data
             if not self.file_open:
                 result["note"] = "no data file was open"
             else:

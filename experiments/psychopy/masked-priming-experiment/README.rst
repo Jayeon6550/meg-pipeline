@@ -475,6 +475,12 @@ Files
 - ``mp_data.py`` list detection, checks and loading, approval records, output writers
 - ``validate_lists.py`` check a list, show its summary, store the approval
 - ``projects/<project>/`` stimulus lists and ``validation.json`` (their approvals)
+
+Reading the code: every file starts with a description and a list of what it
+contains, in reading order. To follow a run, start at ``Experiment.run`` in
+``mp_experiment.py`` (the run from top to bottom, one line per step), then
+``run_trial`` (one trial, as six stretches of frames) and ``flip`` (what
+happens on every frame). Settings are only in ``mp_config.py``.
 - ``legacy/`` the 2025 Builder implementation, its sanity check and lists, and the 2017
   keyboard script (``winter-priming``); kept for reference, not used
 
