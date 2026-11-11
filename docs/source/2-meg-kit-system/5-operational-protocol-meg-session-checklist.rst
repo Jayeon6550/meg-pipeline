@@ -6,7 +6,7 @@ MEG Session Checklist
 
 **Step by step MEG Session checklist**
 
-`Author:` Maitha Al Shaali `ma6895@nyu.edu <ma6895@nyu.edu>`_
+**Author:** Maitha Al Shaali `ma6895@nyu.edu <ma6895@nyu.edu>`_
 
 Scheduling A Session
 ^^^^^^^^^^^^^^^^^^^^
@@ -127,7 +127,7 @@ Saving The Data
 .. note::
 
    The names below follow the lab convention in
-   `Data Naming and Storing <../5-meg-data-gallery/2-datastorage.html>`_.
+   :ref:`Data Naming and Storing <data_naming>`.
    The order of entities is fixed: ``sub``, then ``ses``, then ``task``, then
    ``acq``, then ``run``, then ``split``. In the examples replace ``sub-007``
    with the participant ID, ``ses-01`` with the session number (leave it out
@@ -164,7 +164,7 @@ MEG Data
 .. checklist::
 
     - [ ] Use the hard drive "EXTREME SSD" to save the data and transfer it from the MEG Main PC to the Laser Scan computer.
-    - [ ] Rename the recording to "sub-007_ses-01_task-vcp_run-01_meg.con". Include ``run-`` only when the session produced more than one .con file.
+    - [ ] Rename the recording to "sub-007_ses-01_task-vcp_run-01_meg.con". Include "run-" only when the session produced more than one .con file.
     - [ ] At the MEG Main PC, open the .con file and click Edit > Noise Reduction (R), then save as "sub-007_ses-01_task-vcp_proc-CALMnoisereduction_meg.con".
     - [ ] Rename the two marker measurements, in the order they were acquired, to:
         - sub-007_ses-01_task-rest_acq-1_space-ALS_markers.mrk

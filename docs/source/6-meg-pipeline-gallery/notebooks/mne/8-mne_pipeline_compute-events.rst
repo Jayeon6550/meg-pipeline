@@ -315,14 +315,14 @@ Troubleshooting
   ``min_duration`` in ``events.find_events``.
 - **Stage 9 finds no events**: ``events.desc`` in the YAML must equal the label
   used when stage 8 ran (including any ``--desc`` override).
-- **``created_review_required`` (multi channel)**: open the detail TSV,
+- ``created_review_required`` (multi channel): open the detail TSV,
   filter the flagged events and compare with the stim-channel plot. Pulses
   of one code that fall at different times produce
   ``late_falling_code_transitions``; a stimulus presented while the previous
   code was still high produces ``held_channels_at_onset``. Fix the stimulus
   script's pulse timing for the next session; for the existing recording,
   decide per event whether the code is right and document it.
-- **``skipped_missing_trigger_channels`` (multi channel)**: a MISC line is
+- ``skipped_missing_trigger_channels`` (multi channel): a MISC line is
   absent from the ``.con``; the recording cannot be decoded.
 
 Summary

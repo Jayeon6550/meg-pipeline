@@ -10,7 +10,7 @@ The hardware, ports and cabling are described in
 :ref:`the KIT system specification <kit_forp_dial>`. This page is about using
 the dial from Psychtoolbox.
 
-Scripts can be found under :github-file:`experiments/psychtoolbox/dial_test`.
+Scripts can be found under :github-file:`experiments/psychtoolbox/dial_test/`.
 
 How the dial arrives in MATLAB
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -223,7 +223,7 @@ Edge cases & safeguards
 Troubleshooting
 ---------------
 
-- **``existing_output_unverified``**: see above; ``--overwrite``.
+- ``existing_output_unverified``: see above; ``--overwrite``.
 - **Memory**: the recording is loaded in full (``preload=True``) for the ICA
   and the filters; long sleep recordings at 1000 Hz need several GB. Close
   other MEG tools, or run subject by subject with ``subjects.include``.

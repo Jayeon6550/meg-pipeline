@@ -49,17 +49,20 @@ The lab operates on varying tiers depending on the severity of the staffing shor
 
 Tier 1: Normal Operations
 ~~~~~~~~~~~~~~~~~~~~~~~~~
+
 * **Staffing:** Full complement of CTP technical staff and operators.
 * **Activities:** Full schedule of MEG scanning, system maintenance, and new user training.
 
 Tier 2: Restricted Operations (Moderate Shortage)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 * **Staffing:** Minimum of one primary MEG operator (e.g., Lab Manager) plus one trained assistant/researcher per scan.
 * **Activities:** Priority research scans only. Non-essential maintenance and new user training sessions are postponed.
 * **Requirement:** No solo operation of the MEG system is permitted inside the Magnetically Shielded Room (MSR). A second person must be in the vicinity (control room) during all subject preparations.
 
 Tier 3: Essential Operations Only (Severe Shortage)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 * **Staffing:** Operations Lead or Director only.
 * **Activities:** Complete halt of all human subject research. Only critical infrastructure maintenance (e.g., liquid helium supervision and room climate control) is conducted.
 * **Requirement:** The CTP Operations Lead or an alternate essential personnel member will perform weekly checks to ensure the system is stable and safe. No experiments will take place.
@@ -68,6 +71,7 @@ Tier 3: Essential Operations Only (Severe Shortage)
 -------------------------------------------
 
 To mitigate the risk of a primary operator absence, cross-training of CTP staff is maintained actively:
+
 * **Primary Contacts for Helium and System Maintenance:** Hadi Zaatiti, Osama Abdullah.
 * **Trained Research Assistants:** Identified researchers in the NeuroWaves lab who have completed the full KIT-MEG operator training are authorized to assist the primary operator.
 
@@ -86,6 +90,7 @@ Upon activating this Contingency Staffing Plan:
 -----------------------------------------
 
 If the lab must be completely unstaffed for an extended period, the following critical steps must be arranged:
+
 * **Helium Level Monitoring:** A schedule must be established for an authorized individual to verify helium levels to prevent empty Dewar conditions.
 * **Building Services Coordination:** Facilities Management must be notified to prioritize power and HVAC for the MEG lab (C2, G.03).
 * **Remote Monitoring:** Ensure any network-accessible status dashboards for the MEG system and MSR environment are actively monitored remotely by CTP staff.
@@ -94,6 +99,7 @@ If the lab must be completely unstaffed for an extended period, the following cr
 ------------------------------
 
 The Director of Laboratory will formally declare the return to Tier 1 operations. Upon return:
+
 * Backlogged maintenance tasks and liquid helium top-offs (if necessary) will be addressed first.
 * Priority will be given to delayed research projects.
 * All systems will undergo a brief functionality check using a phantom before human scanning resumes.

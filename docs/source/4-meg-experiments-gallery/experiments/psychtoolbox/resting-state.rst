@@ -11,13 +11,15 @@ Description
 Resting state experiment implemented using the Psychtoolbox framework.
 
 The participant is asked to either close or open their eyes for a specified duration.
-The following triggers (marker events) are sent from the 'Datapixx3' to the KIT-MEG when the eyes closed or open period starts:
+The following triggers (marker events) are sent from the 'Datapixx3' to the KIT-MEG when the eyes-closed or eyes-open period starts:
+
 - on channel 224 (eyes closed)
 - on channel 225 (eyes open)
 
-In MNE reference:
-- Channel 224 in KIT indexing corresponds to `MISC 001`
-- Channel 225 in KIT indexing corresponds to `MISC 002`
+In MNE:
+
+- channel 224 in KIT indexing corresponds to ``MISC 001``
+- channel 225 in KIT indexing corresponds to ``MISC 002``
 
 
 Stimulus Code access
@@ -30,7 +32,7 @@ Stimulus Code access
 Data access
 ^^^^^^^^^^^
 
-Acquired datasets are stored safely on NYU Box under `resting-state`.
+Acquired datasets are stored safely on NYU Box under ``resting-state``.
 
 .. only:: internal
 
@@ -40,6 +42,6 @@ Acquired datasets are stored safely on NYU Box under `resting-state`.
 Analysis results
 ^^^^^^^^^^^^^^^^
 
-The notebook provides analysis results after running the experiment on a participant (Sub-01).
+The notebook below provides the analysis results after running the experiment on a participant (Sub-01).
 
-`Resting State Pipeline Notebook <../../../6-meg-pipeline-gallery/notebooks/fieldtrip/fieldtrip_kit_restingstate.ipynb>`_
+:doc:`Resting State Pipeline Notebook </6-meg-pipeline-gallery/notebooks/fieldtrip/fieldtrip_kit_restingstate>`

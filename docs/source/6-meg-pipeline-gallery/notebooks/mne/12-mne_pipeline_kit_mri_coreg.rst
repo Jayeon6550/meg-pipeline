@@ -211,9 +211,9 @@ Edge cases & safeguards
 Troubleshooting
 ---------------
 
-- **``the stage 11 verdict is still pending``**: run stage 11 and record a
+- ``the stage 11 verdict is still pending``: run stage 11 and record a
   verdict for the subject.
-- **``<subject>-head-dense.fif is missing``**: run stage 11 (it writes the
+- ``<subject>-head-dense.fif is missing``: run stage 11 (it writes the
   MNE scalp surfaces).
 - **GUI opens with no MRI**: the FreeSurfer ``SUBJECTS_DIR`` is not readable
   from Windows (WSL path); the stage copies ``fsaverage`` but an individual

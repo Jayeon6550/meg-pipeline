@@ -405,99 +405,84 @@ First session (fill in subject, session and date):
    approval number, inclusion/exclusion criteria, the clinical contact and
    the procedure if a seizure occurs during the session.
 
-
-
-
 Data analysis
 =============
 
-The 'American Clinical Magnetoencephalography Society (ACMS)
-Clinical Practice Guideline 1: Recording and
-Analysis of Spontaneous Cerebral Activity' provide a set of recommendations and obligations followed in the US when acquiring data from participant's with Epilepsy and has been a basis used in this project.
+The American Clinical Magnetoencephalography Society (ACMEGS)
+*Clinical Practice Guideline 1: Recording and Analysis of Spontaneous Cerebral Activity*
+provides a set of recommendations and obligations followed in the US when acquiring data from participants with epilepsy.
+It has been used as a basis for this project.
 
 
 Filtering
 ^^^^^^^^^
 
-We follow the recommendation of the ACMS with applying a high-pass filter at 1 Hz and low-pass filter at 40 Hz. 
-
+We follow the recommendation of the ACMEGS and apply a high-pass filter at 1 Hz and a low-pass filter at 40 Hz.
 
 
 Epileptic Activity
 ^^^^^^^^^^^^^^^^^^
 
-While this project is intended for research only, epileptic activity may appear on the MEG scan, as a change of rhythms or IIEDS (Interictal Epileptiform Discharges).
-Today, IIEDS are the main form of abnormal activity used in localizing the epileptic focus of the seizures.
-Although, slow-wave activity or fast waves are also being investigated to be used in source localizing the focus.
+While this project is intended for research only, epileptic activity may appear in the MEG recording, as a change of rhythms or as IEDs (Interictal Epileptiform Discharges).
+Today, IEDs are the main form of abnormal activity used to localize the epileptic focus of the seizures,
+although slow-wave and fast-wave activity are also being investigated for source localization of the focus.
 
+If a seizure happens during an MEG scan (an ictal MEG scan), the onset of the seizure can be used to localize the focus of the epilepsy.
+Since a seizure can spread quickly to other areas of the brain, only the beginning of the seizure activity is relevant for localizing the focus.
+The localization technique applied to the ictal onset should be chosen carefully, as it is not the same as for interictal spikes.
 
-If a seizure happens during an MEG scan (an ictal MEG scan), the onset of the seizure can be used to localize the focus of the Epilepsy. Since a seizure can spread fast to other areas of the brain, only the beginning
- of the seizure activity is relevant for localizing the focus.
+Interictal spikes, which can be measured by MEG, are also used to localize the focus of the epilepsy.
+They are averaged together to achieve a higher SNR, and then localized.
+IEDs comprise both spikes and sharp waves:
 
-The localization technique of on the ictal onset should be well considered as it is not the same as for inter-ictal spikes.
+- spikes typically last 20-70 ms
+- sharp waves last 70-200 ms
 
-Interictal spikes are also used to localize the focus of the epilepsy, these can be measured by MEG. Interictal spikes are averaged together to achieve a higher SNR then localized.
+Both are equally significant according to the ACMEGS.
+Different qualitative properties of the IEDs should be reported, including:
 
-- Spikes last 20-70 ms typically
-- Sharp waves last 70-200 milliseconds
+- morphology: how sharp the peak, the rising phase and the descent are
+- localization: whether all the spikes are localized in the same area, and how dispersed their locations are
+- temporal characteristics: rise time to peak, descent time, and so on
 
-Both are equivalently significant according to the ACMEG.
-Different qualitative properties of the IIEDS should be reported including: morphology, how sharp the peak, the descent, the rising phase, localization: are all spikes localized in the same area or not, what is the dispersion of the location, and so on and temporal characteristics (rise time to peak, descent time, )
-
-
-Knowing an estimation of the background noise is important.
-
-
-
-PCA and ICA can be used to estimate the number of signals participating in the signal that is not noise.
-
-is IIEDS both spikes and sharp waves?
+Knowing an estimate of the background noise is important.
+PCA and ICA can be used to estimate the number of sources contributing to the part of the signal that is not noise.
 
 Head Shape model
 ^^^^^^^^^^^^^^^^
 
-In the current pipeline, we are using the BEM model and not a spherical head model as advised by the ACMEGS
+In the current pipeline, we are using a BEM model and not a spherical head model, as advised by the ACMEGS.
 
-Choice of the specific points for source analysis for focus localization
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Choice of the time points for source analysis and focus localization
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-- For source analysing of the IIEDS, points are picked from the rising part of the spike, or the peak of the spike.
-- The peak offer a high SNR, which means less source computation errors, however it might not indicate the best the focus because the spike started earlier, the actual location might have propagated in the short lapse of time corresponding to the rise
-- to assess if the peak is stable enough to source localize, it would be advisable to pick points on the rise, localize and then see if there is a field rotation, if the rotation is evident then the peak might not be stable to, if it is not the case, we can assume the peak is stable enough
-
+- For the source analysis of the IEDs, time points are picked from the rising part of the spike, or from its peak.
+- The peak offers a high SNR, which means fewer source computation errors. However, it might not be the best indicator of the focus:
+  because the spike started earlier, the activity might have propagated away from its actual origin during the short rise time.
+- To assess whether the peak is stable enough to be source localized, it is advisable to pick points on the rise, localize them and check for a field rotation.
+  If a rotation is evident, the peak might not be stable; otherwise, we can assume that the peak is stable enough.
 
 
 Source localization method: Single Equivalent Current Dipoles (ECD)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-ECD's are the accepted method for source localization applied on IIEDs.
+ECDs are the accepted method for the source localization of IEDs.
 
-To asess the number of needed ECD's to fit the data to, it is important to look at the isofield lines. The isofield lines give an idea on the the number of dipoles and their spatial distribution. The maps will look different depending on the sensor type in the MEG.
+To assess the number of ECDs needed to fit the data, it is important to look at the isofield lines, which give an idea of the number of dipoles and of their spatial distribution.
+The maps look different depending on the sensor type of the MEG system.
 
-If the isofield lines showing a single dipole-like fields, then fitting with a single dipole is probably the best way to go. If the field look more complex then perhaps more than one dipole are needed.
+If the isofield lines show a single dipole-like field, fitting a single dipole is probably the best way to go.
+If the field looks more complex, more than one dipole may be needed.
 
-On a single spike, it is important not to consider the result from a single time-point even if the isofields look like a single-dipole fit. Multiple time-points should be picked to see if the isofield lines are decreasing/increasing in amplitude but not beign rotated/or changed in shape. If this is the case, then the source is stable, if not then there is less confidence in the localization.
-If a rotation is observed during a single spike, then the source might be propagating. 
+For a single spike, it is important not to rely on the result from a single time point, even if the isofield lines look like a single-dipole field.
+Several time points should be picked to check that the isofield lines only decrease or increase in amplitude, without rotating or changing shape.
+If this is the case, the source is stable; if not, there is less confidence in the localization.
+If a rotation is observed during a single spike, the source might be propagating.
 
+.. TODO: add a section on MEG biomarkers for epilepsy.
 
+Open points
+^^^^^^^^^^^
 
-MEG-Biomarkers for Epilepsy
-^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-
-
-What we are missing on
-^^^^^^^^^^^^^^^^^^^^^^
-
-- A note-taking synchronised with the MEG data recording: the acquisition member can take notes in real-time as the data is being acquired in synch with the recording 
-
-
-
-Questions
-^^^^^^^^^
-
-- What is a good GOF when dipole fitting spikes?
-
-
-
-
+- Note-taking synchronised with the MEG data recording: the person acquiring the data should be able to take notes in real time, in sync with the recording.
+- What is a good goodness of fit (GOF) when fitting dipoles to spikes?

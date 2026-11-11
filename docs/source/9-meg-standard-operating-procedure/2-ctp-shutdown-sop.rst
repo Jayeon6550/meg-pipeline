@@ -33,17 +33,15 @@ In the event of an emergency during shutdown, contact the following immediately:
 * |nyuad_sec|
 * |meg_sci|
 
-* **Vendor Emergency / Hotline:** 
+* **Vendor Emergency / Hotline:**
 
   * |vend_kit|
   * |vend_qd|
 
 * **Higher management NYUAD:**
 
-* |dir_ctp|
-* |dir_ops|
-
-
+  * |dir_ctp|
+  * |dir_ops|
 
 
 2. SCOPE
@@ -123,24 +121,29 @@ Restarting the SQUID system is a multi-day process requiring specific equipment 
 
 Phase 1: Vacuum Pumping
 ~~~~~~~~~~~~~~~~~~~~~~~
+
 1. **Dewar Vacuum:** Evacuate the vacuum layer of the dewar by pumping. Duration: Normally 2 weeks (longer is better).
 2. **Transfer & Exhaust Tubes:** Evacuate the vacuum pumping of the transfer and exhaust tubes attached to the Dewar.
+
    - Transfer tubes do not need to be removed from the Dewar.
    - Access ports for the pump hose are located outside the MSR.
    - Duration: Normally 2 hours to overnight (flexible). This can be done before or during Phase 1.
 
 Phase 2: Initial Cooling (Day 1)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 *Requirement: At least 100L of liquid helium.*
 
 1. **Safety Check:** Unplug the cables for the liquid helium level meter and the heater (connectors are around the Dewar inside the MSR).
 2. **Preparation:** Insert the transfer tube into the 100L helium cylinder along with the heater wand. Connect to the MEG transfer tube as usual.
 3. **Slow Transfer:** Transfer must be much slower than a weekly refill (approx. 2-3 hours). This minimizes thermal stress on the room-temperature Dewar.
 4. **Pressure Control:**
+
    - Set initial pressure to **2 kPa**.
    - Maintain 2 kPa for the first hour.
    - Increase pressure from 2 kPa to **7 kPa** over the second hour (e.g., +1 kPa every 10 minutes).
    - Continue transferring at 7 kPa until the cylinder is empty.
+
 5. **Completion:** Replug the liquid helium level meter and heater cables. The level meter should indicate 20-30% capacity.
 
 .. figure:: ../graphic/meg-pressure-gauge-setting.png
@@ -152,6 +155,7 @@ Phase 2: Initial Cooling (Day 1)
 
 Phase 3: Second Transfer (Day 2)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 *Requirement: At least 100L of liquid helium.*
 
 1. **Morning Level Check:** The helium level will likely have dropped below 10% overnight due to cooling the mass of the Dewar.
@@ -160,11 +164,14 @@ Phase 3: Second Transfer (Day 2)
 
 Phase 4: Electronics & Sensor Check
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 1. **Power On:** Turn on the DC power supply for the SQUID electronics.
 2. **Auto-Tuning:** Open the MEG160 software and perform auto-tuning as usual.
 3. **Functional Test:** Click the **[Sensor Check]** button in the acquisition dialog.
+
    - A sinusoidal waveform should be visible on all SQUID channels.
    - A flat line indicates a damaged sensor or hardware issue.
+
 4. **Data Verification:** Lock the sensors and record 30 seconds of data (Empty MSR: LPF 1kHz, HPF 0.03Hz, 5kHz sampling). Send this data to the vendor for confirmation.
 
 Note: No full calibration is required if the Dewar remained closed and no electronics were replaced.

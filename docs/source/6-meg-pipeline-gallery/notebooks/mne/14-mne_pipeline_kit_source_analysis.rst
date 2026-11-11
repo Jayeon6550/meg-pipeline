@@ -409,7 +409,7 @@ Stage 18: RDMs, RSA and decoding
 ``18-kit_rsa_decoding.py`` has two parts, each with per-subject and group
 outputs.
 
-**RSA** (``rsa``, with `mne-rsa <https://github.com/wmvanvliet/mne-rsa>`_,
+**RSA** (``rsa``, with `mne-rsa <https://github.com/mne-tools/mne-rsa>`_,
 installed in the MNE environment). Per subject the condition patterns form an
 array conditions x locations x times (``rsa.space``: the stage-16 subject
 estimates on fsaverage, or the evoked fields). ``mne_rsa.searchlight`` with a
@@ -703,7 +703,7 @@ dropped):
 2. **Over time**: windows of ``window_s`` every ``step_s`` (the stage's own
    events and ``mne.Epochs``, so ``step_s`` may exceed ``window_s``), one
    spectrum per window, the band powers of the sensor-mean spectrum
-   (absolute, and relative to its power in ``fmin``..``fmax``), the alpha
+   (absolute, and relative to its power in ``fmin`` to ``fmax``), the alpha
    peak and the ``ratio`` (alpha over delta by default: it falls with sleep
    depth and rises on arousal).
 3. **Over the session**: when a task spans several runs, the windows of all

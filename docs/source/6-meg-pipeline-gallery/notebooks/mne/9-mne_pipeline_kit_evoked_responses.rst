@@ -244,7 +244,7 @@ Edge cases & safeguards
   threshold is too strict for that channel, or the channel should have been
   marked bad in stage 5 (bad channels are excluded from the rejection).
   Check the stage-5 metrics for that channel before loosening ``reject``.
-- **``TOO_SHORT`` / ``NO_DATA``**: events closer to the recording edges
+- ``TOO_SHORT`` / ``NO_DATA``: events closer to the recording edges
   than ``tmin`` / ``tmax``; expected for the first and last events of a run.
 - **Events but no epochs** for a code present in ``.eve``: look at
   ``drop_reasons``; ``no_usable_epochs`` keeps a row so the report shows
@@ -261,14 +261,14 @@ Edge cases & safeguards
 Troubleshooting
 ---------------
 
-- **``blocked_unverified_filter``**: rerun stage 7 with ``--overwrite``,
+- ``blocked_unverified_filter``: rerun stage 7 with ``--overwrite``,
   then stage 9.
-- **``missing_filtered_input``**: stage 7 never produced this recording
+- ``missing_filtered_input``: stage 7 never produced this recording
   (not in its selection, or an error); check ``filter_summary.csv``.
-- **``ambiguous_events``**: the same recording has an ``.eve`` in two
+- ``ambiguous_events``: the same recording has an ``.eve`` in two
   stage-8 branches (for example an old ``single_channel`` run and a new
   ``sti014`` one); set ``events.source``.
-- **``missing_events``**: ``events.desc`` does not match what stage 8
+- ``missing_events``: ``events.desc`` does not match what stage 8
   wrote, or stage 8 did not run for this recording.
 - **Memory**: the full recording is loaded; run subject by subject with
   ``subjects.include`` on small machines.
