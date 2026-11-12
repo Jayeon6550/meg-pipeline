@@ -3,7 +3,7 @@
 % 3. adjust the stimulus size
 % 4. delete the flash after responses
 % 5. 
-
+% test
 close all; clear all;
 % get the path of the script
 scriptpath = mfilename('fullpath');
