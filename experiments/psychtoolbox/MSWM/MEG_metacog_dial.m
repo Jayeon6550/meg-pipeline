@@ -5,7 +5,7 @@ close all; clear all;
 scriptpath = mfilename('fullpath');
 scriptname = mfilename();
 mainPath = scriptpath(1:length(scriptpath)-length(scriptname));
-
+% test Ying
 % experiment name
 expt = 'MetaCog_MEG';
 % whether it is in debug (change durations to save time)
