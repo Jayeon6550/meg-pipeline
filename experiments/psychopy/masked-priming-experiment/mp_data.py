@@ -36,6 +36,13 @@ trigger channels of the MEG recording during preprocessing (lab convention,
 see docs "Define your events and trigger protocol").
 """
 
+# What is in this file, in reading order:
+#   Lists              read a CSV, turn its rows into trials
+#   Which lists exist  find the list files of a project, check them, fingerprint them
+#   Approval records   projects/<project>/validation.json (validate_lists.py)
+#   Output paths       where the files of a run go
+#   Writers            beh.tsv, events.tsv and their .json descriptions, snapshot
+
 import csv
 import datetime as _dt
 import hashlib
@@ -58,13 +65,16 @@ STATUS_TEXT = {                           # validation_status() -> words for the
 # Lists
 # ---------------------------------------------------------------------------
 def read_csv_rows(path):
+    """Rows of a CSV file as dictionaries ``{column name: value}``. Blanks
+    around names and values are removed and empty rows are skipped.
+    ``utf-8-sig`` also accepts the files Excel saves as "CSV UTF-8"."""
     with open(path, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh)
         rows = []
         for raw in reader:
             row = {}
             for key, val in raw.items():
-                if key is None:
+                if key is None:              # more cells in the row than column names
                     continue
                 row[key.strip()] = (val or "").strip()
             if any(row.values()):
@@ -73,8 +83,14 @@ def read_csv_rows(path):
 
 
 def _translate_correct(value, keys):
+    """The "correct answer" cell of a list -> 'word', 'nonword' or None.
+
+    The lists give the correct answer as the key of the keyboard version of
+    the task (``keys``: J = word, F = non-word). The words themselves ('word',
+    'nonword', 'w', 'pw'...) are accepted too. An empty cell gives None; any
+    other text raises ValueError."""
     v = (value or "").strip().lower()
-    inverse = {str(k).lower(): kind for kind, k in keys.items()}
+    inverse = {str(k).lower(): kind for kind, k in keys.items()}     # 'j' -> 'word', 'f' -> 'nonword'
     if v in inverse:
         return inverse[v]
     if v in ("word", "nonword", "non-word", "pseudoword", "pw", "w"):
@@ -85,7 +101,13 @@ def _translate_correct(value, keys):
 
 
 def load_trials(project_cfg, list_name, base_dir, practice=False):
-    """Return (trials, path). ``practice=True`` loads the practice file."""
+    """Read a list and return ``(trials, path)``. ``practice=True`` reads the
+    project's practice file instead (``list_name`` is then ignored).
+
+    A trial is a dictionary in the vocabulary of the experiment, whatever the
+    column names of the project: ``prime``, ``target``, ``condition``,
+    ``correct`` ('word' / 'nonword'), ``extra`` (the other columns to keep),
+    ``phase`` ('practice' / 'main') and ``list``."""
     if practice:
         path = os.path.join(base_dir, project_cfg["lists_dir"], project_cfg["practice_file"])
         columns = project_cfg.get("practice_columns", project_cfg["columns"])
@@ -95,6 +117,7 @@ def load_trials(project_cfg, list_name, base_dir, practice=False):
     rows = read_csv_rows(path)
     trials = []
     for i, row in enumerate(rows):
+        # the four columns every list must have (their names are in ``columns``)
         for key in ("prime", "target", "condition", "correct"):
             if columns[key] not in row:
                 raise ValueError("%s: column %r missing (row %d has %s)"
@@ -121,10 +144,13 @@ def load_trials(project_cfg, list_name, base_dir, practice=False):
 # Which lists exist (auto-detected), checks, fingerprint
 # ---------------------------------------------------------------------------
 def _natural_key(name):
+    """Sort key that puts list 2 before list 10 (digits compared as numbers)."""
     return [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", str(name))]
 
 
 def _list_pattern(project_cfg):
+    """The project's ``list_file`` pattern split around ``{list}``:
+    ``plp_list{list}.csv`` -> ``('plp_list', '.csv')``."""
     template = str(project_cfg["list_file"])
     if template.count("{list}") != 1:
         raise ValueError("list_file %r must contain {list} exactly once" % template)
@@ -153,10 +179,11 @@ def discover_lists(project_cfg, base_dir, with_ignored=False):
         low = fname.lower()
         if low == practice or not os.path.isfile(os.path.join(folder, fname)):
             continue
+        # does the file name begin and end like the pattern, with something in between?
         if not (low.startswith(head.lower()) and low.endswith(tail.lower())
                 and len(fname) > len(head) + len(tail)):
             continue
-        name = fname[len(head):len(fname) - len(tail)]
+        name = fname[len(head):len(fname) - len(tail)]      # the part that stands for {list}
         if not re.fullmatch(LIST_NAME_PATTERN, name):
             ignored.append(fname)
         elif name not in names:
@@ -192,6 +219,7 @@ def list_fingerprint(project_cfg, list_name, base_dir):
     """
     rows = read_csv_rows(list_path(project_cfg, list_name, base_dir))
     columns = project_cfg["columns"]
+    # everything that decides what the experiment will show and score
     payload = {
         "rows": [sorted(row.items()) for row in rows],
         "columns": {key: columns[key] for key in ("prime", "target", "condition", "correct")},
@@ -295,6 +323,7 @@ def check_project_lists(project_cfg, base_dir):
 # Approval records (written by validate_lists.py, read by main.py)
 # ---------------------------------------------------------------------------
 def validation_path(project_cfg, base_dir):
+    """Path of the project's ``validation.json`` (next to its lists)."""
     return os.path.join(base_dir, project_cfg["lists_dir"], VALIDATION_FILE)
 
 
@@ -357,6 +386,8 @@ def record_validation(project_cfg, list_name, base_dir, result, validated_by="")
 # Output paths
 # ---------------------------------------------------------------------------
 def bids_label(value, entity):
+    """A participant or session ID as it may appear in a file name: letters
+    and digits only ("p 3" -> "p3"). ``entity`` is only used in the error."""
     label = re.sub(r"[^A-Za-z0-9]", "", str(value or ""))
     if not label:
         raise ValueError("%s label is empty after removing non-alphanumerics" % entity)
@@ -364,6 +395,9 @@ def bids_label(value, entity):
 
 
 def next_run(root, subject, session):
+    """The first run number (1, 2, 3...) that has no file yet for this
+    participant and session. A run that only left a console log counts as
+    used, so its number is never given to another run."""
     sub_ses = os.path.join(root, "sub-" + subject, "ses-" + session)
     run = 1
     while True:
@@ -379,6 +413,9 @@ def next_run(root, subject, session):
 
 
 def make_paths(root, subject, session, run, create=True):
+    """Every folder and file of a run, as a dictionary. ``base`` is the common
+    start of the file names (``sub-07_ses-01_task-maskedpriming_run-01``).
+    ``create=True`` also makes the folders."""
     subject = bids_label(subject, "subject")
     session = bids_label(session, "session")
     base = "sub-%s_ses-%s_task-%s_run-%02d" % (subject, session, TASK_NAME, int(run))
@@ -411,6 +448,8 @@ def make_paths(root, subject, session, run, create=True):
 
 
 def write_dataset_files(root):
+    """The two files that describe the output folder as a whole
+    (``dataset_description.json`` and ``README``), written once."""
     desc = os.path.join(root, "dataset_description.json")
     if not os.path.exists(desc):
         write_json(desc, {
@@ -441,6 +480,8 @@ def write_dataset_files(root):
 # Writers
 # ---------------------------------------------------------------------------
 def _fmt(value):
+    """A value as the text of a table cell: nothing -> ``n/a``, True / False
+    -> ``1`` / ``0``, times with six decimals (microseconds)."""
     if value is None or value == "":
         return "n/a"
     if isinstance(value, bool):
@@ -453,6 +494,8 @@ def _fmt(value):
 
 
 def write_tsv(path, rows, columns):
+    """Write ``rows`` (dictionaries) as a tab-separated table with the given
+    columns; a key missing from a row is written as ``n/a``."""
     with open(path, "w", newline="", encoding="utf-8") as fh:
         fh.write("\t".join(columns) + "\n")
         for row in rows:
@@ -460,11 +503,14 @@ def write_tsv(path, rows, columns):
 
 
 def write_json(path, data):
+    """Write ``data`` as an indented JSON file."""
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=2, default=str)
         fh.write("\n")
 
 
+# Columns of the two tables, in the order they are written. The extra columns
+# of the stimulus list (LEXICALITY, primetype...) are added after them.
 BEH_COLUMNS = [
     "trial_index", "phase", "list", "prime", "target", "condition",
     "correct_response", "response", "response_button", "response_time",
@@ -482,6 +528,7 @@ EVENTS_COLUMNS = [
 
 
 def beh_json(project, run_name, timing_info):
+    """Description of the columns of ``beh.tsv`` (the .json next to it)."""
     return {
         "TaskName": TASK_NAME,
         "TaskDescription": TASK_LONG_NAME + " (project %s, %s run)" % (project, run_name),
@@ -537,17 +584,22 @@ def events_rows(sent, frame_s, pulse_frames=1):
       ``LEXICALITY`` of the PLP lists) follow the fixed columns, so the table
       alone says which condition every pulse belongs to.
     """
+    # time of the target flip of every trial: reaction times are counted from it
     target_flip = {}
     for rec in sent:
         if rec["label"] == "target" and rec.get("flip_time") is not None:
             target_flip[(rec.get("phase"), rec["trial_index"])] = rec["flip_time"]
     rows = []
     for rec in sent:
-        flip = rec.get("flip_time")
-        on_wire = bool(rec["sent"]) and flip is not None
+        flip = rec.get("flip_time")                      # when the pulse went out
+        on_wire = bool(rec["sent"]) and flip is not None    # did a pulse really reach the KIT system?
         lines = list(rec["lines"])
+        # prime / target: the pulse goes out with the stimulus (0, unless it
+        # had to wait for a free frame)
         delay = rec["delay_frames"] * frame_s
         if rec["label"].startswith("response"):
+            # response: time of the pulse minus time of the press, where
+            # time of the press = target flip + reaction time
             t0 = target_flip.get((rec.get("phase"), rec["trial_index"]))
             rt = rec.get("response_time")
             delay = (flip - (t0 + rt)) if None not in (flip, t0, rt) else None
@@ -616,6 +668,9 @@ def events_json(event_lines=None):
 
 
 def snapshot(spec, project_cfg, run_cfg, timing, display, extra):
+    """Everything needed to know later how a run was made: the choices of the
+    launcher, the project entry, the settings, timing and display values, and
+    whatever ``extra`` adds (summary, list, eye tracker...)."""
     data = {
         "code_version": CODE_VERSION,
         "created": _dt.datetime.now().isoformat(timespec="seconds"),

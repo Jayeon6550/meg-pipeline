@@ -36,8 +36,16 @@ from mp_config import DEFAULT_PROJECT, PROJECTS   # noqa: E402
 
 TITLE = "Masked priming - validate lists"
 
+# What is in this file, in reading order:
+#   inspect(), approve(), print_status()   what the script does, whatever asks the questions
+#   console_flow()                         the questions asked on the console
+#   gui_flow()                             the same questions in PsychoPy dialogs
+#   main()                                 reads the command line and picks one of the two
+
 
 def default_name():
+    """Who is validating, as a default for the "validated by" field: the user
+    name of the computer."""
     try:
         import getpass
         return getpass.getuser()
@@ -46,11 +54,15 @@ def default_name():
 
 
 def project_label(project):
+    """A project as the dialogs show it: "Prime Lexicality Project (PLP)"."""
     return "%s (%s)" % (PROJECTS[project]["label"], project.upper())
 
 
 def inspect(project, name):
-    """Check one list. Returns (result, status, record, text)."""
+    """Check one list. Returns ``(result, status, record, text)``: the result
+    of ``mp_data.check_list``, whether the list is validated, its approval
+    record if any, and the text shown to the experimenter (summary, problems,
+    status)."""
     pcfg = PROJECTS[project]
     result = mp_data.check_list(pcfg, name, HERE)
     status, record = mp_data.validation_status(pcfg, name, HERE, result["fingerprint"])
@@ -68,6 +80,7 @@ def inspect(project, name):
 
 
 def approve(project, name, result, by):
+    """Store the approval of a checked list. Returns the file it was written to."""
     path = mp_data.record_validation(PROJECTS[project], name, HERE, result, validated_by=by)
     return os.path.relpath(path, HERE)
 
@@ -103,6 +116,8 @@ def print_status(projects):
 # Console
 # ---------------------------------------------------------------------------
 def _ask(prompt):
+    """A question on the console; an empty answer when there is no keyboard
+    to answer it (the script was started by another program)."""
     try:
         return input(prompt).strip()
     except EOFError:
@@ -124,6 +139,10 @@ def _pick(prompt, options, extra=None):
 
 
 def console_flow(args):
+    """The whole script on the console: pick the project and the list(s)
+    (unless given on the command line), show each list and ask whether to
+    approve it. Returns the exit code (1 when a list has problems)."""
+    # ---- which project ---------------------------------------------------------
     project = args.project
     if project is None:
         print("Which project?")
@@ -137,6 +156,7 @@ def console_flow(args):
         print("No list file matching %s in %s."
               % (pcfg["list_file"].replace("{list}", "*"), pcfg["lists_dir"]))
         return 1
+    # ---- which list(s) -----------------------------------------------------------
     if args.all:
         chosen = names
     elif args.list_name is not None:
@@ -155,6 +175,7 @@ def console_flow(args):
             return 0
         chosen = names if pick == "a" else [pick]
     by = args.by if args.by is not None else default_name()
+    # ---- check, show, ask ---------------------------------------------------------
     for p in mp_data.check_practice(pcfg, HERE):
         print("PROBLEM (the experiment will not start): %s" % p)
     failed = 0
@@ -166,6 +187,7 @@ def console_flow(args):
             failed += 1
             print("-> NOT approved: fix the problems in the CSV and run this script again.")
             continue
+        # approve? --approve says yes; otherwise ask, when somebody can answer
         hint = ""
         if args.approve:
             ok = True
@@ -194,6 +216,10 @@ def _text_dialog(gui, title, text):
 
 
 def gui_flow(gui, args):
+    """The whole script in dialogs: step 1 the project, step 2 the list and
+    who validates, then one dialog per list (OK = approve) and a last one
+    with what was done. Returns the exit code (1 when a list has problems)."""
+    # ---- step 1: which project -----------------------------------------------------
     project = args.project
     if project is None:
         labels = {project_label(u): u for u in PROJECTS}
@@ -212,6 +238,7 @@ def gui_flow(gui, args):
         print(text)
         _text_dialog(gui, TITLE, text)
         return 1
+    # ---- step 2: which list(s), validated by whom -----------------------------------
     # lists that still need an approval come first, so they are the default choice
     status_of = {n: mp_data.validation_status(pcfg, n, HERE)[0] for n in names}
     ordered = [n for n in names if status_of[n] != "validated"] + \
@@ -229,7 +256,8 @@ def gui_flow(gui, args):
     chosen = names if fields["List"] == all_label else [labels[fields["List"]]]
     by = str(fields[by_field] or "").strip()
 
-    outcome = []
+    # ---- check each list, show it, OK = approve -----------------------------------------
+    outcome = []                         # one line per list, for the last dialog
     failed = 0
     for p in mp_data.check_practice(pcfg, HERE):
         outcome.append("PROBLEM (the experiment will not start): %s" % p)
@@ -261,7 +289,10 @@ def gui_flow(gui, args):
 
 
 # ---------------------------------------------------------------------------
+# Command line
+# ---------------------------------------------------------------------------
 def parse_args(argv):
+    """The command line of validate_lists.py (``--help`` lists it)."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--project", choices=sorted(PROJECTS), default=None)
     p.add_argument("--list", dest="list_name", default=None, help="list name, e.g. 5")
@@ -275,12 +306,15 @@ def parse_args(argv):
 
 
 def main(argv=None):
+    """Read the command line; print the status table, or check and approve
+    lists on the console or in dialogs. Returns the exit code."""
     args = parse_args(sys.argv[1:] if argv is None else argv)
     if args.status:
         return 1 if print_status([args.project] if args.project else list(PROJECTS)) else 0
     if (args.list_name is not None or args.all) and args.project is None:
         print("--list / --all need --project")
         return 2
+    # project and list given: no question about them is needed, stay on the console
     scripted = args.project is not None and (args.list_name is not None or args.all)
     if scripted or args.no_gui:
         return console_flow(args)

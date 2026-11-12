@@ -1,19 +1,24 @@
 """Configuration for the masked priming (lexical decision) MEG experiment.
 
-Everything an experimenter may want to change lives here:
+Everything an experimenter may want to change lives here, in this order:
 
-* ``PROJECTS``     - one entry per project (stimulus lists, prime
-                     duration, keyboard keys, default break schedule).
 * ``EVENT_LINES``  - the KIT trigger line of each event (prime, target,
                      response). Same for every project.
+* ``PROJECTS``     - one entry per project (stimulus lists, prime
+                     duration, keyboard keys, default break schedule).
+* ``TIMING``       - the trial timeline shared by all projects (mask, target, ITI...).
+* ``DISPLAY``      - screen index, colours, font, mask, photodiode patch.
+* ``BUTTONS``      - which ResponsePixx buttons mean "word" / "non-word".
 * ``RUN_OPTIONS``  - the four switches of a run (eye tracker, ResponsePixx,
                      MEG triggers, debug window) as the launcher shows them
                      when it opens: the official run with a participant.
+* ``TRIGGER_TEST`` - the run without participant, for the trigger count.
 * ``EYETRACKER``   - EyeLink settings (Host PC address, calibration, eye).
-* ``TIMING``       - the trial timeline shared by all projects (mask, target, ITI...).
-* ``DISPLAY``      - screen index, full screen, photodiode patch.
-* ``BUTTONS``      - which ResponsePixx buttons mean "word" / "non-word".
 * ``TEXT``         - the participant screens.
+
+The values are plain Python dictionaries: change a number or a text, save,
+and run ``python main.py --validate``. The two functions at the very end
+(``run_settings``, ``describe_run``) are code, not settings.
 
 Nothing in the experiment code (``mp_experiment.py``) hard-codes a list file,
 a trigger line or a key: it only reads this module. The lists themselves are
@@ -56,12 +61,14 @@ TASK_NAME = "maskedpriming"          # BIDS task label
 TASK_LONG_NAME = "Masked priming lexical decision"
 
 # ---------------------------------------------------------------------------
-# KIT trigger lines
+# KIT trigger lines (fixed by the wiring of the lab: do not change)
 # ---------------------------------------------------------------------------
+# KIT channel -> value to write to the DataPixx digital output to raise it
 TRIGGER_LINE_DOUT = {
     224: 4, 225: 16, 226: 64, 227: 256,
     228: 1024, 229: 4096, 230: 16384, 231: 65536,
 }
+# KIT channel -> name of that channel in MNE-Python
 TRIGGER_LINE_MNE = {
     224: "MISC 001", 225: "MISC 002", 226: "MISC 003", 227: "MISC 004",
     228: "MISC 005", 229: "MISC 006", 230: "MISC 007", 231: "MISC 008",
@@ -267,70 +274,6 @@ TRIGGER_TEST = {
 }
 
 
-def run_settings(options=None):
-    """Translate the run options into the settings the experiment reads.
-
-    ``options`` may hold ``eyetracker`` (True, False or 'dummy': pylink's
-    dummy tracker, to rehearse without an EyeLink), ``responsepixx``,
-    ``triggers``, ``debug``, ``auto_respond`` (the script answers for the
-    participant) and ``trigger_test`` (see ``TRIGGER_TEST``: the whole run
-    with triggers on, the ResponsePixx read as usual, answers simulated and
-    no eye tracker, whatever the other options say; only ``debug`` is kept). A missing or None entry takes its
-    value from ``RUN_OPTIONS``. Other entries (participant, list...) are
-    ignored.
-
-    A run is "official" when it is the real thing: ResponsePixx, MEG
-    triggers, full screen, a person answering. Only official runs are saved
-    under ``data/``; every other combination is a test and goes to
-    ``data_test/``. The eye tracker does not change that.
-    """
-    o = dict(RUN_OPTIONS, auto_respond=False, trigger_test=False)
-    for key in o:
-        if options and options.get(key) is not None:
-            o[key] = options[key]
-    trigger_test = bool(o["trigger_test"])
-    if trigger_test:
-        o.update(eyetracker=False, responsepixx=True, triggers=True, auto_respond=True)
-    dummy = o["eyetracker"] == "dummy"
-    responsepixx, triggers, debug = bool(o["responsepixx"]), bool(o["triggers"]), bool(o["debug"])
-    auto = bool(o["auto_respond"])
-    official = responsepixx and triggers and not debug and not auto and not dummy
-    return {
-        "name": "official" if official else ("trigger test" if trigger_test else "test"),
-        "trigger_test": trigger_test,
-        "eyetracker": bool(o["eyetracker"]),
-        "eyetracker_dummy": dummy,
-        "response": "responsepixx" if responsepixx else "keyboard",
-        "triggers": triggers,
-        "trigger_method": TRIGGER_METHOD,
-        "use_datapixx": responsepixx or triggers,   # the ResponsePixx is read through the DataPixx
-        "fullscreen": not debug,
-        "check_refresh": not debug,                 # warn when the screen is not at 120 Hz
-        "show_patches": debug,                      # trigger / photodiode patch enlarged
-        "auto_respond": auto,
-        "output_root": "data" if official else "data_test",
-    }
-
-
-def describe_run(settings):
-    """One line for the console and the dialogs."""
-    if settings.get("trigger_test"):
-        return ("TRIGGER TEST (the whole run without participant: MEG triggers, simulated answers, "
-                "no eye tracker, %s), saved in %s/" % ("full screen" if settings["fullscreen"] else "DEBUG window",
-                                  settings["output_root"]))
-    parts = [
-        ("eye tracker (dummy)" if settings["eyetracker_dummy"] else "eye tracker")
-        if settings["eyetracker"] else "NO eye tracker",
-        "ResponsePixx" if settings["response"] == "responsepixx" else "KEYBOARD responses",
-        "MEG triggers" if settings["triggers"] else "NO MEG triggers",
-        "full screen" if settings["fullscreen"] else "DEBUG window",
-    ]
-    if settings["auto_respond"]:
-        parts.append("AUTOMATIC responses")
-    return "%s run (%s), saved in %s/" % (settings["name"].upper(), ", ".join(parts),
-                                         settings["output_root"])
-
-
 # ---------------------------------------------------------------------------
 # Eye tracker (EyeLink). Same values as the lab's tested starter script
 # (experiments/psychopy/eyetracker_demo_scripts/meg_stimulus_computer_tested),
@@ -436,3 +379,74 @@ BUTTON_NAMES = {       # how a (box, colour) button is called on screen
     ("left", "yellow"): "the YELLOW button (left box)",
     ("left", "white"): "the WHITE button (left box)",
 }
+
+
+# ---------------------------------------------------------------------------
+# Code, not settings: how the run options above become a run. Used by
+# main.py (launcher) and mp_experiment.py.
+# ---------------------------------------------------------------------------
+def run_settings(options=None):
+    """Translate the run options into the settings the experiment reads.
+
+    ``options`` may hold ``eyetracker`` (True, False or 'dummy': pylink's
+    dummy tracker, to rehearse without an EyeLink), ``responsepixx``,
+    ``triggers``, ``debug``, ``auto_respond`` (the script answers for the
+    participant) and ``trigger_test`` (see ``TRIGGER_TEST``: the whole run
+    with triggers on, the ResponsePixx read as usual, answers simulated and
+    no eye tracker, whatever the other options say; only ``debug`` is kept).
+    A missing or None entry takes its value from ``RUN_OPTIONS``. Other
+    entries (participant, list...) are ignored.
+
+    A run is "official" when it is the real thing: ResponsePixx, MEG
+    triggers, full screen, a person answering. Only official runs are saved
+    under ``data/``; every other combination is a test and goes to
+    ``data_test/``. The eye tracker does not change that.
+    """
+    # 1. the defaults, replaced by whatever ``options`` gives
+    opts = dict(RUN_OPTIONS, auto_respond=False, trigger_test=False)
+    for key in opts:
+        if options and options.get(key) is not None:
+            opts[key] = options[key]
+    # 2. a trigger test decides the other switches itself (debug is kept)
+    trigger_test = bool(opts["trigger_test"])
+    if trigger_test:
+        opts.update(eyetracker=False, responsepixx=True, triggers=True, auto_respond=True)
+    dummy = opts["eyetracker"] == "dummy"
+    responsepixx, triggers, debug = bool(opts["responsepixx"]), bool(opts["triggers"]), bool(opts["debug"])
+    auto = bool(opts["auto_respond"])
+    # 3. official = the real thing; everything else is a test
+    official = responsepixx and triggers and not debug and not auto and not dummy
+    return {
+        "name": "official" if official else ("trigger test" if trigger_test else "test"),
+        "trigger_test": trigger_test,
+        "eyetracker": bool(opts["eyetracker"]),
+        "eyetracker_dummy": dummy,
+        "response": "responsepixx" if responsepixx else "keyboard",
+        "triggers": triggers,
+        "trigger_method": TRIGGER_METHOD,
+        "use_datapixx": responsepixx or triggers,   # the ResponsePixx is read through the DataPixx
+        "fullscreen": not debug,
+        "check_refresh": not debug,                 # warn when the screen is not at 120 Hz
+        "show_patches": debug,                      # trigger / photodiode patch enlarged
+        "auto_respond": auto,
+        "output_root": "data" if official else "data_test",
+    }
+
+
+def describe_run(settings):
+    """One line for the console and the dialogs."""
+    if settings.get("trigger_test"):
+        return ("TRIGGER TEST (the whole run without participant: MEG triggers, simulated answers, "
+                "no eye tracker, %s), saved in %s/"
+                % ("full screen" if settings["fullscreen"] else "DEBUG window", settings["output_root"]))
+    parts = [
+        ("eye tracker (dummy)" if settings["eyetracker_dummy"] else "eye tracker")
+        if settings["eyetracker"] else "NO eye tracker",
+        "ResponsePixx" if settings["response"] == "responsepixx" else "KEYBOARD responses",
+        "MEG triggers" if settings["triggers"] else "NO MEG triggers",
+        "full screen" if settings["fullscreen"] else "DEBUG window",
+    ]
+    if settings["auto_respond"]:
+        parts.append("AUTOMATIC responses")
+    return "%s run (%s), saved in %s/" % (settings["name"].upper(), ", ".join(parts),
+                                         settings["output_root"])

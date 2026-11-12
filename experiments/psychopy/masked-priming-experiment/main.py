@@ -57,6 +57,9 @@ import importlib.util
 import os
 import sys
 
+# The folder of this file: the other modules, the lists (projects/) and the
+# output (data/, data_test/) are found from here, wherever the script is
+# started from.
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
@@ -69,6 +72,15 @@ from mp_config import (   # noqa: E402
 )
 import mp_data   # noqa: E402
 
+# What is in this file, in reading order:
+#   validate()          the self-test of the configuration and the lists (--validate)
+#   launcher()          the two dialogs before a run
+#   run_experiment()    starts mp_experiment.Experiment; dialog when a device is off
+#   main()              reads the command line and calls the three above
+
+# ---------------------------------------------------------------------------
+# The launcher: its menu, its checkboxes and its fields
+# ---------------------------------------------------------------------------
 ACTIONS = [         # the "Action" menu of step 1, in this order
     "Run the experiment",
     "Trigger test with the MEG recording (no participant, simulated answers)",
@@ -76,6 +88,7 @@ ACTIONS = [         # the "Action" menu of step 1, in this order
     "Check the triggers on all KIT lines (open MEG160)",
     "Check the screens and the refresh rate",
 ]
+# the same actions as the code calls them (same order as ACTIONS)
 ACTION_KEYS = ["run", "trigger_test", "test_buttons", "test_triggers", "screen_info"]
 CHECKBOXES = [      # (run option of mp_config.RUN_OPTIONS, label in the launcher)
     ("eyetracker", "Eye tracker (EyeLink)"),
@@ -83,6 +96,7 @@ CHECKBOXES = [      # (run option of mp_config.RUN_OPTIONS, label in the launche
     ("triggers", "MEG triggers (DataPixx)"),
     ("debug", "Debug mode (window, not full screen)"),
 ]
+# the line of step 2 that is clicked to show the advanced settings
 ADVANCED = "Advanced settings (run, prime, mask, breaks, trials, screen, seed)"
 ADVANCED_FIELDS = {     # advanced setting -> its field in step 2 of the launcher
     "run": "Run number (blank = next free)",
@@ -105,15 +119,12 @@ LIBRARIES = [       # (module, what needs it)
 # ---------------------------------------------------------------------------
 # Validation (no PsychoPy needed)
 # ---------------------------------------------------------------------------
-def validate(base_dir=HERE, verbose=True, lists=True):
-    """Check the configuration and, with ``lists=True``, the practice file and
-    every list found in each project's folder. Returns the problems (empty = fine)."""
-    from mp_experiment import ms_to_frames, response_names
-
-    problems = []
-    pending = []
-    say = print if verbose else (lambda *a, **k: None)
-
+# Each _check_... function below looks at one part of mp_config and adds a
+# line to ``problems`` for everything that is wrong. ``say`` prints a line of
+# the report (it does nothing when validate() is called with verbose=False).
+def _check_trigger_lines(problems, say):
+    """EVENT_LINES: real KIT lines, one per event, and described in the
+    events.json the KIT pipeline reads."""
     lines_used = [l for l in EVENT_LINES.values() if l is not None]
     for event, line in EVENT_LINES.items():
         if line is not None and line not in TRIGGER_LINE_DOUT:
@@ -135,8 +146,15 @@ def validate(base_dir=HERE, verbose=True, lists=True):
         if column not in mp_data.EVENTS_COLUMNS:
             problems.append("events.tsv has no '%s' column (needed by the KIT pipeline)" % column)
 
+
+def _check_projects(problems, pending, say, base_dir, lists):
+    """PROJECTS: every entry complete and sensible and, with ``lists``, its
+    practice file and every list file readable. Lists that are fine but not
+    approved yet are added to ``pending``."""
+    from mp_experiment import ms_to_frames
     for name, project in PROJECTS.items():
         say("Project %s (%s)" % (name, project["label"]))
+        # the entry itself
         missing = [key for key in ("lists_dir", "list_file", "practice_file", "columns", "keys",
                                    "prime_ms", "break_every") if key not in project]
         for key in missing:
@@ -148,18 +166,20 @@ def validate(base_dir=HERE, verbose=True, lists=True):
             continue
         if project["keys"]["word"] == project["keys"]["nonword"]:
             problems.append("project %s: word and nonword keys are identical" % name)
-        for hz in (120.0, 60.0):
+        for hz in (120.0, 60.0):         # the prime must last at least one frame
             if ms_to_frames(project["prime_ms"], hz, 0) < 1:
                 problems.append("project %s: prime %.1f ms is less than one frame at %.0f Hz"
                                 % (name, project["prime_ms"], hz))
         if not lists:
             continue
+        # the practice file
         practice_problems = mp_data.check_practice(project, base_dir)
         for p in practice_problems:
             problems.append("project %s: %s" % (name, p))
         if not practice_problems:
             practice, _ = mp_data.load_trials(project, None, base_dir, practice=True)
             say("  practice: %d trials" % len(practice))
+        # every list found in the project's folder
         found, ignored = mp_data.discover_lists(project, base_dir, with_ignored=True)
         if not found:
             problems.append("project %s: no list file matching %s in %s"
@@ -181,6 +201,9 @@ def validate(base_dir=HERE, verbose=True, lists=True):
         say("  prime %.1f ms, breaks every %d trials, keys word=%s nonword=%s"
             % (project["prime_ms"], project["break_every"], project["keys"]["word"], project["keys"]["nonword"]))
 
+
+def _check_buttons(problems):
+    """BUTTONS: known buttons, and no button that means both answers."""
     for kind in ("word", "nonword", "continue"):
         for b in BUTTONS[kind]:
             if tuple(b) not in DIN_BITS:
@@ -188,7 +211,10 @@ def validate(base_dir=HERE, verbose=True, lists=True):
     if set(map(tuple, BUTTONS["word"])) & set(map(tuple, BUTTONS["nonword"])):
         problems.append("BUTTONS: a button is both word and nonword")
 
-    # run options and what they turn into
+
+def _check_run_options(problems, say):
+    """RUN_OPTIONS, TRIGGER_METHOD, DEFAULT_PROJECT; says what the launcher
+    opens with."""
     for key, _ in CHECKBOXES:
         if not isinstance(RUN_OPTIONS.get(key), bool):
             problems.append("RUN_OPTIONS[%s] must be True or False" % key)
@@ -201,7 +227,9 @@ def validate(base_dir=HERE, verbose=True, lists=True):
         if run_settings()["name"] != "official":
             say("  NOTE: RUN_OPTIONS is not the official run (ResponsePixx, MEG triggers, full screen).")
 
-    # eye tracker settings
+
+def _check_eyetracker(problems):
+    """EYETRACKER: values the EyeLink accepts."""
     et = EYETRACKER
     if et["calibration_type"] not in ("H3", "HV3", "HV5", "HV9", "HV13"):
         problems.append("EYETRACKER: calibration_type %r is not H3, HV3, HV5, HV9 or HV13"
@@ -214,7 +242,9 @@ def validate(base_dir=HERE, verbose=True, lists=True):
     if not str(et["tracker_ip"]).strip():
         problems.append("EYETRACKER: tracker_ip is empty")
 
-    # the experimenter keys must not be response keys
+
+def _check_keys(problems):
+    """The keys of the experimenter (SPACE, ESC, C) must not be answer keys."""
     reserved = set(k for keys in EXPERIMENTER_KEYS.values() for k in keys)
     for name, project in PROJECTS.items():
         clash = reserved & set(str(k).lower() for k in project.get("keys", {}).values())
@@ -222,6 +252,11 @@ def validate(base_dir=HERE, verbose=True, lists=True):
             problems.append("project %s: key %s is also an experimenter key (EXPERIMENTER_KEYS)"
                             % (name, ", ".join(sorted(clash))))
 
+
+def _check_texts(problems):
+    """TEXT: every screen is there and its {word} / {nonword} / {go}
+    placeholders can be filled in, with the button box and with the keyboard."""
+    from mp_experiment import response_names
     for responsepixx in (True, False):
         for project in PROJECTS.values():
             if "keys" not in project:
@@ -236,8 +271,13 @@ def validate(base_dir=HERE, verbose=True, lists=True):
                 "start_experiment", "break", "end", "aborted", "trigger_test_start", "trigger_test_end"):
         if key not in TEXT:
             problems.append("TEXT[%s] is missing" % key)
-    if TEXT.get("trigger_test_start", "").count("%d") != 1 or "%" in TEXT.get("trigger_test_start", "").replace("%d", ""):
+    countdown = TEXT.get("trigger_test_start", "")
+    if countdown.count("%d") != 1 or "%" in countdown.replace("%d", ""):
         problems.append("TEXT[trigger_test_start] must contain %d (the seconds left) once, and no other %")
+
+
+def _check_trigger_test(problems, say):
+    """TRIGGER_TEST: times and shares that make sense."""
     try:
         tt = TRIGGER_TEST
         lo, hi = tt["response_s"]
@@ -254,6 +294,10 @@ def validate(base_dir=HERE, verbose=True, lists=True):
         say("Trigger test: %s" % describe_run(run_settings({"trigger_test": True})))
     except (KeyError, TypeError, ValueError) as exc:
         problems.append("TRIGGER_TEST: %s: %s" % (type(exc).__name__, exc))
+
+
+def _check_timing_and_display(problems):
+    """TIMING and DISPLAY: values the frame loop and the screen can work with."""
     if TIMING["iti_min_ms"] > TIMING["iti_max_ms"]:
         problems.append("TIMING: iti_min_ms > iti_max_ms")
     if TIMING["pulse_frames"] < 1 or TIMING["min_frames_between_pulses"] < 1:
@@ -268,6 +312,40 @@ def validate(base_dir=HERE, verbose=True, lists=True):
                 problems.append("DISPLAY[%s]: 'Courier' cannot be drawn correctly on Windows "
                                 "(letters overlap); use 'Courier New'" % key)
 
+
+def _report_libraries(say):
+    """Say which of the libraries this Python can import (nothing is imported)."""
+    say("")
+    say("Libraries in this Python (%s):" % sys.executable)
+    for module, use in LIBRARIES:
+        try:
+            found = importlib.util.find_spec(module) is not None
+        except (ImportError, ValueError):
+            found = False
+        say("  %-28s %-10s needed for: %s" % (module, "found" if found else "NOT FOUND", use))
+
+
+def validate(base_dir=HERE, verbose=True, lists=True):
+    """Check the configuration and, with ``lists=True``, the practice file and
+    every list found in each project's folder. Returns the problems (empty = fine).
+
+    This is ``python main.py --validate``. A shorter version (``verbose=False,
+    lists=False``) runs before every start of the experiment."""
+    problems = []       # everything that is wrong, as lines of text
+    pending = []        # lists that are fine but not approved yet
+    say = print if verbose else (lambda *a, **k: None)
+
+    _check_trigger_lines(problems, say)
+    _check_projects(problems, pending, say, base_dir, lists)
+    _check_buttons(problems)
+    _check_run_options(problems, say)
+    _check_eyetracker(problems)
+    _check_keys(problems)
+    _check_texts(problems)
+    _check_trigger_test(problems, say)
+    _check_timing_and_display(problems)
+
+    # the verdict
     say("")
     if problems:
         say("VALIDATION FAILED (%d problems):" % len(problems))
@@ -279,15 +357,7 @@ def validate(base_dir=HERE, verbose=True, lists=True):
     if pending:
         say("Not approved yet (official runs will warn; run `python validate_lists.py`): %s"
             % ", ".join(pending))
-    # which of the libraries this Python can import (nothing is imported here)
-    say("")
-    say("Libraries in this Python (%s):" % sys.executable)
-    for module, use in LIBRARIES:
-        try:
-            found = importlib.util.find_spec(module) is not None
-        except (ImportError, ValueError):
-            found = False
-        say("  %-28s %-10s needed for: %s" % (module, "found" if found else "NOT FOUND", use))
+    _report_libraries(say)
     return problems
 
 
@@ -438,12 +508,16 @@ def launcher(preset=None):
     Returns the run specification, ``{'action': ...}`` for a hardware check,
     or None when a dialog was cancelled."""
     preset = preset or {}
+    # the four run options: the defaults of mp_config, changed by the command line
     options = {key: RUN_OPTIONS[key] for key, _ in CHECKBOXES}
     for key in options:
         if preset.get(key) is not None:
             options[key] = preset[key]
 
     # ---- step 1: what to run ------------------------------------------------
+    # A dialog is described by a dictionary {field label: value}: a list gives a
+    # drop-down menu (its first entry is the one selected), True / False a
+    # checkbox, text a text field. After OK the dictionary holds the answers.
     project_labels = {"%s (%s)" % (PROJECTS[p]["label"], p.upper()): p for p in PROJECTS}
     wanted = preset.get("project") or DEFAULT_PROJECT
     first = {"Project": sorted(project_labels, key=lambda label: project_labels[label] != wanted)}
@@ -455,12 +529,13 @@ def launcher(preset=None):
         return None
     action = ACTION_KEYS[ACTIONS.index(first["Action"])] if first["Action"] in ACTIONS else "run"
     if action not in ("run", "trigger_test"):
-        return {"action": action}
+        return {"action": action}        # a hardware check: no second dialog
     trigger_test = action == "trigger_test"
     project = project_labels[first["Project"]]
     pcfg = PROJECTS[project]
     for key, label in CHECKBOXES:
         options[key] = bool(first[label])
+    # --eyetracker-dummy on the command line: keep it when the box stayed ticked
     if options["eyetracker"] and preset.get("eyetracker") == "dummy":
         options["eyetracker"] = "dummy"
     options["auto_respond"] = preset.get("auto_respond")
@@ -495,14 +570,19 @@ def launcher(preset=None):
         participant = participant or trigger_test_participant(project)
     session = str(preset.get("session") or "01")
     picked = str(preset.get("list") or "")
-    # the rarely changed settings: same window, folded away until their line is clicked
+    # the rarely changed settings: same window, folded away until their line is
+    # clicked (PsychoPy folds the fields whose name ends in "|cfg")
     flag = "|cfg" if _foldable() else ""
     defaults = {"prime_ms": pcfg["prime_ms"], "mask": DISPLAY["mask_text"],
                 "break_every": pcfg["break_every"],
                 "screen": DISPLAY["screen"]}
+    # what each advanced field shows: the value given on the command line,
+    # else its default, else nothing
     typed = {key: str(defaults.get(key, "") if preset.get(key) is None else preset[key])
              for key in ADVANCED_FIELDS}
     unfold = any(preset.get(key) is not None for key in ADVANCED_FIELDS)   # show what was preset
+    # The dialog comes back, with what was typed, until everything in it can
+    # be used (or it is cancelled).
     while True:
         second = {
             "This run": this_run,
@@ -515,6 +595,7 @@ def launcher(preset=None):
         if _dlg("Masked priming - step 2/2: %s" % pcfg["label"], second, list(second),
                 fixed=["This run"], fold_label=ADVANCED, unfold=unfold) is None:
             return None
+        # read the answers back
         participant = str(second["Participant"]).strip()
         session = str(second["Session"]).strip() or "01"
         picked = list_labels.get(second["List"], picked)
@@ -524,7 +605,7 @@ def launcher(preset=None):
             _message("Masked priming - participant",
                      "Type a participant ID and a session (letters and digits).")
             continue
-        try:
+        try:                             # a blank field gives None: "use the default"
             advanced = {
                 "run": _number(typed["run"], int, "Run number", 1),
                 "prime_ms": _number(typed["prime_ms"], float, "Prime duration", 1),
@@ -540,6 +621,7 @@ def launcher(preset=None):
             unfold = True                # reopen with the advanced settings showing
             _message("Masked priming - check the advanced settings", str(err))
 
+    # the run specification: everything mp_experiment.Experiment needs to know
     spec = {"action": "run", "project": project, "participant": participant,
             "session": session, "list": picked}
     spec.update(options)
@@ -554,7 +636,7 @@ def run_experiment(spec, use_gui=True):
     Returns the exit code."""
     from mp_experiment import Experiment
     from mp_hardware import HardwareError
-    while True:
+    while True:                          # again after "Try again" or "Run without"
         print("Spec: %s" % spec)
         try:
             status = Experiment(spec).run()
@@ -589,6 +671,7 @@ def run_experiment(spec, use_gui=True):
 # Command line
 # ---------------------------------------------------------------------------
 def parse_args(argv):
+    """The command line of main.py (``python main.py --help`` lists it)."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--validate", action="store_true", help="check configuration and lists, then exit")
     p.add_argument("--trigger-test", action="store_true",
@@ -627,7 +710,8 @@ def parse_args(argv):
 
 
 def options_from_args(args):
-    """Run options given on the command line; None = not given (keep the default)."""
+    """Run options given on the command line; None = not given (keep the
+    default of ``mp_config.RUN_OPTIONS``)."""
     return {
         "eyetracker": "dummy" if args.eyetracker_dummy else (False if args.no_eyetracker else None),
         "responsepixx": False if args.keyboard else None,
@@ -639,7 +723,12 @@ def options_from_args(args):
 
 
 def main(argv=None):
+    """Read the command line and do what it asks. Returns the exit code:
+    0 done, 1 configuration problem, 2 wrong arguments or list problem,
+    3 run stopped before the end, 4 hardware not available."""
     args = parse_args(sys.argv[1:] if argv is None else argv)
+
+    # ---- the commands that do one thing and exit -----------------------------
     if args.validate:
         return 1 if validate() else 0
     if args.test_buttons:
@@ -655,6 +744,7 @@ def main(argv=None):
         screen_info()
         return 0
 
+    # ---- a run: first make sure the configuration is usable -------------------
     problems = validate(verbose=False, lists=False)
     if problems:
         print("Configuration problems (run `python main.py --validate`):")
@@ -662,6 +752,7 @@ def main(argv=None):
             print("  - " + p)
         return 1
 
+    # ---- what to run: from the command line (--no-gui) or from the launcher ----
     given = options_from_args(args)
     given.update({
         "project": args.project, "list": args.list_name, "participant": args.participant,
@@ -689,6 +780,7 @@ def main(argv=None):
             print("Cancelled.")
             return 0
 
+    # ---- a hardware check picked in the launcher ---------------------------------
     if spec["action"] == "test_buttons":
         from mp_experiment import test_buttons
         test_buttons()
@@ -702,10 +794,11 @@ def main(argv=None):
         screen_info()
         return 0
 
-    code = check_picked_list(spec, use_gui=not args.no_gui)
+    # ---- the run -------------------------------------------------------------------
+    code = check_picked_list(spec, use_gui=not args.no_gui)      # list readable? approved?
     if code is not None:
         return code
-    if spec.get("seed") is None:
+    if spec.get("seed") is None:         # the seed decides the trial order; it is saved with the run
         import random
         spec["seed"] = random.randrange(1, 2 ** 31)
     spec["base_dir"] = HERE
