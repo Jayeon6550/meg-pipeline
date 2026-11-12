@@ -83,7 +83,7 @@ ALL_TRIGGER_LINES = sorted(TRIGGER_LINE_DOUT)
 # events.json (TriggerMode, TriggerChannels) for the pipeline.
 EVENT_LINES = {
     "prime": 224,        # first frame of the prime
-    "target": 225,       # first frame of the TARGET (photodiode patch turns white)
+    "target": 225,       # first frame of the TARGET
     "response": 226,     # first flip after a word / non-word button press
 }
 
@@ -205,8 +205,10 @@ DISPLAY = {
     "instruction_font": "Arial",
     "instruction_height": 0.045,
     "instruction_wrap": 1.4,
-    # Photodiode patch: a white square drawn on every frame the target is on
-    # screen (black otherwise). Put the diode on it. Position in 'norm' units.
+    # Photodiode patch: a square that follows the triggers exactly. It is white
+    # on the frames a trigger pulse is high (one frame at the prime onset, one
+    # at the target onset, one for the response pulse) and black on every
+    # other frame. Put the diode on it. Position in 'norm' units.
     "photodiode_patch": True,
     "photodiode_pos_norm": [1.0, 1.0],   # top-right corner (anchor is the corner)
     "photodiode_size_px": 60,

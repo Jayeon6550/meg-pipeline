@@ -9,7 +9,7 @@ rate.
 Trial timeline (times rounded to whole frames of the measured refresh rate)::
 
     ITI (blank, jittered) | mask ##### | prime  | [backward mask] | TARGET ... until response, max 2.5 s
-                                         ^ prime pulse (224)      ^ target pulse (225), photodiode patch white
+                                         ^ prime pulse (224)      ^ target pulse (225)
                                                                               ^ response pulse (226) on the
                                                                                 first flip after the press
 
@@ -363,9 +363,9 @@ class Experiment:
         self.prime_stim = word()
         self.target_stim = word()
         # Photodiode patch: a square in a corner of the screen, white on the
-        # frames the target is shown and black otherwise. (px, py) = (1, 1) is
-        # the top-right corner; the square is moved in by half its size so
-        # that it lies fully on the screen.
+        # frames a trigger pulse is high and black otherwise (see flip()).
+        # (px, py) = (1, 1) is the top-right corner; the square is moved in by
+        # half its size so that it lies fully on the screen.
         size = DISPLAY["photodiode_size_px"] * (2 if self.run_cfg["show_patches"] else 1)
         px, py = DISPLAY["photodiode_pos_norm"]
         self.patch = visual.Rect(
@@ -462,40 +462,44 @@ class Experiment:
     # ------------------------------------------------------------------
     # Frame loop primitives
     # ------------------------------------------------------------------
-    def flip(self, draw=(), patch_white=False, messages=()):
+    def flip(self, draw=(), messages=()):
         """Show one frame and return the time it appeared. EVERY frame of the
         run goes through here, so this is where the triggers, the photodiode
         patch, the dropped-frame count and the ESC key are taken care of.
 
-        ``draw``         the stimuli of this frame (nothing = a blank screen)
-        ``patch_white``  True on the frames that show the target
-        ``messages``     written into the eye tracker's EDF right after the
-                         flip, once the trigger of this flip has been sent
+        ``draw``      the stimuli of this frame (nothing = a blank screen)
+        ``messages``  written into the eye tracker's EDF right after the flip,
+                      once the trigger of this flip has been sent
         """
         # 1. draw the frame
         for item in draw:
             item.draw()
-        if self.patch_on:
-            self.patch.fillColor = "white" if patch_white else "black"
-            self.patch.draw()
         # 2. the trigger lines of this frame. They are written by PsychoPy at
         #    the flip itself (callOnFlip), as are the eye tracker messages:
         #    whatever is registered first is done first, so the trigger goes
         #    out before the messages.
-        self.trig.prepare_flip(self.frame_n)      # must be the last draw (pixel mode)
+        pulse_high = self.trig.prepare_flip(self.frame_n)
+        # 3. the photodiode patch follows the triggers exactly: white on the
+        #    frames a pulse is high (prime, target, response: one frame each),
+        #    black on every other frame. Trials without pulses (practice) have
+        #    no flash. (In pixel mode the trigger pixel is in the top-left
+        #    corner and the patch in another one: neither covers the other.)
+        if self.patch_on:
+            self.patch.fillColor = "white" if pulse_high else "black"
+            self.patch.draw()
         if messages and self.eye is not None and not self._eye_done:
             for text in messages:
                 self.win.callOnFlip(self.eye.message, text)
-        # 3. show it: flip() waits for the next refresh of the screen
+        # 4. show it: flip() waits for the next refresh of the screen
         t = self.win.flip()
         if t is None:
             t = self.clock.getTime()
-        # 4. a frame that comes more than half a frame late was dropped
+        # 5. a frame that comes more than half a frame late was dropped
         if self.last_flip is not None and (t - self.last_flip) > 1.5 * self.frame_dur:
             self.dropped += 1
         self.last_flip = t
         self.frame_n += 1
-        # 5. ESC stops the run
+        # 6. ESC stops the run
         self.check_abort()
         return t
 
@@ -854,8 +858,7 @@ class Experiment:
                 # the response device is started by PsychoPy at the flip that
                 # shows the target: reaction times count from the target onset
                 self.win.callOnFlip(self.device.start)
-            t = self.flip([self.target_stim], patch_white=True,
-                          messages=("TARGET_ONSET",) if first else ())
+            t = self.flip([self.target_stim], messages=("TARGET_ONSET",) if first else ())
             target_frames += 1
             if first:
                 row["target_onset"] = t
