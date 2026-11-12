@@ -53,7 +53,7 @@ Trial timeline
 ::
 
    ITI blank 0.9-1.5 s | ##### 500 ms  | prime | TARGET until response, max 2.5 s | ...
-                                        ^ pulse 224                ^ pulse 225, photodiode patch white
+                                        ^ pulse 224                ^ pulse 225
                                                                               ^ pulse 226 on the first flip after the press
 
 Durations are rounded to whole frames of the refresh rate measured at
@@ -90,7 +90,7 @@ vertical blank). Pixel mode is available too (``TRIGGER_METHOD = 'pixel'`` in
 Event      Line  MNE        When
 ========== ===== ========== ==============================================
 prime      224   MISC 001   first frame of the prime
-target     225   MISC 002   first frame of the TARGET (photodiode patch on)
+target     225   MISC 002   first frame of the TARGET
 response   226   MISC 003   first flip after a word / non-word button press
 ========== ===== ========== ==============================================
 
@@ -98,9 +98,14 @@ Two pulses are never on adjacent frames; a response pulse that would collide
 with another pulse is moved to the next free frame and the delay is logged
 (``delay_frames`` in ``events.tsv``; 0 for prime and target onsets).
 
-A white photodiode patch (``DISPLAY['photodiode_patch']``, top-right corner,
-60 px) is drawn on every frame the target is on screen, so a photodiode on it
-gives the true onset of the target on the projector.
+The photodiode patch (``DISPLAY['photodiode_patch']``, top-right corner,
+60 px) follows the triggers exactly: it is white on the frames a pulse is high
+(one frame at the prime onset, one at the target onset, one with the response
+pulse) and black on every other frame. A photodiode on it gives the time each
+of those frames really appeared on the projector, to compare with the pulse
+on the same frame. Practice trials send no pulses and have no flash. With the
+triggers switched off the patch still flashes on the frames the pulses would
+have been on, so the visuals can be checked on any computer.
 
 Responses
 ---------

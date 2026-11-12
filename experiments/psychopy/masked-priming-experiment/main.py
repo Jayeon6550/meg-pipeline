@@ -84,9 +84,9 @@ import mp_data   # noqa: E402
 ACTIONS = [         # the "Action" menu of step 1, in this order
     "Run the experiment",
     "Trigger test with the MEG recording (no participant, simulated answers)",
-    "Check the ResponsePixx buttons (30 s, console)",
-    "Check the triggers on all KIT lines (open MEG160)",
-    "Check the screens and the refresh rate",
+    "ResponsePixx button Check (30 s, console)",
+    "Trigger Check the triggers on all KIT lines (requires opening MEG160)",
+    "Visual Check: Check the screens and the refresh rate",
 ]
 # the same actions as the code calls them (same order as ACTIONS)
 ACTION_KEYS = ["run", "trigger_test", "test_buttons", "test_triggers", "screen_info"]
