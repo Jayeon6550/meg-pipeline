@@ -209,7 +209,11 @@ class TriggerController:
 
         Works out the value of the trigger lines during that frame and
         registers the write with ``win.callOnFlip``, so that the lines change
-        when the frame appears, not when this method runs."""
+        when the frame appears, not when this method runs.
+
+        Returns that value: 0 when every line is low during the frame, not 0
+        when a pulse is high. The experiment uses it for the photodiode patch,
+        which is white on exactly the frames of a pulse."""
         # 1. Pulses that have lasted long enough end with this frame.
         self.active = [(end, v) for end, v in self.active if end > frame]
         value = 0                                # the lines during the coming frame
@@ -268,6 +272,7 @@ class TriggerController:
             record.update(req["extra"])
             self.sent.append(record)
             self.win.callOnFlip(self._stamp, record)
+        return value
 
     def _stamp(self, record):
         """Called by PsychoPy right after the flip: the time of the pulse."""
