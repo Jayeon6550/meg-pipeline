@@ -1,4 +1,4 @@
-"""Shared grouping of binary KIT trigger pulses for stages 1 and 5."""
+"""Shared grouping of binary KIT trigger pulses for stages 1 and 8."""
 
 from __future__ import annotations
 
@@ -100,7 +100,11 @@ def combine_binary_channel_intervals(
             codes = codes[codes != 0]
             if codes.size == 0:
                 continue
-            unique = np.unique(codes)
+            # Codes seen once every bit of the onset group has risen: a 1-sample
+            # skew between two bits of one event is not a code change.
+            settled = code_at_sample[onset_groups[index][-1]:end]
+            settled = settled[settled != 0]
+            unique = np.unique(settled) if settled.size else np.unique(codes)
             group_onsets = set(onset_groups[index])
             # Code bits come from channels that rose in this onset group. A bit
             # can already have fallen before the last grouped onset, and a bit

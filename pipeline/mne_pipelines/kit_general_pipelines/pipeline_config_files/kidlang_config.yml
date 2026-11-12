@@ -28,37 +28,31 @@ bids_selection:
   # [null] excludes files without that entity.
   exclude: {}
 
-# KIT to FIF conversion parameters
+# KIT to FIF conversion (stage 2, KIT-to-FIFF GUI). The marker pairing comes from the
+# session scans.tsv (marker_before / marker_after) when present, else the chain rule.
 kit2fiff:
-  stim: ">" # '>' = little-endian, '<' = big-endian
-  slope: "+" # '-' = Trough (5 to 0v), '+' = Peak (0 to 5v)
-  stimthresh: 1.0 # Voltage threshold
-  stim_code: "binary" # 'binary' or 'channel'
-  # Number of parallel workers (subjects in parallel):
-  #   1   = serial (default; current behavior)
-  #  -1   = all logical CPUs
-  #  -2   = all logical CPUs minus 1 (leave 1 free for OS/GUI)
-  #   N   = exactly N workers
-  # Use `python -c "import joblib; print(joblib.cpu_count())"` to see the available count.
-  n_jobs: 1
-  # Coregistration drop-policy thresholds (used by coreg_optimization).
-  # The 'drop-one coil' attempt is preferred over 'all coils' ONLY when
-  # BOTH thresholds are exceeded -- this prevents discarding good coils
-  # on already-clean fits (since dropping a point ALWAYS lowers RMS).
-  coreg:
-    # automatic = optimize in code; manual = preload and show KIT-to-FIFF GUI
-    mode: manual
-    # Minimum absolute RMS reduction required to drop a coil, in MILLIMETERS.
-    min_improvement_abs_mm: 2.0
-    # Minimum fractional RMS reduction required (0.5 = 50% better fit).
-    min_improvement_rel: 0.5
+  # Trigger channel selection: '>' = little-endian (default), '<' = big-endian
+  stim: ">"
+  # Event onset detection: '-' = Trough (5 to 0 V), '+' = Peak (0 to 5 V)
+  slope: "+"
+  # Voltage threshold for trigger detection
+  stimthresh: 1.0
+  # Value coding: 'binary' = decode as binary code, 'channel' = encode channel number
+  stim_code: "binary"
+# Head movement between the HPI marker measurements (stage 4). Uses the
+# stage-2 marker pairing; one figure per subject and session.
+head_movement:
+  enabled: true
+  warn_mm: 5.0 # recordings whose coil displacement (RMS over the coils) exceeds this are flagged
+  save_plots: true
+  save_svg: false # also write an SVG next to the PNG
 
 freesurfer:
   enabled: true
-  # No T1w image: use fsaverage in stage 8 instead of running recon-all.
+  # No T1w image: use fsaverage in stage 12 instead of running recon-all.
   # This never replaces a present T1w whose reconstruction failed.
   missing_anat: fsaverage
-  subjects_dir: null # default: derivatives/7-freesurfer_reconstruction/subjects
+  subjects_dir: null # default: derivatives/10-freesurfer_reconstruction/subjects
   freesurfer_home: null
   license_file: null
   jobs: null
@@ -74,8 +68,8 @@ freesurfer:
   scalp_surface: true
   scalp_threshold: 20
 
-# Reconstruction QC (stage 7-a, Windows/MNE). Builds MNE's scalp surfaces from
-# stage 7's lh.seghead, computes metrics, flags candidates and shows every
+# Reconstruction QC (stage 11, Windows/MNE). Builds MNE's scalp surfaces from
+# stage 10's lh.seghead, computes metrics, flags candidates and shows every
 # reconstruction to a reviewer. Flags never decide; the reviewer's verdict does.
 freesurfer_qc:
   enabled: true
@@ -101,16 +95,29 @@ freesurfer_qc:
   # verdict: pass | pass_with_note | fail_needs_edit | use_fsaverage; note required unless pass.
   override: {} # e.g. {Y0312: {verdict: pass_with_note, note: "small dura inclusion, frontal"}}
 
-# MEG-MRI coregistration (stage 8, MNE GUI).
+# MEG-MRI coregistration (stage 12, MNE GUI).
 coregistration:
-  # Individual MRIs need a stage 7-a verdict of pass or pass_with_note.
+  # Individual MRIs need a stage 11 verdict of pass or pass_with_note.
   require_mri_qc: true
   # 3-D QA figure (scalp, head-shape points coloured by distance, sensors).
   save_plots: true
+  # Stage 13: automatic coregistration to the fsaverage template (MNE's
+  # Coregistration API: fiducial fit, then ICP on the digitised head shape).
+  # It covers the subjects stage 12 has not coregistered yet (no MRI, verdict
+  # pending, or a first pass before the GUI session); a complete stage-12
+  # transform always takes precedence downstream (source.coregistration).
+  automatic:
+    enabled: true
+    apply_to: missing # missing = subjects without a complete stage-12 transform; all = every selected subject
+    scale_mode: 3-axis # none | uniform | 3-axis; the scaled template is written as sub-<label> next to fsaverage
+    icp_iterations: 20
+    omit_distance_mm: 10.0 # after the first ICP, points farther than this from the scalp are dropped and the fit repeated (0 = keep all)
+    subjects_dir: null # fsaverage and the scaled copies; null = derivatives/13-kit_auto_coreg/subjects (fsaverage is fetched there if missing)
+    save_plots: true
 
-# Bad channel detection (stage 3-a). Audits the 207 KIT head gradiometers
+# Bad channel detection (stage 5). Audits the 207 KIT head gradiometers
 # (MNE type 'mag'); reference magnetometers and MEG 092 ('ref_meg') are never
-# analysed. The final list is written into info['bads'] by stage 4.
+# analysed. The final list is written into info['bads'] by stage 7.
 bad_channels:
   enabled: true
   # Channels to mark bad regardless of the detectors, per subject label.
@@ -132,13 +139,20 @@ bad_channels:
     threshold_t: 5.0e-12
     bad_percent: 5.0
     min_segment_fraction: 0.5
-  variance: {z_threshold: 5.0} # |robust z| of log10 std across channels
-  psd: {fmin: 1.0, fmax: 40.0, z_threshold: 5.0} # |robust z| of band power
-  line_noise: {enabled: true, z_threshold: 5.0, min_db: 10.0} # mains power vs neighbours
-  lof: {enabled: true, n_neighbors: 20, threshold: 1.5} # find_bad_channels_lof
+  variance: { z_threshold: 5.0 } # |robust z| of log10 std across channels
+  psd: { fmin: 1.0, fmax: 40.0, z_threshold: 5.0 } # |robust z| of band power
+  line_noise: { enabled: true, z_threshold: 5.0, min_db: 10.0 } # mains power vs neighbours
+  lof: { enabled: true, n_neighbors: 20, threshold: 1.5 } # find_bad_channels_lof
   # Maxwell (SSS) check: experimental on KIT (no fine calibration) and ~40 s per
   # segment, so it is opt-in; the other checks run in a few seconds per segment.
-  maxwell: {enabled: false, limit: 7.0, duration: 5.0, min_count: 5, min_segment_fraction: 0.5}
+  maxwell:
+    {
+      enabled: false,
+      limit: 7.0,
+      duration: 5.0,
+      min_count: 5,
+      min_segment_fraction: 0.5,
+    }
   decision:
     min_detectors: 2 # flat alone is decisive; others need this many agreeing checks
   save_plots: true
@@ -152,7 +166,7 @@ bad_channels:
     use_opengl: false # draw on the GPU (fast even with antialiasing; needs a working OpenGL driver)
     whole_recording: false # true = browser gets the entire recording and filters on the fly (slow)
 
-ica: # Stage 3-b: ICA artefact decomposition (COGNESTIC / MNE recipe), reviewed by a human
+ica: # Stage 6: ICA artefact decomposition (COGNESTIC / MNE recipe), reviewed by a human
   enabled: true
   fit:
     l_freq: 1.0 # high-pass of the copy the ICA is fitted on (slow drifts hurt the decomposition)
@@ -189,11 +203,11 @@ ica: # Stage 3-b: ICA artefact decomposition (COGNESTIC / MNE recipe), reviewed 
     whole_recording: false # true = browse the entire high-passed recording (slow to open)
     max_properties: 8 # at most this many property figures of proposed components are opened
   save_plots: true
-  save_cleaned: false # also write <entities>_desc-icaclean_raw.fif (large); stage 4 applies the ICA itself
+  save_cleaned: false # also write <entities>_desc-icaclean_raw.fif (large); stage 7 applies the ICA itself
 
 events:
-  desc: sti014 # matches stage 5-a's default --desc output label
-  # Stage 6 reads events from this branch when it runs. null searches all
+  desc: sti014 # matches stage 8's default --desc output label
+  # Stage 9 reads events from this branch when it runs. null searches all
   # branches and skips a recording if matching event files are ambiguous.
   source: sti014
   find_events:
@@ -201,14 +215,176 @@ events:
     shortest_event: 1 # 1 sample minimum to count as event
     min_duration: 0.002 # 2 ms minimum duration
 
+  # Condition catalogue of stages 15-18 and the report (KidLang guide: 4 tasks
+  # x 3 conditions; the keys other than name are factors).
+  conditions:
+    "18": {name: dialogue_phrase, task: dialogue, condition: phrase}
+    "34": {name: dialogue_object, task: dialogue, condition: object}
+    "66": {name: dialogue_baseline, task: dialogue, condition: baseline}
+    "20": {name: listening_phrase, task: listening, condition: phrase}
+    "36": {name: listening_object, task: listening, condition: object}
+    "68": {name: listening_baseline, task: listening, condition: baseline}
+    "24": {name: reading_phrase, task: reading, condition: phrase}
+    "40": {name: reading_object, task: reading, condition: object}
+    "72": {name: reading_baseline, task: reading, condition: baseline}
+    "17": {name: production_phrase, task: production, condition: phrase}
+    "33": {name: production_object, task: production, condition: object}
+    "65": {name: production_baseline, task: production, condition: baseline}
+    # split 2 of the KidLang sessions is the two-tone recording (codes 1 and 2,
+    # 100 trials each); no condition factor, so it stays out of the RSA models
+    "1": {name: tones_1, task: tones}
+    "2": {name: tones_2, task: tones}
+epoching: # stage 9; windows per trigger ID follow the KidLang preprocessing guide
+  input: filtered
+  tmin: -0.7
+  tmax: 2.0
+  baseline: [-0.7, -0.5]
+  preload: true
+  picks: []
+  decim: 4 # 1000 Hz -> 250 Hz (stage 7 low-passes at 40 Hz); keeps the per-condition epoch files small
+  reject: { mag: 4.0e-12 } # peak-to-peak rejection (T); the guide's 2e-12 absolute threshold is stricter
+  flat:
+  windows:
+    # dialogue / listening / reading: phrase and object -0.7 to 2 s, baseline during the fixation
+    "18": { tmin: -0.7, tmax: 2.0, baseline: [-0.7, -0.5] }
+    "34": { tmin: -0.7, tmax: 2.0, baseline: [-0.7, -0.5] }
+    "66": { tmin: -0.7, tmax: 2.0, baseline: [-0.7, -0.5] }
+    "20": { tmin: -0.7, tmax: 2.0, baseline: [-0.7, -0.5] }
+    "36": { tmin: -0.7, tmax: 2.0, baseline: [-0.7, -0.5] }
+    "68": { tmin: -0.7, tmax: 2.0, baseline: [-0.7, -0.5] }
+    "24": { tmin: -0.7, tmax: 2.0, baseline: [-0.7, -0.5] }
+    "40": { tmin: -0.7, tmax: 2.0, baseline: [-0.7, -0.5] }
+    "72": { tmin: -0.7, tmax: 2.0, baseline: [-0.7, -0.5] }
+    # production: -0.1 to 5 s (the spoken response), baseline before the picture
+    "17": { tmin: -0.1, tmax: 5.0, baseline: [-0.1, 0.0] }
+    "33": { tmin: -0.1, tmax: 5.0, baseline: [-0.1, 0.0] }
+    "65": { tmin: -0.1, tmax: 5.0, baseline: [-0.1, 0.0] }
+    # two-tone recording (split 2): no baseline correction in the guide ("no
+    # baseline correction for two tones"); a short pre-stimulus window is kept
+    # so the noise covariance of stage 15 has a baseline to use
+    "1": { tmin: -0.2, tmax: 0.8, baseline: [-0.2, 0.0] }
+    "2": { tmin: -0.2, tmax: 0.8, baseline: [-0.2, 0.0] }
+
+# ---------------------------------------------------------------------------
+# Source analysis: stages 14 (forward), 15 (inverse), 16 (group)
+# ---------------------------------------------------------------------------
+source:
+  # Which head -> MRI transform the forward model uses: manual_then_auto (the
+  # reviewed stage-12 transform when complete, else the automatic stage 13
+  # one), manual (reviewed only), auto (stage 13 only).
+  coregistration: manual_then_auto
+  template_subjects_dir: null # SUBJECTS_DIR with fsaverage for morphing/labels; null = found automatically (stage 13, FreeSurfer, stage 12)
+  forward: # stage 14
+    spacing: ico4 # setup_source_space spacing (ico4 = 2562 sources per hemisphere; oct6 = 4098)
+    bem_ico: 4 # make_bem_model surface downsampling (4 = 5120 triangles)
+    conductivity: [0.3] # one layer (inner skull) is sufficient for MEG
+    mindist_mm: 5.0 # sources closer than this to the inner skull are excluded
+    n_jobs: 1
+    save_plots: true
+  inverse: # stage 15
+    method: dSPM # MNE | dSPM | sLORETA | eLORETA (dSPM and sLORETA are noise-normalised)
+    snr: 3.0 # regularisation: lambda2 = 1 / snr**2 (3 for evoked responses, lower for single trials)
+    loose: 0.2 # orientation constraint: 0 = strictly normal to the cortex (same as fixed: true), 1 = free
+    depth: 0.8 # depth weighting (null = none; absent = 0.8)
+    fixed: false # true = strictly normal orientation (the stage then uses loose 0, as MNE requires)
+    pick_ori: null # null (magnitude) | normal | vector
+    resample_hz: 100 # the evoked is resampled before the inverse (0 = keep); keeps the estimates small
+    noise_cov:
+      window: null # [tmin, tmax] within the epochs; null = each condition's baseline window
+      method: [shrunk, diagonal_fixed, empirical] # compute_covariance keeps the estimator with the best log-likelihood
+      rank: null # null = estimated from the data (ICA reduces it); or {mag: 190}
+    morph:
+      subject_to: fsaverage
+      spacing: 4 # fsaverage ico grade of the morphed estimates (4 = 2562 vertices per hemisphere)
+    labels: # ROI time courses on the morphed estimates
+      parc: aparc # FreeSurfer parcellation of fsaverage (aparc = Desikan-Killiany, 68 labels)
+      names: # language network and sensory ROIs (aparc), both hemispheres
+        [superiortemporal-lh, superiortemporal-rh, middletemporal-lh, middletemporal-rh,
+         parsopercularis-lh, parsopercularis-rh, parstriangularis-lh, parstriangularis-rh,
+         supramarginal-lh, supramarginal-rh, fusiform-lh, fusiform-rh,
+         lateraloccipital-lh, lateraloccipital-rh, precentral-lh, precentral-rh]
+      mode: mean # mean (or max) for magnitude estimates; mean_flip only for signed ones (fixed/normal)
+    save_plots: true
+  group: # stage 16 (also the contrasts stages 17 and 18 test by default)
+    conditions: [] # names, codes or factor selectors; [] = every condition stage 15 produced
+    contrasts: # a minus b; entries are condition names, codes or factor selectors
+      - { name: phrase_vs_object, a: [{ condition: phrase }], b: [{ condition: object }] }
+      # the baseline triggers (65/66/68/72) are absent from the recordings converted so far;
+      # a contrast whose conditions no subject has is reported as undefined, not run
+      - { name: phrase_vs_baseline, a: [{ condition: phrase }], b: [{ condition: baseline }] }
+      - { name: tones_1_vs_2, a: [tones_1], b: [tones_2] }
+      - { name: dialogue_phrase_vs_object, a: [dialogue_phrase], b: [dialogue_object] }
+      - { name: listening_phrase_vs_object, a: [listening_phrase], b: [listening_object] }
+      - { name: reading_phrase_vs_object, a: [reading_phrase], b: [reading_object] }
+      - { name: production_phrase_vs_object, a: [production_phrase], b: [production_object] }
+    min_subjects: 3 # a condition/contrast needs this many subjects to be averaged or tested
+    peak_window: [0.0, 1.0] # where the peak reported in the tables is searched (s)
+    save_plots: true
+
+# ---------------------------------------------------------------------------
+# Statistics: stage 17 (spatio-temporal cluster permutation tests)
+# ---------------------------------------------------------------------------
+stats:
+  cluster:
+    enabled: true
+    levels: [sensor, source] # evoked fields (channel adjacency) and/or fsaverage estimates (vertex adjacency)
+    contrasts: [] # [] = source.group.contrasts
+    tmin: null # window tested; null = the common window of the conditions
+    tmax: null
+    resample_hz: 100
+    p_threshold: 0.05 # cluster-forming threshold, converted to a t value with n_subjects - 1 df
+    n_permutations: 1024
+    tail: 0 # 0 two-sided, 1 a > b, -1 a < b
+    cluster_alpha: 0.05 # clusters below this corrected p are reported as significant
+    hemi: both # source level: both | lh | rh
+    exclude_medial_wall: true # source level: aparc 'unknown' vertices never join a cluster
+    sensor:
+      interpolate_bads: true # bad channels are interpolated so every subject has the same 207 channels
+    n_jobs: 4 # parallel permutations (joblib)
+    seed: 97
+
+# ---------------------------------------------------------------------------
+# Multivariate analyses: stage 18 (RDMs, RSA, decoding)
+# ---------------------------------------------------------------------------
+rsa:
+  enabled: true
+  space: source # source = stage-16 subject estimates on fsaverage; sensor = evoked fields
+  conditions: [] # [] = every condition
+  window: [-0.2, 1.5] # the 12 conditions share -0.1 to 2 s; the production epochs run to 5 s
+  resample_hz: 100
+  metric: correlation # neural RDM distance (any scipy pdist metric: correlation, euclidean, cosine, ...)
+  temporal_radius_s: 0.05 # half-width of the sliding window the RDM is computed in
+  models: [] # factors of events.conditions used as model RDMs; [] = all factors
+  rsa_metric: partial-spearman # spearman | pearson | kendall-tau-a | partial-spearman | regression
+  # partial-spearman: each model's correlation with the other models partialled out. Use it when
+  # the factors are crossed (task x condition): their 0/1 model RDMs are then correlated with each
+  # other, and a plain Spearman value for one model partly reflects the other.
+  rdm_windows: [[0.1, 0.4], [0.4, 0.8], [0.8, 1.5]] # windows whose RDM is shown in the report (s)
+  cluster: { p_threshold: 0.05, n_permutations: 1024 } # 1-D cluster test of the group RSA against zero
+  save_plots: true
+
+decoding:
+  enabled: true
+  contrasts: [] # two-class contrasts; [] = source.group.contrasts
+  window: [-0.2, 1.5]
+  resample_hz: 100
+  scoring: roc_auc # sklearn scorer (roc_auc, accuracy, balanced_accuracy)
+  cv: 5 # stratified folds
+  classifier: logistic # logistic | svm (linear), after standard scaling
+  generalization: false # also compute the temporal generalisation matrix (slower)
+  n_jobs: 4 # parallel folds/time points (joblib)
+  max_trials_per_class: 0 # 0 = all trials
+  cluster: { p_threshold: 0.05, n_permutations: 1024 } # 1-D cluster test of the group score against chance
+  save_plots: true
+
 # ---------------------------------------------------------------------------
 # Report generation
 # ---------------------------------------------------------------------------
 # After a pipeline script finishes successfully it can re-render the Quarto
 # report at pipeline/mne_pipelines/kit_general_pipelines/report_generation/.
 # The report is incremental: each section uses its available stage summary or
-# saved plot audit under <bids_root>/derivatives/. Stage 7 writes an anatomical
-# reconstruction audit, 7-a the reconstruction QC, stage 8 the coregistration audit.
+# saved plot audit under <bids_root>/derivatives/. Stage 10 writes an anatomical
+# reconstruction audit, 11 the reconstruction QC, stage 12 the coregistration audit.
 #
 # Gating rules:
 #   - reports.enabled: false                  -> never render (master switch)
@@ -217,6 +393,29 @@ events:
 #
 # If 'quarto' is not on PATH, the runner can use the registered Conda
 # environment below or an explicit reports.quarto_path.
+# Stage 22: time-frequency power and inter-trial coherence of the stage-9 epochs
+# (Morlet wavelets, mne.Epochs.compute_tfr). Oscillatory activity that is not
+# phase-locked to the event (alpha suppression, beta rebound) averages out in
+# the evoked response; the trial-wise power keeps it.
+time_frequency:
+  enabled: true
+  tasks: []               # BIDS task labels; [] = every task with stage-9 epochs
+  conditions: []          # condition names or codes; [] = all
+  freqs: {fmin: 4, fmax: 40, n_freqs: 20, spacing: log}   # Morlet centre frequencies
+  cycles_per_hz: 0.5      # n_cycles = cycles_per_hz x frequency (freqs / 2): the wavelet envelope is
+                          # then 0.08 s wide (sigma_t) at every frequency; the first and last 3 sigma_t
+                          # of the epoch (0.24 s) are edge, hatched in the figures (edge_s)
+  min_cycles: 2           # ... but at least this many; or set n_cycles to a fixed number
+  n_cycles: null
+  decim: 4                # keep every 4th sample of the result
+  baseline: {mode: logratio, window: null}   # logratio | percent | ratio | zscore | mean | null; window null = the epoch's baseline
+  bands: {theta: [4, 8], alpha: [8, 13], beta: [15, 30]}
+  itc: true               # also the inter-trial coherence
+  max_epochs: 0           # 0 = all trials; a cap per condition for speed
+  min_epochs: 5           # fewer trials (run_start, run_end): the condition is skipped
+  save_plots: true
+  n_jobs: 1
+
 reports:
   enabled: true
   quarto_env: neurowaves
@@ -225,20 +424,31 @@ reports:
     1-kit_count_sanity_check_single_channel: true
     1-kit_count_sanity_check_multi_channel: true
     2-kit_con_to_fif: true
-    2-kit_con_to_fif_manual: true
-    2-a-kit_fif_plot_headshape_sensor_alignment: true
-    3-a-kit_detect_bad_channels: true
-    3-b-kit_ica: true
-    4-kit_apply_filters: true
-    5-a-kit_compute_events_STI014: true
-    5-kit_compute_events_multi_channel: true
-    5-kit_compute_events_single_channel: true
-    6-kit_evoked_response_single_channel: true
-    7-freesurfer_reconstruction: true
-    7-a-freesurfer_qc: true
-    8-kit_mri_coreg: true
+    2-kit_con_to_fif: true
+    3-kit_fif_plot_headshape_sensor_alignment: true
+    4-kit_head_movement: true
+    5-kit_detect_bad_channels: true
+    6-kit_ica: true
+    7-kit_apply_filters: true
+    8-kit_compute_events_STI014: true
+    8-kit_compute_events_multi_channel: true
+    8-kit_compute_events_single_channel: true
+    9-kit_evoked_response_single_channel: true
+    10-freesurfer_reconstruction: true
+    11-freesurfer_qc: true
+    12-kit_mri_coreg: true
+    13-kit_auto_coreg: true
+    14-kit_forward_model: true
+    15-kit_inverse_solution: true
+    16-kit_group_source: true
+    17-kit_cluster_stats: true
+    18-kit_rsa_decoding: true
+    19-kit_source_movie: true
+    20-kit_dipole_fit: true
+    21-kit_sleep_spectra: true
+    22-kit_time_frequency: true
     report_template_refresh: true # refresh command/watch trigger
-  formats: ["html"] # any subset of ["html", "pdf"]
+  formats: ["html"] # the report is HTML only
   fail_on_error: false # if true, a failing Quarto render raises in the pipeline script
   # Coordination with other renders of the same report (template watcher or
   # another stage). Wait at most lock_wait_s for a running render, then let
@@ -251,3 +461,21 @@ reports:
   # If null (default), the workspace is <bids_root>/derivatives/pipeline_report/
   # so the source scripts directory stays clean.
   output_dir: null
+  # Shared comments on the report (Hypothesis, https://web.hypothes.is). A
+  # sidebar on the right edge of the page lets reviewers highlight any text and
+  # post notes with threaded replies. Notes are stored on hypothes.is, never in
+  # the HTML, so every copy of the report (Box Drive, a download) shows the same
+  # notes: the report identifies itself with document_id, not with its file
+  # location. Viewing or writing notes needs internet; each reviewer needs a free
+  # Hypothesis account. Create a PRIVATE group on hypothes.is and give its name
+  # and invite link here: the report tells reviewers to post there, because the
+  # default layer, "Public", is visible to anyone. Notes quote the passage they
+  # are attached to, so report text is stored on hypothes.is: check that this is
+  # allowed for the dataset before enabling.
+  comments:
+    enabled: false
+    document_id: null       # null = urn:x-neurowaves-report:<project.name>; keep it fixed, notes are attached to it
+    group_name: ""          # the private Hypothesis group reviewers post in
+    group_url: ""           # its invite link (https://hypothes.is/groups/<id>/<name>), shown in the report
+    open_sidebar: false     # open the sidebar when the report loads
+    show_highlights: always # always | never | whenSidebarOpen

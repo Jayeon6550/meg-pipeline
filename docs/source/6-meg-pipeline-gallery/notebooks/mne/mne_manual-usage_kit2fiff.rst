@@ -6,12 +6,12 @@ This page shows what the two MNE graphical tools used by the KIT general
 pipeline look like and how to operate them by hand. In the pipeline they are
 opened for you:
 
-- the **KIT-to-FIFF GUI** by ``2-kit_con_to_fif_manual.py`` (stage 2 with
-  ``kit2fiff.coreg.mode: manual``), preloaded with the CON, MRK, head-shape
-  and digitizer-point files of each recording and a pre-filled output path;
+- the **KIT-to-FIFF GUI** by ``2-kit_con_to_fif.py`` (stage 2), preloaded
+  with the CON, MRK, head-shape and digitizer-point files of each recording
+  and a pre-filled output path;
 - the **coregistration GUI** (``mne.gui.coregistration``) by
-  ``8-kit_mri_coreg.py`` (stage 8), preloaded with the subject's FreeSurfer
-  reconstruction (stage 7, approved in the stage 7-a review) or the
+  ``12-kit_mri_coreg.py`` (stage 12), preloaded with the subject's FreeSurfer
+  reconstruction (stage 10, approved in the stage 11 review) or the
   ``fsaverage`` template.
 
 Use the pipeline scripts for real datasets so that the outputs, summaries and
@@ -81,29 +81,38 @@ does not fix it, the triggers were not sent properly.
 Coreg with the subject's own MRI
 --------------------------------
 
-Stage 8 (``8-kit_mri_coreg.py``) opens this GUI with the right ``SUBJECTS_DIR``
+Stage 12 (``12-kit_mri_coreg.py``) opens this GUI with the right ``SUBJECTS_DIR``
 and digitisation source for each subject. A subject with a T1w uses its own
-reconstruction once stage 7-a recorded ``pass`` or ``pass_with_note``; the
+reconstruction once stage 11 recorded ``pass`` or ``pass_with_note``; the
 scalp surface the GUI shows is ``bem/sub-<id>-head-dense.fif`` (from
-``mkheadsurf`` in stage 7 and ``make_scalp_surfaces`` in stage 7-a).
+``mkheadsurf`` in stage 10 and ``make_scalp_surfaces`` in stage 11).
+The steps are printed in the console and shown in a help window beside the
+GUI, with the transform path and a live save status.
 
-1. In the MRI fiducials panel, check LPA, nasion and RPA on the MRI (MNE
-   estimates them from the Talairach transform until they are saved), correct
-   them by clicking on the head, then press **Save MRI fiducials**
-   (``bem/sub-<id>-fiducials.fif``).
-2. Press **Fit Fid.**, then **Fit (ICP)**. Do not scale an individual MRI.
+1. In the MRI fiducials panel, untick *Lock fiducials*, check LPA, nasion
+   and RPA on the MRI (MNE estimates them from the Talairach transform until
+   they are saved) and correct them by clicking on the head; tick *Lock
+   fiducials* and press **Save MRI Fid.** (``bem/sub-<id>-fiducials.fif``).
+2. Press **Fit fiducials**, then **Fit ICP** (again until stable). Do not
+   scale an individual MRI.
 3. Check the fit by rotating the head; omit points that are far from the
    surface only when they are clearly digitisation errors.
-4. Save the transform to the path stage 8 prints, then close the GUI.
+4. Under *HEAD <> MRI Transform* press **Save...**; the dialog is pre-filled
+   with the path stage 12 reads (``derivatives/12-kit_mri_coreg/sub-<id>/
+   sub-<id>-trans.fif``). Keep it, then close the GUI. The fiducials file
+   alone is not the transform.
 
-Stage 8 then reports the distance of every head-shape point to the scalp, the
+Stage 12 then reports the distance of every head-shape point to the scalp, the
 distance between the digitised and MRI fiducials, and a 3-D QA figure.
 
 Coreg without native MRI
 ------------------------
 
-Subjects without a T1w (or with a ``use_fsaverage`` verdict in stage 7-a) are
-coregistered to ``fsaverage``. To open it by hand,
+Subjects without a T1w (or with a ``use_fsaverage`` verdict in stage 11) are
+coregistered to ``fsaverage``. In stage 12 keep *Scaling Mode* at *None*
+(the saved transform holds no scaling and the later stages use the unscaled
+template); use stage 13 for a scaled template. The scaling steps below
+apply only to a hand-run session outside the pipeline. To open it by hand,
 run ``mne coreg`` in the activated environment; the interface looks like this:
 
 .. image:: graphic/kit2fif3.png
@@ -112,8 +121,8 @@ run ``mne coreg`` in the activated environment; the interface looks like this:
 1. Navigate to the MRI folder (``SUBJECTS_DIR``) at the spot indicated by the
    blue arrow. If this is the first coregistration for the dataset, the
    ``fsaverage`` folder must be present there to serve as the template for
-   subjects without an MRI (stage 8 fetches a copy under
-   ``derivatives/8-kit_mri_coreg/subjects/fsaverage`` when needed).
+   subjects without an MRI (stage 12 fetches a copy under
+   ``derivatives/12-kit_mri_coreg/subjects/fsaverage`` when needed).
 
 2. In Digitization Source, load the ``.fif`` created earlier for the subject.
 
@@ -153,11 +162,11 @@ red group.
 6. When satisfied with the fit, hit Save. With a scaled template this produces
    the scaled MRI, BEM and anatomical files and takes some time; in all cases it
    writes the ``-trans.fif`` that maps the MRI to the MEG head coordinates.
-   When launched from stage 8, save one ``sub-<id>-trans.fif`` per MEG
-   subject under ``derivatives/8-kit_mri_coreg/sub-<id>/``; never overwrite the
+   When launched from stage 12, save one ``sub-<id>-trans.fif`` per MEG
+   subject under ``derivatives/12-kit_mri_coreg/sub-<id>/``; never overwrite the
    shared template fiducials.
 
-7. Close the GUI. Stage 8 then records the saved transform in
+7. Close the GUI. Stage 12 then records the saved transform in
    ``coreg_summary.csv``.
 
 Quick checks:
@@ -166,7 +175,7 @@ Quick checks:
   for it in the stage-2 derivatives folder (``kit2fiff_summary.csv`` lists the
   current ones);
 - a subject still needs coregistration if there is no ``sub-<id>-trans.fif``
-  under ``derivatives/8-kit_mri_coreg/sub-<id>/``.
+  under ``derivatives/12-kit_mri_coreg/sub-<id>/``.
 
 Suggested fit sequence:
 

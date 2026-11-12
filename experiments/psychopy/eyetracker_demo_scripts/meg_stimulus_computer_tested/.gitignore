@@ -1,0 +1,2 @@
+# eye-tracking recordings (EDF + CSV) are participant data: keep them out of git
+results/

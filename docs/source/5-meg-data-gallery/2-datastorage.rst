@@ -16,21 +16,21 @@ Data Naming and Storing: MEG
 Data host
 """""""""
 
-The MEG data is securely stored on NYU BOX, access is given through invitations.
-The *Data* folder is structured in the **BIDS** standardized format.
-Please raise an issue on *github* repository if you think the structure does not conform to **BIDS**.
+The MEG data is securely stored on NYU Box; access is given by invitation only.
+The *Data* folder is structured in the standardized **BIDS** format.
+Please raise an issue on the GitHub repository if you think the structure does not conform to **BIDS**.
 
-MEG data is stored on NYU Box (invitation only). If you are unable to access the datasets it means you do not have the permission. Kindly send an email to `nyuad.meg@nyu.edu`
+If you are unable to access the datasets, you do not have the required permission: kindly send an email to ``nyuad.meg@nyu.edu``.
 
 .. only:: internal
 
-   Sign in on NYU Box in the below link
+   Sign in to NYU Box using the link below:
 
    .. admonition:: Link to MEG data (Box Invitation Only)
 
        `https://nyu.box.com/v/meg-datafiles <https://nyu.box.com/v/meg-datafiles>`_
 
-   Or directly from the below widget
+   Or browse the data directly from the widget below:
 
    .. raw:: html
 
@@ -41,17 +41,15 @@ MEG data is stored on NYU Box (invitation only). If you are unable to access the
 Data naming BIDS protocol
 """""""""""""""""""""""""
 
-A typical MEG dataset from NYUAD contains the following files and folders in BIDS-specification `https://bids-specification.readthedocs.io/ <https://bids-specification.readthedocs.io/>`_ :
+Your data should be stored in the BIDS format. A typical MEG dataset from NYUAD contains the files and folders described below,
+following the `BIDS specification <https://bids-specification.readthedocs.io/>`_.
 
-Your data should be stored in the BIDS format.
-Find a template to be used under `bids-template`, the template contains all the information that you should have in each file.
-
-In the following, [SUB_ID] should be replaced with the ID of the subject for naming purposes.
-The different data files generated from a MEG experiment are the following.
+In the following, ``[SUB_ID]`` should be replaced with the ID of the subject.
 
 .. note::
-    If you have found a bug in the BIDS naming format please raise an issue on github
-    or create a pull request with your proposed modifications.
+
+   If you find a bug in the BIDS naming format, please raise an issue on GitHub
+   or create a pull request with your proposed modifications.
 
 
 Directory structuring
@@ -59,29 +57,35 @@ Directory structuring
 
 Your file structure should look like this:
 
-- **root** level directory named after your project 'PROJECT_NAME'
+- a **root** level directory named after your project (``PROJECT_NAME``)
 - within the **root** directory, you should have:
-    - `README.md`: general information on your project
-    - `dataset_description.json`: a `JSON` object detailing authors, project name, grants and so on
-    - `sub-[SUB_ID]`: a folder for each subject, within which there should be:
-        - Optionally a `ses-[SES_ID]` where SES_ID is a numeric session ID, inside which you will find:
-            - `meg` (must have one): will contain your MEG data and other meta-data
-            - `sourcedata` (not necessary)
-        - If the `ses-[SES_ID]` folder is not there, it means you do not have multiple sessions for the subject, in that case you will directly find `meg` and `sourcedata` within the `sub-[SUB_ID]` folder
 
-Additionally, it can have:
-    - `events.json` should have meta-data about the device used for presenting Stimulus
-    - `events.tsv` should have information about the types of trials, onset and duration
-    - `task-[PROJECT_NAME]_meg.json` should have information about the MEG system used, sampling frequency and so on
+  - ``README.md``: general information on your project
+  - ``dataset_description.json``: a JSON object detailing the authors, project name, grants and so on
+  - ``sub-[SUB_ID]``: a folder for each subject, within which there should be:
 
-If the three above files are not found at the root of your dataset, it means that each subject or session might have a specific configuration, in that case make sure to have these files within the subject or session, while adding the sub/ses ID's to the name of the file.
-The three above files can be found at the root of your dataset, while having the same files within each session/subject under the following condition:
-- when some parameters are specified at the level of the dataset, while other are specific for the session/subject
+    - optionally, a ``ses-[SES_ID]`` folder, where ``SES_ID`` is a numeric session ID, inside which you will find:
+
+      - ``meg`` (mandatory): contains your MEG data and other metadata
+      - ``sourcedata`` (optional)
+
+    - if there is no ``ses-[SES_ID]`` folder, the subject does not have multiple sessions; in that case ``meg`` and ``sourcedata`` are found directly within the ``sub-[SUB_ID]`` folder
+
+Additionally, the root directory can have:
+
+- ``events.json``: metadata about the device used for presenting the stimuli
+- ``events.tsv``: information about the types of trials, their onset and duration
+- ``task-[PROJECT_NAME]_meg.json``: information about the MEG system used, the sampling frequency and so on
+
+If these three files are not found at the root of your dataset, each subject or session might have a specific configuration. In that case, make sure to have these files within the subject or session folder, adding the ``sub``/``ses`` IDs to the name of the file.
+The three files can also exist both at the root of your dataset and within each session/subject, when some parameters are specified at the level of the dataset while others are specific to the session/subject.
 
 .. note::
-    General BIDS notes:
-    - If a particular file applies to all runs, then it should not have the `run` descriptor in its name
-    - If a particular file applies to all sessions, then it should not have the `ses` descriptor in its name
+
+   General BIDS notes:
+
+   - If a particular file applies to all runs, it should not have the ``run`` entity in its name
+   - If a particular file applies to all sessions, it should not have the ``ses`` entity in its name
 
 Filename Entities and Ordering
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -132,48 +136,72 @@ Entities marked as **Mandatory** must always be included.
      - The file extension (e.g., ``.con``, ``.mrk``, ``.fif``, ``.json``).
 
 .. warning::
-    The order of these entities is fixed. For example, ``sub-001_task-rest_ses-01_meg.con`` is **INVALID** because ``ses`` must come before ``task``.
-    The correct name is ``sub-001_ses-01_task-rest_meg.con``.
-    
+
+   The order of these entities is fixed. For example, ``sub-001_task-rest_ses-01_meg.con`` is **INVALID** because ``ses`` must come before ``task``.
+   The correct name is ``sub-001_ses-01_task-rest_meg.con``.
+
+
+.. _meg_laserscan_files:
 
 MEG-Laserscan files
 ~~~~~~~~~~~~~~~~~~~
 
-#. A `.fsn` filename that should be named ``sub-\[SUB_ID\]_acq-laserproject_headshape.fsn`` : This file is obtained by saving the whole fastscan laser project (File Save)
-    * The `.fsn` file is stored under `sourcedata`
+#. A ``.fsn`` file, named ``sub-[SUB_ID]_acq-laserproject_headshape.fsn``: this file is obtained by saving the whole FastScan laser project (File > Save).
+   The ``.fsn`` file is stored under ``sourcedata``.
 
-#. Two .txt files holding the head surface scan and stylus points should be named:
-    * ``sub-001_ses-01_acq-head_headshape.txt``  is the head scan of the participant
-    * ``sub-001_ses-01_acq-points_headshape.txt`` is the stylus points location file of the participant
-        - all should be stored under `meg`
+#. Two ``.txt`` files holding the head surface scan and the stylus points, both stored under ``meg``:
+
+   * ``sub-001_ses-01_acq-head_headshape.txt`` is the head scan of the participant
+   * ``sub-001_ses-01_acq-points_headshape.txt`` is the stylus points location file of the participant
 
 
 MEG-KIT files
 ~~~~~~~~~~~~~
 
-Depending on the experiment, many .con files can be produced by the KIT machine.
+Depending on the experiment, many ``.con`` files can be produced by the KIT machine.
 
-#. .con files are named:
-    * ``sub-[SUB_ID]_ses-[SES_ID]_task-[TASK_NAME]_run-[RUN_ID]_split-[SPLIT_INDEX]_meg.con``
-    * example: `sub-001_ses-01_task-audiovisualmotor_run-03_meg.con`
-    * if you applied the `CALM` filtering or other kind of pre-processing to your con file then:
-        * sub-[SUB_ID]_task-[TASK_NAME]_proc-CALMnoisereduction_meg.con or replace the `proc` value with the name of your filter
-        * Example: ``sub-001_task-attention_proc-CALMnoisereduction_meg.con``
-    * the `split` label indicates when, in a single session, the scan results in multiple acquisition files, use this label to indicate the order of the scan
-    * all `.con` files should be stored under `meg`
+#. ``.con`` files are named:
 
+   * ``sub-[SUB_ID]_ses-[SES_ID]_task-[TASK_NAME]_run-[RUN_ID]_split-[SPLIT_INDEX]_meg.con``
+   * example: ``sub-001_ses-01_task-audiovisualmotor_run-03_meg.con``
+   * if you applied the ``CALM`` filtering or another kind of pre-processing to your ``.con`` file:
 
-#. .mrk files are named:
-    * ``sub-[SUB_ID]_ses-[SES_ID]_task-rest_acq-[MARKER_ORDER_NUMBER]_space-ALS_markers.mrk`` where:
-        * [MARKER_ORDER_NUMBER] is the chronological order in which the marker has been acquired at in that session
-        * The `task` should be set to `rest` because there is no stimuli events involved (if not we get warning from the BIDS-Validator)
-        * The `space` refers to the coordinate system type, for Yokogawa/KIT it is Anterior on X-axis, Left on Y-axis, Superior on Z-axis, therfore it is ALS
-    * all `.con` files should be stored under `meg`
+     * ``sub-[SUB_ID]_task-[TASK_NAME]_proc-CALMnoisereduction_meg.con``, or replace the ``proc`` value with the name of your filter
+     * example: ``sub-001_task-attention_proc-CALMnoisereduction_meg.con``
+
+   * the ``split`` entity is used when, in a single session, the scan results in multiple acquisition files; use it to indicate the order of the files
+   * all ``.con`` files should be stored under ``meg``
+
+#. ``.mrk`` files are named:
+
+   * ``sub-[SUB_ID]_ses-[SES_ID]_task-rest_acq-[MARKER_ORDER_NUMBER]_space-ALS_markers.mrk``, where:
+
+     * ``[MARKER_ORDER_NUMBER]`` is the chronological order in which the marker was acquired in that session
+     * the ``task`` should be set to ``rest`` because no stimulus events are involved (otherwise the BIDS Validator issues a warning)
+     * the ``space`` refers to the coordinate system: for Yokogawa/KIT it is Anterior on the X-axis, Left on the Y-axis and Superior on the Z-axis, therefore ALS
+
+   * all ``.mrk`` files should be stored under ``meg``
+
+#. Declaring which recordings a marker measurement belongs to (``scans.tsv``):
+
+   * By default the pipeline chains the markers chronologically: with *n* ``.con`` files (ordered by ``run`` and ``split``) and *n+1* ``.mrk`` files, recording *i* uses markers *i* (before) and *i+1* (after). This needs one marker measurement between every two consecutive recordings.
+   * When a measurement bounds several recordings (markers taken, two tasks recorded back to back, markers taken again), declare the pairs in the BIDS acquisition table ``sub-[SUB_ID]_ses-[SES_ID]_scans.tsv`` stored in the session folder, with two additional columns:
+
+     .. code-block:: text
+
+        filename                                      acq_time             marker_before                                              marker_after
+        meg/sub-001_ses-01_task-A_run-1_meg.con       2026-10-19T09:12:00  meg/sub-001_ses-01_task-rest_acq-1_space-ALS_markers.mrk  meg/sub-001_ses-01_task-rest_acq-2_space-ALS_markers.mrk
+        meg/sub-001_ses-01_task-B_run-2_meg.con       2026-10-19T09:40:00  meg/sub-001_ses-01_task-rest_acq-1_space-ALS_markers.mrk  meg/sub-001_ses-01_task-rest_acq-2_space-ALS_markers.mrk
+        meg/sub-001_ses-01_task-C_run-3_meg.con       2026-10-19T10:05:00  meg/sub-001_ses-01_task-rest_acq-2_space-ALS_markers.mrk  meg/sub-001_ses-01_task-rest_acq-3_space-ALS_markers.mrk
+
+   * ``filename`` and ``acq_time`` are the standard BIDS columns (one row per ``.con`` file, including ``proc-`` variants, paths relative to the session folder); ``marker_before`` and ``marker_after`` are additional columns, described in a ``scans.json`` next to the table so that the BIDS validator accepts them. Use ``n/a`` when no measurement exists on that side.
+   * When the table is present every recording of the session must be listed; the KIT-to-FIF stage refuses a recording that is missing from it or that lists a file that does not exist. ``2-kit_con_to_fif.py --write-scans-draft`` writes a draft table and its ``scans.json`` under ``derivatives/`` from the chain rule and the recording times; correct it, then copy both files into the session folder.
+   * The ``task-rest`` label of the markers is kept because a measurement between two tasks belongs to both; BIDS itself (one or two marker files per raw file, ``acq-pre``/``acq-post``) has no way to share a measurement without duplicating the file.
 
 .. note::
-        - The `ses` is optional, but must be present if the same subject had multiple sessions
-        - The `run` is optional, but must be present if in the same session, a subject had multiple MEG acquisitions leading to multiple `.con` files
 
+   - The ``ses`` entity is optional, but must be present if the same subject had multiple sessions
+   - The ``run`` entity is optional, but must be present if, in the same session, a subject had multiple MEG acquisitions leading to multiple ``.con`` files
 
 
 
@@ -184,10 +212,11 @@ The OPM (FieldLine) system writes ``.fif`` files with its own native names (for 
 ``20240415_113034_sub-NA_file-emptyRoom-raw.fif``). These must be renamed to a BIDS-valid
 form before storage: drop the ``-raw`` suffix and add a ``task`` label.
 
-#. The .fif files are named:
-   * ``sub-[SUB_ID]_ses-[SES_ID]_task-[TASK_NAME]_meg.fif``
-   * example: ``sub-001_ses-01_task-restingstate_meg.fif``
-   * all ``.fif`` files and their ``channels.tsv`` and ``meg.json`` sidecars are stored under `meg`
+The ``.fif`` files are named:
+
+* ``sub-[SUB_ID]_ses-[SES_ID]_task-[TASK_NAME]_meg.fif``
+* example: ``sub-001_ses-01_task-restingstate_meg.fif``
+* all ``.fif`` files and their ``channels.tsv`` and ``meg.json`` sidecars are stored under ``meg``
 
 
 Empty-room (noise) recordings
@@ -245,34 +274,36 @@ Examples:
    `https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetoencephalography.html <https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetoencephalography.html>`_.
 
 
+.. _data_uploading:
+
 Data uploading
 """"""""""""""
 
 .. only:: internal
 
-   Data will be uploaded to NYU BOX, to the following link
+   Data is uploaded to NYU Box, at the following link:
 
    .. admonition:: Link to MEG data (Box Invitation Only)
 
        `https://nyu.box.com/v/meg-datafiles <https://nyu.box.com/v/meg-datafiles>`_
 
-Steps
+Steps:
 
-#. Access the folder of NYU Box
-#. Identify the project that the data belongs to, or request for a new project folder
-#. Access the folder for that project or create a new folder if non-existent
-#. Follow the BIDS structure format described above, within each project file,
-#. Make sure that all files have been uploaded to the folder
+#. Access the MEG data folder on NYU Box
+#. Identify the project that the data belongs to, or request a new project folder
+#. Open the folder of that project, or create it if it does not exist
+#. Follow the BIDS structure described above within each project folder
+#. Make sure that all the files have been uploaded to the folder
 
 
 Data Naming and Storing: MRI
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-MRI data is hosted on XNAT
+MRI data is hosted on XNAT.
 
-.. admonition:: Link to MRI data (Access given after requesting and upon eligibility)
+.. admonition:: Link to MRI data (access is given on request, subject to eligibility)
 
     `https://xnat.abudhabi.nyu.edu/#/login <https://xnat.abudhabi.nyu.edu/#/login>`_
-    Contact the xnat administrator `admin.nyuad.xnat@nyu.edu`
 
+    Contact the XNAT administrator at ``admin.nyuad.xnat@nyu.edu``.
 

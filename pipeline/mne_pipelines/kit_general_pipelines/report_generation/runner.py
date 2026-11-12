@@ -18,10 +18,14 @@ after its summary CSV has been written. This module then:
    directory beside the workspace.
 4. Sets the env var ``KIT_PIPELINE_CONFIG_PATH=<abs config path>`` for the
    subprocess. The qmd reads its config path from this env var, so we don't
-   need ``-P`` and we don't depend on ``papermill``.
+   need ``-P`` and we don't depend on ``papermill``. ``KIT_PIPELINE_REPO_ROOT``
+   (also prepended to ``PYTHONPATH``) lets the report import the pipeline
+   package, whose ``results`` module writes the "Reproduce in Python" blocks.
 5. Runs ``quarto render report.qmd`` from that temporary directory, then
-   publishes ``_output/`` only after all requested formats succeed. A failed
-   render leaves the previous report available.
+   publishes ``_output/`` with the formats that succeeded (the HTML is
+   published even when another requested format failed; which formats were
+   rendered is recorded in the freshness stamp). A render that produces
+   nothing leaves the previous report available.
 6. Writes a timestamped log at ``<workspace>/logs/render_log_<YYYYMMDD_HHMMSS_microseconds>.txt``
    (the newest ``MAX_RENDER_LOGS`` are kept).
 
@@ -59,9 +63,8 @@ Configuration (in any pipeline YAML)
       scripts:                        # per-script flags; default = render
         1-kit_count_sanity_check_single_channel: true
         2-kit_con_to_fif: true
-        2-kit_con_to_fif_manual: true
         ...
-      formats: ["html", "pdf"]        # which formats to render
+      formats: ["html"]               # the report is HTML only
       fail_on_error: false            # if true, a failing quarto raises
       quarto_env: neurowaves          # fallback conda env when not on PATH
       quarto_path: null               # optional explicit executable path
@@ -84,11 +87,13 @@ Gating rules
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -106,12 +111,20 @@ REPORT_DIR = freshness.REPORT_DIR
 QMD_PATH = freshness.QMD_PATH
 QUARTO_YML_PATH = freshness.QUARTO_YML_PATH
 
-DEFAULT_FORMATS: Sequence[str] = ("html", "pdf")
-ALL_FORMATS = frozenset({"html", "pdf"})
+# The report is HTML only (self-contained, with the videos). PDF output
+# (LaTeX) was removed on 2026-10-21; "pdf" in an older config is ignored.
+DEFAULT_FORMATS: Sequence[str] = ("html",)
+ALL_FORMATS = frozenset({"html"})
+REMOVED_FORMATS = frozenset({"pdf"})
 
 # The env var name the qmd reads its config path from. Documented in
 # report.qmd's first cell; do not change one without changing the other.
 CONFIG_PATH_ENV = "KIT_PIPELINE_CONFIG_PATH"
+# The repository root, so the report's kernel can import the pipeline package
+# (`results.py` writes the "Reproduce in Python" blocks) whatever the Jupyter
+# kernel's working directory is. Also prepended to PYTHONPATH.
+REPO_ROOT_ENV = "KIT_PIPELINE_REPO_ROOT"
+REPO_ROOT = REPORT_DIR.resolve().parents[3]   # report_generation -> kit_general_pipelines -> mne_pipelines -> pipeline -> root
 QUARTO_PATH_ENV = "KIT_PIPELINE_QUARTO"
 DEFAULT_QUARTO_ENV = "neurowaves"
 
@@ -171,6 +184,14 @@ def render_pipeline_report(
     if not _truthy(reports_cfg.get("enabled", False)):
         print(f"[reports] disabled by reports.enabled=False; skipping render "
               f"after {script_name}.")
+        return 0
+    # Batch runs (several stages back to back) set KIT_PIPELINE_SKIP_REPORT=1
+    # and refresh once at the end with report_generation.refresh.
+    # The refresh command itself always renders (it is what the batch calls at
+    # the end, usually from the same environment).
+    if _truthy(os.environ.get("KIT_PIPELINE_SKIP_REPORT")) and script_name != "report_template_refresh":
+        print(f"[reports] KIT_PIPELINE_SKIP_REPORT is set; skipping render after {script_name} "
+              "(run report_generation.refresh when the batch is done).")
         return 0
 
     # Per-script switch (default = True if absent)
@@ -268,7 +289,7 @@ def render_pipeline_report(
 
         rc = 0
         for attempt in range(1, MAX_CONVERGENCE_RENDERS + 1):
-            rc = _render_once(
+            rc, rendered = _render_once(
                 quarto_cmd=quarto_cmd,
                 workspace=workspace,
                 formats=formats,
@@ -289,7 +310,7 @@ def render_pipeline_report(
                 try:
                     freshness.write_stamp(
                         workspace, config_abs, formats, current,
-                        rendered_by=script_name,
+                        rendered_by=script_name, rendered=rendered,
                     )
                 except OSError as exc:
                     print(f"[reports] warning: could not record report freshness: {exc}")
@@ -315,10 +336,15 @@ def _render_once(
     fail_on_error: bool,
     render_timeout_s: float,
     attempt: int,
-) -> int:
-    """Run quarto once in a fresh staging directory and publish on success."""
+) -> tuple[int, list[str]]:
+    """Run quarto once in a fresh staging directory and publish on success.
+
+    Returns ``(rc, rendered_formats)``; the formats actually produced are
+    recorded in the freshness stamp.
+    """
+    rendered: list[str] = []
     # Render in a sibling project directory so a failed template refresh leaves the last
-    # published HTML/PDF in place. This also avoids stale Quarto cell caches.
+    # published HTML in place. This also avoids stale Quarto cell caches.
     try:
         staging_root = workspace / freshness.STAGING_DIR
         staging_root.mkdir(parents=True, exist_ok=True)
@@ -328,7 +354,7 @@ def _render_once(
         print(msg)
         if fail_on_error:
             raise RuntimeError(msg) from exc
-        return RENDER_UNAVAILABLE
+        return RENDER_UNAVAILABLE, []
     log_dir = workspace / freshness.LOG_DIR
     log_dir.mkdir(parents=True, exist_ok=True)
     log_path = log_dir / (
@@ -339,21 +365,35 @@ def _render_once(
         try:
             shutil.copy2(QMD_PATH, staging / "report.qmd")
             if QUARTO_YML_PATH.exists():
+                try:
+                    import yaml as _yaml  # pylint: disable=import-outside-toplevel
+                    with open(config_abs, "r", encoding="utf-8") as handle:
+                        render_cfg = _yaml.safe_load(handle) or {}
+                    comments_header = comments_header_html(comments_settings(render_cfg))
+                except (OSError, ValueError, _yaml.YAMLError) as exc:
+                    print(f"[reports] shared comments disabled for this render: {exc}")
+                    comments_header = None
                 _write_tailored_quarto_yml(
                     QUARTO_YML_PATH, staging / "_quarto.yml", formats,
+                    extra_header=comments_header,
                 )
         except OSError as exc:
             msg = f"[reports] failed to stage qmd/_quarto.yml: {exc}"
             print(msg)
             if fail_on_error:
                 raise RuntimeError(msg) from exc
-            return RENDER_UNAVAILABLE
+            return RENDER_UNAVAILABLE, []
 
         base_cmd = [*quarto_cmd, "render", "report.qmd"]
-        cmds = ([base_cmd] if formats == set(ALL_FORMATS) else
-                [base_cmd + ["--to", fmt] for fmt in sorted(formats)])
+        # One quarto command per format (a plain `quarto render` writes only
+        # the first format declared in _quarto.yml).
+        cmds = [base_cmd + ["--to", fmt] for fmt in sorted(formats)]
         env = dict(os.environ)
         env[CONFIG_PATH_ENV] = str(config_abs)
+        env[REPO_ROOT_ENV] = str(REPO_ROOT)
+        env["PYTHONPATH"] = os.pathsep.join(
+            [str(REPO_ROOT)] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p and p != str(REPO_ROOT)]
+        )
         # The report has no fixed Jupyter kernelspec. Quarto can use the same
         # Python interpreter that ran the pipeline, which already has MNE and
         # the other report dependencies installed. Respect an explicit choice.
@@ -372,13 +412,15 @@ def _render_once(
                 f"# attempt   : {attempt}\n"
                 f"# timeout   : {render_timeout_s:g} s per quarto command\n"
             )
-            for cmd in cmds:
+            format_rc: dict[str, int] = {}
+            for fmt, cmd in zip(sorted(formats), cmds):
                 print(f"[reports] running: {' '.join(cmd)}  (cwd={staging})")
                 log_f.write(f"$ cd {staging} && {' '.join(cmd)}\n")
                 log_f.flush()
                 try:
                     returncode, output, timed_out = _run_with_timeout(
                         cmd, cwd=staging, env=env, timeout_s=render_timeout_s,
+                        tee=lambda text: (log_f.write(text), log_f.flush()),
                     )
                 except FileNotFoundError as exc:
                     msg = f"[reports] failed to launch quarto: {exc}"
@@ -386,8 +428,8 @@ def _render_once(
                     log_f.write(msg + "\n")
                     if fail_on_error:
                         raise RuntimeError(msg) from exc
-                    return RENDER_UNAVAILABLE
-                log_f.write(output or "")
+                    return RENDER_UNAVAILABLE, []
+                # (quarto's output was streamed into the log as it arrived)
                 if timed_out:
                     log_f.write(
                         f"# TIMED OUT after {render_timeout_s:g} s; quarto and its "
@@ -395,6 +437,7 @@ def _render_once(
                     )
                     log_f.write(f"# exit code: {RENDER_TIMED_OUT}\n")
                     overall_rc = RENDER_TIMED_OUT
+                    format_rc[fmt] = RENDER_TIMED_OUT
                     msg = (
                         f"[reports] quarto render for {script_name} exceeded "
                         f"{render_timeout_s:g} s and was killed; last published "
@@ -406,6 +449,7 @@ def _render_once(
                         raise RuntimeError(msg)
                     break
                 log_f.write(f"# exit code: {returncode}\n")
+                format_rc[fmt] = returncode
                 if returncode != 0:
                     overall_rc = returncode
                     if fail_on_error:
@@ -415,11 +459,27 @@ def _render_once(
                         )
 
             staged_output = staging / "_output"
-            if overall_rc == 0:
-                missing = [fmt for fmt in formats if not (staged_output / f"report.{fmt}").is_file()]
-                if missing:
-                    overall_rc = 1
-                    log_f.write(f"# missing rendered format(s): {missing}\n")
+            # A format counts only when its own quarto command succeeded and
+            # wrote the file; a file left by a failed or killed command is removed.
+            rendered = [fmt for fmt in sorted(formats)
+                        if format_rc.get(fmt) == 0 and (staged_output / f"report.{fmt}").is_file()]
+            missing = [fmt for fmt in sorted(formats) if fmt not in rendered]
+            for fmt in missing:
+                try:
+                    (staged_output / f"report.{fmt}").unlink(missing_ok=True)
+                except OSError:
+                    pass
+            if missing:
+                log_f.write(f"# missing rendered format(s): {missing}\n")
+            if "html" in rendered and missing:
+                # The HTML report is what the lab reads; another format that
+                # failed is reported, not allowed to hide a good HTML.
+                print(f"[reports] warning: {', '.join(missing)} not produced (see {log_path}); "
+                      f"publishing {', '.join(rendered)}")
+                log_f.write(f"# publishing {rendered} without {missing}\n")
+                overall_rc = 0
+            elif overall_rc == 0 and missing:
+                overall_rc = 1
             if overall_rc == 0:
                 try:
                     _publish_output(staged_output, workspace)
@@ -429,6 +489,12 @@ def _render_once(
                     if fail_on_error:
                         raise RuntimeError(f"[reports] could not publish report: {exc}") from exc
                 else:
+                    # A PDF published by an older version would look current; remove it.
+                    for stale in REMOVED_FORMATS:
+                        try:
+                            (workspace / "_output" / f"report.{stale}").unlink(missing_ok=True)
+                        except OSError as exc:
+                            log_f.write(f"# could not remove the old report.{stale}: {exc}\n")
                     # Keep the template that produced the published report next to it.
                     source_dir = workspace / "_output" / "source"
                     for name in ("report.qmd", "_quarto.yml"):
@@ -445,11 +511,12 @@ def _render_once(
         if overall_rc == 0:
             print(f"[reports] render complete; log: {log_path}")
             for fmt in sorted(formats):
-                print(f"[reports]   wrote: {output_dir / f'report.{fmt}'}")
+                if (output_dir / f"report.{fmt}").is_file():
+                    print(f"[reports]   wrote: {output_dir / f'report.{fmt}'}")
         elif overall_rc != RENDER_TIMED_OUT:
             print(f"[reports] render finished with errors (rc={overall_rc}); "
                   f"last published report preserved; log: {log_path}")
-        return overall_rc
+        return overall_rc, (rendered if overall_rc == 0 else [])
     finally:
         try:
             _remove_render_directory(staging, workspace / freshness.STAGING_DIR, "render-")
@@ -509,31 +576,94 @@ def _safe_fingerprint(bids_root: Path, config_path: Path) -> str | None:
 
 def _run_with_timeout(
     cmd: Sequence[str], *, cwd: Path, env: Mapping[str, str], timeout_s: float,
+    tee=None, echo: bool = True,
 ) -> tuple[int, str, bool]:
     """
     Run ``cmd`` capturing combined stdout/stderr.
 
-    Returns ``(returncode, output, timed_out)``. On timeout the whole process
-    tree is killed: Quarto starts a Jupyter kernel child, and a hung kernel
-    would otherwise survive and keep files (and Box) busy.
+    Returns ``(returncode, output, timed_out)``. The output is streamed as it
+    arrives: ``tee(text)`` receives every chunk (the render log, so a render
+    that is killed by the timeout still shows how far it got) and, with
+    ``echo``, Quarto's progress lines (kernel start, ``Cell i/n``, output
+    created, errors) are printed so a long render is visibly alive. On
+    timeout the whole process tree is killed: Quarto starts a Jupyter kernel
+    child, and a hung kernel would otherwise survive and keep files (and
+    Box) busy.
     """
+    import codecs
     popen_kwargs = dict(
         cwd=str(cwd), env=dict(env), stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT, text=True,
+        stderr=subprocess.STDOUT,
     )
     if os.name != "nt":
         popen_kwargs["start_new_session"] = True  # own process group for killpg
     proc = subprocess.Popen(cmd, **popen_kwargs)
+    chunks: list[str] = []
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    pending = {"line": "", "announced": False}
+
+    def _echo(text: str) -> None:
+        # Quarto prints "  Cell 3/5: ''..." and appends "Done" when the cell
+        # finishes; announce a cell when its "..." arrives, and every finished
+        # progress line once.
+        pending["line"] += text
+        while "\n" in pending["line"]:
+            line, pending["line"] = pending["line"].split("\n", 1)
+            pending["announced"] = False
+            stripped = line.strip()
+            if stripped and re.search(
+                r"^(Cell \d+/\d+|Executing|Starting .*kernel|Output created|ERROR|Error|Traceback|"
+                r"pandoc|NameError|KeyError|TypeError|ValueError)", stripped,
+            ):
+                print(f"[quarto] {stripped}", flush=True)
+        tail = pending["line"].strip()
+        if tail.endswith("...") and tail.startswith("Cell ") and not pending["announced"]:
+            print(f"[quarto] {tail} running", flush=True)
+            pending["announced"] = True
+
+    def _pump() -> None:
+        stream = proc.stdout
+        while True:
+            data = stream.read1(4096) if hasattr(stream, "read1") else stream.read(1)
+            if not data:
+                break
+            text = decoder.decode(data)
+            if not text:
+                continue
+            chunks.append(text)
+            if tee is not None:
+                try:
+                    tee(text)
+                except Exception:
+                    pass
+            if echo:
+                try:
+                    _echo(text)
+                except Exception:
+                    pass
+        rest = decoder.decode(b"", final=True)
+        if rest:
+            chunks.append(rest)
+            if tee is not None:
+                try:
+                    tee(rest)
+                except Exception:
+                    pass
+
+    reader = threading.Thread(target=_pump, name="quarto-output", daemon=True)
+    reader.start()
     try:
-        output, _ = proc.communicate(timeout=timeout_s)
-        return proc.returncode, output or "", False
+        proc.wait(timeout=timeout_s)
+        reader.join(timeout=10)
+        return proc.returncode, "".join(chunks), False
     except subprocess.TimeoutExpired:
         _kill_process_tree(proc)
         try:
-            output, _ = proc.communicate(timeout=30)
+            proc.wait(timeout=30)
         except subprocess.TimeoutExpired:
-            output = ""
-        return proc.returncode if proc.returncode is not None else -9, output or "", True
+            pass
+        reader.join(timeout=5)
+        return proc.returncode if proc.returncode is not None else -9, "".join(chunks), True
 
 
 def _kill_process_tree(proc: subprocess.Popen) -> None:
@@ -620,6 +750,21 @@ def _tidy_workspace(workspace: Path) -> None:
     staging or previous-output folder found is stale.
     """
     staging_root = workspace / freshness.STAGING_DIR
+    # A publish interrupted between its two renames leaves the last good
+    # report only in staging/previous-output-*: put it back before cleaning.
+    output = workspace / "_output"
+    if not output.exists():
+        try:
+            backups = sorted((path for path in staging_root.glob("previous-output-*") if path.is_dir()),
+                             key=lambda path: path.stat().st_mtime, reverse=True)
+        except OSError:
+            backups = []
+        if backups:
+            try:
+                backups[0].rename(output)
+                print(f"[reports] restored the last published report from {backups[0].name}")
+            except OSError as exc:
+                print(f"[reports] warning: could not restore {backups[0]}: {exc}")
     for pattern, parent, prefix in (
         ("render-*", staging_root, "render-"),
         ("previous-output-*", staging_root, "previous-output-"),
@@ -684,22 +829,58 @@ def _remove_render_directory(path: Path, parent: Path, prefix: str) -> None:
     shutil.rmtree(path)
 
 
+def _rename_with_retries(source: Path, destination: Path, attempts: int = 6, delay: float = 0.5) -> None:
+    """``rename`` that tolerates the short locks Box Drive, OneDrive and antivirus
+    scanners hold on a folder that was just written (``[WinError 5] Access is
+    denied`` on the rename of ``_output``)."""
+    last: OSError | None = None
+    for attempt in range(attempts):
+        try:
+            source.rename(destination)
+            return
+        except PermissionError as exc:
+            last = exc
+            time.sleep(delay * (attempt + 1))
+    raise last if last is not None else OSError(f"could not rename {source} to {destination}")
+
+
 def _publish_output(staged_output: Path, workspace: Path) -> None:
-    """Keep the previous report until the new output is ready to publish."""
+    """Keep the previous report until the new output is ready to publish.
+
+    The published folder is swapped in by renames (atomic on a local disk).
+    When a sync client refuses the rename even after retries, the new output
+    is copied over the published folder file by file, which is not atomic
+    but leaves a complete report at the end.
+    """
     output = workspace / "_output"
     staging_root = workspace / freshness.STAGING_DIR
     staging_root.mkdir(parents=True, exist_ok=True)
     previous = staging_root / f"previous-output-{uuid4().hex}"
     moved_previous = False
     if os.path.lexists(output):
-        output.rename(previous)
-        moved_previous = True
+        try:
+            _rename_with_retries(output, previous)
+            moved_previous = True
+        except PermissionError as exc:
+            print(f"[reports] warning: the published folder is locked ({exc}); copying the new report over it")
+            shutil.copytree(staged_output, output, dirs_exist_ok=True)
+            shutil.rmtree(staged_output, ignore_errors=True)
+            return
     try:
-        staged_output.rename(output)
-    except OSError:
+        _rename_with_retries(staged_output, output)
+    except OSError as exc:
         if moved_previous:
-            previous.rename(output)
-        raise
+            try:
+                _rename_with_retries(previous, output)
+            except OSError:
+                # last resort: copy the new output into place
+                shutil.copytree(staged_output, output, dirs_exist_ok=True)
+                shutil.rmtree(staged_output, ignore_errors=True)
+                return
+        print(f"[reports] warning: could not move the new report into place ({exc}); copying it instead")
+        shutil.copytree(staged_output, output, dirs_exist_ok=True)
+        shutil.rmtree(staged_output, ignore_errors=True)
+        moved_previous = moved_previous and os.path.lexists(previous)
     if moved_previous:
         try:
             _remove_render_directory(previous, staging_root, "previous-output-")
@@ -844,22 +1025,90 @@ def _resolve_workspace(
     return bids_root / "derivatives" / "pipeline_report"
 
 
+HYPOTHESIS_CLIENT_URL = "https://hypothes.is/embed.js"
+COMMENTS_ID_PREFIX = "urn:x-neurowaves-report:"
+
+
+def comments_settings(cfg: Mapping | None) -> dict | None:
+    """
+    ``reports.comments`` of a dataset config, resolved; None when disabled.
+
+    The document identity (``document_id``) is what Hypothesis attaches the
+    notes to instead of the file location, so every copy of the report shares
+    one set of notes. Default: ``urn:x-neurowaves-report:<project.name>``. A
+    custom value must be an absolute URI (``urn:...``, ``https://...``).
+    """
+    from urllib.parse import quote
+    reports = (cfg or {}).get("reports", {}) or {}
+    block = reports.get("comments") or {}
+    if not isinstance(block, Mapping) or not _truthy(block.get("enabled", False)):
+        return None
+    project = str(((cfg or {}).get("project", {}) or {}).get("name") or "report")
+    doc_id = str(block.get("document_id") or "").strip()
+    if not doc_id:
+        doc_id = COMMENTS_ID_PREFIX + quote(project, safe="-._~")
+    elif ":" not in doc_id:
+        raise ValueError(f"reports.comments.document_id must be an absolute URI (urn:... or https://...), got {doc_id!r}")
+    highlights = block.get("show_highlights", "always")
+    if highlights is True:
+        highlights = "always"
+    elif highlights is False:
+        highlights = "never"
+    if highlights not in ("always", "never", "whenSidebarOpen"):
+        raise ValueError("reports.comments.show_highlights must be always, never or whenSidebarOpen")
+    return {
+        "document_id": doc_id,
+        "group_name": str(block.get("group_name") or "").strip(),
+        "group_url": str(block.get("group_url") or "").strip(),
+        "client": {
+            # The classic theme keeps a toolbar on the right edge of the window
+            # (open arrow, highlight toggle, the strip marking where notes are)
+            # while the panel is closed; the "clean" theme hides it entirely.
+            "theme": "classic",
+            "openSidebar": _truthy(block.get("open_sidebar", False)),
+            "showHighlights": highlights,
+            "branding": {"accentColor": "#1f3a5f"},
+        },
+    }
+
+
+def comments_header_html(settings: Mapping | None) -> str | None:
+    """
+    The HTML head lines that enable shared comments: the fixed document
+    identity (``<link rel="canonical">``, which the Hypothesis client uses as
+    the document URI in place of the file location), the client settings and
+    the client itself. ``data-external`` keeps Pandoc from embedding the
+    client into the self-contained report: it stays a live link, so readers
+    always load the current Hypothesis client.
+    """
+    if not settings:
+        return None
+    import html as _html
+    import json as _json
+    config = _json.dumps(settings["client"]).replace("</", "<\\/")
+    return (
+        f'<link rel="canonical" href="{_html.escape(settings["document_id"], quote=True)}" data-external="1">\n'
+        f'<script type="application/json" class="js-hypothesis-config">{config}</script>\n'
+        f'<script async src="{HYPOTHESIS_CLIENT_URL}" data-external="1"></script>\n'
+    )
+
+
 def _write_tailored_quarto_yml(
     src: Path,
     dst: Path,
     formats: set,
+    extra_header: str | None = None,
 ) -> None:
     """
     Copy `_quarto.yml` from ``src`` to ``dst``, restricting the ``format:``
-    block to only the formats actually being rendered.
+    block to only the formats actually being rendered, and appending
+    ``extra_header`` (dataset-specific HTML head lines, such as the shared
+    comments) to the HTML format's ``include-in-header``.
 
-    Why: the source `_quarto.yml` declares ``html:`` and ``pdf:`` at the same
-    time so that a "render everything" invocation gives you both. But when
-    ``reports.formats`` requests a subset (e.g. just ``["html"]``), Quarto's
-    HTML output would still advertise an "Other Formats: PDF" link in its
-    sidebar, even though no PDF was produced. Tailoring the workspace copy
-    of `_quarto.yml` to declare only the active formats keeps those
-    cross-format links honest.
+    Why: when the source `_quarto.yml` declares more formats than are
+    rendered, Quarto's HTML advertises "Other Formats" links to files that
+    were never produced. Declaring only the active formats keeps those links
+    honest.
     """
     try:
         import yaml as _yaml  # pylint: disable=import-outside-toplevel
@@ -868,7 +1117,8 @@ def _write_tailored_quarto_yml(
     except Exception as exc:
         # If we can't parse the source for any reason, fall back to a plain
         # copy so the user still gets *something*.
-        print(f"[reports] could not parse _quarto.yml ({exc}); copying as-is.")
+        print(f"[reports] could not parse _quarto.yml ({exc}); copying as-is"
+              + ("; shared comments not added." if extra_header else "."))
         shutil.copy2(src, dst)
         return
 
@@ -880,6 +1130,15 @@ def _write_tailored_quarto_yml(
         # else: leave the original dict untouched -- the user asked for a
         # format that isn't declared in _quarto.yml; let Quarto raise its
         # own error so the misconfiguration is visible.
+    if extra_header:
+        html_fmt = (data.get("format") or {}).get("html") if isinstance(data.get("format"), dict) else None
+        if isinstance(html_fmt, dict):
+            header = html_fmt.get("include-in-header") or []
+            if not isinstance(header, list):
+                header = [header]
+            html_fmt["include-in-header"] = header + [{"text": extra_header}]
+        else:
+            print("[reports] _quarto.yml has no html format block; shared comments not added.")
 
     try:
         with open(dst, "w", encoding="utf-8") as f:
@@ -904,15 +1163,21 @@ def _truthy(x) -> bool:
 def _resolve_formats(value) -> set[str]:
     """
     Normalize and validate ``reports.formats``. Missing or empty uses defaults;
-    an unsupported name is an error so a typo cannot request an unwanted PDF.
+    ``pdf`` (no longer produced) is ignored with a notice; any other unsupported
+    name is an error.
     """
     if value is None or value == [] or value == "":
         return set(DEFAULT_FORMATS)
     if isinstance(value, str):
         value = [value]
     if not isinstance(value, (list, tuple, set, frozenset)):
-        raise ValueError("reports.formats must be a list of html and/or pdf")
+        raise ValueError("reports.formats must be a list (only html is supported)")
     normalized = {str(v).strip().lower() for v in value if str(v).strip()}
+    removed = normalized & REMOVED_FORMATS
+    if removed:
+        print(f"[reports] note: reports.formats {sorted(removed)} is no longer produced "
+              "(the report is HTML only); remove it from the config.")
+        normalized -= REMOVED_FORMATS
     invalid = normalized - ALL_FORMATS
     if invalid:
         raise ValueError(

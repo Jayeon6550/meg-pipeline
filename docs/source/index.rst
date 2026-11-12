@@ -91,15 +91,15 @@ Lab Address
 
 .. admonition:: Lab Address
 
-   📍 **NeuroWaves Research Lab**
-   A2, 008, Ground Floor,
-   New York University,
-   Abu Dhabi, Saadiyat Island
+   | 📍 **NeuroWaves Research Lab**
+   | A2, 008, Ground Floor,
+   | New York University,
+   | Abu Dhabi, Saadiyat Island
 
 .. admonition:: Contact
 
-   📧 Email: nyuad.meg@nyu.edu
-   ☎ Phone: +971 02 556 8066
+   | 📧 Email: nyuad.meg@nyu.edu
+   | ☎ Phone: +971 02 556 8066
 
 
 
@@ -189,6 +189,13 @@ Build status
 
     4-meg-experiments-gallery/1-meg-experiments
 
+.. toctree::
+   :maxdepth: 2
+   :caption: Projects
+   :hidden:
+
+   10-projects/1-epilepsy-project
+
 
 
 .. toctree::
@@ -207,6 +214,13 @@ Build status
 
    6-meg-pipeline-gallery/1-meg-pipeline-overview.rst
    6-meg-pipeline-gallery/2-meg-pipeline-gallery.rst
+
+.. toctree::
+   :maxdepth: 2
+   :caption: BESA Software
+   :hidden:
+
+   6-meg-pipeline-gallery/3-epilepsy-besa-pipeline.rst
 
 
 .. toctree::

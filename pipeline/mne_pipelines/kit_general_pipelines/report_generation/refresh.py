@@ -71,7 +71,7 @@ class Target:
     def has_any_output(self) -> bool:
         return any(
             (self.workspace / "_output" / f"report.{fmt}").is_file()
-            for fmt in ("html", "pdf")
+            for fmt in ("html",)
         )
 
     def has_expected_outputs(self) -> bool:
@@ -292,12 +292,18 @@ def _refresh(target: Target, fingerprint: str) -> int:
     if return_code != 0:
         print(f"[reports] {label}: render failed with exit code {return_code}")
         return REFRESH_FAILED
-    if not target.has_expected_outputs():
+    # The report is HTML only; require it.
+    required = ["html"] if "html" in target.formats else sorted(target.formats)
+    if not freshness.has_expected_outputs(target.workspace, required):
         print(
             f"[reports] {label}: render returned success, but expected "
-            f"{sorted(target.formats)} output is missing; no freshness stamp written"
+            f"{required} output is missing; no freshness stamp written"
         )
         return REFRESH_FAILED
+    if not target.has_expected_outputs():
+        present = [f for f in sorted(target.formats) if freshness.has_expected_outputs(target.workspace, [f])]
+        print(f"[reports] {label}: published {present}; "
+              f"{[f for f in sorted(target.formats) if f not in present]} failed to render (see the render log)")
     try:
         after = _fingerprint(target)
         if after != fingerprint:

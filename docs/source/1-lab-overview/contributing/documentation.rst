@@ -45,10 +45,10 @@ Reference links within the repository
 Referencing code files and directories on GitHub
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-For a directory:
+For a directory (end the path with ``/`` so that the link opens the folder view):
 
-- Syntax: ``:github-file:`experiments/psychtoolbox/general```
-- Rendered: :github-file:`experiments/psychtoolbox/general`
+- Syntax: ``:github-file:`experiments/psychtoolbox/general/```
+- Rendered: :github-file:`experiments/psychtoolbox/general/`
 
 For a file:
 
@@ -57,8 +57,8 @@ For a file:
 
 Masking the link with custom text (file or directory):
 
-- Syntax: ``:github-file:`Psychtoolbox Scripts <experiments/psychtoolbox/general>```
-- Rendered: :github-file:`Psychtoolbox Scripts <experiments/psychtoolbox/general>`
+- Syntax: ``:github-file:`Psychtoolbox Scripts <experiments/psychtoolbox/general/>```
+- Rendered: :github-file:`Psychtoolbox Scripts <experiments/psychtoolbox/general/>`
 
 Referencing Jupyter notebooks rendered by Sphinx
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -67,8 +67,12 @@ To reference the notebook source (the ``.ipynb`` file on the repository), use
 the ``:github-file:`` role above. To reference the published page of the
 notebook instead, link to the rendered document:
 
-- Syntax: ``\`Resting state notebook <../6-meg-pipeline-gallery/notebooks/fieldtrip/fieldtrip_kit_restingstate.ipynb>\`_``
-- Rendered: `Resting state notebook <../6-meg-pipeline-gallery/notebooks/fieldtrip/fieldtrip_kit_restingstate.ipynb>`_
+- Syntax: ``:doc:`Resting state notebook </6-meg-pipeline-gallery/notebooks/fieldtrip/fieldtrip_kit_restingstate>```
+- Rendered: :doc:`Resting state notebook </6-meg-pipeline-gallery/notebooks/fieldtrip/fieldtrip_kit_restingstate>`
+
+The path starts with ``/`` (the ``docs/source`` folder) and omits the ``.ipynb``
+extension. A plain hyperlink to the ``.ipynb`` file is not rewritten by Sphinx
+and produces a broken link on the website.
 
 Making a checklist
 ==================

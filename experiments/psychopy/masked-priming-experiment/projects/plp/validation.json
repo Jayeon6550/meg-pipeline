@@ -1,0 +1,85 @@
+{
+  "description": "Approvals of the stimulus lists in this folder, written by validate_lists.py. Do not edit by hand: main.py compares each fingerprint with the list file before a run.",
+  "lists": {
+    "1": {
+      "file": "plp_list1.csv",
+      "fingerprint": "e314b08185c39666a7a2570a0eedeaac25ad7fde4ae1133687aa8432e9c1bf37",
+      "validated": "2026-11-10T11:44:05",
+      "validated_by": "hz3752",
+      "code_version": "masked_priming_psychopy_v1.1",
+      "n_trials": 80,
+      "n_word": 60,
+      "n_nonword": 20,
+      "conditions": {
+        "identity": 20,
+        "decomposition_w": 20,
+        "decomposition_pw": 20,
+        "control": 20
+      }
+    },
+    "2": {
+      "file": "plp_list2.csv",
+      "fingerprint": "af605e1303923f3f7d63b534b70e892563817a6e4fde980c4871ec8c32442777",
+      "validated": "2026-11-10T11:44:07",
+      "validated_by": "hz3752",
+      "code_version": "masked_priming_psychopy_v1.1",
+      "n_trials": 80,
+      "n_word": 60,
+      "n_nonword": 20,
+      "conditions": {
+        "identity": 20,
+        "decomposition_w": 20,
+        "decomposition_pw": 20,
+        "control": 20
+      }
+    },
+    "3": {
+      "file": "plp_list3.csv",
+      "fingerprint": "48c164095b538357b6e231873b5c86b0db12a3563709cca6a9c734a19499489a",
+      "validated": "2026-11-10T11:44:10",
+      "validated_by": "hz3752",
+      "code_version": "masked_priming_psychopy_v1.1",
+      "n_trials": 80,
+      "n_word": 60,
+      "n_nonword": 20,
+      "conditions": {
+        "identity": 20,
+        "decomposition_w": 20,
+        "decomposition_pw": 20,
+        "control": 20
+      }
+    },
+    "4": {
+      "file": "plp_list4.csv",
+      "fingerprint": "ea9d5c4918e2927339897412774b4da76e6f3d4932e5542d96dafae67e86dedb",
+      "validated": "2026-11-10T11:44:11",
+      "validated_by": "hz3752",
+      "code_version": "masked_priming_psychopy_v1.1",
+      "n_trials": 80,
+      "n_word": 60,
+      "n_nonword": 20,
+      "conditions": {
+        "identity": 20,
+        "decomposition_w": 20,
+        "decomposition_pw": 20,
+        "control": 20
+      }
+    },
+    "5": {
+      "file": "plp_list5.csv",
+      "fingerprint": "e314b08185c39666a7a2570a0eedeaac25ad7fde4ae1133687aa8432e9c1bf37",
+      "validated": "2026-11-10T11:44:12",
+      "validated_by": "hz3752",
+      "code_version": "masked_priming_psychopy_v1.1",
+      "n_trials": 80,
+      "n_word": 60,
+      "n_nonword": 20,
+      "conditions": {
+        "identity": 20,
+        "decomposition_w": 20,
+        "decomposition_pw": 20,
+        "control": 20
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-# NeuroWaves KIT general pipeline: stages 1-8, helpers, and Quarto reports.
+# NeuroWaves KIT general pipeline: stages 1-21, helpers, and Quarto reports.
 #
 # From the repository root, create the environment with:
 #
@@ -38,6 +38,9 @@ dependencies:
   - scipy>=1.11
   - pandas>=2.0
   - joblib>=1.3           # parallel automatic KIT conversion
+  - pillow>=10            # source movies (stage 19): GIF and frames
+  - imageio>=2.31         # source movies (stage 19): MP4 writer
+  - imageio-ffmpeg>=0.4.9 # source movies (stage 19): ffmpeg for the MP4 shown in the report
 
   # Desktop GUIs, raw-data browser, and 3-D figures.
   # Use one Qt binding, excluding the releases marked incompatible by MNE.

@@ -7,7 +7,7 @@ System Overview
 ^^^^^^^^^^^^^^^
 
 
-The OPM has been installed on the 4th of march 2024.
+The OPM system was installed on 4 March 2024.
 
 .. figure:: figures/opm_system.jpg
    :alt: Fieldline OPM system
@@ -28,8 +28,8 @@ Sensor locations on helmet
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 
-To access the sensors locations on the helmet: under the OPM computer, go to `/usr/share/hedscan/doc/Beta2SensorLocations.png`
-Also, all saved .fif files contain the location of the channels in (x,y,z) coordinates.
+The sensor locations on the helmet are shown in the image ``/usr/share/hedscan/doc/Beta2SensorLocations.png`` on the OPM computer.
+In addition, every saved ``.fif`` file contains the location of the channels in (x, y, z) coordinates.
 
 
 
@@ -38,11 +38,11 @@ Trigger channels on OPM
 
 
 
-OPM to vpixx digital pins connection
+OPM to Vpixx digital pins connection
 """"""""""""""""""""""""""""""""""""
 
-A custom cable have been built to link the Vpixx to the OPM system, below is the pins mapping followed by the
-cable datasheet.
+A custom cable has been built to link the Vpixx system to the OPM system. The pin mapping is given below;
+the cable datasheet is available in the internal version of this page.
 
 .. list-table:: Pin Mapping
    :header-rows: 1
@@ -126,9 +126,6 @@ cable datasheet.
      - Dout23
      - Data Bit 23 (pin27)
 
-
-
-
 .. only:: internal
 
    `Download cable mapping OPM to Vpixx hardware <https://drive.google.com/file/d/1DWAi8QLEHGMBLbLEZJw1SMwIFelStOFb/view?usp=sharing>`_
@@ -138,14 +135,14 @@ cable datasheet.
 OPM sensors and direction of measurement
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-In its current state, the OPM measures the radial magnetic field Bz but not yet the tangential directions (Bx, or By).
-The hardware is capable of measuring both, but Fieldline has not yet launched the update that would enable both directions to be measured.
+In its current state, the OPM system measures the radial magnetic field (Bz) but not yet the tangential directions (Bx or By).
+The hardware is capable of measuring both, but FieldLine has not yet released the update that enables the tangential directions to be measured.
 
 Dynamic Range
 ^^^^^^^^^^^^^
 
-The dynamic range of a sensor is a value representing  the highest "measurable" amplitude, linearly, before the sensor reaches saturation, while removing the noise floor base
-that wouldn't allow to distinguish the measurable signal from noise.
+The dynamic range of a sensor is the ratio between the highest amplitude it can measure linearly, before reaching saturation,
+and its noise floor, below which a signal cannot be distinguished from noise.
 
 .. math::
 
@@ -158,26 +155,27 @@ It is often expressed in decibels (dB) as
    D_\text{dB} = 20 \, \log_{10} \!\left( \frac{B_\text{max}}{B_\text{noise}} \right).
 
 
-For an MEG sensor, to compute the dynamic range of the sensor:
-- compute the highest measurable amplitude :math:`B_\text{max}` the sensor can measure, this can be done by a DC changing source and observe the measurement
-- compute the noise lever :math:`B_\text{noise}` this can be done by recording empty room data and compute the average level of the noise (this is the noise amplitude, that when the measured signal is above it, we can discern the measured signal from the sensor noise)
+To compute the dynamic range of an MEG sensor:
+
+- measure the highest amplitude :math:`B_\text{max}` that the sensor can measure, for example by applying a slowly varying (DC) source and observing the measurement
+- measure the noise level :math:`B_\text{noise}`, for example by recording empty-room data and computing the average level of the noise (a measured signal can be distinguished from the sensor noise only when its amplitude is above this level)
 
 
 
 OPM HPI Coils
 ^^^^^^^^^^^^^
 
-The HPI coils are installed on specific, `landmarks` places on the head of the participant.
+The HPI coils are placed on specific landmarks on the head of the participant.
 
-
-The 6 HPI coils are linked from the OPM system into the MSR via 6 brass cables with characteristics
+The 6 HPI coils are connected from the OPM system into the MSR through 6 brass cables with the following characteristics:
 
 - TNP 3.5mm Mono Extension (25FT) - 12V Trigger
 - IR Infrared Sensor Receiver Extension Extender
 - 3.5mm 1/8" TS Monaural Mini Mono Audio Plug Jack Connector Male to Female Cable Wire Cord
 - Length: 7.6 meters
 
-A script must be ran before starting the experiment to activate the HPI coils.
-The script energises the HPI coils with known sinusoidal waves. (Check Appendix D from OPM Documentation).
+A script must be run before starting the experiment to activate the HPI coils.
+The script energises the HPI coils with known sinusoidal waves (see Appendix D of the OPM documentation).
 
-The script can be ran at beginning and end to register the positions, then average them together. Coregistration strategies are discussed in the Operational Protocol.
+The script can be run at the beginning and at the end of the experiment to register the coil positions, which are then averaged.
+Coregistration strategies are discussed in the :doc:`Operational Protocol <5-operational-protocol>`.

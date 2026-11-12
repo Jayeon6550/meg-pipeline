@@ -161,19 +161,18 @@ Key contacts
 ------------
 
 * Responsible Person - KIT-MEG operations:
+
   * Hadi Zaatiti - hz3752@nyu.edu - 056 275 4921
+
 * Core Technology Platform (CTP) contacts:
+
   * Osama Abdullah - oa22@nyu.edu - 056 679 3378
   * Haidee Paterson - hp42@nyu.edu - 02 628 7635
+
 * Director of Laboratory:
+
   * Reza Rowshan - rr130@nyu.edu - 02 628 4110
+
 * Facilities Management:
+
   * Jake Edmondson - jake.edmondson@nyu.edu - 02 628 4051
-
-
-
-
-
-
-
-

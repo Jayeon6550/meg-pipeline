@@ -1,4 +1,6 @@
 # _ext/checklist/__init__.py
+import os
+
 from docutils import nodes
 from sphinx.util.docutils import SphinxDirective
 
@@ -181,8 +183,12 @@ def setup(app):
     )
     app.add_directive("checklist", ChecklistDirective)
 
-    # Optional styling/persistence files (add them if you have them)
-    app.add_css_file("checklist.css")
-    app.add_js_file("checklist.js")
+    # Optional styling/persistence files (add them if you have them).
+    # Only register a file that exists in _static: registering a missing file
+    # makes every page of the site request it and get a 404.
+    static_dir = os.path.join(app.srcdir, "_static")
+    for name, register in (("checklist.css", app.add_css_file), ("checklist.js", app.add_js_file)):
+        if os.path.exists(os.path.join(static_dir, name)):
+            register(name)
 
     return {"version": "0.2", "parallel_read_safe": True}

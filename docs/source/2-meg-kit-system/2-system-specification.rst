@@ -5,9 +5,12 @@ System specification
 
 MEG-KIT system description
 --------------------------
-MEG systems are equipped with highly sensitive sensors called SQUIDs. In order for SQUIDS to operate and become sensitive to changes of very small magnetic fields, they need to be brought to a super-conducting state (which suppresses the resistence of the material of the sensor).
-To reach the superconducting state, the sensors need to be cooled down to -277 degres Celsius, to achieve this temperature
-liquid Helium is needed. The sensors are bathed in the liquid Helium constantly. A heater system ensures that the liquid Helium stays in liquid state.
+
+MEG systems are equipped with highly sensitive sensors called SQUIDs. For SQUIDs to operate and become sensitive to very small changes in magnetic field,
+they must be brought to a superconducting state, in which the electrical resistance of the sensor material vanishes.
+To reach this state, the sensors are cooled down to -269 degrees Celsius with liquid helium, in which they are constantly bathed.
+A heater system ensures that the liquid helium stays in a liquid state.
+
 The MEG-KIT system has:
 
 - 208 axial gradiometers used to measure brain activity
@@ -15,23 +18,23 @@ The MEG-KIT system has:
 - 32 open positions, of which we currently use 8 to record stimulus triggers
 - 24 channels to record Eye Tracker data directly, auditory signals from our mixer and vocalization information from our optoacoustic fiber-optic microphone
 
-NYUAD MEG system uses liquid helium to keep our SQUID sensors cold (-269°C, -452°F).
-If the helium tank leaks, the liquid helium will immediately boil off.
-This can cause rapid suffocation and severe frostbite. Handle with care.
-Especially don’t shock the dewar.
-If you feel anything strange while doing an experiment (i.e., you suspect a helium leak), open the MSR and release
-the subject immediately.  Do not leave the room with a subject in the MSR.
+.. warning::
 
+   The NYUAD MEG system uses liquid helium to keep the SQUID sensors cold (-269°C, -452°F).
+   If the helium tank leaks, the liquid helium immediately boils off, which can cause rapid suffocation and severe frostbite.
+   Handle the system with care and, in particular, never subject the dewar to shocks.
+   If you notice anything unusual during an experiment (for example, you suspect a helium leak), open the MSR and release
+   the participant immediately. Do not leave the room while a participant is in the MSR.
 
 .. important::
 
-  Since 2018, the gradiometer sensor mapped to channel 091 in KIT indexing is irreparably damaged. Since the incident, the sensor has been statically typed as a magnetometer, this ensures
-  that the data from this sensor is not processed automatically during analysis in the provided pipelines.
-  The channel displays a TTL squared signal during a data acquisition. 
+   Since 2018, the gradiometer sensor mapped to channel 091 (KIT indexing) has been irreparably damaged.
+   Since then, the sensor has been statically typed as a magnetometer, which ensures
+   that its data is not processed automatically by the provided analysis pipelines.
+   During a data acquisition, the channel displays a square TTL signal.
 
-  
 
-LAB setup
+Lab setup
 ---------
 
 Lab setup: Outside the MSR
@@ -39,45 +42,105 @@ Lab setup: Outside the MSR
 
 Computers
 """""""""
-- MEG DAQ PC: used to acquire the MEG data, has four screens for visualising sensor data in real time
-- stimulus1 pc: used to run the experiments, has two screens for visualising code on the bottom screen and experiment on the top screen acting as a mirror to the projected image inside the MSR
-    - 
+
+- MEG DAQ PC: used to acquire the MEG data. It has four screens for visualising the sensor data in real time.
+- Stimulus1 PC: used to run the experiments. It has two screens: the bottom screen shows the code, and the top screen shows the experiment, mirroring the image projected inside the MSR.
 
 Vpixx stimulus/projector system
 """""""""""""""""""""""""""""""
 
+The Vpixx system presents the visual stimuli and collects the participant's responses.
+It consists of the Propixx projector and the Responsepixx button boxes described below.
+
 Propixx (Screen projector)
 """"""""""""""""""""""""""
 
-The Vpixx Propixx  system projects visual stimuli on a screen of width of 65 cm
+The Vpixx Propixx system projects visual stimuli onto a screen that is 65 cm wide.
 
 Responsepixx boxes (Button boxes)
 """""""""""""""""""""""""""""""""
 
-Boxes currently used in the MEG lab
-
+The boxes currently used in the MEG lab are listed below.
 
 .. csv-table:: Responsepixx boxes
    :file: documents/responsepix_boxes.csv
+   :delim: tab
    :header-rows: 1
 
-10 buttons in total coded on 10 bits (bit 0 to bit 9)
+The boxes provide 10 buttons in total, coded on 10 bits (bit 0 to bit 9).
 
+.. _kit_forp_dial:
 
+Current Designs fORP dial and 905 interface
+"""""""""""""""""""""""""""""""""""""""""""
+
+In addition to the Responsepixx boxes, the lab has a fiber-optic rotary dial from Current Designs (fORP system), for rating, tracking and adjustment tasks.
+How to read it from Psychtoolbox, with ready-to-use functions and a rating-task example, is on the
+:doc:`dial experiment page </4-meg-experiments-gallery/experiments/general/dial>`.
+
+.. list-table:: fORP dial hardware
+   :header-rows: 1
+   :widths: 20 20 60
+
+   * - Item
+     - Model (SKU)
+     - Details
+   * - Dial (response device)
+     - `HHSC-1x1-DIAL <https://www.curdes.com/product/HHSC-1x1-DIAL/>`_
+     - All plastic, no metal or electronics, so it is MR/MEG safe and is used inside the MSR. Circular dial (4.8 cm diameter) turned left or right, nominally 1 degree per step (360 steps per turn), 3 m (10 ft) fiber pigtail.
+   * - Interface unit
+     - `FIU-905 <https://www.curdes.com/product/FIU-905/>`_
+     - Converts the optical signals from the dial into USB keyboard taps for the stimulus PC. Contains metal and electronics: keep it **outside** the MSR.
+
+Because the dial pigtail is only 3 m long, a Current Designs fiber bundle extension is used through the MSR waveguide between the dial and the 905.
+
+**FIU-905 ports** (from the *905 Getting Started* guide in the Current Designs Tech Docs, which need a customer login at https://www.curdes.com/docs/)
+
+- Front panel
+
+  - P1, mini-USB (5-pin): the only data output, and it also powers the unit (no power supply). Connect it to the stimulus PC. The 905 appears as a standard USB HID device (keyboard + mouse + joystick interfaces, named "904"); no driver needed.
+  - 6 LEDs: TRIGGER, B1, B2, B3, B4, B5. With the dial, TRIGGER flashes on every clockwise step and B1 on every counter-clockwise step; B2 to B5 stay off. Both blinking continuously while nobody touches the dial is *rest chatter* (see below), not a fault.
+
+- Rear panel
+
+  - P4, optical port: the fiber bundle extension, or the dial pigtail directly.
+  - P3, TTL trigger input: gold SMB coaxial connector, positive edge triggered, weak 47 kOhm internal pull-up, no minimum pulse width. Use the CB-SMB-BNC-1 cable for a BNC source.
+  - P2, optical trigger input (HFBR type): for optical triggers from MRI scanners. Not used on the KIT MEG.
+
+**What the 905 sends**
+
+- Button boxes: buttons 1 to 5 send the keys ``1`` to ``5`` (``6`` to ``0`` on a unit configured as LEFT); a TTL or optical trigger sends ``t``.
+- Dial: the 905 recognises the dial and decodes it itself. Every step is one short (about 1 ms) key tap: ``t`` for one step **clockwise**, ``b`` for one step **counter-clockwise**. The position is the number of ``t`` taps minus the number of ``b`` taps.
+- Rest chatter: when the dial rests exactly on an encoder edge, the 905 may send alternating ``t b t b ...`` taps at more than 100 per second (TRIGGER and B1 LEDs blink). They cancel out in the ``t - b`` count, but they are typed into whatever window has focus, so unplug the 905 USB when it is not in use.
+
+**Connecting the dial and setting the gain**
+
+The 905 sets its optical gain **at the moment its USB cable is plugged in**, from the light it sees at that moment. For a button box that is enough. For the dial, if the dial is still at that moment the gain is wrong for a rotary encoder and the 905 mis-decodes the direction (one turn gives about as many ``b`` as ``t``, in a repeating pattern). Therefore:
+
+1. Dial inside the MSR, fiber bundle through the waveguide, 905 outside the MSR next to the stimulus PC.
+2. Connect the dial (and the bundle) to P4 **before** the USB cable.
+3. Have someone turn the dial continuously, plug in the 905 USB cable **while the dial is turning**, and keep turning for a few seconds.
+4. Check with ``dial_dot_demo`` (see the dial experiment page): one full turn of the dial should move the dot once round the circle, in the same direction.
+
+This procedure has to be repeated whenever the 905 loses USB power (cable unplugged, PC cold boot). It does not need repeating between MATLAB sessions.
+
+.. note::
+
+   Measured on 2026-11-04 with the bundle in the path: gain set with the dial at rest gave 5 taps per encoder cycle with a net of only 1 step (about 10% decode quality); gain set with the dial turning gave runs of 300 consecutive same-letter taps per turn. The Current Designs product page says the 905 does not support pointing devices, but the dial page lists the 905 as compatible, and with the procedure above it works. Support: support@curdes.com, +1 215-387-5456.
 
 Lab setup: Inside the MSR
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The MSR is equipped with dimmable 6 halogen light bulbs. Replacement ones are found in the lab incase of needing to change.
-Backup battery is located in one of the office spaces connected via yellow cables
+The MSR is equipped with six dimmable halogen light bulbs; replacement bulbs are kept in the lab.
+The backup battery is located in one of the office spaces and is connected via yellow cables.
 
-- Lights: switch is located by the door
-- Dewar: contains liquid helium that submerges SQUID sensors spread across the helmet
-- Foam insert headphones: allows participants to get audio stimulus but also audio indications from the operator
-- Marker box: connects the head position indicator coils (marked with 5 colours)
-- Heater cable: keeps frost and ice from forming on DEWAR; switch is located at the back of the MSR
-- Projector: back-projects stimulus onto a screen; remote control is outside the room.
-- Amplitude switches: controls the signal strength of the marker coils
+- Lights: the switch is located by the door.
+- Dewar: contains the liquid helium in which the SQUID sensors, spread across the helmet, are submerged.
+- Foam insert headphones: deliver the audio stimuli to the participant, as well as spoken instructions from the operator.
+- Marker box: connects the head position indicator coils (marked with 5 colours).
+- Heater cable: keeps frost and ice from forming on the dewar; the switch is located at the back of the MSR.
+- Projector: back-projects the stimulus onto a screen; the remote control is outside the room.
+- Amplitude switches: control the signal strength of the marker coils.
 
 .. image:: ../graphic/light-button-image.png
   :alt: Light button setup
@@ -96,16 +159,16 @@ Backup battery is located in one of the office spaces connected via yellow cable
 Electronic lag times between visual stimulus and KIT trigger box
 ----------------------------------------------------------------
 
-A trigger signal, representing a visual stimulus sent from the Vpixx system to the KIT DAQ computers arrives slightly prior to the visual stimulus from the Vpixx projector due to the electronic circuits.
-This result has been deeply investigated by Gayathri Satheesh after performing a photodiode experiment with 1000 trial.
-Gayathri used 1000 trials with a 1000 Hz sampling frequency her findings summarises as:
+A trigger signal marking a visual stimulus, sent from the Vpixx system to the KIT DAQ computers, arrives slightly before the visual stimulus is displayed by the Vpixx projector, because of delays in the electronic circuits.
+This was investigated in detail by Gayathri Satheesh with a photodiode experiment of 1000 trials sampled at 1000 Hz.
+Her findings are summarised as follows:
 
-- the mean lag from the is `-8.27852 ms` (the negative means the trigger signal appears on the data 8.27 ms before the subject has seen the visual stimulus)
-- the standard deviation of the lag is `0.534153 ms`
-- the maximum value was `11ms`
-- the minimum value was `8ms`
+- the mean lag is ``-8.27852 ms`` (the negative sign means that the trigger signal appears in the data 8.27 ms before the participant sees the visual stimulus)
+- the standard deviation of the lag is ``0.534153 ms``
+- the maximum lag was ``11 ms``
+- the minimum lag was ``8 ms``
 
-Therefore, when processing the MEG data that requires 1 millisecond precision, the user can correct the visual stimulus trigger signals by adding an 8.2 ms shift in the increasing order of time.
+Therefore, when processing MEG data that requires millisecond precision, correct the visual stimulus trigger signals by shifting them 8.2 ms later in time.
 
 This was later confirmed by a counterbalanced two-recording photodiode measurement (trigger to projector +8.36 ms, sd 0.48; trigger to stimulus monitor +2.05 ms; stimulus monitor to projector +6.31 ms). See :doc:`Display and trigger timing </2-meg-kit-system/8-display-and-trigger-timing>` for the full method, correction code and acquisition guidance.
 
@@ -114,21 +177,22 @@ MEG-Channels
 ------------
 
 .. note::
-    The numbering of channels on the KIT data acquisition software called `MEG 160` starts with index 0, however in MATLAB processing, channels start with index 1.
+
+   Channel numbering in the KIT data acquisition software (``MEG160``) starts at index 0, whereas in MATLAB channels start at index 1.
 
 
 MEG-KIT sensor channels
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-- Channels 0 to 90 and 92 to 207: Gradiometers SQUIDS
-- Channel 91: broken gradiometer sensor typed as Reference magnetometer to avoid 
-- Channels 208-223: Magnetometers for reference magnetic field (these are used to denoising and to understand the ambiant magnetic field the environment)
+- Channels 0 to 90 and 92 to 207: SQUID gradiometers
+- Channel 91: broken gradiometer sensor, typed as a reference magnetometer so that its data is not processed automatically by the analysis pipelines
+- Channels 208 to 223: reference magnetometers (used for denoising and for characterising the ambient magnetic field of the environment)
 
 
 Vpixx Stimulus channels
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-These channels are free to be used by the experiment designer, they can be used as a binary signal of 8 bits
+These channels are free for the experiment designer to use; together they form an 8-bit binary signal.
 
 - 224: Event marker bit 0
 - 225: Event marker bit 1
@@ -265,18 +329,18 @@ The SR Research Eyetracker is connected to analog channels of the KIT-MEG system
      - --
      - --
 
-You must add to your PsychToolBox experiment the following line after opening the communication with the eyetracker to enable the analog data out:
+To enable the analog data output, add the following line to your Psychtoolbox experiment after opening the connection to the eye tracker:
 
 .. code-block:: matlab
-  
-  Eyelink('command','analog_out_data_type = GAZE'); 
+
+   Eyelink('command','analog_out_data_type = GAZE');
 
 
 
 MEG-Racks
 ---------
 
-The KIT-MEG system has 7 racks
+The KIT-MEG system has 7 racks.
 
 .. image:: ../graphic/KIT-Racks.png
   :alt: MEG Racks System
@@ -286,7 +350,7 @@ The KIT-MEG system has 7 racks
 MSR: Magnetically Shielded Room
 -------------------------------
 
-The KIT-MEG is located in an MSR built by `VacuumShmelze <https://www.vacuumschmelze.com/>`_
+The KIT-MEG is located in an MSR built by `Vacuumschmelze <https://www.vacuumschmelze.com/>`_.
 
 The detailed MSR schematics are available in the internal documentation.
 
@@ -299,51 +363,57 @@ The detailed MSR schematics are available in the internal documentation.
       :alt: MSR schematic 2
 
 
+Data acquisition (DAQ) units
+----------------------------
+
 .. image:: ../graphic/meg-kit-daq.png
   :alt: Data acquisition interface (DAQ) of KIT MEG
 
-- Consists of four PCs working together, interfacing with MEG160 during data acquisition.
-- The DAQ units are located in a cabinet labeled “DAQ”.
-    - The units are labelled as ‘DAQ0’, ‘DAQ1’, ‘DAQ2’, and ‘DAQ3’.
-    - The last time the system battery for DAQ0 was changed on February 4, 2020.
-    - Once changed, the BIOS settings might need to be updated. To enter the setting page, strike F2 while the system is booting.
-        - Make sure Power Management is Enabled.
-        - Make sure Low Power Mode is Disabled.
-    - In case one/some of the DAQs won’t boot, try turning it on by manually pressing the power button on the unit.
-    - Inform other lab members if things like that happen. Chances are, they have encountered similar/same problems.
+- The DAQ consists of four PCs working together, interfacing with MEG160 during data acquisition.
+- The DAQ units are located in a cabinet labelled “DAQ”.
+
+  - The units are labelled ‘DAQ0’, ‘DAQ1’, ‘DAQ2’ and ‘DAQ3’.
+  - The system battery of DAQ0 was last changed on February 4, 2020.
+  - After a battery change, the BIOS settings might need to be updated. To enter the settings page, press F2 while the system is booting.
+
+    - Make sure Power Management is Enabled.
+    - Make sure Low Power Mode is Disabled.
+
+  - If one or more of the DAQ units will not boot, try turning it on manually by pressing the power button on the unit.
+  - Inform other lab members if this happens; chances are they have encountered the same or a similar problem.
 
 
 MEG160 Software parameters
 --------------------------
 
-`MEG160` is the main software for data acquisition from the KIT-MEG system.
+``MEG160`` is the main software for data acquisition from the KIT-MEG system.
 
-Auto-tuning should be performed prior to any data acquisition.
-From the software --> Acquire Measurement
-Sensor check can be performed from this window, this ensures that the sensors circuits are correct when a sinusoidal wave is seen on the channel corresponding to that sensor.
+Auto-tuning should be performed before any data acquisition.
+In the software, open **Acquire Measurement**.
+A sensor check can be performed from this window: the circuit of a sensor is working correctly when a sinusoidal wave is seen on the channel corresponding to that sensor.
 
-The following table shows the default parameters that should be set in the acquiring window
+The following table shows the default parameters that should be set in the acquisition window.
 
 .. csv-table:: MEG160 parameters
    :header-rows: 1
    :file: meg_160_parameters.csv
 
-If we see a strong noise on a specific frequency (for example 50Hz) and would like to filter that, we use the BEF on 50Hz.
+If strong noise is present at a specific frequency (for example 50 Hz), use the band-elimination filter (BEF) at that frequency to remove it.
 
 
 Frequently asked questions (FAQ)
 --------------------------------
 
-- Can locking the SQUID sensors and opening the MSR door damage the SQUIDs?
+**Can opening the MSR door while the SQUID sensors are locked damage the SQUIDs?**
 
-Opening the magnetically shielded room (MSR) door while the SQUID sensors are locked may cause the output of some channels to appear flat. 
-However, this does not indicate permanent damage to the sensors. The temporary signal suppression is typically due to large magnetic field fluctuations from external magnetic field penetrating to the inside of the MSR.
-The sensors are not malfunctioning; rather, they momentarily lose proper operating conditions because of the external magnetic disturbance. 
-Once the MSR door is closed, unlocking and then relocking the SQUIDs, autotuning restores normal sensor function.
+Opening the magnetically shielded room (MSR) door while the SQUID sensors are locked may cause the output of some channels to appear flat.
+However, this does not indicate permanent damage to the sensors. The temporary signal suppression is typically due to large fluctuations of the external magnetic field penetrating the MSR.
+The sensors are not malfunctioning; rather, they momentarily lose their proper operating conditions because of the external magnetic disturbance.
+Once the MSR door is closed, unlocking and relocking the SQUIDs and then running the auto-tuning restores normal sensor function.
 
-- How to test trigger channels while opening the MSR?
+**How can I test the trigger channels with the MSR door open?**
 
-In such scenario, do not lock the sensors, keep the MSR door open and perform all tests with Vpixx response boxes, microphone and other hardware to test your experiment
+In this scenario, do not lock the sensors. Keep the MSR door open and run all the tests of your experiment with the Vpixx response boxes, the microphone and the other hardware.
 
 
 Contact
@@ -375,39 +445,38 @@ Contact
      - MEG-KIT machine constructor reference
 
 
-
-
-
-
 References
 ----------
 
-The following is a list of references for further understanding on MEG systems
+The following references are useful for a deeper understanding of MEG systems.
 
-* MNE-Python: Overview and tutorials
-    * https://mne.tools/stable/auto_tutorials/intro/10_overview.html#sphx-glr-auto-tutorials-intro-10-overview-py
+* MNE-Python: overview and tutorials
+
+  * https://mne.tools/stable/auto_tutorials/intro/10_overview.html#sphx-glr-auto-tutorials-intro-10-overview-py
 
 * Marijn van Vliet's "Introduction to MNE-Python"
-    * https://mybinder.org/v2/gh/wmvanvliet/neuroscience_tutorials/master?filepath=mne-intro%2Findex.ipynb
+
+  * https://mybinder.org/v2/gh/wmvanvliet/neuroscience_tutorials/master?filepath=mne-intro%2Findex.ipynb
 
 * Processing and analysis scripts from various Nellab members/alumni
-    * https://github.com/benebular/mne-python-preproc-templates
-    * https://github.com/jdirani/MEGmvpa
-    * https://github.com/jdirani/mne-preprocessing-template
-    * https://github.com/jdirani/meg-analysis-templates
-    * https://github.com/grahamflick/Nellab-MRI-Pipeline
-    * https://github.com/grahamflick/Tools-for-Combined-MEG-and-Eye-tracking
 
-* Kit2fiff and ICA examples:
+  * https://github.com/benebular/mne-python-preproc-templates
+  * https://github.com/jdirani/MEGmvpa
+  * https://github.com/jdirani/mne-preprocessing-template
+  * https://github.com/jdirani/meg-analysis-templates
+  * https://github.com/grahamflick/Tools-for-Combined-MEG-and-Eye-tracking
+
+* Kit2fiff and ICA examples (the links are available in the internal version of this page)
 
   .. only:: internal
 
-      * https://docs.google.com/document/d/1zoxPCngUmyXuKYTNWM8W-_ncTld9okRuYncGXdVUtV0/edit?usp=sharing
-      * https://docs.google.com/document/d/1OrVP9ts1gTGB5fhzx8YcK3JKZQgm0HM4Ic3hKtVzHzA/edit?usp=sharing
-      * https://docs.google.com/document/d/1X9Tj28ekJ93TubJ52TnrebDvIh8zeXHLp2aMURNV40Y/edit?usp=sharing
+     * https://docs.google.com/document/d/1zoxPCngUmyXuKYTNWM8W-_ncTld9okRuYncGXdVUtV0/edit?usp=sharing
+     * https://docs.google.com/document/d/1OrVP9ts1gTGB5fhzx8YcK3JKZQgm0HM4Ic3hKtVzHzA/edit?usp=sharing
+     * https://docs.google.com/document/d/1X9Tj28ekJ93TubJ52TnrebDvIh8zeXHLp2aMURNV40Y/edit?usp=sharing
 
-* Books:
-    * Hansen, Peter & Kringelbach, Morten & Salmelin, Riitta. (2010). MEG: An introduction to methods. 10.1093/acprof:oso/9780195307238.001.0001.
-    * Knösche, Thomas & Haueisen, Jens. (2022). EEG/MEG Source Reconstruction, Textbook for Electro-and Magnetoencephalography. 10.1007/978-3-030-74918-7.
-    * Hari, MD, PhD, Riitta, and Aina Puce, PhD, MEG-EEG Primer, 1 (New York, 2017; online edn, Oxford Academic, 1 Mar. 2017), accessed 18 July 2024.
-    * Tobimatsu, Shozo, and Ryusuke Kakigi, eds. Clinical applications of magnetoencephalography. No. 8564. Springer Japan, 2016.
+* Books
+
+  * Hansen, Peter & Kringelbach, Morten & Salmelin, Riitta. (2010). MEG: An introduction to methods. `doi:10.1093/acprof:oso/9780195307238.001.0001 <https://doi.org/10.1093/acprof:oso/9780195307238.001.0001>`_.
+  * Knösche, Thomas & Haueisen, Jens. (2022). EEG/MEG Source Reconstruction, Textbook for Electro- and Magnetoencephalography. `doi:10.1007/978-3-030-74918-7 <https://doi.org/10.1007/978-3-030-74918-7>`_.
+  * Hari, Riitta, and Aina Puce. MEG-EEG Primer (New York, 2017; online edn, Oxford Academic, 1 Mar. 2017), accessed 18 July 2024.
+  * Tobimatsu, Shozo, and Ryusuke Kakigi, eds. Clinical applications of magnetoencephalography. No. 8564. Springer Japan, 2016.
