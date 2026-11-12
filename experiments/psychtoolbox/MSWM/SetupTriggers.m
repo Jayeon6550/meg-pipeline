@@ -50,13 +50,6 @@ epochs.report_ons = {trigger_225 + trigger_226 + trigger_231, ...
 epochs.feedback_ons = {trigger_225 + trigger_227 + trigger_229, ...
                      trigger_225 + trigger_227 + trigger_230};
 
-% button-press (response) triggers
-epochs.selResp_ons = {trigger_225 + trigger_228 + trigger_230, ...
-                      trigger_225 + trigger_228 + trigger_231};
-
-epochs.reportResp_ons = {trigger_225 + trigger_229 + trigger_230, ...
-                         trigger_225 + trigger_229 + trigger_231};
-
 epochs.ITI_ons = {trigger_225 + trigger_227 + trigger_231, ...
                      trigger_225 + trigger_228 + trigger_229};  % fixed typo (was 228+228 -> unwired G bit)
 
@@ -80,15 +73,13 @@ for ii = 1:height(conds)
     trg.report_ons{ii}   = epochs.report_ons{ii};  
     trg.feedback_ons{ii} = epochs.feedback_ons{ii};
     trg.ITI_ons{ii}      = epochs.ITI_ons{ii};     
-    trg.selResp_ons{ii}    = epochs.selResp_ons{ii};
-    trg.reportResp_ons{ii} = epochs.reportResp_ons{ii};
 end
 
 %% -- convert trigger colors to normalized 0-1 range -- %%
 % PsychDefaultSetup(2) uses normalized colors; values > 1 would be clamped
 % to 255 and destroy the trigger codes. 4/255 etc. maps back to exact 8-bit values.
 fn = {'fix_ons','stim_ons','mask_ons','ISI_ons','cue_ons','delay_ons', ...
-      'select_ons','report_ons','feedback_ons','ITI_ons','selResp_ons','reportResp_ons'};
+      'select_ons','report_ons','feedback_ons','ITI_ons'};
 for f = 1:numel(fn)
     for ii = 1:numel(trg.(fn{f}))
         trg.(fn{f}){ii} = trg.(fn{f}){ii} / 255;
@@ -97,25 +88,6 @@ end
 trg.exp_start = trg.exp_start / 255;
 trg.run_end   = trg.run_end / 255;
 trg.cal_start = trg.cal_start / 255;
-
-%% -- optional: make trigger patch visible by eye (debug without DataPixx only) -- %%
-% Real codes (e.g. 4/255) look black on screen, and the two conditions differ by only
-% one channel. With trg.visible = 1 each code is replaced by a DISPLAY color:
-%   each event has its own hue; condition 1 (retro) = bright, condition 2 (self) = dark.
-%   exp_start = white, run_end = grey, cal_start = dark grey.
-% NEVER use with real triggers (the main script only sets visible = 1 when DataPixx is off).
-if isfield(trg,'visible') && trg.visible == 1
-    nEv = numel(fn);
-    for f = 1:nEv
-        hue = (f-1)/nEv;
-        trg.(fn{f}){1} = hsv2rgb([hue 1 1]);     % condition 1: bright
-        trg.(fn{f}){2} = hsv2rgb([hue 1 0.4]);   % condition 2: dark
-    end
-    trg.exp_start = [1 1 1];
-    trg.run_end   = [0.6 0.6 0.6];
-    trg.cal_start = [0.3 0.3 0.3];
-end
-
 
 %% -- set size and location of trigger pixel -- %%
 if trg.trigger_test == 0
