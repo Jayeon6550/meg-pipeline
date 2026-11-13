@@ -1,0 +1,4 @@
+# Runtime output is participant data and must not enter Git history.
+data/
+data_rehearsal/
+calibration/
