@@ -36,6 +36,10 @@ The paper shows that :math:`\alpha`-band power increases ipsilateral to the atte
     retinotopically specific alpha-band electroencephalography increases over occipital cortex.
     J Neurosci. 2000 Mar 15;20(6):RC63. doi: 10.1523/JNEUROSCI.20-06-j0002.2000. PMID: 10704517; PMCID: PMC6772495.
 
+.. only:: internal
+
+   :download:`Download the paper (PDF) <figures-attention/Worden2000_JNeurosci_RC63.pdf>`
+
 
 Code Access
 ^^^^^^^^^^^
@@ -43,5 +47,14 @@ Code Access
 :github-file:`Attention task launch experiment <experiments/psychtoolbox/attention/meg_attention_task.m>`
 
 :github-file:`Attention task project directory <experiments/psychtoolbox/attention/>`
+
+:github-file:`Improved version (launcher, eyetracker option, BIDS output, fixed triggers and timing) <experiments/psychtoolbox/attention_task_improved/>`
+
+A trial-by-trial replication of the paper's task is described in :ref:`Attention task, Worden et al. (2000) replication<attention_worden_exp>`.
+
+Analysis
+^^^^^^^^
+
+:doc:`MNE notebook: alpha lateralisation, raw versus CALM </6-meg-pipeline-gallery/notebooks/mne/mne_kit_attention_task>`
 
 
