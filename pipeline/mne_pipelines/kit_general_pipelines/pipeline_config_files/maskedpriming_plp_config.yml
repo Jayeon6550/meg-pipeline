@@ -627,6 +627,22 @@ time_frequency:
   save_plots: true
   n_jobs: 1
 
+# Stage 1 (both sanity checks): timing constraints between trigger events.
+# The dataset declares them in its events.json ("TimingConstraints": a list of
+# {"Name", "From", "To", "GroupBy", "ExpectedMs" | "ExpectedFromColumn",
+# "ToleranceMs", "MinMs", "MaxMs", "OnlyBelowMs", "Required"}; the fields are
+# described at the top of trigger_timing.py). The events.json of a recording
+# is used when it has the field, otherwise the dataset-level sidecar
+# (task-<task>_events.json, then events.json). They are checked on the
+# recordings whose trigger counts match, and reported in
+# timing_check_overview.csv and in the report.
+trigger_timing:
+  enabled: true
+  default_tolerance_ms: 2.0 # for a constraint without ToleranceMs
+  on_violation: warn # warn = report the violations, the recording keeps its PASS; fail = the recording fails
+  max_listed: 10 # violations spelled out per constraint (all are in the *_desc-timingcheck_intervals.tsv)
+  constraints: [] # constraints added to those of the dataset, same fields
+
 # Stage 23 (23-kit_photodiode_timing.py, run after stage 8): the delay between
 # the trigger pulses and the light of the screen, measured with the photodiode
 # of each recording, and event files in which the VISUAL events are moved to

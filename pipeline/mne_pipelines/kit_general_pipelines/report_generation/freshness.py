@@ -112,6 +112,7 @@ REPORT_SUMMARIES = frozenset({
     "group_source_summary.csv", "cluster_stats_summary.csv", "rsa_decoding_summary.csv",
     "source_movie_summary.csv", "dipole_fit_summary.csv", "spectra_summary.csv",
     "photodiode_summary.csv", "photodiode_dataset_summary.csv",
+    "timing_check_overview.csv",
     "time_frequency_summary.csv",
 })
 REPORT_FIGURE_SUFFIXES = frozenset({".png", ".svg", ".pdf", ".gif", ".mp4", ".jpg", ".jpeg"})

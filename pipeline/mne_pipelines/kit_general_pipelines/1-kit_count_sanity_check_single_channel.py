@@ -10,6 +10,13 @@
 #              artefact or empty-room recordings): nothing to check, pass is empty
 #   skipped    the events JSON declares another TriggerMode
 #   error      the files could not be read
+#
+# Timing constraints between events (events.json TimingConstraints, see
+# trigger_timing.py) are checked on the recordings whose counts and order
+# match: timing_status is pass, violations, invalid, not_defined or not_checked,
+# and timing_check_overview.csv has one row per recording and constraint.
+# Violations are reported; they make the recording fail only with
+# trigger_timing.on_violation: fail in the configuration.
 
 import argparse
 import os
@@ -34,6 +41,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     bids_name_from_entities,
     merge_summary_rows,
     write_run_log )
+from pipeline.mne_pipelines.kit_general_pipelines import trigger_timing
 
 
 # -------------------------------
@@ -125,6 +133,8 @@ print(f"Saved copy of config to: {config_save_path}")
 
 
 MIN_WIDTH_MS = 3.0  # detect_pulses_on_channel default, as stage 8
+TIMING = trigger_timing.timing_settings(CFG)
+timing_rows, timing_files = [], []
 
 
 def _own_events_files(raw_path) -> list[Path]:
@@ -383,6 +393,25 @@ for sub in subjects:
             and bool(counts_ok)
             and bool(row_order_ok)
         )
+        # Timing constraints: the detected pulses, in time order, are the rows of the
+        # events table when (and only when) counts and order match.
+        timing_dir = DERIV_ROOT / f"sub-{sub}"
+        if entities.get("session"):
+            timing_dir = timing_dir / f"ses-{entities['session']}"
+        timing = trigger_timing.run_for_recording(
+            subject=sub, raw_path=raw_path, table=events_ref, onsets_s=detected_df["onset"].to_numpy(),
+            metadata=metadata_events, bids_root=bids_root, task=entities.get("task"), settings=TIMING,
+            line_names=trial_types, code_column="channel",
+            comparable=bool(ok_channels) and bool(counts_ok) and bool(row_order_ok) and len(events_ref) > 0,
+            pairs_path=timing_dir / bids_name_from_entities(entities, 'desc-timingcheck', '_intervals.tsv'),
+        )
+        timing_rows += timing["overview"]
+        timing_files.append(str(raw_path))
+        problem_notes += timing["notes"]
+        if timing["fails"]:
+            pass_flag = False
+        print("\n=== Timing constraints ===")
+        print("\n".join(timing["log"][2:]) if len(timing["log"]) > 2 else f"{timing['summary']['timing_status'] or 'off'}")
         print(f"\n=== FINAL RESULT: {'PASS ' + _glyph(True) if pass_flag else 'FAIL ' + _glyph(False)} ===")
 
         # -----------------------------
@@ -485,6 +514,8 @@ for sub in subjects:
                 overall_stats.round(6).to_string(),
             ]
 
+        log_lines += timing["log"]
+
         # Final flag
         log_lines += [
             "",
@@ -507,6 +538,7 @@ for sub in subjects:
             "row_order_match": bool(row_order_ok),
             "reference_channels_valid": bool(ok_channels),
             "pass": bool(pass_flag),
+            **timing["summary"],
             "log_file": str(log_file),
             "comments": "; ".join(problem_notes),
         })
@@ -519,6 +551,7 @@ for sub in subjects:
 summary_columns = [
     "subject", "file", "status", "trigger_mode", "csv_events", "detected_events",
     "counts_match", "row_order_match", "reference_channels_valid", "pass",
+    *trigger_timing.SUMMARY_COLUMNS,
     "log_file", "comments", "mne_version",
 ]
 summary_out = DERIV_ROOT / "sanity_check_overview.csv"
@@ -531,5 +564,8 @@ for record in summary_records:
 # so a run on one subject does not drop the others from the table.
 merged = merge_summary_rows(summary_out, summary_records, ("subject", "file"), summary_columns)
 print(f"\nWrote summary table: {summary_out} ({len(merged)} rows, {len(summary_records)} from this run)")
+timing_out = trigger_timing.write_overview(DERIV_ROOT, timing_rows, timing_files)
+if timing_rows:
+    print(f"Wrote timing table: {timing_out} ({len(timing_rows)} constraint rows from this run)")
 render_pipeline_report(CFG, config_path, Path(__file__).stem)
 print("Done.")

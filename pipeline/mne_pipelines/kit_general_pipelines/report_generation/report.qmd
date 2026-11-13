@@ -672,7 +672,11 @@ def _portable_bids_root() -> str:
     """Show the configured dataset location without a machine-specific path."""
     if _bids_root_matches_env():
         return f"${{{root_env}}}/{project_name}"
-    return _safe_bids_root_str(bids_root) if bids_root else "unavailable"
+    # Located by project.root_override: name the dataset folder only, so that no
+    # machine-specific path (user name, drive) is printed in the report.
+    if bids_root:
+        return project_name or os.path.basename(_safe_bids_root_str(bids_root).rstrip("/"))
+    return "unavailable"
 
 
 def _bids_root_matches_env() -> bool:
@@ -696,7 +700,7 @@ def _portable_report_text(value: str) -> str:
     # Plot links must keep their real path so they continue to render.
     segments = re.split(r"(!\[[^\]]*\]\([^)]*\))", value)
     aliases = []
-    if _bids_root_matches_env():
+    if bids_root:
         resolved = _safe_bids_root_str(bids_root).rstrip("/")
         aliases.append(resolved)
         windows_path = re.fullmatch(r"([A-Za-z]):/(.+)", resolved)
@@ -1100,6 +1104,48 @@ if bids_root and os.path.exists(bids_root):
         return os.path.join(deriv_root, names[0])
     
     # ---------------------------------------------------------
+    # Stage 1 (both sanity checks): timing constraints between trigger events
+    # ---------------------------------------------------------
+    def _show_timing_checks(stage_dir):
+        timing_csv = os.path.join(stage_dir, "timing_check_overview.csv")
+        if not os.path.isfile(timing_csv):
+            return
+        try:
+            timing = _read_csv(timing_csv, dtype=str, keep_default_na=False)
+        except Exception as exc:
+            display(Markdown(f"\n\nCould not read the timing table: `{type(exc).__name__}: {exc}`\n\n"))
+            return
+        if timing.empty:
+            return
+        display(Markdown(
+            "\n\n## Timing constraints between trigger events\n\n"
+            "The count check says that every trigger arrived; this one says that they arrived **when they "
+            "should**. The dataset declares, in its `events.json` (`TimingConstraints`), intervals that must hold "
+            "between two kinds of events: a fixed duration (`ExpectedMs`, for example 33 ms from a prime to its "
+            "target), the interval the stimulus computer logged (`ExpectedFromColumn`, the difference of a "
+            "time-stamp column of the events table between the two rows), or a range (`MinMs`, `MaxMs`). They are "
+            "checked on the recordings whose trigger counts match, because the events of the recording are then "
+            "the rows of the events table, in order.\n\n"
+            "**How to read the table:** one row per recording and constraint. `from` and `to` select the two "
+            "events and `rule` is what must hold. `n_from` events start an interval, `n_intervals` were measured, "
+            "`n_unpaired` had no `to` event (a violation unless the constraint says `Required: false`, as for a "
+            "trial without a response). `interval_*` describe the measured intervals (ms); `deviation_mean_ms` and "
+            "`deviation_max_abs_ms` compare them with the expected interval. `n_violations` intervals break the "
+            "rule and `violations` spells out the first ones (row of the events table, measured and expected "
+            "value); every interval is in the recording's `*_desc-timingcheck_intervals.tsv`. `status`: `pass`, "
+            "`violations`, `no_events` (no event matches `from`) or `invalid` (the constraint could not be read: "
+            "the reason is in `violations`). A violation leaves the recording's `pass` unchanged unless the "
+            "configuration says `trigger_timing.on_violation: fail`.\n\n"
+        ))
+        n_bad = int((timing["status"] == "violations").sum())
+        display(Markdown(
+            f"**{len(timing)} constraint check(s) on {timing['file'].nunique()} recording(s): "
+            f"{int((timing['status'] == 'pass').sum())} pass, {n_bad} with violations.**\n\n"))
+        shown = timing.copy()
+        shown["file"] = shown["file"].map(lambda p: os.path.basename(str(p).replace("\\", "/")))
+        display(Markdown(_md_table(shown, collapse=False)))
+
+    # ---------------------------------------------------------
     # Stage 1: single-channel sanity check
     # ---------------------------------------------------------
     # Folder: 1-kit_count_sanity_check_single_channel (fallback to sanity_check)
@@ -1172,6 +1218,7 @@ if bids_root and os.path.exists(bids_root):
                 display(Markdown(_md_table(df_san)))
         except Exception as e:
             display(Markdown(f"Error reading sanity check logs: {e}"))
+        _show_timing_checks(san_dir)
     
     display_summary_stage(
         deriv_root,
@@ -1185,6 +1232,7 @@ if bids_root and os.path.exists(bids_root):
         "held channels, noncoactive codes, and late falling-only changes need signal review and "
         "prevent an overall PASS.",
     )
+    _show_timing_checks(os.path.join(deriv_root, "1-kit_count_sanity_check_multi_channel"))
 
     # ---------------------------------------------------------
     # Stage 2: KIT conversion and device-to-head coregistration

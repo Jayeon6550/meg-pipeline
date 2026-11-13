@@ -624,7 +624,46 @@ def events_rows(sent, frame_s, pulse_frames=1):
     return rows
 
 
-def events_json(event_lines=None):
+def timing_constraints(timing):
+    """``TimingConstraints`` of events.json: the intervals between trigger
+    events that the KIT general pipeline checks in the recording (stage 1,
+    ``trigger_timing.py``). ``timing`` is the timing of the run:
+    ``{"frame_ms", "prime_to_target_frames", "target_max_frames"}``; without
+    it (no run, as in --validate) nothing is declared."""
+    if not timing:
+        return []
+    frame_ms = float(timing["frame_ms"])
+    half_frame = round(frame_ms / 2.0, 1)
+    return [
+        {
+            "Name": "prime to target",
+            "Description": "the target replaces the prime (and the backward mask) after a fixed number "
+                           "of frames; a deviation of more than half a frame is a dropped frame",
+            "From": "prime", "To": "target", "GroupBy": "trial_index",
+            "ExpectedMs": round(timing["prime_to_target_frames"] * frame_ms, 2),
+            "ToleranceMs": half_frame,
+        },
+        {
+            "Name": "response window",
+            "Description": "a response pulse comes on the flip after the button press, at the latest "
+                           "one frame after the target has timed out; trials without a response have none",
+            "From": "target", "To": "response", "GroupBy": "trial_index",
+            "MaxMs": round((timing["target_max_frames"] + 2) * frame_ms, 1),
+            "Required": False,
+        },
+        {
+            "Name": "recording against the stimulus log",
+            "Description": "the interval between two consecutive pulses in the recording equals the "
+                           "interval between their flips as logged by the stimulus computer (stim_time); "
+                           "intervals above 10 s (breaks) are left out",
+            "From": "*", "To": "*",
+            "ExpectedFromColumn": "stim_time", "ColumnUnit": "s",
+            "ToleranceMs": half_frame, "OnlyBelowMs": 10000,
+        },
+    ]
+
+
+def events_json(event_lines=None, timing=None):
     """Sidecar of events.tsv. ``TriggerMode`` and ``TriggerChannels`` are read
     by the KIT general pipeline: without ``TriggerMode`` it skips the
     recording, and ``TrialType`` names each line in its tables and report.
@@ -635,6 +674,7 @@ def events_json(event_lines=None):
     events whose ``Modality`` is "visual" are moved to the photodiode onset."""
     event_lines = EVENT_LINES if event_lines is None else event_lines
     patch = bool(DISPLAY["photodiode_patch"])
+    constraints = timing_constraints(timing)
     channels = {}
     for event, line in sorted(event_lines.items(), key=lambda kv: (kv[1] is None, kv[1])):
         if line is None:
@@ -659,6 +699,7 @@ def events_json(event_lines=None):
                      "(one frame per pulse: prime, target and response), black otherwise",
         },
         "OnsetRule": "onset = time of the pulse in the recording - trigger_delay",
+        **({"TimingConstraints": constraints} if constraints else {}),
         "onset": {"Description": "n/a here: filled from the KIT trigger channels during preprocessing",
                   "Units": "s"},
         "duration": {"Description": "trigger pulse duration", "Units": "s"},
