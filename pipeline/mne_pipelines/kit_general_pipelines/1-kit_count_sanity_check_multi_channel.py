@@ -27,6 +27,7 @@ from pipeline.mne_pipelines.kit_general_pipelines.multi_channel_events import (
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import (
     render_pipeline_report,
 )
+from pipeline.mne_pipelines.kit_general_pipelines import trigger_timing
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
     config_copy_dir,
     BidsSelection,
@@ -195,6 +196,8 @@ def main():
     with config_path.open("r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f) or {}
     max_onset_skew_ms = max_onset_skew_ms_from_config(cfg)
+    timing_settings = trigger_timing.timing_settings(cfg)
+    timing_rows, timing_files = [], []
     print(f"Loaded config from: {config_path.resolve()}")
     print(f"Maximum multi-channel onset delay: {max_onset_skew_ms:g} ms")
 
@@ -448,6 +451,25 @@ def main():
                     and result["noncoactive_event_codes"] == 0
                     and result["late_falling_code_transitions"] == 0
                 )
+                # Timing constraints (events.json TimingConstraints, trigger_timing.py): the detected
+                # events, in time order, are the rows of the events table when the counts match.
+                timing_dir = derivative_root / f"sub-{subject}"
+                if entities.get("session"):
+                    timing_dir /= f"ses-{entities['session']}"
+                timing = trigger_timing.run_for_recording(
+                    subject=subject, raw_path=raw_path, table=events_table, onsets_s=event_df["onset_s"].to_numpy(),
+                    metadata=metadata, bids_root=bids_root, task=entities.get("task"), settings=timing_settings,
+                    line_names=None,
+                    code_column=next((c for c in ("value", "code", "trigger", "event_id") if c in events_table.columns), None),
+                    comparable=expected_count > 0 and detected_count == expected_count,
+                    pairs_path=timing_dir / f"{raw_path.stem}_desc-timingcheck_intervals.tsv",
+                )
+                timing_rows += timing["overview"]
+                timing_files.append(str(raw_path))
+                result.update(timing["summary"])
+                warnings += timing["notes"]
+                if timing["fails"]:
+                    pass_flag = False
                 result["pass"] = bool(pass_flag)
                 result["status"] = "pass" if pass_flag else "fail"
                 result["warnings"] = " | ".join(warnings)
@@ -502,6 +524,7 @@ def main():
                     "",
                     "[Warnings]",
                     "\n".join(warnings) if warnings else "None",
+                    *timing["log"],
                     "",
                     f"Final result: {'PASS ' + _glyph(True) if pass_flag else 'FAIL ' + _glyph(False)}",
                 ])
@@ -519,7 +542,8 @@ def main():
         "subject", "file", "status", "trigger_mode", "expected_events",
         "detected_events", "max_onset_skew_ms", "held_onset_events",
         "noncoactive_event_codes",
-        "late_falling_code_transitions", "count_match", "pass", "warnings", "comments",
+        "late_falling_code_transitions", "count_match", "pass", *trigger_timing.SUMMARY_COLUMNS,
+        "warnings", "comments",
         "log_file", "mne_version",
     ]
     summary_out = derivative_root / "sanity_check_overview.csv"
@@ -532,6 +556,9 @@ def main():
     # The recordings checked now replace their rows; every other recording keeps its row.
     merged = merge_summary_rows(summary_out, summary_records, ("subject", "file"), summary_columns)
     print(f"\nWrote summary table: {summary_out} ({len(merged)} rows, {len(summary_records)} from this run)")
+    timing_out = trigger_timing.write_overview(derivative_root, timing_rows, timing_files)
+    if timing_rows:
+        print(f"Wrote timing table: {timing_out} ({len(timing_rows)} constraint rows from this run)")
     render_pipeline_report(cfg, config_path, script_name)
     print("Done.")
 

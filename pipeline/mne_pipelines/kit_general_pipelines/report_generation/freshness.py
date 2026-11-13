@@ -76,6 +76,7 @@ REPORT_STAGE_DIRS = (
     "19-kit_source_movie",
     "20-kit_dipole_fit",
     "21-kit_sleep_spectra",
+    "23-kit_photodiode_timing",
     "22-kit_time_frequency",
     # names before the 2026-10-20 renumbering (stages 2-a .. 13)
     "10-kit_inverse_solution",
@@ -110,6 +111,8 @@ REPORT_SUMMARIES = frozenset({
     "auto_coreg_summary.csv", "forward_summary.csv", "inverse_summary.csv",
     "group_source_summary.csv", "cluster_stats_summary.csv", "rsa_decoding_summary.csv",
     "source_movie_summary.csv", "dipole_fit_summary.csv", "spectra_summary.csv",
+    "photodiode_summary.csv", "photodiode_dataset_summary.csv",
+    "timing_check_overview.csv",
     "time_frequency_summary.csv",
 })
 REPORT_FIGURE_SUFFIXES = frozenset({".png", ".svg", ".pdf", ".gif", ".mp4", ".jpg", ".jpeg"})
@@ -125,6 +128,7 @@ _FIGURE_STAGE_DIRS = frozenset({
     "11-freesurfer_qc", "12-kit_mri_coreg",
     "13-kit_auto_coreg", "14-kit_forward_model", "15-kit_inverse_solution",
     "16-kit_group_source", "17-kit_cluster_stats", "18-kit_rsa_decoding",
+    "23-kit_photodiode_timing",
     "19-kit_source_movie", "20-kit_dipole_fit", "21-kit_sleep_spectra", "22-kit_time_frequency",
     # names before the 2026-10-20 renumbering
     "10-kit_inverse_solution",

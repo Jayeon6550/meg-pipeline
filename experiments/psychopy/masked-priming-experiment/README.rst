@@ -99,7 +99,7 @@ with another pulse is moved to the next free frame and the delay is logged
 (``delay_frames`` in ``events.tsv``; 0 for prime and target onsets).
 
 The photodiode patch (``DISPLAY['photodiode_patch']``, top-right corner,
-60 px) follows the triggers exactly: it is white on the frames a pulse is high
+100 px, the same square as the MSWM study) follows the triggers exactly: it is white on the frames a pulse is high
 (one frame at the prime onset, one at the target onset, one with the response
 pulse) and black on every other frame. A photodiode on it gives the time each
 of those frames really appeared on the projector, to compare with the pulse
@@ -463,6 +463,20 @@ of its own.
    bad channels, ICA, 1 to 40 Hz filter, events (stage 8, which moves each
    response event back to the button press with ``trigger_delay``) and epochs
    around prime, target and response (stage 9).
+5. The photodiode: after stage 8, ``23-kit_photodiode_timing.py`` (same
+   config, block ``photodiode``) measures in every recording the delay between
+   the trigger pulses and the light of the screen, from the photodiode channel
+   (KIT 232, ``MISC 009``) and the patch that flashes with every pulse. It
+   reports the mean delay and its spread for the dataset, and writes event
+   files in which the prime and target events (the visual ones) are moved by
+   the median delay of their recording (``correction: recording_median`` in
+   the project configs: on the high-sensitivity output 232 the onset of a
+   single flash is only known to a few ms); the response events are not moved. What it needs is
+   in every ``events.json`` of the experiment: ``Photodiode`` (used or not,
+   and the channel: ``mp_config.PHOTODIODE``) and, per trigger line,
+   ``Modality`` (``mp_config.EVENT_MODALITY``) and ``PhotodiodePatch``. A
+   recording without a photodiode signal is reported as
+   ``no_photodiode_signal`` and left uncorrected.
 
 The pipeline names an event by its trigger line, so its averages are over all
 trials of a line (every prime, every target, every response). The condition

@@ -10,6 +10,7 @@ import mne
 
 # Use the constants instance for consistent scaling
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import NYUAD_KIT_CONSTANTS as C
+from pipeline.mne_pipelines.kit_simple_scripts.fast_browser import plot_raw_fast
 
 # ============================================================
 # SET YOUR .fif FILE PATH HERE
@@ -47,9 +48,9 @@ def main():
     events = mne.find_events(raw, stim_channel=STI_CHANNEL)
 
     # Plot using the same scale as kit_plot_stim_channels.py
-    raw.plot(
+    plot_raw_fast(
+        raw,
         picks=[STI_CHANNEL],
-        block=True,
         scalings={"stim": C.DEFAULT_MISC_CHANNELS_AMPLITUDE_SCALE},
         duration=C.DEFAULT_TIME_SCALE,
     )

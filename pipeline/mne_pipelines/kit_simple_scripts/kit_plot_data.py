@@ -16,6 +16,7 @@ from mne_bids import (
 
 # Use the constants instance
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import NYUAD_KIT_CONSTANTS as C
+from pipeline.mne_pipelines.kit_simple_scripts.fast_browser import plot_raw_fast
 
 # Resolve dataset root from env
 MEG_DATA_PATH = os.getenv("MEG_DATA")
@@ -54,8 +55,8 @@ RAW_DATA = mne.io.read_raw_kit(meg_path, preload=False, verbose=False)
 
 # Plot all channels
 # We simply call plot() without restricting 'picks' to just the trigger channels.
-RAW_DATA.plot(
-    block=True,
+plot_raw_fast(
+    RAW_DATA,
     duration=C.DEFAULT_TIME_SCALE,
     scalings="auto",  # Let MNE choose appropriate scalings for MEG/MISC/etc.
 )

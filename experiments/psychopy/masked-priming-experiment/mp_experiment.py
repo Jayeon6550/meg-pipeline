@@ -1092,7 +1092,11 @@ class Experiment:
                                      TIMING["pulse_frames"])
         event_columns = mp_data.EVENTS_COLUMNS + extra_columns(events, mp_data.EVENTS_COLUMNS)
         mp_data.write_tsv(self.paths["events"], events, event_columns)
-        mp_data.write_json(self.paths["events_json"], mp_data.events_json())
+        mp_data.write_json(self.paths["events_json"], mp_data.events_json(timing={
+            "frame_ms": 1000.0 * self.frame_dur,
+            "prime_to_target_frames": self.frames["prime"] + self.frames["bmask"],
+            "target_max_frames": self.frames["target_max"],
+        }))
         # ---- snapshot: every setting of the run and a summary ----------------------
         summary = self.summary()
         summary["elapsed_s"] = elapsed_s

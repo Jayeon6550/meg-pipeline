@@ -16,6 +16,7 @@ from mne_bids import (
 
 # Use the constants instance
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import NYUAD_KIT_CONSTANTS as C
+from pipeline.mne_pipelines.kit_simple_scripts.fast_browser import plot_raw_fast
 
 # Resolve dataset root from env
 MEG_DATA_PATH = os.getenv("MEG_DATA")
@@ -58,9 +59,9 @@ if len(misc_picks) == 0:
 else:
     print(f"Found {len(misc_picks)} MISC channels: {[RAW_DATA.ch_names[p] for p in misc_picks]}")
     # Plot only the misc channels
-    RAW_DATA.plot(
+    plot_raw_fast(
+        RAW_DATA,
         picks=misc_picks,
-        block=True,
         scalings={"misc": C.DEFAULT_MISC_CHANNELS_AMPLITUDE_SCALE},
         duration=C.DEFAULT_TIME_SCALE,
     )
