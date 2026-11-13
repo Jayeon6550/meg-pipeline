@@ -105,8 +105,7 @@ PHOTODIODE = {
     # 232 is the high-sensitivity output of the photodiode box: on the projector
     # it shows the light as a train of short pulses, so the onset of one flash
     # is known to a few ms only (SD 3.5 ms in the lab's July 2026 measurement)
-    # while the median over a recording is stable. 233 (MISC 010) is the
-    # low-sensitivity output, with onsets clean to 1 ms.
+    # while the median over a recording is stable.
     "sensitivity": "high",
     "screen": "PROPixx projector (the screen the participant sees)",
 }

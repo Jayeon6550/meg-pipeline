@@ -27,6 +27,8 @@ def plot_raw_fast(raw, antialiasing=False, use_opengl=False, **kwargs):
         mne.viz.set_browser_backend("matplotlib", verbose=False)
         backend = "matplotlib"
     if backend != "qt":
+        print("mne-qt-browser is not installed in this Python environment: using the slower "
+              "matplotlib browser. Run with the 'neurowaves' environment for the fast one.", flush=True)
         return raw.plot(block=True, **kwargs)
     # Open without blocking, apply the drawing settings, then block.
     fig = raw.plot(block=False, show=True, use_opengl=use_opengl, **kwargs)

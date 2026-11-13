@@ -12,7 +12,7 @@
 #       derivatives/8-kit_compute_events_single_channel/sub-*/[ses-*/]*_desc-<desc>_events_detail.tsv
 #   - the events.json sidecars of the dataset (BIDS inheritance: dataset root,
 #     then subject / session, then the recording; the more specific file wins):
-#       "Photodiode": {"Used": true, "Channel": "KIT233", "MNEChannel": "MISC 010", ...}
+#       "Photodiode": {"Used": true, "Channel": "KIT232", "MNEChannel": "MISC 009", ...}
 #       "TriggerChannels": {"KIT224": {"Modality": "visual", "PhotodiodePatch": true, ...}, ...}
 #     Modality says what the event is: only "visual" events are moved.
 #     PhotodiodePatch says that the patch flashes with the pulse of that line:
@@ -225,7 +225,7 @@ def kit_number(value):
 
 
 def mne_channel_name(value, ch_names):
-    """The MNE channel of a photodiode given as "MISC 010", "KIT233" or 233 (KIT n = MISC n-223)."""
+    """The MNE channel of a photodiode given as "MISC 009", "KIT232" or 232 (KIT n = MISC n-223)."""
     if value is None:
         return None
     text = str(value).strip()

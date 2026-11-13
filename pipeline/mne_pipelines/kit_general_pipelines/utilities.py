@@ -53,6 +53,15 @@ class _NYUADKitConstants:
         'MISC 005', 'MISC 006', 'MISC 007', 'MISC 008'
     ])
     trigger_channels_KIT: List[int] = field(default_factory=lambda: [224, 225, 226, 227, 228, 229, 230, 231])
+    # Photodiode: KIT 232
+    photodiode_channels_MNE: List[str] = field(default_factory=lambda: ['MISC 009'])
+    photodiode_channels_KIT: List[int] = field(default_factory=lambda: [232])
+    # Trigger lines followed by the photodiode channels (for display; the trigger lists above are unchanged)
+    trigger_and_photodiode_channels_MNE: List[str] = field(default_factory=lambda: [
+        'MISC 001', 'MISC 002', 'MISC 003', 'MISC 004',
+        'MISC 005', 'MISC 006', 'MISC 007', 'MISC 008',
+        'MISC 009'
+    ])
     LINE_FREQUENCY = 50
     # Plotting defaults
     DEFAULT_MISC_CHANNELS_AMPLITUDE_SCALE: float = 1.5
