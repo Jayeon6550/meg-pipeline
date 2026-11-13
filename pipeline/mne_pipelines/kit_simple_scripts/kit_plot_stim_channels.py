@@ -16,6 +16,7 @@ from mne_bids import (
 
 # Use the constants instance
 from pipeline.mne_pipelines.kit_general_pipelines.utilities import NYUAD_KIT_CONSTANTS as C
+from pipeline.mne_pipelines.kit_simple_scripts.fast_browser import plot_raw_fast
 
 # Resolve dataset root from env
 MEG_DATA_PATH = os.getenv("MEG_DATA")
@@ -26,14 +27,14 @@ data_path = Path(MEG_DATA_PATH)
 print(f"Resolved path: {data_path.resolve()}")
 
 # Project folder (adjust or move into your YAML config if you prefer)
-PROJECT_NAME = "kidlang"
+PROJECT_NAME = "masked-priming-english_PLP"
 DATASET_PATH = str(data_path / PROJECT_NAME)
 
 # Show the BIDS tree
 print_dir_tree(DATASET_PATH)
 
 # Subject to plot
-sub_id = "Y0312"
+sub_id = "trigplp"
 
 # Find the KIT raw file(s) for this subject using constants
 meg_matches = find_matching_paths(
@@ -57,9 +58,9 @@ if missing:
     print(f"Warning: the following trigger channels are not present in raw: {missing}")
 
 # Plot MISC trigger channels
-RAW_DATA.plot(
+plot_raw_fast(
+    RAW_DATA,
     picks=[ch for ch in C.trigger_channels_MNE if ch in RAW_DATA.ch_names],
-    block=True,
     scalings={"misc": C.DEFAULT_MISC_CHANNELS_AMPLITUDE_SCALE},
     duration=C.DEFAULT_TIME_SCALE,
 )

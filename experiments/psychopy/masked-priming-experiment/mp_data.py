@@ -50,7 +50,10 @@ import json
 import os
 import re
 
-from mp_config import CODE_VERSION, EVENT_LINES, TASK_LONG_NAME, TASK_NAME, TRIGGER_LINE_MNE
+from mp_config import (
+    CODE_VERSION, DISPLAY, EVENT_LINES, EVENT_MODALITY, PHOTODIODE, TASK_LONG_NAME, TASK_NAME,
+    TRIGGER_LINE_MNE,
+)
 
 VALIDATION_FILE = "validation.json"       # one per project, next to the lists
 LIST_NAME_PATTERN = r"[A-Za-z0-9_-]+"     # what may replace {list} in a list file name
@@ -624,8 +627,14 @@ def events_rows(sent, frame_s, pulse_frames=1):
 def events_json(event_lines=None):
     """Sidecar of events.tsv. ``TriggerMode`` and ``TriggerChannels`` are read
     by the KIT general pipeline: without ``TriggerMode`` it skips the
-    recording, and ``TrialType`` names each line in its tables and report."""
+    recording, and ``TrialType`` names each line in its tables and report.
+
+    ``Photodiode``, and ``Modality`` / ``PhotodiodePatch`` of each line, are
+    read by its photodiode stage: the patch flashes with the pulse of every
+    line (so every pulse measures the trigger-to-screen delay), and only the
+    events whose ``Modality`` is "visual" are moved to the photodiode onset."""
     event_lines = EVENT_LINES if event_lines is None else event_lines
+    patch = bool(DISPLAY["photodiode_patch"])
     channels = {}
     for event, line in sorted(event_lines.items(), key=lambda kv: (kv[1] is None, kv[1])):
         if line is None:
@@ -633,11 +642,22 @@ def events_json(event_lines=None):
         channels["KIT%d" % line] = {
             "TrialType": event,
             "MNEChannel": TRIGGER_LINE_MNE.get(line, "n/a"),
+            "Modality": EVENT_MODALITY.get(event, "other"),
+            "PhotodiodePatch": patch,
             "Description": EVENT_DESCRIPTIONS.get(event, event),
         }
     return {
         "TriggerMode": "single_channel",
         "TriggerChannels": channels,
+        "Photodiode": {
+            "Used": patch,
+            "Channel": "KIT%d" % PHOTODIODE["kit_channel"],
+            "MNEChannel": PHOTODIODE["mne_channel"],
+            "Sensitivity": PHOTODIODE["sensitivity"],
+            "Screen": PHOTODIODE["screen"],
+            "Patch": "square in the top-right corner, white on the frames a trigger line is high "
+                     "(one frame per pulse: prime, target and response), black otherwise",
+        },
         "OnsetRule": "onset = time of the pulse in the recording - trigger_delay",
         "onset": {"Description": "n/a here: filled from the KIT trigger channels during preprocessing",
                   "Units": "s"},

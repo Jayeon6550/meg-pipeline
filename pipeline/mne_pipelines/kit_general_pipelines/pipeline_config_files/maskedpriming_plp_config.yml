@@ -627,6 +627,47 @@ time_frequency:
   save_plots: true
   n_jobs: 1
 
+# Stage 23 (23-kit_photodiode_timing.py, run after stage 8): the delay between
+# the trigger pulses and the light of the screen, measured with the photodiode
+# of each recording, and event files in which the VISUAL events are moved to
+# the photodiode onset. The dataset says in its events.json that a photodiode
+# was recorded ("Photodiode": {"Used": true, "MNEChannel": "MISC 010"}), which
+# trigger lines flash the patch (TriggerChannels.<line>.PhotodiodePatch: true)
+# and which lines are visual events (TriggerChannels.<line>.Modality: visual).
+# The dataset-level sidecar (task-<task>_events.json) applies to every run; a
+# run's own events.json overrides it field by field.
+photodiode:
+  enabled: null # null = follow the sidecars; true = run without Photodiode.Used; false = never
+  channel: null # photodiode channel ("MISC 010", "KIT233" or 233); null = the sidecar's
+  visual_channels: null # lines moved by the correction, e.g. [224, 225] or [prime, target]; null = sidecar Modality
+  measure_channels: null # lines whose pulse comes with a flash of the patch; null = sidecar PhotodiodePatch (else the visual lines)
+  events_desc: null # desc of the stage-8 events to correct; null = events.desc
+  polarity: auto # auto | positive | negative: light raises or lowers the photodiode voltage
+  # Where the flash is looked for and where the reference level is taken, in
+  # ms from the trigger pulse. The search of a pulse stops at the next pulse
+  # (a prime and a target 33 ms apart do not share a flash). The baseline is a
+  # median: a flash shorter than half the window does not move it.
+  search_window_ms: [-5, 60]
+  baseline_ms: [-100, -5]
+  threshold_frac: 0.5 # onset = first sample at this fraction of the typical flash amplitude
+  min_snr: 10 # typical flash amplitude / noise SD; below it: no_photodiode_signal, nothing corrected
+  min_detected_frac: 0.8 # share of the pulses that must have a flash; below it: too_few_flashes
+  outlier_ms: 4.0 # a flash further than this from the recording's median delay is listed as an outlier
+  # How the visual events are moved:
+  #   per_event         each event to its own photodiode onset (the recording's
+  #                     median delay where its flash was not found)
+  #   recording_median  every visual event by the median delay of its recording
+  #   constant          every visual event by constant_ms (no photodiode needed)
+  #   none              measure and report only, no event file
+  # Masked priming: the photodiode is on KIT 232 (MISC 009), the high-gain output. On the
+  # projector it shows a train of short light pulses, so the onset of one flash is known
+  # to a few ms only (SD 3.5 ms in the July 2026 photodiode recordings) while the median
+  # of a recording is stable: every visual event is moved by that median.
+  correction: recording_median
+  constant_ms: null
+  fallback_ms: null # delay for a recording without a usable photodiode signal; null = leave it uncorrected and report it
+  save_plots: true
+
 reports:
   enabled: true
   quarto_env: neurowaves
@@ -657,6 +698,7 @@ reports:
     20-kit_dipole_fit: true
     21-kit_sleep_spectra: true
     22-kit_time_frequency: true
+    23-kit_photodiode_timing: true
     report_template_refresh: true # refresh command/watch trigger
   formats: ["html"] # the report is HTML only (self-contained, with the movies)
   fail_on_error: false # if true, a failing quarto raises in the pipeline script

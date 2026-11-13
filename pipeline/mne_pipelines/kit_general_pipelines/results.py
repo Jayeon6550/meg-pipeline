@@ -72,6 +72,7 @@ STAGES: dict[int, tuple[tuple[str, ...], str]] = {
     20: (("20-kit_dipole_fit",), "dipole_fit_summary.csv"),
     21: (("21-kit_sleep_spectra",), "spectra_summary.csv"),
     22: (("22-kit_time_frequency",), "time_frequency_summary.csv"),
+    23: (("23-kit_photodiode_timing",), "photodiode_summary.csv"),
 }
 STAGE_TITLES = {
     1: "trigger sanity check", 2: "KIT to FIF conversion", 3: "sensor alignment", 4: "head movement",
@@ -79,6 +80,7 @@ STAGE_TITLES = {
     11: "FreeSurfer QC", 12: "MRI coregistration (manual)", 13: "MRI coregistration (automatic)",
     14: "forward model", 15: "inverse solution", 16: "group source", 17: "cluster statistics",
     18: "RSA and decoding", 19: "source frames", 20: "dipole fits", 21: "spectra", 22: "time-frequency",
+    23: "photodiode timing",
 }
 _ENTITY_NAMES = {"sub": "subject", "ses": "session", "task": "task", "run": "run", "acq": "acq", "split": "split",
                  "proc": "proc", "cond": "condition", "fit": "fit", "hemi": "hemi", "contrast": "contrast",

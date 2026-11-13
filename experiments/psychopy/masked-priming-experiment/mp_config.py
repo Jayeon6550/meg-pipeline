@@ -87,6 +87,30 @@ EVENT_LINES = {
     "response": 226,     # first flip after a word / non-word button press
 }
 
+# What each event is, written into every events.json (TriggerChannels.<line>.Modality).
+# The pipeline's photodiode stage (23-kit_photodiode_timing.py) moves only the
+# "visual" events to the moment the screen lit up; a response keeps its time.
+EVENT_MODALITY = {
+    "prime": "visual",
+    "target": "visual",
+    "response": "response",
+}
+
+# The photodiode recorded in the MEG, written into every events.json
+# ("Photodiode") so the pipeline knows that this dataset has one and where.
+# It is "Used" when the patch is drawn (DISPLAY["photodiode_patch"]).
+PHOTODIODE = {
+    "kit_channel": 232,            # KIT channel the photodiode is recorded on
+    "mne_channel": "MISC 009",     # the same channel as MNE names it (KIT n = MISC n-223)
+    # 232 is the high-sensitivity output of the photodiode box: on the projector
+    # it shows the light as a train of short pulses, so the onset of one flash
+    # is known to a few ms only (SD 3.5 ms in the lab's July 2026 measurement)
+    # while the median over a recording is stable. 233 (MISC 010) is the
+    # low-sensitivity output, with onsets clean to 1 ms.
+    "sensitivity": "high",
+    "screen": "PROPixx projector (the screen the participant sees)",
+}
+
 # ---------------------------------------------------------------------------
 # Projects. Add a new dict here for a new project.
 # ---------------------------------------------------------------------------
@@ -211,7 +235,10 @@ DISPLAY = {
     # other frame. Put the diode on it. Position in 'norm' units.
     "photodiode_patch": True,
     "photodiode_pos_norm": [1.0, 1.0],   # top-right corner (anchor is the corner)
-    "photodiode_size_px": 60,
+    # Same square as the MSWM study (experiments/psychtoolbox/MSWM/SetupTriggers.m),
+    # whose photodiode signal is recorded correctly: 100 x 100 px, flush in the
+    # top-right corner (x 1820-1920, y 0-100 on the 1920 x 1080 projector).
+    "photodiode_size_px": 100,
     # Pixel-mode trigger pixel (only used when a mode has trigger_method='pixel')
     "pixel_mode_size_px": 1,
 }
