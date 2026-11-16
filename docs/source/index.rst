@@ -231,7 +231,6 @@ Build status
    7-meg-class-talks-demos/1-meg-course
    7-meg-class-talks-demos/2-meg-demos
    7-meg-class-talks-demos/3-meg-talks
-   7-meg-class-talks-demos/4-ctp-presentation
 
 .. toctree::
    :maxdepth: 2

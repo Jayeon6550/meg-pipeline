@@ -5,6 +5,11 @@ Talks and presentations
 This page collects talks, posters and presentations given by the NeuroWaves MEG
 Laboratory and the Bio-Medical Imaging Core at NYU Abu Dhabi.
 
+.. toctree::
+   :maxdepth: 1
+
+   4-ctp-presentation
+
 SAMBA × MEG 2026 - Conference Poster
 ====================================
 
