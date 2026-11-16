@@ -1,3 +1,5 @@
+.. gallery-section: psychtoolbox
+
 .. _meg-button-press-lr:
 
 ------------------------------------------------------------------

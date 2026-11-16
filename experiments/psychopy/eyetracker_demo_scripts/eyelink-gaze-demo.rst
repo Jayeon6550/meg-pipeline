@@ -1,3 +1,5 @@
+.. gallery-section: psychopy
+
 .. _eyelink_gaze_demo:
 
 Experiment example (PsychoPy): EyeLink eye-tracking starter demo
@@ -92,7 +94,7 @@ The calibration follows the lab's MATLAB MGS task (``mgs_meg_main...m``):
 
 All of these are set at the top of the script:
 
-.. literalinclude:: ../../../../../experiments/psychopy/eyetracker_demo_scripts/meg_stimulus_computer_tested/eyelink_gaze_demo.py
+.. literalinclude:: /../../experiments/psychopy/eyetracker_demo_scripts/meg_stimulus_computer_tested/eyelink_gaze_demo.py
   :language: python
   :start-after: # SETTINGS - adjust these for your setup
   :end-before: MISSING = getattr

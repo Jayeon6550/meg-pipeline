@@ -4,7 +4,7 @@ A low-contrast arrow at fixation cues which hand to press with:
 **left box = left hand, right box = right hand** (any button). Lateralized
 motor fields, cue responses, accuracy and RT. Suitable for participants with
 epilepsy (small low-contrast cue, mean-grey screen). Full documentation:
-`docs/source/4-meg-experiments-gallery/experiments/psychtoolbox/button-press-lr.rst`.
+`button-press-lr.rst` in this folder.
 
 ```matlab
 cd experiments/psychtoolbox/button_press_lr

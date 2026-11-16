@@ -1,3 +1,5 @@
+.. gallery-section: general
+
 Experiments example 5: Response buttons experiment
 --------------------------------------------------
 
@@ -22,7 +24,7 @@ the main function is :github-file:`experiments/psychtoolbox/general/getButtonCol
 
 To test the response boxes, you can run the following script:
 
-.. literalinclude:: ../../../../../experiments/psychtoolbox/general/test_getButtonColor.m
+.. literalinclude:: /../../experiments/psychtoolbox/general/test_getButtonColor.m
   :language: matlab
 
 The ``getButtonColor()`` function:

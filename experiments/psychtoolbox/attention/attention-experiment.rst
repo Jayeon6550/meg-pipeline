@@ -1,3 +1,5 @@
+.. gallery-section: psychtoolbox
+
 .. _attention_exp:
 
 Experiment example (Psychtoolbox): Attention Task

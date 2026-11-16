@@ -10,6 +10,9 @@ on:
       - 'docs/source/**'
       - 'docs/requirements.txt'
       - '.github/workflows/report-generation-all-website.yml'
+      # Experiment pages and their figures live in the experiment folders
+      - 'experiments/**/*.rst'
+      - 'experiments/**/figures-*/**'
   pull_request:
 
 jobs:

@@ -1,3 +1,5 @@
+.. gallery-section: psychtoolbox
+
 Experiment example: Go-No/Go experiment
 ---------------------------------------
 
@@ -67,5 +69,5 @@ Code Access
 
 .. dropdown:: Go-No/Go main script (meg_main_go_no_go.m)
 
-    .. literalinclude:: ../../../../../experiments/psychtoolbox/go-no-go/meg_main_go_no_go.m
+    .. literalinclude:: /../../experiments/psychtoolbox/go-no-go/meg_main_go_no_go.m
       :language: matlab

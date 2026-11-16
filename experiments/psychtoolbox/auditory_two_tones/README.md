@@ -4,7 +4,7 @@ Passive listening to a low and a high pure tone (default 500 / 1000 Hz, 0.1 s,
 10 ms ramps, -2 dBFS) through the foam insert earphones while fixating a
 static red dot. Suitable for participants with epilepsy (static screen, ramped
 tones, capped level). Full documentation:
-`docs/source/4-meg-experiments-gallery/experiments/psychtoolbox/auditory-two-tones.rst`.
+`auditory-two-tones.rst` in this folder.
 
 ```matlab
 cd experiments/psychtoolbox/auditory_two_tones

@@ -1,3 +1,5 @@
+.. gallery-section: psychtoolbox
+
 Experiment example: The oddball paradigm
 ----------------------------------------
 
@@ -24,6 +26,6 @@ The experiment is adapted from code by ``sijiazhao``; the original is `available
 The code below is the main script. To make it work, you also need the full directory containing the sound files:
 :github-file:`oddball full directory <experiments/psychtoolbox/sound/oddball/>`
 
-.. literalinclude:: ../../../../../experiments/psychtoolbox/sound/oddball/run_oddball_KIT.m
+.. literalinclude:: /../../experiments/psychtoolbox/sound/oddball/run_oddball_KIT.m
   :language: matlab
 

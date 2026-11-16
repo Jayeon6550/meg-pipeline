@@ -1,3 +1,5 @@
+.. gallery-section: psychtoolbox
+
 .. _meg-arabic-language-localizer:
 
 -----------------------------------------------------------------------
@@ -69,7 +71,7 @@ verified on the acquisition system.
    square is magnified and recoloured for explanation; it is exactly 1x1 px
    in production and its real RGB value depends on the event.
    The figure is reproducible from the
-   :github-file:`MATLAB diagram generator <docs/source/4-meg-experiments-gallery/experiments/psychtoolbox/figures-arabic-localizer/make_stimulus_diagram.m>`.
+   :github-file:`MATLAB diagram generator <experiments/psychtoolbox/arabic_localizer/figures-arabic-localizer/make_stimulus_diagram.m>`.
 
 Conditions and randomization
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^

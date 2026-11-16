@@ -1,3 +1,5 @@
+.. gallery-section: psychtoolbox
+
 .. _auditory-vs-visual-vs-motor:
 
 Experiment example: Auditory vs Visual vs Motor stimulus
@@ -13,7 +15,7 @@ In this experiment, implemented using the Psychtoolbox framework, a random seque
 - an auditory stimulus: a 200 Hz tone lasting 500 ms, which stimulates activity in the primary and secondary auditory cortex
 - a visual stimulus: a full-field white flash appearing on the screen while the fixation cross is maintained, which stimulates the occipital visual cortex
 
-  .. figure:: figures/visual_stimulus.png
+  .. figure:: figures-auditory-vs-visual/visual_stimulus.png
      :alt: Visual Stimulus
      :width: 80%
 

@@ -1,3 +1,5 @@
+.. gallery-section: psychopy
+
 .. _maskedpriming:
 
 Experiment example (PsychoPy): Masked Priming English

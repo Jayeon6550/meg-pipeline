@@ -1,3 +1,5 @@
+.. gallery-section: psychtoolbox
+
 ==============================================
 Photodiode: measuring trigger to display lag
 ==============================================
@@ -64,7 +66,7 @@ both screens; see :doc:`Display and trigger timing
 </2-meg-kit-system/8-display-and-trigger-timing>` for the full method and why the
 low-sensitivity channel is the one to trust.
 
-.. figure:: ../../../2-meg-kit-system/figures/display-timing/photodiode-box-test1.jpg
+.. figure:: /2-meg-kit-system/figures/display-timing/photodiode-box-test1.jpg
    :width: 70%
    :alt: Photodiode box, recording 1
 
@@ -140,5 +142,5 @@ Experiment code
 
 .. dropdown:: photodiode_test.m
 
-    .. literalinclude:: ../../../../../experiments/psychtoolbox/photodiode/photodiode_test.m
+    .. literalinclude:: /../../experiments/psychtoolbox/photodiode/photodiode_test.m
       :language: matlab
