@@ -17,7 +17,7 @@ fades out, while the participant fixates a red dot. No response is needed.
   limits still apply. A scripted run with `fullScreen = 1` and
   `epilepsySafe = 1` is refused.
 
-Full documentation: `docs/source/4-meg-experiments-gallery/experiments/psychtoolbox/flipped-squares.rst`.
+Full documentation: `flipped-squares.rst` in this folder.
 
 ## Quick start
 

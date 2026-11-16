@@ -1,3 +1,5 @@
+.. gallery-section: psychopy
+
 Experiment example (PsychoPy): Face Inversion Task
 --------------------------------------------------
 

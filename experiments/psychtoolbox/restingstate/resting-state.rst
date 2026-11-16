@@ -1,3 +1,5 @@
+.. gallery-section: psychtoolbox
+
 .. _resting_state_exp:
 
 Experiments example (Psychtoolbox): Resting state

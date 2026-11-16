@@ -1,3 +1,5 @@
+.. gallery-section: psychtoolbox
+
 .. _visual-crowd-preview:
 
 Experiment example: Visual Crowd Preview

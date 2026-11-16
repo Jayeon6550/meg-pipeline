@@ -52,8 +52,8 @@ For a directory (end the path with ``/`` so that the link opens the folder view)
 
 For a file:
 
-- Syntax: ``:github-file:`docs/source/4-meg-experiments-gallery/experiments/psychtoolbox/attention-experiment.rst```
-- Rendered: :github-file:`docs/source/4-meg-experiments-gallery/experiments/psychtoolbox/attention-experiment.rst`
+- Syntax: ``:github-file:`experiments/psychtoolbox/attention/attention-experiment.rst```
+- Rendered: :github-file:`experiments/psychtoolbox/attention/attention-experiment.rst`
 
 Masking the link with custom text (file or directory):
 

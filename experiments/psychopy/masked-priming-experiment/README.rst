@@ -7,7 +7,8 @@ only by their entry in ``mp_config.PROJECTS``: stimulus lists, prime duration,
 keyboard keys and default break schedule. A project is referred to by its
 short name (``spp``, ``plp``) everywhere: ``--project``, the lists folder, the
 list files and the output folder. Documentation page:
-``docs/source/4-meg-experiments-gallery/experiments/psychopy/masked-priming-english.rst``.
+``masked-priming-english.rst`` in this folder (published in the
+experiments gallery of the docs).
 
 .. list-table::
    :header-rows: 1

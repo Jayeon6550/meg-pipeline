@@ -18,6 +18,13 @@ import subprocess
 
 sys.path.append(os.path.abspath('_ext'))  # so Sphinx finds _ext/my_checklist
 
+# Experiment pages live next to the experiment code (experiments/**/<page>.rst,
+# marked with ".. gallery-section: <section>"). Copy them, with their figures-*
+# folders, into 4-meg-experiments-gallery/experiments/<section>/ before Sphinx
+# reads the sources. See _ext/experiment_pages.py.
+from experiment_pages import sync_experiment_pages
+sync_experiment_pages(os.path.dirname(os.path.abspath(__file__)))
+
 project = "NeuroWaves NYUAD Documentation"
 copyright = "2025, Hadi Zaatiti, Haidee Paterson, Osama Abdullah"
 #author = "Hadi Zaatiti hadi.zaatiti@nyu.edu, Haidee Paterson haidee.paterson@nyu.edu, Osama Abdullah osama.abdullah@nyu.edu"

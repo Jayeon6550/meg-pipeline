@@ -1,3 +1,5 @@
+.. gallery-section: general
+
 Experiments example 6: Current Designs dial (fORP 905)
 ------------------------------------------------------
 
@@ -87,7 +89,7 @@ cabling, the gain procedure and the number of steps per turn (press SPACE at
    dial_dot_demo            % 360 steps per turn, on the last screen
    dial_dot_demo(360, 1)    % on screen 1
 
-.. literalinclude:: ../../../../../experiments/psychtoolbox/dial_test/dial_dot_demo.m
+.. literalinclude:: /../../experiments/psychtoolbox/dial_test/dial_dot_demo.m
    :language: matlab
 
 ``dial_probe``: records every raw key event from the 905 while you turn one
@@ -145,16 +147,16 @@ Things to keep in mind:
 
 The functions:
 
-.. literalinclude:: ../../../../../experiments/psychtoolbox/dial_test/dial_open.m
+.. literalinclude:: /../../experiments/psychtoolbox/dial_test/dial_open.m
    :language: matlab
 
-.. literalinclude:: ../../../../../experiments/psychtoolbox/dial_test/dial_poll.m
+.. literalinclude:: /../../experiments/psychtoolbox/dial_test/dial_poll.m
    :language: matlab
 
-.. literalinclude:: ../../../../../experiments/psychtoolbox/dial_test/dial_reset.m
+.. literalinclude:: /../../experiments/psychtoolbox/dial_test/dial_reset.m
    :language: matlab
 
-.. literalinclude:: ../../../../../experiments/psychtoolbox/dial_test/dial_close.m
+.. literalinclude:: /../../experiments/psychtoolbox/dial_test/dial_close.m
    :language: matlab
 
 Complete example: a rating task
@@ -169,5 +171,5 @@ lines marked ``COPY`` are the ones to take into your own task.
 
    results = dial_example_rating(3)   % three trials
 
-.. literalinclude:: ../../../../../experiments/psychtoolbox/dial_test/dial_example_rating.m
+.. literalinclude:: /../../experiments/psychtoolbox/dial_test/dial_example_rating.m
    :language: matlab
