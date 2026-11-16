@@ -12,9 +12,14 @@
 #   sub-<ID>/ses-<SS>/meg/sub-<ID>_ses-<SS>_task-attentionworden_run-<RR>_meg.con      recording
 #   sub-<ID>/ses-<SS>/meg/sub-<ID>_ses-<SS>_task-attentionworden_run-<RR>_events.tsv   from the experiment
 #   sub-<ID>/ses-<SS>/meg/sub-<ID>_ses-<SS>_task-attentionworden_run-<RR>_events.json  from the experiment
-#   sub-<ID>/ses-<SS>/meg/..._acq-<k>_space-ALS_markers.mrk   marker measurements, k in time order (stage 2 page)
+#   sub-<ID>/ses-<SS>/meg/sub-<ID>_ses-<SS>_task-rest_acq-<k>_space-ALS_markers.mrk   marker measurements, k in time order
 #   sub-<ID>/ses-<SS>/meg/sub-<ID>_ses-<SS>_acq-head_headshape.txt, ..._acq-points_headshape.txt
 #   sub-<ID>/ses-<SS>/sub-<ID>_ses-<SS>_scans.tsv   marker_before / marker_after of every run
+#   sub-<ID>/ses-<SS>/anat/sub-<ID>_ses-<SS>_T1w.nii.gz   T1w image (stage 10)
+#
+# sub-0955, ses-01 (2026-11-16): five recorded runs, run-04 to run-08 (run-01 to
+# run-03 were start-up tests without a recording); markers acq-1 before run-04,
+# acq-2 between run-06 and run-07, acq-3 after run-08 (declared in scans.tsv).
 #
 # Triggers. One KIT line per event (events.json: TriggerMode single_channel),
 # one-frame pulses (8.3 ms).
