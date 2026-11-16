@@ -1,7 +1,7 @@
 Cognitive Neuroscience class MEG demonstration
 ==============================================
 
-Each demonstration is in its own collapsible section, the most recent first.
+MEG demo programs for the Cognitive Neuroscience class.
 
 .. dropdown:: Tuesday 17 November 2026 (upcoming): resting state and attention task
     :open:
@@ -40,7 +40,7 @@ Each demonstration is in its own collapsible section, the most recent first.
     .. dropdown:: Experiment 2: Attention task `22min`
 
         - Description: :ref:`Attention Task<attention_exp>`
-        - Code (improved version with launcher, eyetracker option and BIDS output): :github-file:`attention_task_improved <experiments/psychtoolbox/attention_task_improved/>`
+        - Code (improved version with launcher and eyetracker option): :github-file:`attention_task_improved <experiments/psychtoolbox/attention_task_improved/>`
         - Paper the task is modelled on: Worden MS, Foxe JJ, Wang N, Simpson GV (2000). Anticipatory biasing of visuospatial attention
           indexed by retinotopically specific alpha-band electroencephalography increases over occipital cortex.
           *J Neurosci* 20(6):RC63. `doi:10.1523/JNEUROSCI.20-06-j0002.2000 <https://doi.org/10.1523/JNEUROSCI.20-06-j0002.2000>`_
