@@ -129,6 +129,22 @@ def _escape_md_inline(text: str) -> str:
     return text.replace("$", "\\$")
 
 
+def _inline_code(text) -> str:
+    """
+    A code span for text the report does not control (an exception message).
+
+    Such messages hold line breaks (mne_bids puts its search pattern in a
+    second paragraph) and sometimes backticks: a blank line ends the code span
+    and the emphasis around it, and the asterisks of the pattern then start
+    italics of their own. The text is put on one line, inside a fence longer
+    than any run of backticks it contains.
+    """
+    flat = " ".join(str(text).split())
+    fence = "`" * (max((len(run) for run in re.findall(r"`+", flat)), default=0) + 1)
+    pad = " " if flat.startswith("`") or flat.endswith("`") else ""
+    return f"{fence}{pad}{flat}{pad}{fence}"
+
+
 def _collapsible_block(body: str, title: str) -> str:
     """Wrap a markdown block in a Quarto callout that is folded in HTML."""
     safe_title = str(title).replace('"', "'")
@@ -772,7 +788,7 @@ if bids_root and os.path.exists(bids_root):
                 f"\n\n_Summary by `mne_bids.make_report` over the recordings only: {left_out} row(s) of "
                 f"`*_scans.tsv` that are not recordings (KIT marker files, headshapes) were left out, because "
                 f"make_report reads every row as a recording and fails on them "
-                f"(`{type(mne_err).__name__}: {_portable_report_text(_portable_markdown(str(mne_err)))}`). "
+                f"({_inline_code(f'{type(mne_err).__name__}: ' + _portable_report_text(_portable_markdown(str(mne_err))))}). "
                 f"The dataset itself is unchanged; the pipeline uses those rows to pair the marker files with "
                 f"the recordings._\n\n"
             ))
@@ -788,7 +804,7 @@ if bids_root and os.path.exists(bids_root):
             err_text = _portable_report_text(_portable_markdown(str(mne_err)))
             display(Markdown(
                 f"_Note: `mne_bids.make_report` could not summarize this "
-                f"dataset (`{type(mne_err).__name__}: {err_text}`). "
+                f"dataset ({_inline_code(f'{type(mne_err).__name__}: {err_text}')}). "
                 f"This typically happens when standard BIDS sidecars "
                 f"(`participants.tsv`, `*_scans.tsv`, `*_meg.json`) are "
                 f"missing, or when filenames contain entities mne_bids's "
@@ -803,7 +819,7 @@ if bids_root and os.path.exists(bids_root):
         except Exception as e2:
             display(Markdown(
                 f"**Error generating fallback BIDS summary:** "
-                f"`{_portable_report_text(f'{type(e2).__name__}: {e2}')}`\n\n"
+                f"{_inline_code(_portable_report_text(f'{type(e2).__name__}: {e2}'))}\n\n"
                 f"```\n{_portable_report_text(traceback.format_exc())}\n```"
             ))
 else:
@@ -3400,7 +3416,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
         except Exception as exc:
             display(Markdown(
                 f"\n\nCould not read the reconstruction QC: "
-                f"`{_portable_report_text(f'{type(exc).__name__}: {exc}')}`.\n\n"
+                f"{_inline_code(_portable_report_text(f'{type(exc).__name__}: {exc}'))}.\n\n"
             ))
 
     # ---------------------------------------------------------
@@ -3532,7 +3548,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
         except Exception as exc:
             display(Markdown(
                 f"\n\nCould not read the MRI coregistration audit: "
-                f"`{_portable_report_text(f'{type(exc).__name__}: {exc}')}`.\n\n"
+                f"{_inline_code(_portable_report_text(f'{type(exc).__name__}: {exc}'))}.\n\n"
             ))
 
     # ---------------------------------------------------------
