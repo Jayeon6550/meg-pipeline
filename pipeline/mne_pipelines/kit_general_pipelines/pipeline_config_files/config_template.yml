@@ -411,6 +411,7 @@ source:
     jpeg_quality: 88
     fps: 8                        # mp4 / gif only
     timeline: false               # true adds a strip under each frame: peak |value| over the window and a cursor
+    annotate: true                # on every frame: hemisphere and view of each panel, direction letters (A/P, S/I, L/R), and a header
 
   # Stage 24: band-limited power in source space, for oscillations that are not
   # phase-locked to the event (they average out of the evoked estimates of stage

@@ -17,6 +17,11 @@
 #   with BrainFrames(stc, "fsaverage", subjects_dir, clim=clim) as brain:
 #       image = brain.frame(0.100)        # RGB uint8 array, one grid of views
 #
+# ``annotate=True`` (stage 19: ``source.movies.annotate``) writes on every panel
+# which hemisphere and view it shows and the anatomical directions at its edges
+# (A anterior, P posterior, S superior, I inferior, L left, R right), and adds a
+# header with ``title`` and a line saying what the surface and the colours are.
+#
 # ``available()`` tells whether PyVista can render here; callers fall back to
 # MNE's matplotlib backend otherwise.
 #
@@ -46,6 +51,32 @@ _CAMERA = {
     ("lh", "rostral"): ((0, 1, 0), (0, 0, 1)), ("rh", "rostral"): ((0, 1, 0), (0, 0, 1)),
     ("lh", "caudal"): ((0, -1, 0), (0, 0, 1)), ("rh", "caudal"): ((0, -1, 0), (0, 0, 1)),
 }
+
+# Annotations (``annotate=True``): which hemisphere and view a panel shows, and
+# where anterior / posterior, superior / inferior, left / right lie in it.
+_AXIS_LETTERS = {(1, 0, 0): "R", (-1, 0, 0): "L", (0, 1, 0): "A", (0, -1, 0): "P", (0, 0, 1): "S", (0, 0, -1): "I"}
+_HEMI_NAMES = {"lh": "Left hemisphere", "rh": "Right hemisphere"}
+
+
+def panel_orientation(hemi: str, view: str) -> dict:
+    """Anatomical direction at each edge of a panel: ``{"left", "right", "top", "bottom"}`` ->
+    A(nterior), P(osterior), S(uperior), I(nferior), L(eft), R(ight)."""
+    direction, up = _CAMERA[(hemi, VIEW_ALIASES[view])]
+    up = np.asarray(up, float)
+    right = np.cross(-np.asarray(direction, float), up)   # camera looks along -direction
+    letter = lambda v: _AXIS_LETTERS[tuple(int(round(c)) for c in v)]  # noqa: E731
+    return {"left": letter(-right), "right": letter(right), "top": letter(up), "bottom": letter(-up)}
+
+
+def _font(size: int, bold: bool = False):
+    from PIL import ImageFont
+    try:
+        from matplotlib import font_manager
+        path = font_manager.findfont(font_manager.FontProperties(family="DejaVu Sans", weight="bold" if bold else "normal"))
+        return ImageFont.truetype(path, size)
+    except Exception:  # noqa: BLE001
+        return ImageFont.load_default()
+
 
 _AVAILABLE: tuple[bool, str] | None = None
 
@@ -93,7 +124,8 @@ class BrainFrames:
     def __init__(self, stc: mne.SourceEstimate, subject: str, subjects_dir: str | Path, *, clim="auto",
                  colormap="auto", hemis=("lh", "rh"), views=("lateral", "medial"), panel_size=(450, 340),
                  surface: str = "inflated", smoothing_steps: int = 10, background: str = "white",
-                 colorbar: bool = True, colorbar_label: str = "", time_label: bool = True, zoom: float = 1.0):
+                 colorbar: bool = True, colorbar_label: str = "", time_label: bool = True, zoom: float = 1.0,
+                 annotate: bool = False, title: str = "", subtitle: str | None = None):
         import pyvista as pv
         from mne.morph import _hemi_morph
         from mne.viz._3d import _process_clim
@@ -107,6 +139,12 @@ class BrainFrames:
         self.colorbar = colorbar
         self.colorbar_label = colorbar_label
         self.time_label = time_label
+        # annotate: every panel names its hemisphere and view and carries the anatomical
+        # directions at its edges; a header gives the title and what the surface shows
+        self.annotate = bool(annotate)
+        self.title = str(title or "")
+        self.subtitle = subtitle
+        self.subject, self.surface = str(subject), str(surface)
         subjects_dir = Path(subjects_dir)
 
         # Colour table exactly as MNE builds it (clim 'auto' = percentiles 96 / 97.5 / 99.95 of |data|).
@@ -225,6 +263,43 @@ class BrainFrames:
             strip = np.asarray(Image.fromarray(strip).resize((width, strip.shape[0])))
         return strip
 
+    # -- annotations ----------------------------------------------------------
+    def _annotate_panel(self, image: np.ndarray, hemi: str, view: str) -> np.ndarray:
+        """The panel with its name (hemisphere, view) and the direction letters at its edges."""
+        from PIL import Image, ImageDraw
+        picture = Image.fromarray(np.ascontiguousarray(image))
+        draw = ImageDraw.Draw(picture)
+        width, height = picture.size
+        ink, soft = (40, 40, 40), (110, 110, 110)
+        draw.text((8, 5), f"{_HEMI_NAMES.get(hemi, hemi)}, {view} view", fill=ink, font=_font(13, bold=True))
+        letters, font = panel_orientation(hemi, view), _font(15, bold=True)
+        for edge, letter in letters.items():
+            box = draw.textbbox((0, 0), letter, font=font)
+            w, h = box[2] - box[0], box[3] - box[1]
+            x = {"left": 8, "right": width - w - 8}.get(edge, (width - w) // 2)
+            y = {"top": 24, "bottom": height - h - 10}.get(edge, (height - h) // 2)
+            draw.text((x, y), letter, fill=soft, font=font)
+        return np.asarray(picture)
+
+    def _header_strip(self, width: int) -> np.ndarray:
+        """Title and, under it, what the surface and the colours are."""
+        from PIL import Image, ImageDraw
+        subtitle = self.subtitle
+        if subtitle is None:
+            shown = (f"values between -{self.lims[0]:.3g} and {self.lims[0]:.3g} are not shown" if self.divergent
+                     else f"values below {self.lims[0]:.3g} are not shown")
+            subtitle = (f"{self.surface} surface of {self.subject} (gyri light, sulci dark); "
+                        f"{self.colorbar_label or 'colour'}: {shown}. "
+                        "A anterior, P posterior, S superior, I inferior, L left, R right.")
+        strip = Image.new("RGB", (int(width), 46 if self.title else 24), self.background)
+        draw = ImageDraw.Draw(strip)
+        y = 4
+        if self.title:
+            draw.text((8, y), self.title, fill=(20, 20, 20), font=_font(15, bold=True))
+            y += 22
+        draw.text((8, y), subtitle, fill=(90, 90, 90), font=_font(11))
+        return np.asarray(strip)
+
     # -- frames ---------------------------------------------------------------
     def frame(self, t: float) -> np.ndarray:
         """The grid of views at the estimate sample closest to ``t`` (s), RGB uint8."""
@@ -237,11 +312,15 @@ class BrainFrames:
                 panel["mesh"].point_data["rgb"] = colors[panel["hemi"]]
                 panel["plotter"].render()
                 image = np.asarray(panel["plotter"].screenshot(return_img=True))[..., :3]
+                if self.annotate:
+                    image = self._annotate_panel(image, panel["hemi"], panel["view"])
                 images.append(image)
             h = min(i.shape[0] for i in images)
             rows.append(np.hstack([i[:h] for i in images]))
         w = min(r.shape[1] for r in rows)
         grid = np.vstack([r[:, :w] for r in rows])
+        if self.annotate:
+            grid = np.vstack([self._header_strip(grid.shape[1]), grid])
         if self.colorbar or self.time_label:
             grid = np.vstack([grid, self._colorbar_strip(grid.shape[1], float(self.stc.times[time_index]))])
         return np.ascontiguousarray(grid)

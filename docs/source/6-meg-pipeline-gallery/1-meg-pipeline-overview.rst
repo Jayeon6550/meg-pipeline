@@ -238,14 +238,15 @@ stages. Every stage has its own page; the page number is the stage number.
 - **Stage 12, manual MEG-MRI coregistration**: the MNE coregistration GUI
   per subject, on the approved reconstruction or on ``fsaverage``, with QA
   distances.
-- **Stages 13 to 22, source analysis, statistics and multivariate**:
+- **Stages 13 to 22 and 24, source analysis, statistics and multivariate**:
   automatic template coregistration, forward model, inverse solution, group
   averages and contrasts, cluster permutation tests, RSA and decoding,
   movies of the source estimates (individual and group), equivalent current
   dipole fits of the evoked components (with the variance they explain and
   the field topographies), spectra and band powers over time for long
-  recordings without events (sleep, rest), and time-frequency power and
-  inter-trial coherence of the epochs.
+  recordings without events (sleep, rest), time-frequency power and
+  inter-trial coherence of the epochs, and band-limited power in source
+  space for oscillations that are not phase-locked to the event.
 - **The results in Python**: every figure and table of the report carries
   the code that reproduces it (``results.py``); see the last page below.
 
@@ -269,6 +270,7 @@ stages. Every stage has its own page; the page number is the stage number.
     notebooks/mne/12-mne_pipeline_kit_mri_coreg
     notebooks/mne/14-mne_pipeline_kit_source_analysis
     notebooks/mne/22-mne_pipeline_kit_time_frequency
+    notebooks/mne/24-mne_pipeline_kit_source_band_power
     notebooks/mne/results-python-access
 
 

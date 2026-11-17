@@ -143,6 +143,8 @@ def movie_settings(cfg) -> dict:
         "jpeg_quality": int(movies.get("jpeg_quality", 88)),
         "dpi": int(movies.get("dpi", 80)),
         "timeline": truthy(movies.get("timeline", False), False),
+        # panel names (hemisphere, view), direction letters (A/P, S/I, L/R) and a header on every frame
+        "annotate": truthy(movies.get("annotate", True), True),
     }
 
 
@@ -250,7 +252,8 @@ def _render_frames(stc: mne.SourceEstimate, times: np.ndarray, clim: dict, setti
         with BrainFrames(stc, stc.subject or FSAVERAGE, subjects_dir, clim=clim, colormap=_colormap(settings),
                          hemis=tuple(settings["hemis"]), views=tuple(settings["views"]),
                          panel_size=tuple(settings["panel_size"]), surface=settings["surface"],
-                         smoothing_steps=settings["smoothing_steps"], colorbar_label=method) as brain:
+                         smoothing_steps=settings["smoothing_steps"], colorbar_label=method,
+                         annotate=bool(settings.get("annotate")), title=label) as brain:
             for index, t in enumerate(times):
                 frame = brain.frame(float(t))
                 if settings.get("timeline") and len(curve) > 1:
@@ -376,7 +379,8 @@ def _make_movie(stc: mne.SourceEstimate, base: Path, label: str, settings: dict,
         "settings": {k: settings[k] for k in ("tmin", "tmax", "n_frames", "step_ms", "max_frames", "hemis", "views",
                                               "surface", "smoothing_steps", "panel_size", "colormap", "clim",
                                               "clim_percentiles", "jpeg_quality", "timeline")}
-                    | {"diverging": bool(settings.get("diverging"))},
+                    | {"diverging": bool(settings.get("diverging"))}
+                    | ({"annotate": True} if settings.get("annotate") else {}),
         "sources": [{"name": q.name, **file_identity(q)} for q in (sources or []) if q.is_file()],
     }
     saved = read_json(sidecar) or {}
@@ -573,7 +577,10 @@ def main():
                     stc = subject_condition_stc(entry)
                     base = out_root / f"sub-{subject}" / f"sub-{subject}_cond-{name}_desc-{method}_space-{group_cfg['morph_to']}"
                     sources = [Path(str(r["stc"]) + f"-{h}.stc") for r in entry["recordings"] for h in ("lh", "rh")]
-                    row.update(_make_movie(stc, base, f"sub-{subject} {name}", settings, template_dir, method,
+                    n_trials = sum(int(r.get("nave") or 0) for r in entry["recordings"])
+                    n_rec = len(entry["recordings"])
+                    label = f"sub-{subject} {name} ({n_trials} trials, {n_rec} recording{'s' if n_rec != 1 else ''})"
+                    row.update(_make_movie(stc, base, label, settings, template_dir, method,
                                            args.overwrite, sources))
                 except Exception as exc:  # noqa: BLE001
                     row.update(status="failed", message=f"{type(exc).__name__}: {exc}")

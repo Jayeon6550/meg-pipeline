@@ -512,6 +512,17 @@ or an explicit ``{kind: value, lims: [low, mid, high]}``), so a brighter frame
 means more activity at that instant; values below the lowest limit are
 transparent.
 
+With ``annotate: true`` (the default) every frame says what it shows. Each
+panel carries the name of its hemisphere and view (*Left hemisphere, lateral
+view*) and a letter at each edge for the anatomical direction on that side:
+**A** anterior, **P** posterior, **S** superior, **I** inferior, **L** left,
+**R** right. In the lateral view of the left hemisphere the front of the
+brain is on the left of the panel; in its medial view, and in the lateral
+view of the right hemisphere, it is on the right. A header gives the subject
+and condition, the surface the estimate is drawn on (gyri light, sulci dark)
+and the value below which nothing is drawn. The matplotlib fallback has its
+own title and is not annotated.
+
 Configuration (``source.movies``):
 
 .. code-block:: yaml
@@ -540,6 +551,7 @@ Configuration (``source.movies``):
        jpeg_quality: 88
        fps: 8                    # mp4 / gif only
        timeline: false           # true adds a strip with peak |value| and a cursor
+       annotate: true            # panel names (hemisphere, view), direction letters and a header on every frame
 
 Outputs under ``derivatives/19-kit_source_movie/`` (``sub-<id>/`` or
 ``group/``), per estimate: ``*_frames/frame-NNN.jpg`` (the frames the report's

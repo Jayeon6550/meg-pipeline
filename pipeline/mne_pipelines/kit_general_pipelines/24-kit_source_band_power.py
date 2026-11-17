@@ -33,7 +33,8 @@
 #      needs no baseline.
 #   4. Region time courses (percent change per hemisphere, and LI over time)
 #      and, per contrast, the comparison of the trial-wise LI of ``a`` and
-#      ``b`` (Welch t-test, permutation test, Cohen's d) over all recordings.
+#      ``b`` (Welch t-test, permutation test, Cohen's d) over all recordings,
+#      and of the log power of each region on its own.
 #   5. Movies of the maps of step 3, rendered by the functions of stage 19
 #      (``source.movies`` settings; a diverging colour scale, the maps being
 #      signed).
@@ -431,7 +432,15 @@ def main():
                     lb = trials.loc[trials.condition.isin(b), "li"].to_numpy(float)
                     if len(la) > 2 and len(lb) > 2:
                         stats = _compare(la, lb, settings["lat_permutations"], settings["lat_seed"])
-                        row.update(stats, li_window=str(settings["lat_window"]))
+                        row.update({k: v for k, v in stats.items() if k.startswith("li_")}, li_window=str(settings["lat_window"]))
+                        # the same comparison for each region on its own (log power): which hemisphere carries the difference
+                        from scipy import stats as _st
+                        for hemi in ("lh", "rh"):
+                            xa = np.log(trials.loc[trials.condition.isin(a), f"power_{hemi}"].to_numpy(float))
+                            xb = np.log(trials.loc[trials.condition.isin(b), f"power_{hemi}"].to_numpy(float))
+                            t_h, p_h = _st.ttest_ind(xa, xb, equal_var=False)
+                            stats[f"power_{hemi}_a_over_b_pct"] = float(100.0 * (np.exp(xa.mean() - xb.mean()) - 1.0))
+                            stats[f"power_{hemi}_t"], stats[f"power_{hemi}_p"] = float(t_h), float(p_h)
                         write_json(sub_dir / f"sub-{subject}_contrast-{contrast['name']}_band-{band}_desc-lateralisation.json",
                                    {"subject": subject, "band": band, "contrast": contrast["name"], "a": a, "b": b,
                                     "definition": "LI = (R - L) / (R + L) of the trial-wise power of the two regions; a minus b",
@@ -440,6 +449,8 @@ def main():
                         print(f"  {band} {contrast['name']}: LI {stats['li_a']:+.4f} ({'+'.join(a)}) vs {stats['li_b']:+.4f} ({'+'.join(b)}), "
                               f"difference {stats['li_diff_a_minus_b']:+.4f}, d = {stats['li_cohen_d']:+.3f}, "
                               f"p = {stats['li_p']:.3f} (permutation {stats['li_p_perm']:.3f}), n = {stats['li_n_a']} + {stats['li_n_b']}")
+                        print(f"    region power, a over b: left {stats['power_lh_a_over_b_pct']:+.1f} % (p = {stats['power_lh_p']:.3f}), "
+                              f"right {stats['power_rh_a_over_b_pct']:+.1f} % (p = {stats['power_rh_p']:.3f})")
                 sources = [Path(e["stc"] + f"-{h}.stc") for n in a + b for e in per_condition[(band, n)] for h in ("lh", "rh")]
                 maps[("contrast", contrast["name"])] = (mod, base, row, sources)
             # region time courses (on the fsaverage maps of the power itself)
@@ -471,7 +482,9 @@ def main():
                 row = {**row, "status": "created", "regions_tsv": regions_tsv, "regions_figure": regions_fig}
                 if make_movies:
                     try:
-                        label = f"sub-{subject} {band} power, {name}" + (" (% change from baseline)" if kind == "condition" else " (modulation index, %)")
+                        label = (f"sub-{subject} {band} power, {name}"
+                                 + (" (% change from baseline" if kind == "condition" else " (modulation index 100 (a - b) / (a + b)")
+                                 + f"; {row.get('n_trials', '')} trials)")
                         movie = movie_stage._make_movie(stc, base, label, movie_settings, template_dir,
                                                         f"{band} power", args.overwrite, sources)
                         row.update({k: movie.get(k, "") for k in ("html", "mp4", "gif", "peak_frame")})
@@ -530,9 +543,13 @@ def _process_recording(rec, anat, todo, settings, lambda2, sub_dir: Path, templa
             if hi > lo:
                 cropped = epochs.copy().crop(lo, hi, include_tmax=True)
                 for band, (fmin, fmax) in settings["bands"].items():
-                    left, right = [np.array([s.data.mean() for s in compute_source_psd_epochs(
-                        cropped, inv, lambda2=lambda2, method=method, fmin=fmin, fmax=fmax, label=label, nave=1,
-                        return_generator=False, verbose=False)]) for label in regions]
+                    import warnings
+                    with warnings.catch_warnings():
+                        # a window of a few hundred ms leaves one taper: MNE says so for every call
+                        warnings.filterwarnings("ignore", message=".*low_bias.*")
+                        left, right = [np.array([s.data.mean() for s in compute_source_psd_epochs(
+                            cropped, inv, lambda2=lambda2, method=method, fmin=fmin, fmax=fmax, label=label, nave=1,
+                            return_generator=False, verbose=False)]) for label in regions]
                     for k, (pl, pr) in enumerate(zip(left, right)):
                         trial_rows[band].append({"recording": rec["stem"], "condition": name, "code": code,
                                                  "epoch": int(epochs.selection[k]), "power_lh": pl, "power_rh": pr,
