@@ -993,8 +993,10 @@ function dial_close(dial) %#ok<INUSD>
 end
 
 function d = checkError(d)
-d(d > 180) = 360 - d(d > 180);
-d(d <= -180) = 360 + d(d <= -180);
+% wrap a signed angular difference into (-180, 180]
+% (e.g. 270 -> -90, -270 -> 90, 190 -> -170)
+d = mod(d + 180, 360) - 180;
+d(d == -180) = 180;
 end
 
 function d = check360(d)
