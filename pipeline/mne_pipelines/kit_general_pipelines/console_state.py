@@ -177,6 +177,13 @@ STAGES: list[StageSpec] = [
               "Morlet power and inter-trial coherence of the stage-9 epochs, per recording and condition.",
               [Flag("--overwrite", "Recompute existing conditions"), Flag("--no-plots", "Skip the figures")],
               order=165),
+    StageSpec("24", "Source band power", "24-kit_source_band_power.py", "group", "24-kit_source_band_power",
+              "source_band_power_summary.csv",
+              "Band-limited power in source space per condition (trial by trial, then averaged), contrasts, "
+              "trial-wise lateralisation of two regions, and their movies.",
+              [Flag("--overwrite", "Recompute existing recordings and re-render the movies"),
+               Flag("--no-plots", "Skip the figures"), Flag("--no-movies", "Maps and tables only")],
+              order=167),
     StageSpec("report", "Refresh the Quarto report", "report_generation/refresh.py", "report", "pipeline_report", None,
               "Renders derivatives/pipeline_report/_output/report.html from everything above.",
               [], order=200),

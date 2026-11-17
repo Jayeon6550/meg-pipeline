@@ -1184,6 +1184,24 @@
                 "MPLBACKEND": "Agg"
             }
         },
+        // After stage 15. Alpha power in source space trial by trial: maps per cue direction, their contrast, the lateralisation of the occipital regions, and movies.
+        {
+            "name": "(Attention Worden) 24 Source band power (alpha, cue left against cue right)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/24-kit_source_band_power.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/attentionworden_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
         // Renders <MEG_DATA>/attention-task-worden/derivatives/pipeline_report/_output/report.html and .pdf from the current derivatives.
         {
             "name": "(Attention Worden) Report: refresh Quarto report now",

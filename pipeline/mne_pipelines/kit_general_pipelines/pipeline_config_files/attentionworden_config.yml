@@ -198,7 +198,12 @@ coregistration:
 bad_channels:
   enabled: true
   # Channels to mark bad regardless of the detectors, per subject label.
-  manual: {} # e.g. {Y0312: ["MEG 045"]}
+  # attention worden, sub-0955: the 13 sensors that lost their lock during the session
+  # (flat from run-05 on, each loss after a burst of noise; see the notebook
+  # mne_kit_attention_worden_task). Removed from every run so that all runs share one sensor set.
+  manual:
+    "0955": ["MEG 001", "MEG 004", "MEG 032", "MEG 041", "MEG 093", "MEG 111", "MEG 136",
+             "MEG 137", "MEG 139", "MEG 142", "MEG 147", "MEG 160", "MEG 181"]
   # Detected channels to keep (false positives), per subject label.
   ignore_detected: {} # e.g. {Y0312: ["MEG 150"]}
   # Evenly spaced segments analysed per recording (memory and time bound).
@@ -346,7 +351,8 @@ epoching: # Used when executing 9-kit_evoked_response_single_channel.py
   preload: true
   picks: [] # e.g., ["meg"], ["mag"]; leave empty for all MEG
   decim:
-  reject: # e.g., {mag: 4.0e-12}  (write floats with a decimal point: YAML reads 4e-12 as text)
+  # attention worden: drops the epochs inside the bursts of noise (one per run from run-05 on).
+  reject: {mag: 4.0e-12} # (write floats with a decimal point: YAML reads 4e-12 as text)
   flat:
 
   # Per-event-type overrides (keys are event codes as written in .eve). A key
@@ -495,10 +501,38 @@ source:
     colormap: auto                # auto = hot (one-sided) / mne (signed contrasts)
     clim: auto                    # auto = the percentiles below of |data| over the window; or {kind: value, lims: [low, mid, high]}
     clim_percentiles: [96, 97.5, 99.95]   # MNE's clim 'auto'
-    formats: [html]               # besides the frames: html = stand-alone slider page; mp4 / gif = videos of the frames
+    formats: [html, mp4]          # besides the frames: html = stand-alone slider page; mp4 / gif = videos of the frames
     jpeg_quality: 88
     fps: 8                        # mp4 / gif only
     timeline: false               # true adds a strip under each frame: peak |value| over the window and a cursor
+
+  # Stage 24: band-limited power in source space, for oscillations that are not
+  # phase-locked to the event (they average out of the evoked estimates of stage
+  # 15). Power per trial (Morlet wavelets through the stage-15 inverse operator),
+  # averaged per condition; contrasts as the modulation index 100 (a - b) / (a + b);
+  # trial-wise lateralisation index (R - L) / (R + L) of two regions; movies with
+  # the source.movies settings.
+  band_power:
+    enabled: true
+    conditions: [cue_left, cue_right] # attention worden: alpha between the cue and the stimulus
+    contrasts: null               # null = source.group.contrasts (within subject, a minus b); or a list in the same form
+    bands: {alpha: [8, 14]}       # name: [fmin, fmax] in Hz; names are letters and digits (they enter the file names)
+    freq_step_hz: 1.0             # spacing of the wavelet frequencies inside a band
+    n_cycles: 4                   # cycles of each wavelet (more = sharper in frequency, longer in time)
+    snr: 1.0                      # single-trial regularisation: lambda2 = 1 / snr**2 (stage 15 uses 3 for averages)
+    decim: 20                     # the power is kept every decim samples (1000 Hz epochs -> 50 Hz)
+    subtract_evoked: false        # true = remove the average response from every trial first (induced power only)
+    crop_edges_s: 0.1             # dropped at both ends of the epoch (wavelet edge)
+    baseline: {window: [-0.4, -0.1]}   # per condition: percent change from the mean power in this window; null = no such map
+    lateralisation:               # trial-wise power of one region per hemisphere, in one window
+      enabled: true
+      labels: [lateraloccipital, cuneus, pericalcarine, lingual]   # labels of source.inverse.labels.parc, merged per hemisphere
+      window: [0.775, 1.025] # attention worden: the 250 ms before the stimulus          # seconds within the epoch; null = no trial-wise comparison
+      n_permutations: 5000
+      seed: 97
+    movies: true                  # frames, slider page and videos of every map (source.movies settings)
+    save_plots: true
+    n_jobs: 1
 
 # ---------------------------------------------------------------------------
 # Statistics: stage 17 (spatio-temporal cluster permutation tests)
