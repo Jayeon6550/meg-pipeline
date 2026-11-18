@@ -2,15 +2,23 @@ function varargout = nw_save(command, varargin)
 %NW_SAVE One way to save what an experiment produces on the MEG stimulus computer.
 %
 % NYUAD MEG lab standard, version 1.0. Documentation: docs "Experiment
-% design", section "Saving the files of your experiment". The Python twin of
-% this function is experiments/psychopy/general/nw_save.py: same folders,
-% same file names, same columns.
+% design". The Python twin of this function is
+% experiments/psychopy/template/nw_save.py: same folders, same file names,
+% same columns.
 %
-% Copy this file into the folder of your experiment and call it from there.
-% An experiment keeps the copy it was written and tested with: when the lab
-% updates the standard, the copy in experiments/psychtoolbox/general changes
-% and the experiments that already run are left as they are. The version is
+% This file is part of the experiment template
+% (experiments/psychtoolbox/template): copy the whole template folder to
+% start an experiment. An experiment keeps the copy it was written and
+% tested with: when the lab updates the standard, the template changes and
+% the experiments that already run are left as they are. The version is
 % written in every snapshot (NWSaveVersion, NWSaveFile).
+%
+% With the template, what the experiment is (dataset, task, triggers,
+% devices) is written once in experiment.json and the run is opened with
+%
+%   nw_save('Start', 'experimentDir', here, 'definition', 'experiment.json', 'launch', launch);
+%
+% Without it, the same things are given as arguments, as below.
 %
 % nw_save writes files and nothing else: it sends no trigger and talks to no
 % device. The experiment sends the pulse, then tells nw_save about it.
@@ -37,6 +45,12 @@ function varargout = nw_save(command, varargin)
 %
 % Commands (not case sensitive)
 %   paths = nw_save('Start', name, value, ...)   open a run. Names:
+%       definition     experiment.json (file name, or the result of
+%                      nw_save('ReadDefinition')): dataset, task, trigger mode,
+%                      triggers, devices, column descriptions
+%       launch         what nw_launcher returned: subject, session, run,
+%                      official, and which devices are on for this run
+%     and, without the template or to override them:
 %       experimentDir  folder of the experiment; the output goes to its data/
 %                      (official runs) or data_test/ folder
 %       dataset        name of the dataset folder of the project on NYU Box
@@ -68,7 +82,8 @@ function varargout = nw_save(command, varargin)
 %   nw_save('Log', table, column, value, ...)    one row of a device table
 %   nw_save('AddTable', name, columns, about)    a table of your own
 %   nw_save('Describe', column, description, units, levels, table)   what a column
-%       of your own contains (table: 'events' (default), 'beh' or a table name)
+%       of your own contains; only column and description are needed. Without
+%       table the description is used in every table that has the column.
 %   nw_save('SetDevice', device, name, value, ...)   what is only known during the
 %       run (calibration result, sampling rate...)
 %   nw_save('Info', name, value)                 anything else worth keeping
@@ -78,9 +93,13 @@ function varargout = nw_save(command, varargin)
 %   c = nw_save('StimulusLogConstraint', toleranceMs)   timing constraint: the
 %       recording must reproduce the intervals of stim_time
 %   nw_save('Write')                             save everything logged so far
+%   nw_save('Write', 'running')                  the same, and mark the run as started
 %   findings = nw_save('Finish', status, err)    last save and self-check; status:
 %       'completed' (default), 'aborted' or 'crashed'; err: the MException
 %   tf = nw_save('IsOpen')
+%   def = nw_save('ReadDefinition', file)        experiment.json, read and checked
+%   def = nw_save('Definition')                  the definition of the open run
+%   n = nw_save('NextRun', experimentDir, dataset, task, subject, session, official)
 %   d = nw_save('Devices')                       the devices of the standard
 %
 % Wrap the experiment so that a crash still saves the run:
@@ -210,12 +229,15 @@ switch lower(command)
         entry = struct('Description', varargin{2});
         if numel(varargin) > 2 && ~isempty(varargin{3}), entry.Units = varargin{3}; end
         if numel(varargin) > 3 && ~isempty(varargin{4}), entry.Levels = varargin{4}; end
-        table = 'events';
-        if numel(varargin) > 4, table = varargin{5}; end
-        if ~isfield(R.tables, table)
-            error('nw_save:NoTable', 'Table "%s" does not exist.', table);
+        if numel(varargin) > 4 && ~isempty(varargin{5})
+            table = varargin{5};
+            if ~isfield(R.tables, table)
+                error('nw_save:NoTable', 'Table "%s" does not exist.', table);
+            end
+            R.tables.(table).descriptions.(varargin{1}) = entry;
+        else
+            R.described.(varargin{1}) = entry;      % every table that has this column
         end
-        R.tables.(table).descriptions.(varargin{1}) = entry;
 
     case 'setdevice'
         localNeedOpen(R);
@@ -261,7 +283,9 @@ switch lower(command)
 
     case 'write'
         localNeedOpen(R);
-        R = localWrite(R, '');
+        status = '';
+        if ~isempty(varargin), status = varargin{1}; end
+        R = localWrite(R, status);
 
     case 'finish'
         if ~R.open
@@ -283,6 +307,21 @@ switch lower(command)
 
     case 'devices'
         varargout{1} = localDevices();
+
+    case 'readdefinition'
+        varargout{1} = localReadDefinition(varargin{1});
+
+    case 'definition'
+        localNeedOpen(R);
+        varargout{1} = R.definition;
+
+    case 'nextrun'
+        official = true;
+        if numel(varargin) > 5, official = logical(varargin{6}); end
+        folder = 'data_test';
+        if official, folder = 'data'; end
+        varargout{1} = localNextRun(fullfile(varargin{1}, folder, varargin{2}), ...
+            localLabel(varargin{4}, 'sub'), localLabel(varargin{5}, 'ses'), localLabel(varargin{3}, 'task'));
 
     otherwise
         error('nw_save:Command', 'Unknown command "%s". See "help nw_save".', command);
@@ -368,7 +407,8 @@ t.presses.descriptions = struct( ...
     'device', localD('responsepixx or keyboard'), ...
     'button', localD('button (e.g. right box/red) or key that was pressed'), ...
     'response_time', localD(['time from the event the participant responds to, to the press; ' ...
-    'n/a outside a response window'], 's'));
+    'n/a outside a response window'], 's'), ...
+    'response', localD('name of the response in experiment.json that this button or key gives; n/a = none'));
 t.dial.index = 'sample_index';
 t.dial.columns = {'sample_index', 'stim_time', 'trial_index', 'value'};
 t.dial.about = 'Readings of the dial.';
@@ -443,17 +483,51 @@ o = struct('experimentdir', '', 'dataset', '', 'task', '', 'subject', '', 'sessi
     'codeversion', '', 'autosave', true, 'captureconsole', true);
 o.devices = {};
 o.timingconstraints = {};
+o.definition = [];
+o.launch = [];
 names = fieldnames(given);
+was = struct();                       % the options given in this call
 for k = 1:numel(names)
     key = lower(strrep(names{k}, '_', ''));
     if ~isfield(o, key)
         error('nw_save:Option', 'Unknown option "%s" for nw_save(''Start''). See "help nw_save".', names{k});
     end
     o.(key) = given.(names{k});
+    was.(key) = true;
 end
-for need = {'experimentdir', 'dataset', 'task', 'subject'}
+if isempty(o.experimentdir)
+    error('nw_save:Option', 'nw_save(''Start'') needs experimentDir.');
+end
+% the definition (experiment.json) gives what was not given in the call
+def = [];
+if ~isempty(o.definition)
+    def = o.definition;
+    if ischar(def)
+        if exist(def, 'file') ~= 2
+            def = fullfile(o.experimentdir, def);
+        end
+        def = localReadDefinition(def);
+    end
+    if ~isfield(was, 'dataset'), o.dataset = def.dataset; end
+    if ~isfield(was, 'task'), o.task = def.task; end
+    if ~isfield(was, 'triggermode'), o.triggermode = def.triggerMode; end
+    if ~isfield(was, 'triggers'), o.triggers = def.triggers; end
+    if ~isfield(was, 'devices'), o.devices = localDevicesOfLaunch(def, o.launch); end
+    if ~isfield(was, 'taskdescription'), o.taskdescription = def.taskDescription; end
+    if ~isfield(was, 'instructions'), o.instructions = def.instructions; end
+    if ~isfield(was, 'timingconstraints'), o.timingconstraints = def.timingConstraints; end
+end
+% the launcher gives who is recorded
+if ~isempty(o.launch)
+    if ~isfield(was, 'subject'), o.subject = o.launch.subject; end
+    if ~isfield(was, 'session'), o.session = o.launch.session; end
+    if ~isfield(was, 'run'), o.run = o.launch.run; end
+    if ~isfield(was, 'official'), o.official = o.launch.official; end
+end
+for need = {'dataset', 'task', 'subject'}
     if isempty(o.(need{1}))
-        error('nw_save:Option', 'nw_save(''Start'') needs experimentDir, dataset, task and subject.');
+        error('nw_save:Option', ['nw_save(''Start'') needs %s (directly, or through ''definition'' ' ...
+            'and ''launch'').'], need{1});
     end
 end
 
@@ -511,13 +585,7 @@ sourceDir = fullfile(R.root, 'sourcedata', ['sub-' R.subject], ['ses-' R.session
 base = @(run) sprintf('sub-%s_ses-%s_task-%s_run-%02d', R.subject, R.session, R.task, run);
 logOf = @(run) fullfile(sourceDir, 'beh', [base(run) '_desc-console_log.txt']);
 if isempty(o.run)
-    o.run = 1;
-    while exist(logOf(o.run), 'file') == 2
-        o.run = o.run + 1;
-        if o.run > 99
-            error('nw_save:Run', 'More than 99 runs for sub-%s ses-%s task-%s.', R.subject, R.session, R.task);
-        end
-    end
+    o.run = localNextRun(R.root, R.subject, R.session, R.task);
 elseif ~(isnumeric(o.run) && isscalar(o.run) && o.run == round(o.run) && o.run >= 1 && o.run <= 99)
     error('nw_save:Run', 'The run must be a whole number from 1 to 99.');
 elseif exist(logOf(o.run), 'file') == 2
@@ -581,6 +649,21 @@ end
 R.timingConstraints = o.timingconstraints;
 R.autosave = logical(o.autosave);
 R.info = struct();
+R.described = struct();           % 'Describe': columns of the experiment, any table
+R.definition = def;               % experiment.json, with the template
+R.launch = o.launch;              % what was chosen in the launcher
+R.triggersOn = true;              % false: pulses are logged with sent = 0
+if ~isempty(def)
+    R.described = def.columns;
+    [~, defName, defExt] = fileparts(def.file);
+    R.info.Definition = [defName defExt];
+end
+if ~isempty(o.launch)
+    R.info.Launch = o.launch;
+    if isfield(o.launch, 'use') && isfield(o.launch.use, 'triggers')
+        R.triggersOn = logical(o.launch.use.triggers);
+    end
+end
 R.status = 'initialized';
 R.started = localNow();
 R.ended = '';
@@ -630,6 +713,191 @@ devs = localJoin(fieldnames(R.devices));
 if isempty(devs), devs = 'none'; end
 fprintf('nw_save: devices: %s | triggers: %s\n', devs, R.mode);
 R = localWrite(R, '');
+end
+
+function run = localNextRun(root, subject, session, task)
+% First run number that has left no file for this subject, session and task.
+% A run that only left its console log counts, so a number is never used twice.
+folder = fullfile(root, 'sourcedata', ['sub-' subject], ['ses-' session], 'beh');
+for run = 1:99
+    name = sprintf('sub-%s_ses-%s_task-%s_run-%02d_desc-console_log.txt', subject, session, task, run);
+    if exist(fullfile(folder, name), 'file') ~= 2
+        return
+    end
+end
+error('nw_save:Run', 'More than 99 runs for sub-%s ses-%s task-%s.', subject, session, task);
+end
+
+function def = localReadDefinition(file)
+% Read experiment.json: what the experiment is, written once. The file uses
+% the words of the BIDS sidecars it ends up in (TaskName, TriggerMode,
+% TriggerChannels...). Returns a struct with the same content under fixed
+% names, checked: dataset, task, taskDescription, instructions, triggerMode,
+% triggers, pulseFrames, devices, responses, columns, timingConstraints,
+% display, launcher, file.
+if exist(file, 'file') ~= 2
+    error('nw_save:Definition', 'The experiment definition %s cannot be found.', file);
+end
+[~, base, ext] = fileparts(file);
+name = [base ext];
+try
+    raw = jsondecode(fileread(file));
+catch err
+    error('nw_save:Definition', ['%s is not valid JSON: %s\nLook for a missing or extra comma, quote ' ...
+        'or bracket near that place.'], name, err.message);
+end
+if ~isstruct(raw) || numel(raw) ~= 1
+    error('nw_save:Definition', '%s must contain one JSON object { ... }.', name);
+end
+allowed = {'Dataset', 'TaskName', 'TaskDescription', 'Instructions', 'TriggerMode', 'TriggerChannels', ...
+    'TriggerCodes', 'PulseFrames', 'Devices', 'Responses', 'Columns', 'TimingConstraints', 'Display', 'Launcher'};
+given = fieldnames(raw);
+for k = 1:numel(given)
+    if ~any(strcmp(given{k}, allowed)) && ~strncmp(given{k}, 'x_', 2)
+        error('nw_save:Definition', '%s: unknown entry "%s". Entries: %s (an entry starting with _ is ignored).', ...
+            name, given{k}, localJoin(allowed));
+    end
+end
+for need = {'Dataset', 'TaskName', 'TriggerMode'}
+    if ~isfield(raw, need{1}) || isempty(raw.(need{1}))
+        error('nw_save:Definition', '%s: "%s" is missing.', name, need{1});
+    end
+end
+mode = regexprep(regexprep(lower(raw.TriggerMode), '[^a-z0-9]+', '_'), '^_|_$', '');
+switch mode
+    case 'single_channel', block = 'TriggerChannels'; key = 'line'; other = 'TriggerCodes'; example = 'KIT224';
+    case 'binary_coded', block = 'TriggerCodes'; key = 'code'; other = 'TriggerChannels'; example = '1';
+    case 'none', block = ''; key = ''; other = ''; example = '';
+    otherwise
+        error('nw_save:Definition', '%s: TriggerMode "%s" is not single_channel, binary_coded or none.', ...
+            name, raw.TriggerMode);
+end
+triggers = struct();
+if ~isempty(block)
+    if isfield(raw, other) && ~isempty(raw.(other)) && ~isempty(fieldnames(raw.(other)))
+        error('nw_save:Definition', '%s: TriggerMode is %s, so the triggers go in "%s", not in "%s".', ...
+            name, mode, block, other);
+    end
+    if ~isfield(raw, block) || ~isstruct(raw.(block)) || isempty(fieldnames(raw.(block)))
+        error('nw_save:Definition', '%s: TriggerMode is %s but "%s" is missing or empty.', name, mode, block);
+    end
+    labels = fieldnames(raw.(block));
+    for k = 1:numel(labels)
+        spec = raw.(block).(labels{k});
+        number = str2double(regexp(labels{k}, '\d+', 'match', 'once'));
+        if isnan(number)
+            error('nw_save:Definition', '%s: %s entry "%s" must be named by its %s (e.g. %s).', ...
+                name, block, labels{k}, key, example);
+        end
+        if ~isstruct(spec) || ~isfield(spec, 'TrialType') || isempty(spec.TrialType)
+            error('nw_save:Definition', '%s: %s "%s" needs a "TrialType" (the name of the event).', ...
+                name, block, labels{k});
+        end
+        if ~isvarname(spec.TrialType)
+            error('nw_save:Definition', ['%s: TrialType "%s" must be made of letters, digits and _ ' ...
+                'and start with a letter.'], name, spec.TrialType);
+        end
+        if isfield(triggers, spec.TrialType)
+            error('nw_save:Definition', '%s: TrialType "%s" is used twice in %s.', name, spec.TrialType, block);
+        end
+        triggers.(spec.TrialType) = struct(key, number, 'modality', localTake(spec, 'Modality', ''), ...
+            'description', localTake(spec, 'Description', ''), ...
+            'photodiode_patch', logical(localTake(spec, 'PhotodiodePatch', true)));
+    end
+elseif (isfield(raw, 'TriggerChannels') && ~isempty(raw.TriggerChannels)) || ...
+        (isfield(raw, 'TriggerCodes') && ~isempty(raw.TriggerCodes))
+    error('nw_save:Definition', '%s: TriggerMode is "none" but triggers are listed.', name);
+end
+known = localDevices();
+devices = struct();
+if isfield(raw, 'Devices') && isstruct(raw.Devices)
+    list = fieldnames(raw.Devices);
+    for k = 1:numel(list)
+        device = lower(list{k});
+        if ~isfield(known, device)
+            error('nw_save:Definition', '%s: unknown device "%s". Known devices: %s.', name, list{k}, ...
+                localJoin(sort(fieldnames(known))));
+        end
+        settings = raw.Devices.(list{k});
+        if ~isstruct(settings), settings = struct(); end
+        devices.(device) = settings;
+    end
+elseif isfield(raw, 'Devices') && ~isempty(raw.Devices)
+    error('nw_save:Definition', '%s: "Devices" must be an object: {"responsepixx": {}, ...}.', name);
+end
+localTriggers(mode, triggers, isfield(devices, 'photodiode'));     % same checks as at Start
+responses = struct();
+if isfield(raw, 'Responses') && isstruct(raw.Responses)
+    responses = raw.Responses;
+    list = fieldnames(responses);
+    for k = 1:numel(list)
+        if ~isstruct(responses.(list{k}))
+            error('nw_save:Definition', '%s: Responses entry "%s" must be {"Button": ..., "Key": ...}.', name, list{k});
+        end
+    end
+end
+display = struct('RefreshRateHz', 120, 'Screen', [], 'BackgroundColor', [0 0 0], ...
+    'TextColor', [255 255 255], 'TextSize', 32, 'DebugWindowSize', [1200 800]);
+if isfield(raw, 'Display') && isstruct(raw.Display)
+    list = fieldnames(raw.Display);
+    for k = 1:numel(list)
+        value = raw.Display.(list{k});
+        if isnumeric(value), value = value(:)'; end
+        display.(list{k}) = value;
+    end
+end
+launcher = struct();
+launcher.Fields = {};
+if isfield(raw, 'Launcher') && isstruct(raw.Launcher) && isfield(raw.Launcher, 'Fields')
+    fields = raw.Launcher.Fields;
+    if isstruct(fields), fields = num2cell(fields(:)'); end
+    if ~iscell(fields), fields = {}; end
+    for k = 1:numel(fields)
+        if ~isstruct(fields{k}) || ~isfield(fields{k}, 'Name') || ~isvarname(fields{k}.Name)
+            error('nw_save:Definition', ['%s: every Launcher field needs a "Name" (letters, digits, _) ' ...
+                'and may have a "Label" and a "Default".'], name);
+        end
+    end
+    launcher.Fields = fields(:)';
+end
+constraints = {};
+if isfield(raw, 'TimingConstraints') && ~isempty(raw.TimingConstraints)
+    constraints = raw.TimingConstraints;
+    if isstruct(constraints), constraints = num2cell(constraints(:)'); end
+    if ~iscell(constraints)
+        error('nw_save:Definition', '%s: "TimingConstraints" must be a list [ {...}, {...} ].', name);
+    end
+    constraints = constraints(:)';
+end
+columns = struct();
+if isfield(raw, 'Columns') && isstruct(raw.Columns), columns = raw.Columns; end
+def = struct('file', file, 'dataset', raw.Dataset, 'task', localLabel(raw.TaskName, 'task'), ...
+    'taskDescription', localTake(raw, 'TaskDescription', ''), 'instructions', localTake(raw, 'Instructions', ''), ...
+    'triggerMode', mode, 'triggers', triggers, 'pulseFrames', max(1, round(localTake(raw, 'PulseFrames', 1))), ...
+    'devices', devices, 'responses', responses, 'columns', columns);
+def.timingConstraints = constraints;
+def.display = display;
+def.launcher = launcher;
+end
+
+function devices = localDevicesOfLaunch(def, launch)
+% The devices of a run: those of the definition, minus the ones switched off
+% in the launcher. Without the button box the presses come from the keyboard.
+devices = struct();
+names = fieldnames(def.devices);
+for k = 1:numel(names)
+    on = true;
+    if ~isempty(launch) && isfield(launch, 'use') && isfield(launch.use, names{k})
+        on = logical(launch.use.(names{k}));
+    end
+    if on
+        devices.(names{k}) = def.devices.(names{k});
+    end
+end
+hasResponses = isfield(def.devices, 'responsepixx') || ~isempty(fieldnames(def.responses));
+if hasResponses && ~isfield(devices, 'responsepixx') && ~isfield(devices, 'keyboard')
+    devices.keyboard = struct();
+end
 end
 
 function label = localLabel(value, entity)
@@ -829,8 +1097,8 @@ if ~isempty(clash)
     error('nw_save:Trigger', '"%s" is a column the function fills; it cannot be given as an extra column.', clash{1});
 end
 number = R.triggers(which).number;
-sent = true;
-if isfield(extra, 'sent'), sent = logical(extra.sent); end
+sent = R.triggersOn;                 % the choice made in the launcher; true without a launcher
+if isfield(extra, 'sent') && ~isempty(extra.sent), sent = logical(extra.sent); end
 row = struct();
 row.onset = [];
 row.duration = localTake(extra, 'duration', []);
@@ -886,7 +1154,13 @@ end
 end
 
 function s = localPairs(pairs)
-% {'name', value, ...} -> struct
+% {'name', value, ...} -> struct. The last argument may be a struct: its fields
+% are columns too (nw_save('Trial', 'trial_index', k, result)).
+more = struct();
+if mod(numel(pairs), 2) == 1 && isstruct(pairs{end}) && numel(pairs{end}) == 1
+    more = pairs{end};
+    pairs = pairs(1:end - 1);
+end
 if mod(numel(pairs), 2) ~= 0
     error('nw_save:Arguments', 'Columns are given as name, value pairs; one value is missing.');
 end
@@ -898,6 +1172,10 @@ for k = 1:2:numel(pairs)
             'starting with a letter.'], localCell(name));
     end
     s.(name) = pairs{k + 1};
+end
+names = fieldnames(more);
+for k = 1:numel(names)
+    s.(names{k}) = more.(names{k});
 end
 end
 
@@ -960,12 +1238,12 @@ switch name
     case 'events'
         md = localEventsJson(R);
     case 'beh'
-        md = localColumnBlock(localCommon(R), T.columns, T.descriptions, localBehDescriptions());
+        md = localColumnBlock(localCommon(R), T.columns, T.descriptions, R.described, localBehDescriptions());
     otherwise
         md = localCommon(R);
         md.Description = T.about;
         md.StimulusClock = R.clock;
-        md = localColumnBlock(md, T.columns, T.descriptions, struct());
+        md = localColumnBlock(md, T.columns, T.descriptions, R.described);
 end
 end
 
@@ -1043,7 +1321,8 @@ md.StimulusPresentation = localStimulusPresentation(R);
 if ~isempty(R.timingConstraints)
     md.TimingConstraints = R.timingConstraints;
 end
-md = localColumnBlock(md, R.tables.events.columns, R.tables.events.descriptions, localEventsDescriptions());
+md = localColumnBlock(md, R.tables.events.columns, R.tables.events.descriptions, R.described, ...
+    localEventsDescriptions());
 end
 
 function block = localStimulusPresentation(R)
@@ -1157,6 +1436,10 @@ for k = 1:numel(names)
         continue
     end
     known = T.descriptions;
+    general = fieldnames(R.described);
+    for e = 1:numel(general)
+        known.(general{e}) = R.described.(general{e});
+    end
     if k <= 2
         extra = fieldnames(standard{k});
         for e = 1:numel(extra)
@@ -1324,14 +1607,9 @@ path = localWriteText(path, [text sprintf('\n')]);
 end
 
 function path = localWriteText(path, text)
-% Write a whole file, replacing the previous version in one step. A file that
-% cannot be replaced (open in Excel) is written beside it, so nothing is lost.
-temporary = [path '.tmp'];
-ok = localPut(temporary, text);
-if ok
-    [ok, ~] = movefile(temporary, path, 'f');
-end
-if ~ok
+% Write a whole file. A file that cannot be written (open in Excel) is
+% written beside it, so nothing is lost.
+if ~localPut(path, text)
     spare = sprintf('%s.unsaved-%s', path, datestr(now, 'HHMMSS'));
     if localPut(spare, text)
         warning('nw_save:FileLocked', ...

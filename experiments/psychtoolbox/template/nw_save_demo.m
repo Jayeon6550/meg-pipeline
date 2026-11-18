@@ -12,7 +12,7 @@ function nw_save_demo(mode, devices, subject, nTrials)
 %   nw_save_demo('none', {})                     a run without triggers (rest)
 %
 % The output goes to data_test/nw-save-demo/ next to this file. Check it with
-%   python ../../psychopy/general/nw_save.py check data_test/nw-save-demo
+%   python ../../psychopy/template/nw_save.py check data_test/nw-save-demo
 
 if nargin < 1 || isempty(mode), mode = 'single_channel'; end
 if nargin < 2, devices = {'responsepixx'}; end
@@ -57,10 +57,7 @@ nw_save('Start', 'experimentDir', here, 'dataset', 'nw-save-demo', 'task', 'nwsa
 try                                               % an error inside is saved as a "crashed" run
     % 3. Things known before the first trial.
     nw_save('Info', 'Display', struct('RefreshRateHz', 120, 'Resolution', [1920 1080], 'Projector', 'PROPixx'));
-    if withTriggers
-        nw_save('Describe', 'cue_side', 'side the arrow points to', '', struct('left', 'left', 'right', 'right'));
-    end
-    nw_save('Describe', 'cue_side', 'side the arrow points to', '', [], 'beh');
+    nw_save('Describe', 'cue_side', 'side the arrow points to', '', struct('left', 'left', 'right', 'right'));
     if has('photodiode')
         nw_save('SetDevice', 'photodiode', 'Patch', ...
             'white square, top right corner, on the frames a trigger line is high');

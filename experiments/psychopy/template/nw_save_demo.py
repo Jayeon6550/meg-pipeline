@@ -67,7 +67,6 @@ def main():
         # 3. Things known before the first trial.
         run.info["Display"] = {"RefreshRateHz": 120, "Resolution": [1920, 1080], "Projector": "PROPixx"}
         run.describe("cue_side", "side the arrow points to", levels={"left": "left", "right": "right"})
-        run.describe("cue_side", "side the arrow points to", table="beh")
         if "photodiode" in devices:
             run.set_device("photodiode", Patch="white square, top right corner, on the frames a trigger line is high")
         if "eyelink" in devices:

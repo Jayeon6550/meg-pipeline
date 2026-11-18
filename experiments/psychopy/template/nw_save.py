@@ -1,15 +1,21 @@
 """nw_save: one way to save what an experiment produces on the MEG stimulus computer.
 
-NYUAD MEG lab standard, version 1.0. Documentation: docs "Experiment design",
-section "Saving the files of your experiment". The MATLAB twin of this module
-is experiments/psychtoolbox/general/nw_save.m: same folders, same file names,
-same columns.
+NYUAD MEG lab standard, version 1.0. Documentation: docs "Experiment design".
+The MATLAB twin of this module is experiments/psychtoolbox/template/nw_save.m:
+same folders, same file names, same columns.
 
-Copy this file into the folder of your experiment and import it from there.
-An experiment keeps the copy it was written and tested with: when the lab
-updates the standard, the copy in experiments/psychopy/general changes and the
-experiments that already run are left as they are. The version is written in
-every snapshot (NWSaveVersion, NWSaveFile).
+This file is part of the experiment template (experiments/psychopy/template):
+copy the whole template folder to start an experiment. An experiment keeps the
+copy it was written and tested with: when the lab updates the standard, the
+template changes and the experiments that already run are left as they are.
+The version is written in every snapshot (NWSaveVersion, NWSaveFile).
+
+With the template, what the experiment is (dataset, task, triggers, devices)
+is written once in experiment.json and the run is opened with
+
+    run = nw_save.start_run(experiment_dir=HERE, definition="experiment.json", launch=launch)
+
+Without it, the same things are given as arguments, as below.
 
 Only the Python standard library is used, so it runs in any PsychoPy install.
 nw_save writes files and nothing else: it sends no trigger and talks to no
@@ -128,6 +134,8 @@ TABLES = {
             "button": {"Description": "button (e.g. right box/red) or key that was pressed"},
             "response_time": {"Description": "time from the event the participant responds to, to the press; "
                                              "n/a outside a response window", "Units": "s"},
+            "response": {"Description": "name of the response in experiment.json that this button or key "
+                                        "gives; n/a = none"},
         },
     },
     "dial": {
@@ -599,6 +607,115 @@ def stimulus_log_constraint(tolerance_ms=2.0, only_below_ms=10000):
             "ToleranceMs": tolerance_ms, "OnlyBelowMs": only_below_ms}
 
 
+DEFINITION_KEYS = ("Dataset", "TaskName", "TaskDescription", "Instructions", "TriggerMode",
+                   "TriggerChannels", "TriggerCodes", "PulseFrames", "Devices", "Responses", "Columns",
+                   "TimingConstraints", "Display", "Launcher")
+DISPLAY_DEFAULTS = {"RefreshRateHz": 120, "Screen": None, "BackgroundColor": [0, 0, 0],
+                    "TextColor": [255, 255, 255], "TextSize": 32, "DebugWindowSize": [1200, 800]}
+
+
+def read_definition(path):
+    """Read experiment.json: what the experiment is, written once.
+
+    The file uses the words of the BIDS sidecars it ends up in (TaskName,
+    TriggerMode, TriggerChannels...). Returns a dictionary with the same
+    content under fixed names, checked: dataset, task, task_description,
+    instructions, trigger_mode, triggers ({name: {"line" or "code", "modality",
+    "description", "photodiode_patch"}}), pulse_frames, devices ({name:
+    settings}), responses ({name: {"Button", "Key"}}), columns, timing_constraints,
+    display, launcher ({"Fields": [...]}), file."""
+    path = os.path.abspath(path)
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            raw = json.load(fh)
+    except OSError as exc:
+        raise ValueError("The experiment definition %s cannot be read (%s)." % (path, exc))
+    except ValueError as exc:
+        raise ValueError("%s is not valid JSON: %s. Look for a missing or extra comma, quote or bracket "
+                         "near that place." % (os.path.basename(path), exc))
+    if not isinstance(raw, dict):
+        raise ValueError("%s must contain one JSON object { ... }." % os.path.basename(path))
+    name = os.path.basename(path)
+    unknown = [k for k in raw if k not in DEFINITION_KEYS and not k.startswith("_")]
+    if unknown:
+        raise ValueError('%s: unknown entry "%s". Entries: %s (an entry starting with _ is ignored).'
+                         % (name, unknown[0], ", ".join(DEFINITION_KEYS)))
+    for key in ("Dataset", "TaskName", "TriggerMode"):
+        if not raw.get(key):
+            raise ValueError('%s: "%s" is missing.' % (name, key))
+    mode = re.sub(r"[^a-z0-9]+", "_", str(raw["TriggerMode"]).lower()).strip("_")
+    if mode not in TRIGGER_MODES:
+        raise ValueError('%s: TriggerMode "%s" is not one of %s.' % (name, raw["TriggerMode"], ", ".join(TRIGGER_MODES)))
+    block, key, other = {"single_channel": ("TriggerChannels", "line", "TriggerCodes"),
+                         "binary_coded": ("TriggerCodes", "code", "TriggerChannels"),
+                         "none": (None, None, None)}[mode]
+    triggers = {}
+    if block:
+        if raw.get(other):
+            raise ValueError('%s: TriggerMode is %s, so the triggers go in "%s", not in "%s".' % (name, mode, block, other))
+        if not isinstance(raw.get(block), dict) or not raw[block]:
+            raise ValueError('%s: TriggerMode is %s but "%s" is missing or empty.' % (name, mode, block))
+        for label, spec in raw[block].items():
+            digits = re.sub(r"\D", "", str(label))
+            if not digits:
+                raise ValueError('%s: %s entry "%s" must be named by its %s (e.g. %s).'
+                                 % (name, block, label, key, "KIT224" if key == "line" else "1"))
+            if not isinstance(spec, dict) or not spec.get("TrialType"):
+                raise ValueError('%s: %s "%s" needs a "TrialType" (the name of the event).' % (name, block, label))
+            trial_type = str(spec["TrialType"])
+            if not re.match(r"^[A-Za-z][A-Za-z0-9_]*$", trial_type):
+                raise ValueError('%s: TrialType "%s" must be made of letters, digits and _ and start with a letter.'
+                                 % (name, trial_type))
+            if trial_type in triggers:
+                raise ValueError('%s: TrialType "%s" is used twice in %s.' % (name, trial_type, block))
+            triggers[trial_type] = {key: int(digits), "modality": spec.get("Modality", ""),
+                                    "description": spec.get("Description", ""),
+                                    "photodiode_patch": spec.get("PhotodiodePatch", True)}
+    elif raw.get("TriggerChannels") or raw.get("TriggerCodes"):
+        raise ValueError('%s: TriggerMode is "none" but triggers are listed.' % name)
+    devices = raw.get("Devices") or {}
+    if not isinstance(devices, dict):
+        raise ValueError('%s: "Devices" must be an object: {"responsepixx": {}, ...}.' % name)
+    devices = _normalise_devices(dict((k, v if isinstance(v, dict) else {}) for k, v in devices.items()))
+    _normalise_triggers(mode, triggers, "photodiode" in devices)          # same checks as at start
+    responses = raw.get("Responses") or {}
+    for label, spec in responses.items():
+        if not re.match(r"^[A-Za-z][A-Za-z0-9_]*$", str(label)) or not isinstance(spec, dict):
+            raise ValueError('%s: Responses entry "%s" must be a name with {"Button": ..., "Key": ...}.' % (name, label))
+    display = dict(DISPLAY_DEFAULTS)
+    display.update(raw.get("Display") or {})
+    launcher = dict(raw.get("Launcher") or {})
+    fields = launcher.get("Fields") or []
+    for field in fields:
+        if not isinstance(field, dict) or not re.match(r"^[A-Za-z][A-Za-z0-9_]*$", str(field.get("Name", ""))):
+            raise ValueError('%s: every Launcher field needs a "Name" (letters, digits, _) and may have a '
+                             '"Label" and a "Default".' % name)
+    launcher["Fields"] = fields
+    constraints = raw.get("TimingConstraints") or []
+    if not isinstance(constraints, list):
+        raise ValueError('%s: "TimingConstraints" must be a list [ {...}, {...} ].' % name)
+    return {
+        "file": path,
+        "dataset": str(raw["Dataset"]), "task": bids_label(raw["TaskName"], "task"),
+        "task_description": str(raw.get("TaskDescription", "")), "instructions": str(raw.get("Instructions", "")),
+        "trigger_mode": mode, "triggers": triggers, "pulse_frames": max(1, int(raw.get("PulseFrames", 1))),
+        "devices": devices, "responses": responses, "columns": dict(raw.get("Columns") or {}),
+        "timing_constraints": constraints, "display": display, "launcher": launcher,
+    }
+
+
+def devices_of_launch(definition, launch):
+    """The devices of a run: those of the definition, minus the ones switched off
+    in the launcher. Without the button box the presses come from the keyboard."""
+    use = (launch or {}).get("use", {})
+    devices = dict((name, dict(settings)) for name, settings in definition["devices"].items()
+                   if use.get(name, True))
+    has_responses = "responsepixx" in definition["devices"] or bool(definition["responses"])
+    if has_responses and "responsepixx" not in devices:
+        devices.setdefault("keyboard", {})
+    return devices
+
+
 class Run(object):
     """The files of one run. Made by :func:`start_run`."""
 
@@ -653,6 +770,10 @@ class Run(object):
         self.timing_constraints = list(timing_constraints or [])
         self.autosave = bool(autosave)
         self.info = {}                                    # anything else worth keeping, by name
+        self.triggers_on = True                           # False: pulses are logged with sent = 0
+        self.definition = None                            # read_definition() result, with the template
+        self.launch = None                                # what was chosen in the launcher
+        self.column_descriptions = {}                     # describe(): columns of the experiment, any table
         self.status = "initialized"
         self.started, self.ended, self.error = now_text(), "", ""
         self.problems = []
@@ -685,10 +806,13 @@ class Run(object):
 
     # -- logging ------------------------------------------------------------
     def trigger(self, name, stim_time, trial_index=None, duration=None, trigger_delay=0.0,
-                sent=True, trial_type=None, **columns):
+                sent=None, trial_type=None, **columns):
         """One trigger pulse. ``name`` is a key of ``triggers``; ``stim_time`` is the
         time of the flip that carries the pulse. Call it for every pulse, in the order
-        they are sent, also when triggers are off (``sent=False``)."""
+        they are sent, also when triggers are off (``sent=False``; by default the
+        choice made in the launcher, True without a launcher)."""
+        if sent is None:
+            sent = self.triggers_on
         if name not in self.triggers:
             raise KeyError('Trigger "%s" was not declared. Declared: %s.' % (name, ", ".join(self.triggers) or "none"))
         number = self.triggers[name]["number"]
@@ -755,13 +879,17 @@ class Run(object):
         self.device_tables.append(name)
         self.paths.update(run_paths(self.root, self.subject, self.session, self.task, self.run, tables=[name]))
 
-    def describe(self, column, description, units=None, levels=None, table="events"):
-        """Say what a column of your own contains (it goes into the .json of the table)."""
+    def describe(self, column, description, units=None, levels=None, table=None):
+        """Say what a column of your own contains (it goes into the .json files).
+        Without ``table`` the description is used in every table that has the column."""
         entry = {"Description": description}
         if units:
             entry["Units"] = units
         if levels:
             entry["Levels"] = levels
+        if table is None:
+            self.column_descriptions[column] = entry
+            return
         if table not in self.tables:
             raise KeyError('Table "%s" does not exist (tables: %s).' % (table, ", ".join(self.tables)))
         self.tables[table].descriptions[column] = entry
@@ -935,20 +1063,21 @@ class Run(object):
         md["StimulusPresentation"] = self._stimulus_presentation()
         if self.timing_constraints:
             md["TimingConstraints"] = self.timing_constraints
-        md.update(self._column_block(columns, self.tables["events"].descriptions, EVENTS_DESCRIPTIONS,
-                                     EXTRA_EVENTS_DESCRIPTIONS))
+        md.update(self._column_block(columns, self.tables["events"].descriptions, self.column_descriptions,
+                                     EVENTS_DESCRIPTIONS, EXTRA_EVENTS_DESCRIPTIONS))
         return md
 
     def _beh_json(self, columns):
         md = self._common()
-        md.update(self._column_block(columns, self.tables["beh"].descriptions, BEH_DESCRIPTIONS))
+        md.update(self._column_block(columns, self.tables["beh"].descriptions, self.column_descriptions,
+                                     BEH_DESCRIPTIONS))
         return md
 
     def _table_json(self, name, columns):
         md = self._common()
         md["Description"] = self.tables[name].about
         md["StimulusClock"] = self.clock
-        md.update(self._column_block(columns, self.tables[name].descriptions))
+        md.update(self._column_block(columns, self.tables[name].descriptions, self.column_descriptions))
         return md
 
     def _stimulus_presentation(self):
@@ -1004,9 +1133,18 @@ class Run(object):
             _write_text(readme, README_TEXT % {"task": self.task, "version": STANDARD_VERSION})
 
 
-def start_run(experiment_dir, dataset, task, subject, session="01", run=None, official=True,
-              trigger_mode="single_channel", triggers=None, devices=None, **more):
+def start_run(experiment_dir, dataset=None, task=None, subject=None, session="01", run=None, official=True,
+              trigger_mode=None, triggers=None, devices=None, definition=None, launch=None, **more):
     """Open a run: check the names, make the folders, start the console log.
+
+    With the template, two arguments say everything:
+
+    definition      experiment.json (path, or the result of read_definition): dataset,
+                    task, trigger mode, triggers, devices, column descriptions
+    launch          what the launcher returned: subject, session, run, official, and
+                    which devices are switched on for this run
+
+    Without the template, or to override them:
 
     experiment_dir  folder of the experiment; the output goes to its data/ (official=True)
                     or data_test/ (official=False) folder
@@ -1031,8 +1169,39 @@ def start_run(experiment_dir, dataset, task, subject, session="01", run=None, of
         with nw_save.start_run(...) as run:
             ...
     """
-    return Run(experiment_dir, dataset, task, subject, session=session, run=run, official=official,
-               trigger_mode=trigger_mode, triggers=triggers, devices=devices, **more)
+    if definition is not None:
+        if not (isinstance(definition, dict) and "trigger_mode" in definition):
+            definition = read_definition(os.path.join(os.path.abspath(experiment_dir), str(definition)))
+        dataset = dataset or definition["dataset"]
+        task = task or definition["task"]
+        trigger_mode = trigger_mode or definition["trigger_mode"]
+        triggers = triggers if triggers is not None else (definition["triggers"] or None)
+        if devices is None:
+            devices = devices_of_launch(definition, launch)
+        more.setdefault("task_description", definition["task_description"])
+        more.setdefault("instructions", definition["instructions"])
+        more.setdefault("timing_constraints", definition["timing_constraints"])
+    if launch is not None:
+        subject = subject or launch.get("subject")
+        session = launch.get("session", session)
+        run = launch.get("run", run)
+        official = bool(launch.get("official", official))
+    for name, value in (("dataset", dataset), ("task", task), ("subject", subject)):
+        if not value:
+            raise ValueError("start_run needs %s (directly, or through definition= and launch=)." % name)
+    the_run = Run(experiment_dir, dataset, task, subject, session=session, run=run, official=official,
+                  trigger_mode=trigger_mode or "single_channel", triggers=triggers, devices=devices, **more)
+    if definition is not None:
+        the_run.definition = definition
+        the_run.column_descriptions.update(definition["columns"])
+        the_run.info["Definition"] = os.path.basename(definition["file"])
+    if launch is not None:
+        the_run.launch = launch
+        the_run.triggers_on = bool(launch.get("use", {}).get("triggers", True))
+        the_run.info["Launch"] = launch
+    if definition is not None or launch is not None:
+        the_run.write()
+    return the_run
 
 
 # ---------------------------------------------------------------------------
