@@ -87,7 +87,7 @@ Once per run, before the first trial, a white fixation dot is shown for
      - White fixation dot. The ITI is padded so that the time from select onset
        to the end of the ITI is a whole number of 750 ms TRs.
 
-**Minimum response time.** On the select and report screens, presses are
+**Minimum response time for simulation.** On the select and report screens, presses are
 ignored for 500 ms plus a uniform 0-500 ms jitter. A new jitter is drawn for
 each screen, and the participant can still turn the dial during this time.
 Presses are also ignored while the onset trigger is on. After an accepted
