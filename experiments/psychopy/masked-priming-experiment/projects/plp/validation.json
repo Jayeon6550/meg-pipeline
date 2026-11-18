@@ -80,6 +80,22 @@
         "decomposition_pw": 20,
         "control": 20
       }
+    },
+    "6": {
+      "file": "plp_list6.csv",
+      "fingerprint": "e314b08185c39666a7a2570a0eedeaac25ad7fde4ae1133687aa8432e9c1bf37",
+      "validated": "2026-11-18T09:37:48",
+      "validated_by": "Hadi",
+      "code_version": "masked_priming_psychopy_v1.5",
+      "n_trials": 80,
+      "n_word": 60,
+      "n_nonword": 20,
+      "conditions": {
+        "identity": 20,
+        "decomposition_w": 20,
+        "decomposition_pw": 20,
+        "control": 20
+      }
     }
   }
 }
