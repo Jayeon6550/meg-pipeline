@@ -164,9 +164,14 @@ try
         'probeSelEnd,oriRespStart,oriRespEnd,feedStart,feedEnd,ITIStart,ITIEnd,variableTiming\n']);
 
     % trigger log: one row per trigger sent (value, time, event)
-    fidTrg = fopen([dataPath sprintf('%s_%s_%s_%02d_%s_triggers.csv', expt, subject, session, runNum, timeStamp)], 'w');
+    trgFile = [dataPath sprintf('%s_%s_%s_%02d_%s_triggers.csv', expt, subject, session, runNum, timeStamp)];
+    fidTrg  = fopen(trgFile, 'w');
     fprintf(fidTrg, ['Subject,Session,Run,Trial,CueCondition,Event,TrigR,TrigG,TrigB,MEGChannels,' ...
         'OnsetAbs,OnsetRel,OffsetRel,DurationMs\n']);
+
+    bidsBase   = sprintf('sub-%s_ses-%s_task-mswm_run-%02d', subLabel, sessLabel, runNum);
+    eventsFile = [sessPath 'meg' filesep bidsBase '_events.csv'];
+
 
     %% ======================= 4. Trial list =======================
     % column 1: cue condition (1 = retro-cue, 2 = self-selected)
@@ -205,6 +210,28 @@ try
     % can be wrong, e.g. 60 Hz reported on a 120 Hz display, which halves every epoch)
     avgFrame = measureFrameDuration(window);   % ms per frame
     f = structfun(@(ms) round(ms / avgFrame), t, 'UniformOutput', false);
+
+
+    % Save sidecar
+    half  = avgFrame / 2;                                   % tolerance: half a frame, in ms
+    fixed = @(name, a, b, frames) struct('Name', name, 'From', struct('Event', a), ...
+        'To', struct('Event', b), 'GroupBy', 'Trial', 'ExpectedMs', frames * avgFrame, 'ToleranceMs', half);
+    sidecar.TriggerMode = 'binary_coded';
+    sidecar.TimingConstraints = { ...
+        fixed('fixation duration', 'fixation', 'stimuli', f.fix), ...
+        fixed('stimulus duration', 'stimuli',  'mask',    f.stim), ...
+        fixed('mask duration',     'mask',     'ISI',     f.mask), ...
+        fixed('ISI duration',      'ISI',      'cue',     f.ISI), ...
+        fixed('cue duration',      'cue',      'delay',   f.cue), ...
+        fixed('delay duration',    'delay',    'select',  f.delay), ...
+        fixed('feedback duration', 'feedback', 'ITI',     f.feedback), ...
+        struct('Name', 'recording against the stimulus log', 'From', '*', 'To', '*', ...
+        'ExpectedFromColumn', 'OnsetAbs', 'ColumnUnit', 's', 'ToleranceMs', half, 'OnlyBelowMs', 10000)};
+    fidJ = fopen([sessPath 'meg' filesep bidsBase '_events.json'], 'w');
+    fprintf(fidJ, '%s', jsonencode(sidecar));
+    fclose(fidJ);
+
+
 
     fTrigger = max(1, round(p.meg_trigger_duration / avgFrame));
     % every fixed-duration epoch needs at least one trigger-free frame,
@@ -455,6 +482,8 @@ try
     end
     fclose(fidTrg);
 
+    if p.usedatapixx, copyfile(trgFile, eventsFile); end
+
     cleanupExperiment(dial, p.usedatapixx);
     fprintf('*******************\nExperiment duration = %.2f min\n*******************\n', exptEnd/60);
     fprintf('*******************\nBonus = %d AED\n*******************\n', round(bonus));
@@ -472,6 +501,9 @@ catch error_msg
     end
     if exist('fidTrg', 'var')
         try fclose(fidTrg); catch, end
+    end
+    if p.usedatapixx && exist('eventsFile', 'var')
+        try copyfile(trgFile, eventsFile); catch, end
     end
     if ~exist('dial', 'var'), dial = []; end
     cleanupExperiment(dial, p.usedatapixx);
