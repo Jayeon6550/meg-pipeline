@@ -12,9 +12,7 @@ Experiment example (Psychtoolbox): MSWM
 
 Description
 ===========
-
-
-Add description here
+This is an experiment to compare the neural activities for cue-driven and self-driven selection in WM
 
 Code:
 :github-file:`experiments/psychtoolbox/houses_vs_faces <experiments/psychtoolbox/MSWM/MEG_metacog_main.m>`
@@ -22,15 +20,20 @@ Code:
 
 Presentation sequence
 =====================
-
+Trial sequence:
+fixation (500ms) -> 3 triangles (300ms) -> mask (50ms) -> ISI (250ms) -> cue (3000ms) -> delay (3000ms) -> select an item (self-paced) -> report its orientation with the dial (self-paced) -> feedback (750ms) -> ITI (2250ms or 3000ms or 3750ms)
 
 Conditions and randomization
 ============================
+Cue condition 1 = retro-cue (one item is cued)
+Cue condition 2 = self-selected (participant turns the dial onto an item)
 
+conditions randomized within each run
 
 
 Triggers
 ========
+Triggers appear at the beginning of each event in the presentation sequence, and last 30ms. 
 
 
 Adapt below sections to your experiment
