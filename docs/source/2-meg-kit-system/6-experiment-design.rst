@@ -29,6 +29,7 @@ Three tools are primarily used for designing experiments in the NYUAD MEG Lab:
 - PsychoPy: an open-source Python library offering both GUI-based and code-based design
 
 
+
 Defining the hardware needs for your experiment
 ------------------------------------------------
 
@@ -52,18 +53,18 @@ Hardware involved in experiment
   - The Y-coordinate of the eye as a function of time
   - The area of the pupil as a function of time
 - Dial: allow continuous-input from participants
-
-
+- Photodiode: for project who requires the highest accuracy in terms of their trigger timing, the photodiode is indispensable
 
 
 Define your events and trigger protocol
 ---------------------------------------
 
-The KIT system has 8 channels (channels 224 to 231 in KIT indexing) that can be used for coding trigger events.
+The KIT system has 8 channels (channels 224 to 231 in KIT indexing) that can be used for coding trigger events. The stimulus computer is link
 Depending on the number of different event types that your experiment requires, you can use one of two trigger-coding modes:
 
 - TriggerMode ``single_channel``: each event code is associated with a single channel. Whenever the event happens, a pulse is sent on that channel, typically lasting for a single frame (8.3 ms on a 120 Hz monitor).
 - TriggerMode ``binary_coded``: each event code is interpreted as a byte over the 8 channels, which allows up to 255 event types to be represented (the zero code cannot be used to code an event).
+
 
 The mode, and what each line or code means, is written once in the ``experiment.json`` of the experiment (see :ref:`experiment_template`); it ends up in ``events.json``, where the pipeline reads it.
 
