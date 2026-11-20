@@ -34,7 +34,10 @@ From, To             which events start and end the interval (selectors, below)
 GroupBy              optional column of the events table: the To event must be
                      in the same group as the From event (same trial_index).
                      Without it, To is the first matching event after From and
-                     before the next From.
+                     before the next From. Rows without a value in this column
+                     (n/a) belong to no group and are left out of the
+                     constraint. With the same selector for From and To, each
+                     event is paired with the next one of its group.
 ExpectedMs           the interval must be this long ...
 ExpectedFromColumn   ... or as long as the difference of this column between
                      the two rows (a time stamp logged by the stimulus
@@ -46,7 +49,8 @@ OnlyBelowMs          with ExpectedFromColumn: ignore pairs whose expected
                      interval is longer than this (breaks between blocks,
                      where the drift between the two clocks adds up)
 Required             true (default): a From event without its To event is a
-                     violation; false: it is only counted (no response given)
+                     violation; false: it is only counted (no response given).
+                     true/false, or the text "true"/"false", "yes"/"no"
 
 Selectors (From, To)
 --------------------
@@ -116,6 +120,7 @@ DURATION_COLUMN = "trigger_duration"        # events table, seconds
 _DURATION_KEYS = {"frames", "framems", "ms", "tolerancems", "description"}
 DEFAULTS = {"enabled": True, "default_tolerance_ms": 2.0, "on_violation": "warn", "max_listed": 10,
             "constraints": []}
+_EPS_MS = 1e-6   # numerical slack on the limits of a constraint, far below the 1 ms of a sample
 _FIELDS = {"name", "from", "to", "groupby", "expectedms", "expectedfromcolumn", "columnunit", "tolerancems",
            "minms", "maxms", "onlybelowms", "required", "description"}
 
@@ -172,6 +177,20 @@ def constraints_for_recording(metadata: dict, bids_root, task, settings: dict):
     return constraints, source
 
 
+def _boolean(value, default: bool, what: str) -> bool:
+    """true/false as JSON gives them, or written as text ("false", "no", 0); raises ValueError otherwise."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return default
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    text = str(value).strip().lower()
+    if text in ("true", "yes", "1"):
+        return True
+    if text in ("false", "no", "0"):
+        return False
+    raise ValueError(f"{what} must be true or false")
+
+
 def _normalise(constraint, index: int, default_tolerance: float) -> dict:
     """One constraint with lower-case keys and checked values; raises ValueError with the reason."""
     if not isinstance(constraint, dict):
@@ -201,7 +220,7 @@ def _normalise(constraint, index: int, default_tolerance: float) -> dict:
         "column_unit": str(low.get("columnunit") or "s").strip().lower(),
         "tolerance_ms": number("tolerancems"),
         "min_ms": number("minms"), "max_ms": number("maxms"), "only_below_ms": number("onlybelowms"),
-        "required": True if low.get("required") is None else bool(low["required"]),
+        "required": _boolean(low.get("required"), True, "Required"),
     }
     if out["tolerance_ms"] is None:
         out["tolerance_ms"] = float(default_tolerance)
@@ -296,7 +315,11 @@ def select_events(table: pd.DataFrame, selector, line_names: dict | None, code_c
 # The check
 # ---------------------------------------------------------------------------
 def _pairs(from_rows, to_rows, groups, same_selector: bool):
-    """(from_row, to_row or -1) for every From event."""
+    """(from_row, to_row or -1) for every From event.
+
+    With the same selector on both sides, each event is paired with the next
+    one (of its group, with ``groups``); the last one has no successor, which
+    is not a missing To."""
     out = []
     to_rows = np.asarray(to_rows)
     if groups is not None:
@@ -305,6 +328,8 @@ def _pairs(from_rows, to_rows, groups, same_selector: bool):
             by_group.setdefault(groups[row], []).append(int(row))
         for row in from_rows:
             later = [t for t in by_group.get(groups[row], []) if t > row]
+            if same_selector and not later:
+                continue    # last event of its group
             out.append((int(row), later[0] if later else -1))
         return out
     for k, row in enumerate(from_rows):
@@ -346,6 +371,10 @@ def check_timing(table: pd.DataFrame, onsets_s, constraints, settings: dict,
                 if c["groupby"] not in table.columns:
                     raise ValueError(f"the events table has no column '{c['groupby']}' (GroupBy)")
                 groups = _as_text(table[c["groupby"]]).to_numpy()
+                # a row without a group value (n/a) belongs to no group: it is neither a From nor a To
+                in_a_group = ~np.isin(groups, ["", "n/a", "nan"])
+                from_mask = from_mask & in_a_group
+                to_mask = to_mask & in_a_group
             stamps = None
             if c["expected_column"]:
                 if c["expected_column"] not in table.columns:
@@ -359,7 +388,7 @@ def check_timing(table: pd.DataFrame, onsets_s, constraints, settings: dict,
 
         from_rows = np.flatnonzero(from_mask)
         same = bool(np.array_equal(from_mask, to_mask))
-        pairs = _pairs(from_rows, np.flatnonzero(to_mask), groups, same and groups is None)
+        pairs = _pairs(from_rows, np.flatnonzero(to_mask), groups, same)
         intervals, deviations, listed = [], [], []
         n_unpaired = n_violations = n_skipped = 0
         for from_row, to_row in pairs:
@@ -380,11 +409,12 @@ def check_timing(table: pd.DataFrame, onsets_s, constraints, settings: dict,
                     continue
             deviation = interval - expected if expected is not None else np.nan
             reasons = []
-            if expected is not None and abs(deviation) > c["tolerance_ms"]:
+            # _EPS_MS: an interval exactly on a limit is inside it, whatever the rounding of the subtraction
+            if expected is not None and abs(deviation) > c["tolerance_ms"] + _EPS_MS:
                 reasons.append(f"{interval:.1f} ms instead of {expected:.1f}")
-            if c["min_ms"] is not None and interval < c["min_ms"]:
+            if c["min_ms"] is not None and interval < c["min_ms"] - _EPS_MS:
                 reasons.append(f"{interval:.1f} ms, below {c['min_ms']:g}")
-            if c["max_ms"] is not None and interval > c["max_ms"]:
+            if c["max_ms"] is not None and interval > c["max_ms"] + _EPS_MS:
                 reasons.append(f"{interval:.1f} ms, above {c['max_ms']:g}")
             if reasons:
                 n_violations += 1

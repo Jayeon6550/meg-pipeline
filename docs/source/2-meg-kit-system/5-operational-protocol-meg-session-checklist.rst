@@ -184,9 +184,8 @@ Uploading Data to NYU Box
 
 .. checklist::
 
-    - [ ] In the project folder on NYU Box, open the participant folder "sub-007" (and the "ses-01" folder if the subject has several sessions), then create these two sub-folders:
-        - "meg" for the MEG recordings, the markers and the head shape files
-        - "sourcedata" for the raw laser project and the stimulus and eye-tracking files
+    - [ ] In the project folder on NYU Box, open the participant folder "sub-007" (and the "ses-01" folder if the subject has several sessions), then create the sub-folder "meg" for the MEG recordings, the markers and the head shape files
+    - [ ] At the root of the project folder, next to the "sub-..." folders, open the "sourcedata" folder (create it if this is the first participant), then create "sub-007" inside it (and "ses-01" inside "sub-007" if the subject has several sessions) for the raw laser project and the stimulus and eye-tracking files
 
 .. checklist::
 
@@ -203,7 +202,7 @@ The "meg" folder should contain:
     - [ ] sub-007_ses-01_acq-head_headshape.txt
     - [ ] sub-007_ses-01_acq-points_headshape.txt
 
-The "sourcedata" folder should contain:
+The "sourcedata/sub-007" folder (or "sourcedata/sub-007/ses-01") should contain:
 
 .. checklist::
 

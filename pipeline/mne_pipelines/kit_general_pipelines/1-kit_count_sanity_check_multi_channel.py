@@ -10,7 +10,14 @@ the paired BIDS events table, one row per event:
   count of every code and the order of the codes must match too, as the
   single-channel checker does per trigger line;
 - without such a column only the number of events is compared, and the result
-  says that the codes were not compared.
+  says that the codes were not compared;
+- a code column that cannot be read (a row that is empty, ``n/a``, text, 0 or
+  above 255) is a FAIL: the codes were declared and could not be checked.
+
+A recording whose events all have a single active line is taken for a
+single-channel recording labelled as multi-channel, unless the codes of the
+events table were compared and match (a design that uses the codes 1, 2, 4,
+... on purpose).
 
 The duration of every code is also compared with the duration the dataset
 declares (events.json ``TriggerDuration``) and with the one the stimulus
@@ -442,6 +449,7 @@ def main():
                 # count per code, and row i against event i when the totals are equal.
                 code_column = find_code_column(events_table.columns)
                 code_check, labels = None, {}
+                code_column_unreadable = False
                 if expected_count > 0 and code_column is None:
                     warnings.append(
                         "The events table has no code column (" + ", ".join(CODE_COLUMNS) + "): "
@@ -453,8 +461,12 @@ def main():
                         events_table, code_column, len(C.trigger_channels_MNE)
                     )
                     if expected_codes is None:
+                        # The table declares codes that cannot be read: not a PASS on the
+                        # number of events alone.
+                        code_column_unreadable = True
                         warnings.append(
-                            f"Codes not compared: {problem}. Only the number of events was compared."
+                            f"Codes not compared: {problem}. Correct the events table; "
+                            "the recording cannot pass while its code column cannot be read."
                         )
                     else:
                         labels = code_labels(events_table, expected_codes)
@@ -478,8 +490,9 @@ def main():
                                 f"{code_name(first['expected'], labels)} expected, code {first['detected']} "
                                 f"detected at {float(event_df['onset_s'].iloc[first['index']]):.3f} s"
                             )
-                codes_ok = code_check is None or (
-                    code_check["counts_match"] and code_check["order_match"] is True
+                codes_ok = not code_column_unreadable and (
+                    code_check is None
+                    or (code_check["counts_match"] and code_check["order_match"] is True)
                 )
 
                 if result["held_onset_events"]:
@@ -497,7 +510,10 @@ def main():
                         f"{result['noncoactive_event_codes']} grouped event code(s) were "
                         "never simultaneously present in the channels; review the onset delay."
                     )
-                if detected_events and all(event["active_channels"] == 1 for event in detected_events):
+                # Single-line codes are a valid design when the events table lists them and
+                # they match; without that confirmation they suggest the wrong TriggerMode.
+                if (code_check is None and detected_events
+                        and all(event["active_channels"] == 1 for event in detected_events)):
                     warnings.append(
                         "Every detected event has only one active trigger bit; this may be a "
                         "single-channel recording labelled as multi-channel."

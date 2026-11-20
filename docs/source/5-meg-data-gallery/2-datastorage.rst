@@ -67,9 +67,19 @@ Your file structure should look like this:
     - optionally, a ``ses-[SES_ID]`` folder, where ``SES_ID`` is a numeric session ID, inside which you will find:
 
       - ``meg`` (mandatory): contains your MEG data and other metadata
-      - ``sourcedata`` (optional)
+      - ``beh`` (optional): behavioural data of the session
 
-    - if there is no ``ses-[SES_ID]`` folder, the subject does not have multiple sessions; in that case ``meg`` and ``sourcedata`` are found directly within the ``sub-[SUB_ID]`` folder
+    - if there is no ``ses-[SES_ID]`` folder, the subject does not have multiple sessions; in that case ``meg`` is found directly within the ``sub-[SUB_ID]`` folder
+
+  - ``sourcedata`` (optional): the files as they were before any conversion or renaming, such as the laser scan project, the logs of the stimulus computer and the eye-tracker files.
+    Following BIDS, this folder sits at the **root** of the dataset, next to the ``sub-[SUB_ID]`` folders, and repeats the subject and session folders inside: ``sourcedata/sub-[SUB_ID]/[ses-[SES_ID]/]``.
+    BIDS does not prescribe the names of the files in ``sourcedata``, and recommends following its naming where possible: start each file name with the same entities as the recording it belongs to.
+    A ``README`` at the root of ``sourcedata`` should say what the folder holds.
+
+.. note::
+
+   Datasets acquired before this rule keep a ``sourcedata`` folder inside each ``sub-[SUB_ID]`` or ``ses-[SES_ID]`` folder.
+   The KIT pipeline does not read ``sourcedata``, so these datasets work as they are; use the root-level folder for new datasets.
 
 Additionally, the root directory can have:
 
@@ -147,7 +157,7 @@ MEG-Laserscan files
 ~~~~~~~~~~~~~~~~~~~
 
 #. A ``.fsn`` file, named ``sub-[SUB_ID]_acq-laserproject_headshape.fsn``: this file is obtained by saving the whole FastScan laser project (File > Save).
-   The ``.fsn`` file is stored under ``sourcedata``.
+   The ``.fsn`` file is stored under ``sourcedata/sub-[SUB_ID]/`` (``sourcedata/sub-[SUB_ID]/ses-[SES_ID]/`` when there are sessions), at the root of the dataset.
 
 #. Two ``.txt`` files holding the head surface scan and the stylus points, both stored under ``meg``:
 

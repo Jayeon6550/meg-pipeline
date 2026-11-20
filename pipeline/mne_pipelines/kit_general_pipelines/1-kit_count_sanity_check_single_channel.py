@@ -278,7 +278,19 @@ for sub in subjects:
         # rows that carry no trigger (channel n/a: a response read without a pulse)
         # are not events to count. Normalise once; membership is tested on the rest.
         channel_text = events_data["channel"].astype(str).str.strip().str.replace("KIT", "", regex=False)
-        events_data["channel"] = pd.to_numeric(channel_text, errors="coerce").astype("Int64")
+        channel_number = pd.to_numeric(channel_text, errors="coerce")
+        not_whole = channel_number.notna() & (channel_number != channel_number.round())
+        if not_whole.any():
+            first = int(np.flatnonzero(not_whole.to_numpy())[0])
+            message = (f"Events table channel column holds {int(not_whole.sum())} value(s) that are not a KIT "
+                       f"channel number (first: row {first + 1}, '{channel_text.iloc[first]}')")
+            summary_records.append({
+                "subject": sub, "file": str(raw_path), "status": "error", "pass": False, "comments": message,
+            })
+            print(message + "; skipping run.")
+            RAW_DATA.close()
+            continue
+        events_data["channel"] = channel_number.round().astype("Int64")
         n_no_channel = int(events_data["channel"].isna().sum())
         if n_no_channel:
             print(f"{n_no_channel} events table row(s) without a trigger channel (n/a) are not counted.")

@@ -1185,7 +1185,7 @@ if bids_root and os.path.exists(bids_root):
             "\n\n## Trigger-encoding conventions\n\n"
             "There are two ways an experiment can encode events on the 8 trigger lines:\n\n"
             "- **Single-channel mode** (this script): each event type uses **one dedicated channel**. A pulse on `MISC 001` means \"event of type 1\", a pulse on `MISC 002` means \"event of type 2\", etc. Up to 8 distinct event types can be encoded.\n"
-            "- **Binary-coded mode** (handled separately by `8-kit_compute_events_STI014.py`): each event is encoded as a *bit pattern* across the 8 channels, so `00000101` is event 5, `00010000` is event 16, etc. Up to 255 event types.\n\n"
+            "- **Binary-coded mode** (checked by `1-kit_count_sanity_check_multi_channel.py`, events computed by `8-kit_compute_events_multi_channel.py`): each event is encoded as a *bit pattern* across the 8 channels, so `00000101` is event 5, `00010000` is event 16, etc. Up to 255 event types.\n\n"
             "Use whichever encoding your experiment was programmed for."
         ))
         display(Markdown(""))
@@ -1239,8 +1239,9 @@ if bids_root and os.path.exists(bids_root):
         "When the table has a code column (`value`), the count of every code "
         "(`code_counts_match`) and the code of every row against the event detected at "
         "that position (`code_order_match`) are compared too, and both must match for a PASS; "
-        "without a usable code column only the number of events is compared and "
-        "`comments` says so. Review each recording's mismatch fields "
+        "without a code column only the number of events is compared and "
+        "`comments` says so, and a code column that cannot be read is a FAIL. "
+        "Review each recording's mismatch fields "
         "before using its events downstream. "
         "The configured onset delay groups channel rises into one event; "
         "held channels, noncoactive codes, and late falling-only changes need signal review and "

@@ -49,6 +49,12 @@ def combine_binary_channel_intervals(
     A short all-zero gap is tolerated independently of onset skew. A later
     rising edge starts a new event even when other channels have remained high.
     A falling-only transition has no new onset and cannot define a boundary.
+
+    The lines of one code neither rise nor fall on exactly the same sample.
+    The delay allowed between their rising edges (``max_onset_skew_ms``) is
+    also allowed between their falling edges: a line that falls within that
+    delay of the end of the event is not a late code transition. A line that
+    falls earlier is counted in ``late_falling_code_transitions``.
     """
     n_channels = len(channel_intervals)
     active = np.zeros((n_channels, n_samples), dtype=bool)
@@ -127,12 +133,15 @@ def combine_binary_channel_intervals(
             ) if index else 0
             segment = code_at_sample[start:end]
             old_code, new_code = segment[:-1], segment[1:]
+            position = np.arange(1, len(segment))
             late_falling = (
                 (old_code != 0)
                 & (new_code != 0)
                 & (new_code != old_code)
                 & ((new_code & ~old_code) == 0)
-                & (np.arange(1, len(segment)) > onset_skew_samples)
+                & (position > onset_skew_samples)
+                # same tolerance at the end of the event as at its onset
+                & (position < len(segment) - onset_skew_samples)
             )
             events.append({
                 "sample": int(start),
