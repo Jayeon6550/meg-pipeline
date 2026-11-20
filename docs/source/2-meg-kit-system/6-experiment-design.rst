@@ -43,17 +43,17 @@ Depending on your study, you might need different hardware. The following use ca
 Hardware involved in experiment
 -------------------------------
 
-- Propixx
-- Datapixx
-- Eyetracker
+- Propixx: is a projector provided by Vpixx that enables delivering high-quality visual stimuli at high refresh rates
+- Responsepixx: is a button box provided by Vpixx that enables collecting responses from participants
+- Datapixx: is a digital-to-analog converter that enables controlling the Propixx and collecting responses from Responsepixx button boxes, as well as controlling audio signals sent to participant's through earplugs
+  - The Datapixx can send triggers using `Pixel mode <https://docs.vpixx.com/vocal/sending-triggers-with-pixel-mode>`_.
+- Eyetracker: is used to track the participant's eye movement and estimate pupil size. The eyetracker typically sends the following signals to the MEG-KIT recording computer
+  - The X-coordinate of the eye as a function of time
+  - The Y-coordinate of the eye as a function of time
+  - The area of the pupil as a function of time
+- Dial: allow continuous-input from participants
 
-The Datapixx can send triggers using `Pixel mode <https://docs.vpixx.com/vocal/sending-triggers-with-pixel-mode>`_.
 
-The eye tracker sends three different signals to the MEG/EEG channels:
-
-- The X-coordinate of the eye as a function of time
-- The Y-coordinate of the eye as a function of time
-- The area of the pupil as a function of time
 
 
 Define your events and trigger protocol

@@ -17,6 +17,12 @@
 # and timing_check_overview.csv has one row per recording and constraint.
 # Violations are reported; they make the recording fail only with
 # trigger_timing.on_violation: fail in the configuration.
+#
+# The duration of every pulse is also compared with the duration the dataset
+# declares (events.json TriggerDuration) and with the one the stimulus computer
+# logged (trigger_duration column of the events table). The result is in
+# trigger_duration_status (pass, warning, invalid or not_declared) and in the
+# timing table; a difference is a warning and never changes the PASS.
 
 import argparse
 import os
@@ -272,7 +278,19 @@ for sub in subjects:
         # rows that carry no trigger (channel n/a: a response read without a pulse)
         # are not events to count. Normalise once; membership is tested on the rest.
         channel_text = events_data["channel"].astype(str).str.strip().str.replace("KIT", "", regex=False)
-        events_data["channel"] = pd.to_numeric(channel_text, errors="coerce").astype("Int64")
+        channel_number = pd.to_numeric(channel_text, errors="coerce")
+        not_whole = channel_number.notna() & (channel_number != channel_number.round())
+        if not_whole.any():
+            first = int(np.flatnonzero(not_whole.to_numpy())[0])
+            message = (f"Events table channel column holds {int(not_whole.sum())} value(s) that are not a KIT "
+                       f"channel number (first: row {first + 1}, '{channel_text.iloc[first]}')")
+            summary_records.append({
+                "subject": sub, "file": str(raw_path), "status": "error", "pass": False, "comments": message,
+            })
+            print(message + "; skipping run.")
+            RAW_DATA.close()
+            continue
+        events_data["channel"] = channel_number.round().astype("Int64")
         n_no_channel = int(events_data["channel"].isna().sum())
         if n_no_channel:
             print(f"{n_no_channel} events table row(s) without a trigger channel (n/a) are not counted.")
@@ -403,6 +421,7 @@ for sub in subjects:
             metadata=metadata_events, bids_root=bids_root, task=entities.get("task"), settings=TIMING,
             line_names=trial_types, code_column="channel",
             comparable=bool(ok_channels) and bool(counts_ok) and bool(row_order_ok) and len(events_ref) > 0,
+            widths_ms=detected_df["width_ms"].to_numpy(dtype=float),
             pairs_path=timing_dir / bids_name_from_entities(entities, 'desc-timingcheck', '_intervals.tsv'),
         )
         timing_rows += timing["overview"]
@@ -552,6 +571,7 @@ summary_columns = [
     "subject", "file", "status", "trigger_mode", "csv_events", "detected_events",
     "counts_match", "row_order_match", "reference_channels_valid", "pass",
     *trigger_timing.SUMMARY_COLUMNS,
+    *trigger_timing.DURATION_SUMMARY_COLUMNS,
     "log_file", "comments", "mne_version",
 ]
 summary_out = DERIV_ROOT / "sanity_check_overview.csv"
