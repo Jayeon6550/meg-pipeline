@@ -220,15 +220,34 @@ combination of the eight trigger lines rising together, and the code is the
 sum of the bit weights of the lines that are high (KIT channel 224 = bit 0,
 weight 1; 225 = bit 1, weight 2; ... 231 = bit 7, weight 128). Where the
 single-channel script counts pulses per line, this one groups the rising
-edges of all lines into events and compares the number of events with the
-number of rows of the events table.
+edges of all lines into events, so one event is one full code and not one
+pulse. It then compares the events with the rows of the events table (one
+row per event): their number, the count of every code, and the code of each
+row against the event detected at that position.
 
 Inputs and selection are the same as above. The run is skipped unless the
 events JSON declares a multi-channel ``TriggerMode``; the accepted spellings
 are ``multi_channel``, ``multi_channel_trigger_mode``, ``multiple_channels``,
 ``binary_coded``, ``binary_coded_trigger_mode`` and their variants without
 underscores (case and punctuation are ignored). The events table needs no
-``channel`` column: only its number of non-empty rows is used.
+``channel`` column.
+
+The code of each row is read from the ``value`` column of the events table
+(the lab convention), or else from the first of ``code``, ``trigger`` and
+``event_id`` that the table has. Every row must hold a whole number between
+1 and 255, with the bit weights given above. Names for the codes are taken
+from the ``trial_type`` column when there is one.
+
+.. code-block:: text
+
+   onset  duration  trial_type  value  ...
+   n/a    0.033     fixation    25
+   n/a    0.033     stimuli     73
+   n/a    0.033     mask        49
+
+Without such a column, or when a row holds something else (empty, ``n/a``,
+text, 0, a number above 255), the codes cannot be compared: only the number
+of events is checked, and a warning in ``comments`` and in the log says so.
 
 Configuration:
 
@@ -258,27 +277,60 @@ What the script does, per recording:
    onset (``held_channels_at_onset``), whether the grouped lines were ever
    high together (``grouped_bits_never_coactive``) and whether the code
    changed without a new rising edge (``late_falling_code_transitions``).
-4. Compares the number of events with the number of table rows and writes
-   the log and the summary row.
+4. Compares the number of events with the number of table rows.
+5. Compares the codes, when the table has a usable code column:
+
+   - **count per code**: for every code present in the table or in the
+     recording, the number of rows against the number of detected events;
+   - **order**: when the two totals are equal, the code of row *i* against
+     the code of the *i*-th detected event.
+
+6. Checks the timing constraints of the events JSON (rows and events are
+   paired only when the totals are equal and no row has a code that differs
+   from its event), and writes the log and the summary row.
 
 PASS requires all of: at least one table row and one detected event, equal
-counts, all eight trigger lines present, no non-finite samples, no event
-starting while another line was held high, no grouped code whose lines were
-never simultaneously high, and no late code transition. Any of these
-produces a warning in the log and FAIL. A recording in which every event
-has a single active line is flagged as a possible single-channel dataset
-labelled as multi-channel.
+counts, where the codes were compared the same count for every code and the
+same code on every row, all eight trigger lines present, no non-finite
+samples, no event starting while another line was held high, no grouped code
+whose lines were never simultaneously high, and no late code transition. Any
+of these produces a warning in the log and FAIL. A recording in which every
+event has a single active line is flagged as a possible single-channel
+dataset labelled as multi-channel.
+
+A table without a usable code column does not prevent a PASS: the recording
+is then validated on the number of events only, as before, with the warning
+described above.
 
 The summary ``sanity_check_overview.csv`` of this variant has the columns
 ``subject``, ``file``, ``trigger_mode``, ``expected_events``,
 ``detected_events``, ``max_onset_skew_ms``, ``held_onset_events``,
 ``noncoactive_event_codes``, ``late_falling_code_transitions``,
-``count_match``, ``pass``, ``warnings``, ``comments``, ``log_file`` and
-``mne_version``; the per-run log lists the threshold per line and every
-detected event with its code.
+``count_match``, ``code_column``, ``code_counts_match``,
+``code_order_match``, ``pass``, the timing columns, ``warnings``,
+``comments``, ``log_file`` and ``mne_version``. ``code_column`` is the column
+the codes were read from; ``code_counts_match`` and ``code_order_match`` are
+empty when the codes were not compared, and ``code_order_match`` is also
+empty when the totals differ. For a failed recording ``comments`` names each
+code whose count differs (``code 25 (fixation): 60 expected, 59 detected``)
+and the first row whose code differs from its event.
+
+The per-run log lists the threshold per line, the count of every code in
+the table and in the recording, the rows whose code differs from the
+detected event (row number, expected code, detected code and its time in
+the recording), and every detected event with its code.
 
 Interpretation:
 
+- **One code short and another code, absent from the table, detected
+  instead** (``code 25: 2 expected, 1 detected`` with ``code 24: 0 expected,
+  1 detected``): the event arrived with a line missing or added. The two
+  codes differ by the weight of that line (here 1, KIT channel 224); check
+  that trigger line and the pixel value the script sends for the event.
+- **Count per code matches but the order does not**: the events arrived in
+  another order than the table lists them, or two events were sent with
+  each other's code. The log gives the rows concerned.
+- **One code short and nothing in its place**: that event never arrived.
 - **Fewer events than rows** with ``held_onset_events`` above zero: two
   stimuli were presented while the lines of the first were still high; the
   second was absorbed. Check the stimulus script's pulse duration.
@@ -292,7 +344,8 @@ Interpretation:
 
 Stage 8's ``8-kit_compute_events_multi_channel.py`` uses the same grouping
 rule and the same ``max_onset_skew_ms``, so a PASS here means stage 8 will
-produce one event per table row.
+produce one event per table row, with the code of that row when the codes
+were compared.
 
 Summary
 ^^^^^^^

@@ -1225,9 +1225,15 @@ if bids_root and os.path.exists(bids_root):
         "1-kit_count_sanity_check_multi_channel",
         "Multi-channel trigger sanity check",
         "sanity_check_overview.csv",
-        "This script checks trigger counts when the experiment uses multiple "
-        "trigger channels. Review each recording's count and mismatch fields "
-        "before using its events downstream. It does not compare event order. "
+        "This script checks the trigger events when the experiment uses binary-coded "
+        "(multi-channel) triggers: the lines that rise together are one event with one code. "
+        "The number of events is compared with the number of rows of the events table. "
+        "When the table has a code column (`value`), the count of every code "
+        "(`code_counts_match`) and the code of every row against the event detected at "
+        "that position (`code_order_match`) are compared too, and both must match for a PASS; "
+        "without a usable code column only the number of events is compared and "
+        "`comments` says so. Review each recording's mismatch fields "
+        "before using its events downstream. "
         "The configured onset delay groups channel rises into one event; "
         "held channels, noncoactive codes, and late falling-only changes need signal review and "
         "prevent an overall PASS.",
