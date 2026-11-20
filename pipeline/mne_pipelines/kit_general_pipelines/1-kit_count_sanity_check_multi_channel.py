@@ -11,6 +11,11 @@ the paired BIDS events table, one row per event:
   single-channel checker does per trigger line;
 - without such a column only the number of events is compared, and the result
   says that the codes were not compared.
+
+The duration of every code is also compared with the duration the dataset
+declares (events.json ``TriggerDuration``) and with the one the stimulus
+computer logged (``trigger_duration`` column); a difference is a warning and
+never changes the PASS (see trigger_timing.py).
 """
 
 from __future__ import annotations
@@ -527,6 +532,7 @@ def main():
                     code_column=code_column,
                     comparable=expected_count > 0 and detected_count == expected_count
                     and (code_check is None or code_check["order_match"] is True),
+                    widths_ms=event_df["width_ms"].to_numpy(dtype=float),
                     pairs_path=timing_dir / f"{raw_path.stem}_desc-timingcheck_intervals.tsv",
                 )
                 timing_rows += timing["overview"]
@@ -643,6 +649,7 @@ def main():
         "noncoactive_event_codes",
         "late_falling_code_transitions", "count_match",
         "code_column", "code_counts_match", "code_order_match", "pass", *trigger_timing.SUMMARY_COLUMNS,
+        *trigger_timing.DURATION_SUMMARY_COLUMNS,
         "warnings", "comments",
         "log_file", "mne_version",
     ]
