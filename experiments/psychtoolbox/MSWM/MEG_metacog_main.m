@@ -350,7 +350,14 @@ try
     end
 
     %% ======================= 8. Instructions and run start =======================
-    [quit, dial] = waitForPress(scr, @() drawInstructions(scr), trg.noTrg, io, dial, autoFrames);
+    
+    quit = 0;
+    if simulate
+        quit = waitForOperator(scr, io);   % start the MEG recording on this screen, then press SPACE
+    end
+    if ~quit
+        [quit, dial] = waitForPress(scr, @() drawInstructions(scr), trg.noTrg, io, dial, autoFrames);
+    end
 
     if eyeTracker
         Eyelink('Message', 'xDAT %i', 110);
@@ -624,6 +631,25 @@ while ~quit && ~confirm
     if frame == 1, tOnset = vbl; end
     if frame == scr.fTrigger + 1, tTrgOff = vbl; end
 end
+end
+
+function quit = waitForOperator(scr, io)
+% Simulation only: hold a screen until the experimenter presses SPACE or ENTER (ESC quits),
+% so the MEG recording can be started before any trigger is sent.
+startKeys = [io.ansKey, KbName('Return')];
+KbReleaseWait;
+quit = 0; go = 0;
+while ~quit && ~go
+    [~, ~, keyCode] = KbCheck();
+    quit = double(keyCode(io.escapeKey));
+    go   = any(keyCode(startKeys));
+    DrawFormattedText(scr.win, 'SIMULATION', 'center', 150, scr.col.white);
+    DrawFormattedText(scr.win, 'Start the MEG recording, then press SPACE to begin (ESC to quit)', 'center', 250, scr.col.white);
+    drawTrigger(scr, scr.noTrg, false, false);   % trigger pixel and photodiode patch stay black
+    Screen('DrawingFinished', scr.win);
+    Screen('Flip', scr.win);
+end
+KbReleaseWait;
 end
 
 %% ---------- drawing ----------
