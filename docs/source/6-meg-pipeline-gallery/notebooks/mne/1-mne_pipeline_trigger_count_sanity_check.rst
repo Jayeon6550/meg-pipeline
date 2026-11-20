@@ -166,8 +166,12 @@ Summary CSV
 
 ``sanity_check_overview.csv`` columns: ``subject``, ``file``, ``trigger_mode``,
 ``csv_events``, ``detected_events``, ``counts_match``, ``row_order_match``,
-``reference_channels_valid``, ``pass``, ``log_file``, ``comments``,
-``mne_version``. Skipped runs keep a row with the reason in ``comments``.
+``reference_channels_valid``, ``pass``, the timing columns
+(``timing_status``, ``timing_constraints``, ``timing_violations``), the
+trigger duration columns (``trigger_duration_status``,
+``trigger_duration_warnings``, see `Trigger duration (both scripts)`_),
+``log_file``, ``comments``, ``mne_version``. Skipped runs keep a row with the
+reason in ``comments``.
 
 Pass/Fail criteria
 ^^^^^^^^^^^^^^^^^^
@@ -210,6 +214,86 @@ Troubleshooting
 - **Too many or too few pulses**: the pulses may not start within the first
   10 s used as baseline, or their amplitude may be below 0.3 V; adjust the
   call in the script for that dataset and document it in the config copy.
+
+Trigger duration (both scripts)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+How long a trigger stays on (a pulse on one line, or a binary code on several)
+is a choice of the experiment. Both scripts measure it for every trigger of
+the recording, and compare it with what the dataset says. **A difference is a
+warning: it is reported, and it never changes the PASS of the recording.**
+
+Declare the duration in ``events.json``, as a number of frames of the display:
+
+.. code-block:: json
+
+   {
+     "TriggerMode": "binary_coded",
+     "TriggerDuration": {"Frames": 4, "FrameMs": 8.3357}
+   }
+
+- ``Frames``: the number of frames the trigger stays on.
+- ``FrameMs``: the duration of one frame in ms (8.3333 at 120 Hz, or the value
+  the experiment measured).
+- The expected duration is ``Frames`` x ``FrameMs``, here 33.3 ms. A trigger
+  that the script holds for "30 ms" on a 120 Hz display lasts 4 frames, so
+  33.3 ms: declare the frames, not the 30.
+- ``ToleranceMs`` (optional): the allowed difference. Without it, half a
+  frame.
+- A trigger that is not tied to the display declares its duration directly:
+  ``"TriggerDuration": {"Ms": 30}`` (tolerance: ``ToleranceMs``, else
+  ``trigger_timing.default_tolerance_ms``).
+
+As for the timing constraints, the ``events.json`` of the recording is used
+when it has the field; otherwise ``task-<task>_events.json`` and then
+``events.json`` at the dataset root, so a value common to every run is written
+once.
+
+The experiment can also log the duration of each trigger, in a
+``trigger_duration`` column of the events table (seconds). This is not the
+BIDS ``duration`` column: ``duration`` is how long the *event* lasts (the
+stimulus on screen), ``trigger_duration`` how long its *trigger* stayed on.
+
+.. code-block:: text
+
+   onset  duration  trial_type  value  trigger_duration  ...
+   n/a    0.500     fixation    25     0.033
+   n/a    0.300     stimuli     73     0.033
+
+Two comparisons are made, and each is one row of
+``timing_check_overview.csv`` (and of the report):
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 35 35
+
+   * - Row
+     - Compares the measured duration with
+     - Tells you
+   * - ``trigger duration (declared)``
+     - ``TriggerDuration`` of the sidecar
+     - whether every trigger lasted as long as designed
+   * - ``trigger duration (logged)``
+     - the ``trigger_duration`` of that row
+     - whether the recording matches what the stimulus computer says it sent
+
+A trigger that the script itself cut short, and logged as such, gives a
+warning on the first row and none on the second. The declared comparison is
+made on every detected trigger, whatever the count check says; the logged one
+needs the rows and the triggers to be paired, so it is made only when counts
+and order match. In the summary, ``trigger_duration_status`` is ``pass``,
+``warning``, ``not_declared`` (neither the field nor the column) or
+``invalid`` (the field could not be read), and ``trigger_duration_warnings``
+is the number of triggers outside the tolerance. The first ones are spelled
+out in ``comments`` and in the log (event number, time, measured and expected
+duration).
+
+The measured duration is the time the line stays above the detection
+threshold, at 1 kHz. In a trigger test with one-frame pulses (8.3 ms
+declared), the 230 pulses measured 5 to 9 ms, 7.5 ms on average.
+
+The detector has its own fixed floor, which no dataset can change: a pulse
+shorter than 3 ms is not counted, in both scripts.
 
 Multi-channel (binary-coded) variant
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -307,7 +391,8 @@ The summary ``sanity_check_overview.csv`` of this variant has the columns
 ``detected_events``, ``max_onset_skew_ms``, ``held_onset_events``,
 ``noncoactive_event_codes``, ``late_falling_code_transitions``,
 ``count_match``, ``code_column``, ``code_counts_match``,
-``code_order_match``, ``pass``, the timing columns, ``warnings``,
+``code_order_match``, ``pass``, the timing columns, the trigger duration
+columns (see `Trigger duration (both scripts)`_), ``warnings``,
 ``comments``, ``log_file`` and ``mne_version``. ``code_column`` is the column
 the codes were read from; ``code_counts_match`` and ``code_order_match`` are
 empty when the codes were not compared, and ``code_order_match`` is also
