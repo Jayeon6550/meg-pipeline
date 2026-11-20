@@ -1,8 +1,16 @@
 """Count and sanity-check binary/multi-channel KIT trigger events.
 
-Each non-zero combination of MISC 001--008 is treated as one trigger code.
-The count reference is the number of non-empty rows in the paired BIDS events
-table, matching the single-channel sanity checker.
+Each non-zero combination of MISC 001--008 is treated as one trigger code: the
+pulses of the eight lines that rise together are one event. The reference is
+the paired BIDS events table, one row per event:
+
+- the number of events must equal the number of non-empty rows;
+- when the table has a code column (``value``, else ``code``, ``trigger`` or
+  ``event_id``) holding the code of each row (1--255, KIT 224 = bit 0), the
+  count of every code and the order of the codes must match too, as the
+  single-channel checker does per trigger line;
+- without such a column only the number of events is compared, and the result
+  says that the codes were not compared.
 """
 
 from __future__ import annotations
@@ -21,8 +29,14 @@ import yaml
 from mne_bids import get_entity_vals
 
 from pipeline.mne_pipelines.kit_general_pipelines.multi_channel_events import (
+    CODE_COLUMNS,
+    code_labels,
+    code_name,
     combine_binary_channel_intervals,
+    compare_event_codes,
+    find_code_column,
     max_onset_skew_ms_from_config,
+    table_event_codes,
 )
 from pipeline.mne_pipelines.kit_general_pipelines.report_generation.runner import (
     render_pipeline_report,
@@ -290,6 +304,9 @@ def main():
                 "noncoactive_event_codes": 0,
                 "late_falling_code_transitions": 0,
                 "count_match": False,
+                "code_column": "",
+                "code_counts_match": "",
+                "code_order_match": "",
                 "status": "error",
                 "pass": False,
                 "warnings": "",
@@ -415,6 +432,51 @@ def main():
                     "observed_code_at_last_onset", "grouped_bits_never_coactive",
                     "late_falling_code_transitions",
                 ])
+
+                # Codes of the table rows against the codes of the detected events:
+                # count per code, and row i against event i when the totals are equal.
+                code_column = find_code_column(events_table.columns)
+                code_check, labels = None, {}
+                if expected_count > 0 and code_column is None:
+                    warnings.append(
+                        "The events table has no code column (" + ", ".join(CODE_COLUMNS) + "): "
+                        "only the number of events was compared, not their codes."
+                    )
+                elif expected_count > 0:
+                    result["code_column"] = code_column
+                    expected_codes, problem = table_event_codes(
+                        events_table, code_column, len(C.trigger_channels_MNE)
+                    )
+                    if expected_codes is None:
+                        warnings.append(
+                            f"Codes not compared: {problem}. Only the number of events was compared."
+                        )
+                    else:
+                        labels = code_labels(events_table, expected_codes)
+                        code_check = compare_event_codes(
+                            expected_codes, event_df["code"].to_numpy(dtype=np.int64), labels,
+                            n_bits=len(C.trigger_channels_MNE),
+                            max_listed=int(timing_settings.get("max_listed", 10)),
+                        )
+                        result["code_counts_match"] = bool(code_check["counts_match"])
+                        if code_check["order_match"] is not None:
+                            result["code_order_match"] = bool(code_check["order_match"])
+                        if not code_check["counts_match"]:
+                            warnings.append(
+                                "Code counts differ from the events table: " + code_check["count_mismatches"]
+                            )
+                        if code_check["order_match"] is False:
+                            first = code_check["order_mismatches"][0]
+                            warnings.append(
+                                f"{code_check['n_order_mismatches']} row(s) of the events table have a code "
+                                f"that differs from the event detected at that position; first: row {first['row']}, "
+                                f"{code_name(first['expected'], labels)} expected, code {first['detected']} "
+                                f"detected at {float(event_df['onset_s'].iloc[first['index']]):.3f} s"
+                            )
+                codes_ok = code_check is None or (
+                    code_check["counts_match"] and code_check["order_match"] is True
+                )
+
                 if result["held_onset_events"]:
                     warnings.append(
                         f"{result['held_onset_events']} event(s) began while an earlier trigger "
@@ -444,6 +506,7 @@ def main():
                     expected_count > 0
                     and detected_count > 0
                     and detected_count == expected_count
+                    and codes_ok
                     and not missing_channels
                     and not has_mode_warning
                     and invalid_samples_total == 0
@@ -452,7 +515,8 @@ def main():
                     and result["late_falling_code_transitions"] == 0
                 )
                 # Timing constraints (events.json TimingConstraints, trigger_timing.py): the detected
-                # events, in time order, are the rows of the events table when the counts match.
+                # events, in time order, are the rows of the events table when the counts match and,
+                # where the codes could be compared, every row has the code of its event.
                 timing_dir = derivative_root / f"sub-{subject}"
                 if entities.get("session"):
                     timing_dir /= f"ses-{entities['session']}"
@@ -460,8 +524,9 @@ def main():
                     subject=subject, raw_path=raw_path, table=events_table, onsets_s=event_df["onset_s"].to_numpy(),
                     metadata=metadata, bids_root=bids_root, task=entities.get("task"), settings=timing_settings,
                     line_names=None,
-                    code_column=next((c for c in ("value", "code", "trigger", "event_id") if c in events_table.columns), None),
-                    comparable=expected_count > 0 and detected_count == expected_count,
+                    code_column=code_column,
+                    comparable=expected_count > 0 and detected_count == expected_count
+                    and (code_check is None or code_check["order_match"] is True),
                     pairs_path=timing_dir / f"{raw_path.stem}_desc-timingcheck_intervals.tsv",
                 )
                 timing_rows += timing["overview"]
@@ -476,13 +541,21 @@ def main():
                 result["comments"] = (
                     "; ".join(warnings)
                     if warnings
-                    else ("Event count matches reference" if pass_flag else "Event count mismatch")
+                    else (
+                        ("Event count and codes match reference" if code_check is not None
+                         else "Event count matches reference")
+                        if pass_flag else "Event count mismatch"
+                    )
                 )
 
                 print("\nThreshold summary per channel:")
                 print(threshold_df.to_string(index=False))
                 print(f"\nDetected {detected_count} combined trigger events.")
-                if detected_count:
+                if code_check is not None:
+                    print(f"Codes, events table (column '{code_column}') against recording "
+                          "(MISC 001 is least significant bit):")
+                    print(code_check["counts"].to_string(index=False))
+                elif detected_count:
                     code_counts = event_df["code"].value_counts().sort_index()
                     print("Detected binary codes (MISC 001 is least significant bit):")
                     print(code_counts.rename_axis("code").to_frame("detected_count"))
@@ -490,6 +563,14 @@ def main():
                     f"\n=== COUNT CHECK: expected={expected_count}, detected={detected_count} "
                     f"({'MATCH' if result['count_match'] else 'MISMATCH'}) ==="
                 )
+                if code_check is None:
+                    print("=== CODE CHECK: not done (see the warning: no usable code column) ===")
+                else:
+                    order_text = {True: "MATCH", False: "MISMATCH", None: "not compared (different totals)"}
+                    print(
+                        f"=== CODE CHECK: count per code {'MATCH' if code_check['counts_match'] else 'MISMATCH'}, "
+                        f"order {order_text[code_check['order_match']]} ==="
+                    )
                 for warning in warnings:
                     print(f"WARNING: {warning}")
                 print(
@@ -515,6 +596,24 @@ def main():
                     f"Grouped codes never simultaneously observed: {result['noncoactive_event_codes']}",
                     f"Late falling-only code transitions: {result['late_falling_code_transitions']}",
                     f"Count match: {result['count_match']}",
+                    f"Code column of the events table: {code_column or 'none'}",
+                    f"Count per code matches: {result['code_counts_match'] if code_check is not None else 'not compared'}",
+                    "Code order matches (row i against event i): "
+                    + (str(code_check["order_match"]) if code_check is not None and code_check["order_match"] is not None
+                       else "not compared"),
+                    "",
+                    "[Codes: events table against recording]",
+                    code_check["counts"].to_string(index=False) if code_check is not None
+                    else "Not compared (no usable code column in the events table)",
+                    *(
+                        ["", f"[Rows whose code differs from the detected event: {code_check['n_order_mismatches']}]"]
+                        + [
+                            f"row {m['row']}: {code_name(m['expected'], labels)} expected, code {m['detected']} "
+                            f"detected at {float(event_df['onset_s'].iloc[m['index']]):.3f} s"
+                            for m in code_check["order_mismatches"]
+                        ]
+                        if code_check is not None and code_check["order_match"] is False else []
+                    ),
                     "",
                     "[Thresholds and pulse counts by channel]",
                     threshold_df.to_string(index=False),
@@ -542,7 +641,8 @@ def main():
         "subject", "file", "status", "trigger_mode", "expected_events",
         "detected_events", "max_onset_skew_ms", "held_onset_events",
         "noncoactive_event_codes",
-        "late_falling_code_transitions", "count_match", "pass", *trigger_timing.SUMMARY_COLUMNS,
+        "late_falling_code_transitions", "count_match",
+        "code_column", "code_counts_match", "code_order_match", "pass", *trigger_timing.SUMMARY_COLUMNS,
         "warnings", "comments",
         "log_file", "mne_version",
     ]
