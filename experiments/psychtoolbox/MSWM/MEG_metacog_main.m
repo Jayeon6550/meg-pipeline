@@ -149,28 +149,38 @@ try
     sessLabel = session;
     if ~isnan(str2double(subject)), subLabel  = sprintf('%03d', str2double(subject)); end
     if ~isnan(str2double(session)), sessLabel = sprintf('%02d', str2double(session)); end
-    sessPath = [mainPath 'Data' filesep 'sub-' subLabel filesep 'ses-' sessLabel filesep];
+    if simulate, dataRoot = 'data_test'; else, dataRoot = 'Data'; end
+    bidsBase = sprintf('sub-%s_ses-%s_task-mswm_run-%02d', subLabel, sessLabel, runNum);
+    sessPath = [mainPath dataRoot filesep 'sub-' subLabel filesep 'ses-' sessLabel filesep];
+    srcPath  = [mainPath dataRoot filesep 'sourcedata' filesep 'sub-' subLabel filesep 'ses-' sessLabel filesep];
     dataPath = [sessPath 'beh' filesep];
-    for sub = {'beh', 'meg', 'sourcedata'}
-        if ~exist([sessPath sub{1}], 'dir')
-            mkdir([sessPath sub{1}]);
-        end
+    for folder = {[sessPath 'beh'], [sessPath 'meg'], [srcPath 'beh']}
+        if ~exist(folder{1}, 'dir'), mkdir(folder{1}); end
     end
+    behFile    = [dataPath bidsBase '_beh.tsv'];
+    eventsFile = [sessPath 'meg' filesep bidsBase '_events.tsv'];
+    trgFile    = [srcPath 'beh' filesep bidsBase '_desc-triggers_beh.csv'];
+    if exist(behFile, 'file')
+        error('Run %02d of sub-%s ses-%s already exists. Choose another run number.', runNum, subLabel, sessLabel);
+    end
+
     timeStamp = datestr(now, 'ddmmmyy_HHMM');
-    fid = fopen([dataPath sprintf('%s_%s_%s_%02d_%s.csv', expt, subject, session, runNum, timeStamp)], 'w');
-    fprintf(fid, ['Subject,Session,Run,Trial,CueCondition,Stim1,Stim2,Stim3,probeLoc,SelectedPosAngle,' ...
+    % fid = fopen([dataPath sprintf('%s_%s_%s_%02d_%s.csv', expt, subject, session, runNum, timeStamp)], 'w');
+
+    fid = fopen(behFile, 'w');
+    fprintf(fid, strrep(['Subject,Session,Run,Trial,CueCondition,Stim1,Stim2,Stim3,probeLoc,SelectedPosAngle,' ...
         'Target,Estimate,SelRT,RT,Error,Points,totalPoints,tFix,tStim,tMask,tISI,tCue,tDelay,tFeedback,' ...
         'tITI,avgFrame,expStart,fixStart,stimStart,MaskStart,ISIStart,cueStart,delayStart,probeSelStart,' ...
-        'probeSelEnd,oriRespStart,oriRespEnd,feedStart,feedEnd,ITIStart,ITIEnd,variableTiming\n']);
+        'probeSelEnd,oriRespStart,oriRespEnd,feedStart,feedEnd,ITIStart,ITIEnd,variableTiming\n'], ',', '\t'));
 
     % trigger log: one row per trigger sent (value, time, event)
-    trgFile = [dataPath sprintf('%s_%s_%s_%02d_%s_triggers.csv', expt, subject, session, runNum, timeStamp)];
+    %trgFile = [dataPath sprintf('%s_%s_%s_%02d_%s_triggers.csv', expt, subject, session, runNum, timeStamp)];
     fidTrg  = fopen(trgFile, 'w');
     fprintf(fidTrg, ['Subject,Session,Run,Trial,CueCondition,Event,TrigR,TrigG,TrigB,MEGChannels,' ...
         'OnsetAbs,OnsetRel,OffsetRel,DurationMs\n']);
 
-    bidsBase   = sprintf('sub-%s_ses-%s_task-mswm_run-%02d', subLabel, sessLabel, runNum);
-    eventsFile = [sessPath 'meg' filesep bidsBase '_events.csv'];
+    %bidsBase   = sprintf('sub-%s_ses-%s_task-mswm_run-%02d', subLabel, sessLabel, runNum);
+    %eventsFile = [sessPath 'meg' filesep bidsBase '_events.csv'];
 
 
     %% ======================= 4. Trial list =======================
@@ -181,8 +191,8 @@ try
     trialList = [condCol cuedCol];
     trialList = trialList(randperm(nTrials), :);
     AllCond   = trialList; %#ok<NASGU>  (saved under its original name)
-    save([dataPath sprintf('Subj%s_%s_run%02d_taskMap_%s.mat', subject, session, runNum, timeStamp)], 'AllCond');
 
+    save([srcPath 'beh' filesep bidsBase '_desc-taskmap_beh.mat'], 'AllCond');
     itiValues = repmat(itiOptions', nTrials/numel(itiOptions), 1);
     itiValues = itiValues(randperm(nTrials));
 
@@ -217,6 +227,7 @@ try
     fixed = @(name, a, b, frames) struct('Name', name, 'From', struct('Event', a), ...
         'To', struct('Event', b), 'GroupBy', 'Trial', 'ExpectedMs', frames * avgFrame, 'ToleranceMs', half);
     sidecar.TriggerMode = 'binary_coded';
+    sidecar.RunStarted = datestr(now, 'yyyy-mm-ddTHH:MM:SS');
     sidecar.TimingConstraints = { ...
         fixed('fixation duration', 'fixation', 'stimuli', f.fix), ...
         fixed('stimulus duration', 'stimuli',  'mask',    f.stim), ...
@@ -305,12 +316,15 @@ try
     end
 
     if eyeTracker
-        eyeDir = [dataPath 'eye' filesep];
+        eyeDir = [srcPath 'eyetrack' filesep];
+
         if ~exist(eyeDir, 'dir')
             mkdir(eyeDir);
         end
         initEyeTracker(window, col.black);
-        Eyelink('openfile', sprintf('M%s%s%02d.edf', subject, session, runNum));   % host needs <= 8 chars
+        edfHost = sprintf('M%s%s%02d.edf', subject, session, runNum);
+        Eyelink('openfile', edfHost);
+        %Eyelink('openfile', sprintf('M%s%s%02d.edf', subject, session, runNum));   % host needs <= 8 chars
     end
 
     if p.usedatapixx
@@ -450,7 +464,7 @@ try
             t.fix, t.stim, t.mask, t.ISI, t.cue, t.delay, t.feedback, tITI, avgFrame, ...
             exptStart, onsets(1), onsets(2), onsets(3), onsets(4), onsets(5), onsets(6), ...
             rel(tSelOn), rel(tSelPress), rel(tRepOn), rel(tRepPress), rel(tFbOn), rel(tFbEnd), ...
-            rel(tItiOn), rel(tItiEnd), round((tItiEnd - tSelOn) * 1000)});
+            rel(tItiOn), rel(tItiEnd), round((tItiEnd - tSelOn) * 1000)}, sprintf('\t'));
     end
     exptEnd = GetSecs - exptStart;
 
@@ -474,6 +488,7 @@ try
         Eyelink('StopRecording');
         Eyelink('CloseFile');
         Eyelink('ReceiveFile', [], eyeDir, 1);
+        movefile([eyeDir edfHost], [eyeDir bidsBase '_eyetrack.edf']);
     end
 
     if ~quit
@@ -482,7 +497,7 @@ try
     end
     fclose(fidTrg);
 
-    if p.usedatapixx, copyfile(trgFile, eventsFile); end
+    if p.usedatapixx, writeEventsFile(trgFile, eventsFile); end
 
     cleanupExperiment(dial, p.usedatapixx);
     fprintf('*******************\nExperiment duration = %.2f min\n*******************\n', exptEnd/60);
@@ -493,8 +508,8 @@ catch error_msg
     disp('Experiment Crashed! Check error_msg.mat in the subject session folder.');
     disp('**************')
     disp(getReport(error_msg));
-    if exist('dataPath', 'var')
-        save([dataPath 'error_msg.mat'], 'error_msg');
+    if exist('srcPath', 'var')
+        save([srcPath 'beh' filesep bidsBase '_desc-error_beh.mat'], 'error_msg');
     end
     if exist('fid', 'var')
         try fclose(fid); catch, end   % may already be closed
@@ -503,7 +518,7 @@ catch error_msg
         try fclose(fidTrg); catch, end
     end
     if p.usedatapixx && exist('eventsFile', 'var')
-        try copyfile(trgFile, eventsFile); catch, end
+        try writeEventsFile(trgFile, eventsFile); catch, end
     end
     if ~exist('dial', 'var'), dial = []; end
     cleanupExperiment(dial, p.usedatapixx);
@@ -889,14 +904,34 @@ d(d <= 0)   = d(d <= 0) + 360;
 end
 
 %% ---------- data, eye tracker, cleanup ----------
-function writeRow(fid, values)
-% write one CSV row; numbers are formatted with num2str
+function writeRow(fid, values, delim)
+% write one row; numbers are formatted with num2str. delim: ',' (default) or a tab
+if nargin < 3, delim = ','; end
 for ii = 1:numel(values)
     if isnumeric(values{ii})
         values{ii} = num2str(values{ii});
     end
 end
-fprintf(fid, '%s\n', strjoin(values, ','));
+fprintf(fid, '%s\n', strjoin(values, delim));
+end
+
+
+function writeEventsFile(trgFile, eventsFile)
+% meg/<base>_events.tsv from the trigger log: every column of the log, with the lab's standard columns in front
+T = readtable(trgFile, 'TextType', 'string');
+if height(T) == 0, return; end                 % no trigger was sent: no events file
+on = @(v, bit) double(bitand(v, bit) > 0);
+T.onset       = repmat("n/a", height(T), 1);   % time in the recording: filled during preprocessing
+T.duration    = T.DurationMs / 1000;           % s
+T.trial_type  = T.Event;
+T.value       = on(T.TrigR,4) + 2*on(T.TrigR,16) + 4*on(T.TrigR,64) + 8*on(T.TrigG,1) + ...
+    16*on(T.TrigG,4) + 32*on(T.TrigG,16) + 64*on(T.TrigG,64) + 128*on(T.TrigB,1);
+T.stim_time   = T.OnsetAbs;
+T.trial_index = T.Trial;
+T = movevars(T, {'onset','duration','trial_type','value','stim_time','trial_index'}, 'Before', 1);
+writetable(T, eventsFile, 'FileType', 'text', 'Delimiter', '\t');
+txt = regexprep(fileread(eventsFile), '(?<=\t)NaN(?=\t|\r?\n)', 'n/a');   % BIDS: a missing value is n/a
+fid = fopen(eventsFile, 'w'); fwrite(fid, txt); fclose(fid);
 end
 
 function logTrigger(fidTrg, subjInfo, trial, cond, eventName, code, tOn, tOff, exptStart)
