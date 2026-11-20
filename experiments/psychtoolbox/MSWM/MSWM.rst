@@ -443,13 +443,13 @@ script ``1-kit_count_sanity_check_multi_channel.py``) compares the recording
 with the events file: the number of triggers, the count of every code, the
 order of the codes, the timing constraints and the trigger duration.
 
-The stage needs a pipeline configuration whose ``project.name`` is ``MSWM``
-(a copy of ``pipeline_config_files/config_template.yml``):
+The pipeline configuration of the dataset is ``pipeline_config_files/mswm_config.yml``
+(a copy of ``config_template.yml`` whose ``project.name`` is ``MSWM``):
 
 .. code-block:: bash
 
    python -m pipeline.mne_pipelines.kit_general_pipelines.1-kit_count_sanity_check_multi_channel \
-       -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/<mswm config>.yml
+       -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml
 
 The result is in
 ``MSWM/derivatives/1-kit_count_sanity_check_multi_channel/sanity_check_overview.csv``.

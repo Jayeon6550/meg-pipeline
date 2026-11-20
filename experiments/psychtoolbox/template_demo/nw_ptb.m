@@ -117,11 +117,11 @@ switch lower(command)
             Eyelink('Message', 'TRIGGER %s', name);
         end
         % the pulse ends after pulseFrames frames; the drawing stays on the screen
-        localFlip(S, t + S.pulseFrames * S.hw.ifi, [0 0 0], false, 0);
+        tOff = localFlip(S, t + S.pulseFrames * S.hw.ifi, [0 0 0], false, 0);
         if ~isempty(o.event_time)
             columns = [columns, {'trigger_delay', t - o.event_time}];
         end
-        nw_save('Trigger', name, t, 'sent', S.use.triggers, columns{:});
+        nw_save('Trigger', name, t, 'sent', S.use.triggers, 'trigger_duration', tOff - t, columns{:});
         varargout{1} = t;
 
     case 'waitresponse'
@@ -332,6 +332,10 @@ if S.use.eyelink
     S = localEyelinkOpen(S, def.devices.eyelink);
 end
 
+if ~isempty(fieldnames(S.triggers))
+    % how long a pulse is meant to stay on, with the frame duration measured on this display
+    nw_save('SetTriggerDuration', 'frames', S.pulseFrames, 'frameMs', ifi * 1000);
+end
 nw_save('Info', 'Display', struct('ScreenNumber', screenNumber, 'WindowRect', rect, ...
     'FullScreen', hw.fullScreen, 'MeasuredRefreshRateHz', 1 / ifi, 'FrameDurationS', ifi, ...
     'TriggerPixelRect', S.trigRect, 'PhotodiodeRect', S.pdRect, 'PulseFrames', S.pulseFrames));

@@ -52,13 +52,27 @@ def test_sanity_check_pipeline():
     assert summary_csv.exists(), f"Summary CSV not found at {summary_csv}"
 
     # Validate summary contents
-    df = pd.read_csv(summary_csv)
-    assert not df.empty, "Summary CSV is empty"
+    summary = pd.read_csv(summary_csv, dtype=str, keep_default_na=False)
+    assert not summary.empty, "Summary CSV is empty"
 
-    # Subjects included/excluded (no rows for test2)
+    # The script keeps one row per recording, and one row with status "error" for what it
+    # could not check: a subject without recordings (sub-test2) or a recording it cannot
+    # read. The recordings that were checked are the rows with status pass or fail.
+    df = summary[summary["status"].isin(["pass", "fail"])].copy()
+    assert not df.empty, "No recording was checked"
+    for column in ("csv_events", "detected_events"):
+        df[column] = pd.to_numeric(df[column])
+    for column in ("pass", "counts_match", "row_order_match"):
+        df[column] = df[column].str.lower() == "true"
+
+    # Subjects checked (no recording of test2)
     subjects = set(df["subject"].unique())
-    assert subjects == {"test1", "test3"}, f"Unexpected subjects in summary: {subjects}"
-    assert not df["file"].str.contains("sub-test2").any(), "Found entries for sub-test2 despite no MEG files"
+    assert subjects == {"test1", "test3"}, f"Unexpected subjects among the checked recordings: {subjects}"
+    assert not summary["file"].str.contains("sub-test2").any(), "Found entries for sub-test2 despite no MEG files"
+    test2 = summary[summary["subject"] == "test2"]
+    assert len(test2) == 1 and test2["status"].iloc[0] == "error", "sub-test2 (no MEG files) should be reported once, as an error"
+    others = summary[~summary["status"].isin(["pass", "fail"])]
+    assert set(others["status"]) <= {"error", "skipped", "no_events"}, f"Unexpected statuses: {set(others['status'])}"
 
     # All runs passed with full matches
     assert df["pass"].all(), "Some sanity checks failed unexpectedly"
