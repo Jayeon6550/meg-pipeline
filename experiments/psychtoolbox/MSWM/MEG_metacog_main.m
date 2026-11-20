@@ -170,7 +170,7 @@ try
     if exist(behFile, 'file')
         error('Run %02d of sub-%s ses-%s already exists. Choose another run number.', runNum, subLabel, sessLabel);
     end
-    
+
     % Add matlab output console saving log
     diary off;   % in case a previous crash left one open
     diary([srcPath 'beh' filesep bidsBase '_desc-console_log.txt']);
@@ -232,11 +232,25 @@ try
     f = structfun(@(ms) round(ms / avgFrame), t, 'UniformOutput', false);
 
 
+
+
+    fTrigger = max(1, round(p.meg_trigger_duration / avgFrame));
+    % every fixed-duration epoch needs at least one trigger-free frame,
+    % so consecutive triggers are separated by a return to 0
+    minEpochFrames = min([f.fix f.stim f.mask f.ISI f.cue f.delay f.feedback]);
+    if fTrigger >= minEpochFrames
+        fTrigger = max(1, minEpochFrames - 1);
+        warning('Trigger duration shortened to %d frame(s) to leave a gap before the next trigger.', fTrigger);
+    end
+
+
+
     % Save sidecar
     half  = avgFrame / 2;                                   % tolerance: half a frame, in ms
     fixed = @(name, a, b, frames) struct('Name', name, 'From', struct('Event', a), ...
         'To', struct('Event', b), 'GroupBy', 'Trial', 'ExpectedMs', frames * avgFrame, 'ToleranceMs', half);
     sidecar.TriggerMode = 'binary_coded';
+    sidecar.TriggerDuration = struct('Frames', fTrigger, 'FrameMs', round(avgFrame, 4));
     sidecar.RunStarted = datestr(now, 'yyyy-mm-ddTHH:MM:SS');
     sidecar.TimingConstraints = { ...
         fixed('fixation duration', 'fixation', 'stimuli', f.fix), ...
@@ -252,16 +266,6 @@ try
     fprintf(fidJ, '%s', jsonencode(sidecar, 'PrettyPrint', true));
     fclose(fidJ);
 
-
-
-    fTrigger = max(1, round(p.meg_trigger_duration / avgFrame));
-    % every fixed-duration epoch needs at least one trigger-free frame,
-    % so consecutive triggers are separated by a return to 0
-    minEpochFrames = min([f.fix f.stim f.mask f.ISI f.cue f.delay f.feedback]);
-    if fTrigger >= minEpochFrames
-        fTrigger = max(1, minEpochFrames - 1);
-        warning('Trigger duration shortened to %d frame(s) to leave a gap before the next trigger.', fTrigger);
-    end
 
     %% ======================= 6. Stimulus geometry (pixels) =======================
     degHeight = 2 * atand((screenHeightMM/10) / 2 / viewDist);
@@ -350,7 +354,7 @@ try
     end
 
     %% ======================= 8. Instructions and run start =======================
-    
+
     quit = 0;
     if simulate
         quit = waitForOperator(scr, io);   % start the MEG recording on this screen, then press SPACE
@@ -970,7 +974,8 @@ T = readtable(trgFile, 'TextType', 'string');
 if height(T) == 0, return; end                 % no trigger was sent: no events file
 on = @(v, bit) double(bitand(v, bit) > 0);
 T.onset       = repmat("n/a", height(T), 1);   % time in the recording: filled during preprocessing
-T.duration    = T.DurationMs / 1000;           % s
+T.duration         = round([diff(T.OnsetAbs); NaN], 6);   % s: each screen lasts until the next trigger
+T.trigger_duration = T.DurationMs / 1000;                 % s: how long the trigger code was held
 T.trial_type  = T.Event;
 T.value       = on(T.TrigR,4) + 2*on(T.TrigR,16) + 4*on(T.TrigR,64) + 8*on(T.TrigG,1) + ...
     16*on(T.TrigG,4) + 32*on(T.TrigG,16) + 64*on(T.TrigG,64) + 128*on(T.TrigB,1);
