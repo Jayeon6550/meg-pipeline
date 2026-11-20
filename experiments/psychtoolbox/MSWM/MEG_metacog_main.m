@@ -170,7 +170,10 @@ try
     if exist(behFile, 'file')
         error('Run %02d of sub-%s ses-%s already exists. Choose another run number.', runNum, subLabel, sessLabel);
     end
-
+    
+    % Add matlab output console saving log
+    diary off;   % in case a previous crash left one open
+    diary([srcPath 'beh' filesep bidsBase '_desc-console_log.txt']);
 
     % fid = fopen([dataPath sprintf('%s_%s_%s_%02d_%s.csv', expt, subject, session, runNum, timeStamp)], 'w');
 
@@ -520,10 +523,10 @@ try
     cleanupExperiment(dial, p.usedatapixx);
     fprintf('*******************\nExperiment duration = %.2f min\n*******************\n', exptEnd/60);
     fprintf('*******************\nBonus = %d AED\n*******************\n', round(bonus));
-
+    diary off;
 catch error_msg
     disp('**************')
-    disp('Experiment Crashed! Check error_msg.mat in the subject session folder.');
+    disp('Experiment Crashed! Check _desc-error_beh.mat in the subject session folder.');
     disp('**************')
     disp(getReport(error_msg));
     if exist('srcPath', 'var')
@@ -541,6 +544,7 @@ catch error_msg
     if ~exist('dial', 'var'), dial = []; end
     cleanupExperiment(dial, p.usedatapixx);
     cd(mainPath);
+    diary off;
 end
 
 

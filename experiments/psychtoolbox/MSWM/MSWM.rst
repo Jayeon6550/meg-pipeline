@@ -295,6 +295,7 @@ run to 2 digits. Subject 101, session 1, run 1 gives:
        task-mswm_desc-runsummary_beh.mat                            points and bonus of every completed run
        sub-101/ses-01/
          beh/sub-101_ses-01_task-mswm_run-01_desc-triggers_beh.csv  trigger log, as written during the run
+         beh/sub-101_ses-01_task-mswm_run-01_desc-console_log.txt   MATLAB Command Window output of the run
          beh/sub-101_ses-01_task-mswm_run-01_desc-taskmap_beh.mat   trial order (AllCond)
          beh/sub-101_ses-01_task-mswm_run-01_desc-error_beh.mat     only after a crash
          eyetrack/sub-101_ses-01_task-mswm_run-01_eyetrack.edf      if the eye tracker is on
@@ -302,6 +303,12 @@ run to 2 digits. Subject 101, session 1, run 1 gives:
 The behaviour file and the trigger log are written as the run goes, one row
 per trial and one row per trigger, so a run that is stopped or crashes keeps
 what was recorded until then.
+
+The console log holds everything MATLAB printed in the Command Window during
+the run: the frame timing measured at start-up, any warning, the completion
+message with the duration and the bonus, and the crash report if the run
+crashed. It starts after the run number check, so a launch that is refused
+writes nothing into the log of the existing run.
 
 **One run number, one launch.** The script does not start a run whose
 behaviour file already exists. The start-up window checks this when Start is
