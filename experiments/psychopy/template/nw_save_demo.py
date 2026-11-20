@@ -61,7 +61,9 @@ def main():
             {"Name": "response window", "From": "target", "To": "response", "GroupBy": "trial_index",
              "MaxMs": 1500, "Required": False},
             nw_save.stimulus_log_constraint(tolerance_ms=round(FRAME * 500, 1)),
-        ])
+        ],
+        # how long a pulse is meant to stay on: one frame. PSYCHOPY: the frame duration measured on the display
+        trigger_duration=None if args.mode == "none" else {"Frames": 1, "FrameMs": FRAME * 1000})
 
     with run:                                    # an error inside is saved as a "crashed" run
         # 3. Things known before the first trial.
@@ -84,15 +86,18 @@ def main():
         for trial in range(1, args.trials + 1):
             side = rng.choice(["left", "right"])
 
-            # 4. One trigger() per pulse, with the time of the flip that carries it.
+            # 4. One trigger() per pulse, with the time of the flip that carries it, and how long
+            #    the pulse stayed on (PSYCHOPY: time of the flip that ends the pulse - time of its first flip).
             t_cue = frame * FRAME                 # PSYCHOPY: t_cue = win.flip()  (pixel-mode pixel set for this frame)
             if triggers:
-                run.trigger("cue", stim_time=t_cue, trial_index=trial, duration=20 * FRAME, cue_side=side)
+                run.trigger("cue", stim_time=t_cue, trial_index=trial, duration=20 * FRAME,
+                            trigger_duration=FRAME, cue_side=side)
             frame += 60
             t_target = frame * FRAME
             if triggers:
                 extra = {"stim_file": "tones/tone_1000Hz.wav"} if "audio" in devices else {}
-                run.trigger("target", stim_time=t_target, trial_index=trial, duration=12 * FRAME, cue_side=side, **extra)
+                run.trigger("target", stim_time=t_target, trial_index=trial, duration=12 * FRAME,
+                            trigger_duration=FRAME, cue_side=side, **extra)
 
             if "dial" in devices:
                 for k in range(5):
@@ -110,7 +115,7 @@ def main():
                     run.press(stim_time=t_press, button="right box/red", trial_index=trial, response_time=rt)
                 if triggers:
                     run.trigger("response", stim_time=t_pulse, trial_index=trial, duration=0.0,
-                                trigger_delay=t_pulse - t_press, cue_side=side)
+                                trigger_delay=t_pulse - t_press, trigger_duration=FRAME, cue_side=side)
                 frame = press_frame
 
             if "microphone" in devices:

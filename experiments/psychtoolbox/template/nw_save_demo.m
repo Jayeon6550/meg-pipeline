@@ -27,6 +27,7 @@ withTriggers = ~strcmp(mode, 'none');
 %    binary_coded: one code (1-255) per event.
 triggers = struct();
 constraints = {};
+pulse = [];
 if withTriggers
     key = 'line';
     first = 224;
@@ -42,6 +43,8 @@ if withTriggers
         struct('Name', 'response window', 'From', 'target', 'To', 'response', 'GroupBy', 'trial_index', ...
             'MaxMs', 1500, 'Required', false), ...
         nw_save('StimulusLogConstraint', round(frame * 500, 1))};
+    % how long a pulse is meant to stay on: one frame. PTB: the frame duration measured on the display
+    pulse = struct('Frames', 1, 'FrameMs', frame * 1000);
 end
 
 % 2. Open the run. Everything that can be wrong with the names stops the
@@ -52,7 +55,7 @@ nw_save('Start', 'experimentDir', here, 'dataset', 'nw-save-demo', 'task', 'nwsa
     'taskDescription', 'Cue, then target; press the button when the target appears.', ...
     'instructions', 'Press the red button as fast as you can when you see or hear the target.', ...
     'clock', 'frame counter of the demo (in an experiment: the VBL time returned by Screen(''Flip''))', ...
-    'timingConstraints', constraints);
+    'timingConstraints', constraints, 'triggerDuration', pulse);
 
 try                                               % an error inside is saved as a "crashed" run
     % 3. Things known before the first trial.
@@ -75,19 +78,22 @@ try                                               % an error inside is saved as 
     for trial = 1:nTrials
         side = sides{1 + (rand > 0.5)};
 
-        % 4. One 'Trigger' per pulse, with the time of the flip that carries it.
+        % 4. One 'Trigger' per pulse, with the time of the flip that carries it, and how long the
+        %    pulse stayed on (PTB: time of the flip that ends the pulse - time of its first flip).
         tCue = count * frame;                     % PTB: tCue = Screen('Flip', win);  (pixel-mode pixel set for this frame)
         if withTriggers
-            nw_save('Trigger', 'cue', tCue, 'trial_index', trial, 'duration', 20 * frame, 'cue_side', side);
+            nw_save('Trigger', 'cue', tCue, 'trial_index', trial, 'duration', 20 * frame, ...
+                'trigger_duration', frame, 'cue_side', side);
         end
         count = count + 60;
         tTarget = count * frame;
         if withTriggers
             if has('audio')
                 nw_save('Trigger', 'target', tTarget, 'trial_index', trial, 'duration', 12 * frame, ...
-                    'cue_side', side, 'stim_file', 'tones/tone_1000Hz.wav');
+                    'trigger_duration', frame, 'cue_side', side, 'stim_file', 'tones/tone_1000Hz.wav');
             else
-                nw_save('Trigger', 'target', tTarget, 'trial_index', trial, 'duration', 12 * frame, 'cue_side', side);
+                nw_save('Trigger', 'target', tTarget, 'trial_index', trial, 'duration', 12 * frame, ...
+                    'trigger_duration', frame, 'cue_side', side);
             end
         end
 
@@ -113,7 +119,7 @@ try                                               % an error inside is saved as 
             end
             if withTriggers
                 nw_save('Trigger', 'response', tPulse, 'trial_index', trial, 'duration', 0, ...
-                    'trigger_delay', tPulse - tPress, 'cue_side', side);
+                    'trigger_delay', tPulse - tPress, 'trigger_duration', frame, 'cue_side', side);
             end
             count = pressFrame;
         end

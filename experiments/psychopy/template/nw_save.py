@@ -1,6 +1,6 @@
 """nw_save: one way to save what an experiment produces on the MEG stimulus computer.
 
-NYUAD MEG lab standard, version 1.0. Documentation: docs "Experiment design".
+NYUAD MEG lab standard, version 1.1. Documentation: docs "Experiment design".
 The MATLAB twin of this module is experiments/psychtoolbox/template/nw_save.m:
 same folders, same file names, same columns.
 
@@ -71,7 +71,10 @@ import re
 import sys
 import traceback
 
-STANDARD_VERSION = "1.0"
+STANDARD_VERSION = "1.1"
+# 1.1  trigger duration: events.json TriggerDuration (how long a pulse is meant to stay on) and
+#      the trigger_duration column of events.tsv (how long each pulse stayed on); stage 1 of
+#      the pipeline compares both with the recording.
 
 # ---------------------------------------------------------------------------
 # The standard
@@ -85,7 +88,7 @@ RUN_STATUSES = ("initialized", "running", "completed", "aborted", "crashed")
 # Columns every events.tsv starts with, in this order. Columns of the
 # experiment follow them.
 EVENTS_COLUMNS = ["onset", "duration", "trial_type", "value", "channel",
-                  "trigger_delay", "stim_time", "trial_index", "sent"]
+                  "trigger_delay", "stim_time", "trial_index", "sent", "trigger_duration"]
 EVENTS_DESCRIPTIONS = {
     "onset": {"Description": "n/a here: filled from the KIT trigger channels of the recording "
                              "during preprocessing (KIT general pipeline, stage 8)", "Units": "s"},
@@ -106,6 +109,9 @@ EVENTS_DESCRIPTIONS = {
     "trial_index": {"Description": "trial this pulse belongs to (same number as in beh.tsv, "
                                    "1 = first trial); n/a outside trials"},
     "sent": {"Description": "1 if the pulse was sent to the KIT system, 0 if not (triggers off)"},
+    "trigger_duration": {"Description": "how long the trigger pulse stayed on, measured by the experiment "
+                                        "(from the flip that starts the pulse to the flip that ends it); "
+                                        "not the duration of the event; n/a when not measured", "Units": "s"},
 }
 BEH_COLUMNS = ["trial_index"]
 BEH_RECOMMENDED = ["block", "condition", "response", "response_time", "correct"]
@@ -596,6 +602,46 @@ def _lines_of_code(code):
     return [line for bit, line in enumerate(KIT_TRIGGER_LINES) if code >> bit & 1]
 
 
+def trigger_duration_spec(value=None, frames=None, frame_ms=None, ms=None, tolerance_ms=None):
+    """The TriggerDuration field of events.json: how long a trigger pulse is meant to stay on.
+
+    ``frames`` and ``frame_ms`` (a pulse that lasts a number of frames of the display)
+    give {"Frames": 4, "FrameMs": 8.3333}; ``ms`` (a pulse not tied to the display)
+    gives {"Ms": 30}. ``value`` is the same thing already written as a dictionary, or
+    a number of ms. ``tolerance_ms`` is optional: without it stage 1 allows half a
+    frame. Returns None when nothing is given."""
+    if value is not None:
+        if isinstance(value, dict):
+            given = dict((str(k).strip().lower(), v) for k, v in value.items())
+            unknown = sorted(set(given) - {"frames", "framems", "ms", "tolerancems", "description"})
+            if unknown:
+                raise ValueError("TriggerDuration: unknown field(s) %s (use Frames, FrameMs, Ms, ToleranceMs)."
+                                 % ", ".join(unknown))
+            frames, frame_ms = given.get("frames", frames), given.get("framems", frame_ms)
+            ms, tolerance_ms = given.get("ms", ms), given.get("tolerancems", tolerance_ms)
+        else:
+            ms = value
+    if frames is None and frame_ms is None and ms is None:
+        return None
+
+    def number(what, x):
+        if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) or x <= 0:
+            raise ValueError("TriggerDuration: %s must be a positive number." % what)
+        return x
+
+    spec = {}
+    if frames is not None or frame_ms is not None:
+        if frames is None or frame_ms is None:
+            raise ValueError("TriggerDuration: Frames and FrameMs go together (number of frames, ms per frame).")
+        spec["Frames"] = number("Frames", frames)
+        spec["FrameMs"] = round(float(number("FrameMs", frame_ms)), 4)
+    elif ms is not None:
+        spec["Ms"] = float(number("Ms", ms))
+    if tolerance_ms is not None:
+        spec["ToleranceMs"] = float(number("ToleranceMs", tolerance_ms))
+    return spec
+
+
 def stimulus_log_constraint(tolerance_ms=2.0, only_below_ms=10000):
     """A timing constraint for events.json: every interval between two
     consecutive pulses in the recording must equal the interval the stimulus
@@ -722,7 +768,7 @@ class Run(object):
     def __init__(self, experiment_dir, dataset, task, subject, session="01", run=None, official=True,
                  trigger_mode="single_channel", triggers=None, devices=None,
                  task_description="", instructions="", clock="", software=None, code_version="",
-                 timing_constraints=None, autosave=True, capture_console=True):
+                 timing_constraints=None, trigger_duration=None, autosave=True, capture_console=True):
         self.task = bids_label(task, "task")
         self.subject = bids_label(subject, "sub")
         self.session = bids_label(session, "ses")
@@ -768,6 +814,7 @@ class Run(object):
         self.software = dict(software or {})
         self.code_version = code_version
         self.timing_constraints = list(timing_constraints or [])
+        self.trigger_duration = trigger_duration_spec(trigger_duration)   # events.json TriggerDuration, or None
         self.autosave = bool(autosave)
         self.info = {}                                    # anything else worth keeping, by name
         self.triggers_on = True                           # False: pulses are logged with sent = 0
@@ -806,11 +853,15 @@ class Run(object):
 
     # -- logging ------------------------------------------------------------
     def trigger(self, name, stim_time, trial_index=None, duration=None, trigger_delay=0.0,
-                sent=None, trial_type=None, **columns):
+                sent=None, trial_type=None, trigger_duration=None, **columns):
         """One trigger pulse. ``name`` is a key of ``triggers``; ``stim_time`` is the
         time of the flip that carries the pulse. Call it for every pulse, in the order
         they are sent, also when triggers are off (``sent=False``; by default the
-        choice made in the launcher, True without a launcher)."""
+        choice made in the launcher, True without a launcher).
+
+        ``duration`` is how long the event lasts (time on screen); ``trigger_duration``
+        is how long the pulse itself stayed on, in seconds: the time of the flip that
+        ends the pulse minus ``stim_time``. Both are n/a when not given."""
         if sent is None:
             sent = self.triggers_on
         if name not in self.triggers:
@@ -822,7 +873,8 @@ class Run(object):
                "channel": "+".join(str(line) for line in lines) if sent else None,
                "trigger_delay": float(trigger_delay) if trigger_delay is not None else None,
                "stim_time": float(stim_time) if stim_time is not None else None,
-               "trial_index": trial_index, "sent": bool(sent)}
+               "trial_index": trial_index, "sent": bool(sent),
+               "trigger_duration": float(trigger_duration) if trigger_duration is not None else None}
         for key, value in columns.items():
             if key in row:
                 raise ValueError('"%s" is a column the module fills; it cannot be given as an extra column.' % key)
@@ -893,6 +945,13 @@ class Run(object):
         if table not in self.tables:
             raise KeyError('Table "%s" does not exist (tables: %s).' % (table, ", ".join(self.tables)))
         self.tables[table].descriptions[column] = entry
+
+    def set_trigger_duration(self, frames=None, frame_ms=None, ms=None, tolerance_ms=None):
+        """How long a trigger pulse is meant to stay on, for events.json (TriggerDuration):
+        ``frames`` frames of ``frame_ms`` ms each, or ``ms`` for a pulse not tied to the
+        display. Stage 1 of the pipeline compares every pulse of the recording with it."""
+        self.trigger_duration = trigger_duration_spec(frames=frames, frame_ms=frame_ms, ms=ms,
+                                                      tolerance_ms=tolerance_ms)
 
     def set_device(self, name, **settings):
         """Add what is only known during the run to a device (calibration result, sampling rate...)."""
@@ -1063,6 +1122,8 @@ class Run(object):
         md["StimulusPresentation"] = self._stimulus_presentation()
         if self.timing_constraints:
             md["TimingConstraints"] = self.timing_constraints
+        if self.trigger_duration:
+            md["TriggerDuration"] = dict(self.trigger_duration)
         md.update(self._column_block(columns, self.tables["events"].descriptions, self.column_descriptions,
                                      EVENTS_DESCRIPTIONS, EXTRA_EVENTS_DESCRIPTIONS))
         return md
@@ -1160,7 +1221,10 @@ def start_run(experiment_dir, dataset=None, task=None, subject=None, session="01
                     microphone, dial; a list, or {name: {settings}}
     more            task_description, instructions, clock (which clock stim_time
                     comes from), software={"name": "PsychoPy", "version": ...},
-                    code_version, timing_constraints=[...], autosave (write after
+                    code_version, timing_constraints=[...], trigger_duration (how
+                    long a pulse stays on: {"Frames": 1, "FrameMs": 8.3333} or
+                    {"Ms": 30}; with a definition, PulseFrames frames of the
+                    Display.RefreshRateHz of experiment.json), autosave (write after
                     every trial, default True), capture_console (default True)
 
     Use it with ``with``: a run that ends with an error is saved as "crashed"
@@ -1181,6 +1245,11 @@ def start_run(experiment_dir, dataset=None, task=None, subject=None, session="01
         more.setdefault("task_description", definition["task_description"])
         more.setdefault("instructions", definition["instructions"])
         more.setdefault("timing_constraints", definition["timing_constraints"])
+        if (trigger_mode or definition["trigger_mode"]) != "none":
+            # the nominal frame; the hardware helper replaces it with the measured one
+            more.setdefault("trigger_duration", {
+                "Frames": definition["pulse_frames"],
+                "FrameMs": 1000.0 / float(definition["display"]["RefreshRateHz"])})
     if launch is not None:
         subject = subject or launch.get("subject")
         session = launch.get("session", session)
@@ -1270,13 +1339,24 @@ def check_run(root, base):
             add("error", name, "events.tsv and events.json must both exist (the pipeline needs the pair)")
         else:
             columns, rows = read_tsv(paths["events"])
-            need = EVENTS_COLUMNS + [c for d in devices if d in DEVICES for c in DEVICES[d].get("events_columns", [])]
+            # trigger_duration is a fixed column since version 1.1; a run written by 1.0 has none
+            need = [c for c in EVENTS_COLUMNS if c != "trigger_duration" or c in columns]
+            need += [c for d in devices if d in DEVICES for c in DEVICES[d].get("events_columns", [])]
             md = _check_columns(add, paths["events"], paths["events_json"], columns, need)
             json_mode = re.sub(r"[^a-z0-9]+", "_", str(md.get("TriggerMode", "")).lower()).strip("_")
             if json_mode != mode:
                 add("error", os.path.basename(paths["events_json"]),
                     'TriggerMode is "%s"; the pipeline skips the recording unless it is "%s"'
                     % (md.get("TriggerMode", ""), mode))
+            if "TriggerDuration" not in md:
+                add("warning", os.path.basename(paths["events_json"]),
+                    "TriggerDuration is not declared: stage 1 cannot check how long the pulses stay on")
+            else:
+                try:
+                    if trigger_duration_spec(md["TriggerDuration"]) is None:
+                        raise ValueError("TriggerDuration is empty: give Frames with FrameMs, or Ms.")
+                except ValueError as exc:
+                    add("error", os.path.basename(paths["events_json"]), str(exc))
             if not isinstance(md.get("Photodiode"), dict) or "Used" not in md.get("Photodiode", {}):
                 add("error", os.path.basename(paths["events_json"]), "Photodiode.Used is missing")
             elif bool(md["Photodiode"]["Used"]) != ("photodiode" in devices):
@@ -1312,6 +1392,13 @@ def check_run(root, base):
                         add("error", name, "line %d: value must be a code from 1 to 255" % number)
                     if value not in numbers:
                         add("error", name, "line %d: %s is not declared in events.json" % (number, value))
+                if not _is_na(row.get("trigger_duration")):
+                    try:
+                        positive = float(row["trigger_duration"]) > 0
+                    except ValueError:
+                        positive = False
+                    if not positive:
+                        add("error", name, "line %d: trigger_duration must be a positive number of seconds or n/a" % number)
                 if _is_na(row.get("trial_type")):
                     add("error", name, "line %d: trial_type is empty" % number)
                 if _is_na(row.get("stim_time")):
