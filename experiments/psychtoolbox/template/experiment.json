@@ -1,0 +1,40 @@
+{
+  "_about": "What this experiment is. Edit this file first, then main.m. Documentation: docs > MEG KIT system > Experiment design.",
+
+  "Dataset": "my-study",
+  "TaskName": "mytask",
+  "TaskDescription": "Template task: the word LEFT or RIGHT appears and the participant presses the button on that side.",
+  "Instructions": "Press the left button when you read LEFT and the right button when you read RIGHT.",
+
+  "TriggerMode": "single_channel",
+  "TriggerChannels": {
+    "KIT224": {"TrialType": "stimulus", "Modality": "visual", "Description": "first frame of the word"},
+    "KIT225": {"TrialType": "response", "Modality": "response", "Description": "button press, sent on the first frame after the press", "PhotodiodePatch": false}
+  },
+  "PulseFrames": 1,
+
+  "Devices": {
+    "responsepixx": {},
+    "photodiode": {"Patch": "white square, top right corner, on the frames of a stimulus pulse", "SizePx": 100}
+  },
+
+  "Responses": {
+    "left":  {"Button": "left box/red",  "Key": "f"},
+    "right": {"Button": "right box/red", "Key": "j"}
+  },
+
+  "Columns": {
+    "word": {"Description": "word shown", "Levels": {"LEFT": "press the left button", "RIGHT": "press the right button"}}
+  },
+
+  "TimingConstraints": [
+    {"Name": "recording against the stimulus log", "From": "*", "To": "*",
+     "ExpectedFromColumn": "stim_time", "ColumnUnit": "s", "ToleranceMs": 4.2, "OnlyBelowMs": 10000}
+  ],
+
+  "Display": {"RefreshRateHz": 120, "BackgroundColor": [0, 0, 0], "TextColor": [255, 255, 255], "TextSize": 40},
+
+  "Launcher": {"Fields": [
+    {"Name": "n_trials", "Label": "Number of trials", "Default": "20"}
+  ]}
+}
