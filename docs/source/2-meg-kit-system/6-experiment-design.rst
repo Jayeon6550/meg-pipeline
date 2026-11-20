@@ -70,14 +70,32 @@ Saving your event file
 
 Your experiment should save a tabular event file (.csv or .tsv) with the following columns:
 
-- ``onset``: the onset time of the event in seconds (do not fill this column from your experiment code; it is filled later, when pre-processing your data)
-- ``duration``: the duration of the event in seconds (if relevant for the research question; otherwise leave it blank)
+- ``onset``: the onset time of the event in seconds (write ``n/a`` from your experiment code; it is filled later, when pre-processing your data)
+- ``duration``: the duration of the event itself in seconds, for example how long the stimulus stays on screen (if relevant for the research question; otherwise write ``n/a``). This is not how long the trigger stays on: that goes in ``trigger_duration``, below
 - ``trial_type``: a string describing the type of trial (it does not need to be very detailed, for example: cat, dog, afraid, fruit, emotion). This information is used to average trials of the same type together.
 
 Additionally:
 
-- if you are using TriggerMode ``single_channel``, add a ``channel`` column: the channels on which a trigger is sent, in chronological order
-- if you are using TriggerMode ``binary_coded``, add a ``binary_code`` column: the binary code associated with each event, in chronological order
+- if you are using TriggerMode ``single_channel``, add a ``channel`` column: the KIT channel (224 to 231) on which the trigger of each event is sent, in chronological order
+- if you are using TriggerMode ``binary_coded``, add a ``value`` column: the code of each event, a whole number from 1 to 255 (channel 224 is bit 0 with weight 1, 225 has weight 2, ... 231 has weight 128), in chronological order. Earlier versions of this page called this column ``binary_code``, which the pipeline does not read
+- optionally, add a ``trigger_duration`` column: how long the trigger of each event stayed on, in seconds, as logged by your script
+
+Save a JSON sidecar with the same name next to the table (``..._events.json``). It declares the trigger mode, and optionally how long a trigger stays on and the timing that the recording must respect:
+
+.. code-block:: json
+
+   {
+     "TriggerMode": "binary_coded",
+     "TriggerDuration": {"Frames": 4, "FrameMs": 8.3333},
+     "TimingConstraints": [
+       {"Name": "fixation duration", "From": "fixation", "To": "stimulus",
+        "GroupBy": "trial_index", "ExpectedMs": 500, "ToleranceMs": 4.2}
+     ]
+   }
+
+The table and the sidecar are compared with the recording by the first stage of the KIT pipeline: the number of triggers, their channels or codes, their order, their timing and their duration.
+Every field is described on the :doc:`trigger count sanity check page </6-meg-pipeline-gallery/notebooks/mne/1-mne_pipeline_trigger_count_sanity_check>`, and the ``bids-template`` dataset on NYU Box (``MEG/Data/bids-template``) holds a complete example of each trigger mode.
+A trigger must stay on for at least 3 ms to be detected; one frame (8.3 ms at 120 Hz) is the usual minimum.
 
 Files produced by the experiment design
 ---------------------------------------

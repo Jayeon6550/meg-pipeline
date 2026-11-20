@@ -50,6 +50,16 @@ What you need to provide
   Runs whose JSON does not declare ``single_channel`` (case, spaces and hyphens
   are normalised) are reported in the summary as skipped.
 
+  The same JSON can declare the timing the recording must respect
+  (`Timing constraints (both scripts)`_) and how long a trigger stays on
+  (`Trigger duration (both scripts)`_). Both are optional.
+
+A complete example of both trigger modes is in the ``bids-template`` dataset
+on NYU Box (``MEG/Data/bids-template``): task ``singlechannel`` (a recording
+with its events table and sidecar, which passes this stage) and task
+``binarycoded`` (events table and sidecar). Its ``README.md`` describes every
+column and field.
+
 Fallback hierarchy for events files
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -60,11 +70,24 @@ both:
 1. Exact match: ``sub-<id>[_ses-<id>]_task-<task>_run-<n>_events.*``
 2. Subject + task: ``sub-<id>[_ses-<id>]_task-<task>_events.*``
 3. Subject only: ``sub-<id>[_ses-<id>]_events.*``
-4. Dataset root: ``events.csv`` + ``events.json`` next to
-   ``dataset_description.json`` (applies to every subject)
+4. Dataset root, one task: ``task-<task>_events.*`` next to
+   ``dataset_description.json`` (applies to every recording of that task)
+5. Dataset root: ``events.csv`` + ``events.json`` next to
+   ``dataset_description.json`` (applies to every recording)
 
-A level that provides only one of the two files is ignored. The same policy is
-used by the stage-8 event-extraction scripts.
+A level that provides only one of the two files is ignored: a table written
+for each run with a single ``task-<task>_events.json`` at the dataset root is
+**not** a pair. Write the JSON next to each table, with at least
+``TriggerMode``. The entities are compared as written, so ``task-MSWM`` and
+``task-mswm`` are two different tasks.
+
+``TriggerMode`` is read from the JSON of the pair. ``TimingConstraints`` and
+``TriggerDuration`` are read from that JSON when it has the field, and
+otherwise from ``task-<task>_events.json`` and then ``events.json`` at the
+dataset root, so values common to every run can be written once.
+
+Stage 8 looks for the events JSON with the same order of levels (it needs no
+table).
 
 Configuration file
 ^^^^^^^^^^^^^^^^^^
@@ -92,6 +115,13 @@ The stage reads the shared pipeline YAML (``-c`` / ``--config``; default
    events:
      multi_channel:
        max_onset_skew_ms: 2.0    # multi-channel variant only
+
+   trigger_timing:
+     enabled: true
+     default_tolerance_ms: 2.0   # for a constraint without ToleranceMs
+     on_violation: warn          # warn: reported, the recording keeps its PASS; fail: the recording fails
+     max_listed: 10              # violations spelled out per constraint
+     constraints: []             # constraints added to those of the dataset
 
    reports:
      enabled: true
@@ -121,17 +151,22 @@ What the script does
 
 1. Loads the config and resolves the BIDS root (``<parent>/<project.name>``).
 2. Discovers subjects and ``.con`` recordings, applying ``bids_selection``.
-3. Resolves the paired events table and JSON; skips the run if the pair is
-   missing or ``TriggerMode`` is not ``single_channel``.
+3. Resolves the paired events table and JSON. A recording without any events
+   file is reported as ``no_events``, one with a table or a JSON but no pair
+   as ``fail``, and one whose ``TriggerMode`` is not ``single_channel`` as
+   ``skipped``.
 4. Reads the KIT recording (no preload) and the events table; checks that every
-   ``channel`` value is one of the KIT trigger channels.
+   ``channel`` value is one of the KIT trigger channels (``224``, ``KIT224``
+   and ``224.0`` are the same line). Rows whose ``channel`` is ``n/a`` carry
+   no trigger and are not counted.
 5. Detects pulses on each of ``MISC 001`` to ``MISC 008`` with a robust
    threshold: baseline from the lower tail of the first 10 s, median + MAD
    threshold, hysteresis and debouncing. Spans annotated as bad are ignored
    without shifting sample indices.
 6. Compares detected pulses with the table: count per KIT channel and the
    chronological channel sequence.
-7. Computes pulse statistics (amplitude and width mean/variance), writes a
+7. Checks the timing constraints and the trigger duration (sections below).
+8. Computes pulse statistics (amplitude and width mean/variance), writes a
    per-run log and the summary CSV, saves a timestamped copy of the config and
    requests a report refresh.
 
@@ -141,14 +176,22 @@ Outputs
 .. code-block:: text
 
    <bids_root>/derivatives/1-kit_count_sanity_check_single_channel/
-     sanity_check_overview.csv
+     sanity_check_overview.csv                 one row per recording
+     timing_check_overview.csv                 one row per recording and constraint
      configs/config_<timestamp>.yml
-     sub-<id>/
+     sub-<id>/[ses-<id>/]
        sub-<id>[_ses-<id>]_task-<task>[_run-<n>]_desc-sanitycheck_log.txt
+       sub-<id>[_ses-<id>]_task-<task>[_run-<n>]_desc-timingcheck_intervals.tsv
 
 The multi-channel variant writes to
 ``derivatives/1-kit_count_sanity_check_multi_channel/`` with the same layout
-(its summary columns differ, see the multi-channel section below).
+(its summary columns differ, see the multi-channel section below). Its two
+per-recording files keep the ``_meg`` of the recording name:
+``..._meg_desc-sanitycheck_log.txt`` and
+``..._meg_desc-timingcheck_intervals.tsv``.
+
+A run on some subjects replaces their rows in the two overview tables; the
+rows of the other recordings are kept.
 
 Per-run log
 """""""""""
@@ -164,20 +207,47 @@ Per-run log
 Summary CSV
 """""""""""
 
-``sanity_check_overview.csv`` columns: ``subject``, ``file``, ``trigger_mode``,
-``csv_events``, ``detected_events``, ``counts_match``, ``row_order_match``,
-``reference_channels_valid``, ``pass``, the timing columns
-(``timing_status``, ``timing_constraints``, ``timing_violations``), the
-trigger duration columns (``trigger_duration_status``,
-``trigger_duration_warnings``, see `Trigger duration (both scripts)`_),
-``log_file``, ``comments``, ``mne_version``. Skipped runs keep a row with the
-reason in ``comments``.
+``sanity_check_overview.csv`` columns: ``subject``, ``file``, ``status``,
+``trigger_mode``, ``csv_events``, ``detected_events``, ``counts_match``,
+``row_order_match``, ``reference_channels_valid``, ``pass``, the timing
+columns (``timing_status``, ``timing_constraints``, ``timing_violations``,
+see `Timing constraints (both scripts)`_), the trigger duration columns
+(``trigger_duration_status``, ``trigger_duration_warnings``, see
+`Trigger duration (both scripts)`_), ``log_file``, ``comments``,
+``mne_version``.
+
+``status`` is one of:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 18 82
+
+   * - ``status``
+     - Meaning
+   * - ``pass``
+     - Counts and order match the events table.
+   * - ``fail``
+     - They do not, or the table has no paired JSON. ``comments`` names the
+       channels; a pulse that was recorded but is shorter than 3 ms is listed
+       with its time, width and height.
+   * - ``no_events``
+     - The recording has no events table and no JSON (rest, empty-room):
+       nothing to check, ``pass`` is empty.
+   * - ``skipped``
+     - The JSON declares another ``TriggerMode``; ``pass`` is empty.
+   * - ``error``
+     - A file could not be read, or the table has no ``channel`` column.
 
 Pass/Fail criteria
 ^^^^^^^^^^^^^^^^^^
 
 A run **passes** only if every KIT channel count matches the table exactly
-**and** the detected chronological channel order equals the table order.
+**and** the detected chronological channel order equals the table order. The
+table must hold at least one event and only KIT trigger channels (224 to 231).
+
+Timing violations are reported and leave the PASS as it is, unless the
+configuration sets ``trigger_timing.on_violation: fail``. A trigger duration
+outside its tolerance is always a warning.
 
 Tuning & interpretation
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -205,7 +275,7 @@ Interpretation:
 Troubleshooting
 ^^^^^^^^^^^^^^^
 
-- **Run skipped, "no paired events"**: both ``.csv``/``.tsv`` and ``.json`` must
+- **Run failed, "no paired scope"**: both ``.csv``/``.tsv`` and ``.json`` must
   exist at the same scope; check the fallback hierarchy above.
 - **Run skipped, wrong TriggerMode**: the JSON declares another mode. Use the
   multi-channel script, or stage 8 for ``STI 014`` datasets.
@@ -214,6 +284,136 @@ Troubleshooting
 - **Too many or too few pulses**: the pulses may not start within the first
   10 s used as baseline, or their amplitude may be below 0.3 V; adjust the
   call in the script for that dataset and document it in the config copy.
+
+Timing constraints (both scripts)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The count check says that every trigger arrived. The timing constraints say
+that they arrived *when they should*: "the target comes 33 ms after the
+prime", "a response comes at most 2.5 s after the target", "every interval
+in the recording equals the interval the stimulus computer logged".
+
+Declare them in ``events.json``, next to ``TriggerMode``:
+
+.. code-block:: json
+
+   {
+     "TriggerMode": "single_channel",
+     "TimingConstraints": [
+       {"Name": "prime duration",
+        "From": "prime", "To": "target", "GroupBy": "trial_index",
+        "ExpectedMs": 33.3, "ToleranceMs": 2.0},
+       {"Name": "response window",
+        "From": "target", "To": "response", "GroupBy": "trial_index",
+        "MaxMs": 2520, "Required": false},
+       {"Name": "recording against the stimulus log",
+        "From": "*", "To": "*",
+        "ExpectedFromColumn": "stim_time", "ToleranceMs": 3.0}
+     ]
+   }
+
+Each constraint measures, in the recording, the time from every ``From`` event
+to its ``To`` event.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 24 76
+
+   * - Field
+     - Meaning
+   * - ``Name``
+     - Label used in the tables and in the report.
+   * - ``From``, ``To``
+     - The events that start and end the interval (selectors, below).
+       Required.
+   * - ``GroupBy``
+     - Optional column of the events table: the ``To`` event must be in the
+       same group as the ``From`` event (the same ``trial_index``). Without
+       it, ``To`` is the first matching event after ``From`` and before the
+       next ``From``.
+   * - ``ExpectedMs``
+     - The interval must be this long, within ``ToleranceMs``.
+   * - ``ExpectedFromColumn``
+     - The interval must equal the difference of this column between the two
+       rows: a time stamp logged by the stimulus computer. ``ColumnUnit`` is
+       ``s`` (default) or ``ms``. Give ``ExpectedMs`` or
+       ``ExpectedFromColumn``, not both.
+   * - ``ToleranceMs``
+     - Allowed deviation from the expected interval. Default:
+       ``trigger_timing.default_tolerance_ms`` of the configuration (2 ms).
+   * - ``MinMs``, ``MaxMs``
+     - The interval must lie in this range. Either may be absent.
+   * - ``OnlyBelowMs``
+     - With ``ExpectedFromColumn``: pairs whose expected interval is longer
+       than this are ignored (breaks between blocks, where the drift between
+       the two clocks adds up).
+   * - ``Required``
+     - ``true`` (default): a ``From`` event without its ``To`` event is a
+       violation. ``false``: it is only counted (no response was given).
+
+A constraint needs at least one of ``ExpectedMs``, ``ExpectedFromColumn``,
+``MinMs`` and ``MaxMs``. Field names are not case-sensitive; an unknown field
+makes the constraint ``invalid``.
+
+Selectors (``From``, ``To``):
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 66
+
+   * - Selector
+     - Events it designates
+   * - ``"*"``
+     - Every event. With ``"*"`` on both sides, each event is paired with the
+       next one.
+   * - ``"prime"``
+     - Single-channel mode: the trigger line whose ``TriggerChannels``
+       ``TrialType`` is ``prime``. Otherwise the rows whose ``trial_type`` is
+       ``prime``.
+   * - ``"KIT224"`` or ``224``
+     - The events of that trigger line (single-channel mode), or the events
+       with that code (binary-coded mode).
+   * - ``{"trial_type": "target"}``
+     - The rows of the events table that match every column given.
+   * - ``{"condition": ["a", "b"]}``
+     - A list means any of its values.
+
+The events of the recording and the rows of the events table are paired in
+order. This is meaningful only when the count check has passed, so the timing
+is checked only then (``timing_status`` is ``not_checked`` otherwise).
+
+Results:
+
+- ``timing_status`` of the summary: ``pass``, ``violations``, ``invalid`` (a
+  constraint could not be read: the reason is in ``comments``),
+  ``not_defined`` (no constraint declared) or ``not_checked``.
+  ``timing_constraints`` is the number of constraints and
+  ``timing_violations`` the number of intervals outside their rule.
+- ``timing_check_overview.csv``: one row per recording and constraint, with
+  the number of intervals, their mean, SD, minimum and maximum, the largest
+  deviation and the first violations.
+- ``*_desc-timingcheck_intervals.tsv``: every interval measured, with its
+  rows, expected value and deviation.
+
+Violations are reported and the recording keeps its PASS. With
+``trigger_timing.on_violation: fail`` in the configuration, a recording with
+a violation or an invalid constraint fails.
+
+Three cases to know:
+
+- A run that was stopped before its end has a last trial without its ``To``
+  event. With ``Required`` left to ``true`` this is reported as one violation
+  ("no To event").
+- With ``GroupBy``, use different selectors for ``From`` and ``To``. To check
+  consecutive events, use ``"*"`` on both sides without ``GroupBy``.
+- Rows whose ``GroupBy`` column is ``n/a`` form one group together. Give
+  events outside trials (start and end of the run) a value of their own, or
+  select them out with ``From`` and ``To``.
+
+The measured times have the resolution of the recording (1 ms at 1 kHz), so a
+tolerance below 1 ms cannot be met. For a screen that lasts a whole number of
+frames, half a frame (4.2 ms at 120 Hz) separates "right" from "one frame
+off".
 
 Trigger duration (both scripts)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -290,7 +490,13 @@ duration).
 
 The measured duration is the time the line stays above the detection
 threshold, at 1 kHz. In a trigger test with one-frame pulses (8.3 ms
-declared), the 230 pulses measured 5 to 9 ms, 7.5 ms on average.
+declared), the 230 pulses measured 5 to 9 ms, 7.5 ms on average. For a binary
+code it runs from the first line that rises to the last line that falls.
+
+The logged duration is as good as the time stamps of the stimulus computer.
+A flip time stamp that is a few ms off gives a ``trigger duration (logged)``
+warning while the declared comparison passes: the trigger was right and the
+log was not.
 
 The detector has its own fixed floor, which no dataset can change: a pulse
 shorter than 3 ms is not counted, in both scripts.
@@ -324,10 +530,10 @@ from the ``trial_type`` column when there is one.
 
 .. code-block:: text
 
-   onset  duration  trial_type  value  ...
-   n/a    0.033     fixation    25
-   n/a    0.033     stimuli     73
-   n/a    0.033     mask        49
+   onset  duration  trial_type  value  trigger_duration  ...
+   n/a    0.500     fixation    25     0.033
+   n/a    0.300     stimuli     73     0.033
+   n/a    0.050     mask        49     0.033
 
 Without such a column, or when a row holds something else (empty, ``n/a``,
 text, 0, a number above 255), the codes cannot be compared: only the number
@@ -379,8 +585,13 @@ same code on every row, all eight trigger lines present, no non-finite
 samples, no event starting while another line was held high, no grouped code
 whose lines were never simultaneously high, and no late code transition. Any
 of these produces a warning in the log and FAIL. A recording in which every
-event has a single active line is flagged as a possible single-channel
-dataset labelled as multi-channel.
+event has a single active line (only the codes 1, 2, 4, 8, 16, 32, 64 and
+128) is taken for a single-channel dataset labelled as multi-channel, and
+fails too: use at least one code with two lines.
+
+Timing violations and trigger durations are handled as in the single-channel
+script: reported, without changing the PASS (unless
+``trigger_timing.on_violation: fail``).
 
 A table without a usable code column does not prevent a PASS: the recording
 is then validated on the number of events only, as before, with the warning
@@ -419,10 +630,13 @@ Interpretation:
 - **Fewer events than rows** with ``held_onset_events`` above zero: two
   stimuli were presented while the lines of the first were still high; the
   second was absorbed. Check the stimulus script's pulse duration.
-- **More events than rows** with ``late_falling_code_transitions``: the
-  lines of one code fell at different times and the intermediate codes were
-  counted; raise ``max_onset_skew_ms`` slightly only if the lines also rise
-  with that skew, otherwise fix the trigger wiring or the script.
+- ``late_falling_code_transitions`` **above zero, with counts and codes that
+  match**: the lines of one code did not fall on the same sample. A falling
+  edge never starts an event, so the number of events and their codes are not
+  affected, but the recording fails. Look at the lines of the events
+  concerned in the log (``[Detected combined events]``): a line that falls
+  one sample before or after the others is a sampling effect; a line that
+  falls many samples early is a trigger that was cut on that line.
 - ``grouped_bits_never_coactive``: lines grouped into one event never
   overlapped in time, so the code is a guess; the onset delay between the
   lines is longer than their pulses.

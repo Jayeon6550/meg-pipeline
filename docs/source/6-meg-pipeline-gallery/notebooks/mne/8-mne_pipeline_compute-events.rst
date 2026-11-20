@@ -50,7 +50,8 @@ What you need to provide
   declaring the trigger mode (``"TriggerMode": "single_channel"`` or a
   multi-channel/binary-coded label). The JSON is located with the same
   fallback hierarchy as the stage-1 sanity check (exact scope, then
-  subject + task, subject, dataset root).
+  subject + task, subject, ``task-<task>_events.json`` at the dataset root,
+  ``events.json`` at the dataset root).
 - **STI 014 variant**: the FIFs written by stage 2 and listed in its
   ``kit2fiff_summary.csv``; no events table or JSON is needed.
 

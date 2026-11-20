@@ -255,17 +255,21 @@ The start-up window asks for:
 - **Use DataPixx.** Pixel-mode triggers and response-box buttons.
 - **Eye tracker (EyeLink).** Runs the 9-point calibration, then records to
   ``M<subject><session><run>.edf`` on the EyeLink host, which accepts names
-  of 8 characters at most. At the end of the run the file is copied to the
+  of 8 characters at most (subject and session as typed, run on 2 digits:
+  ``M101101.edf``). Keep subject and session short enough: the EyeLink host
+  does not open a file with a longer name, and the eye-tracking data of the
+  run is then not saved. At the end of the run the file is copied to the
   stimulus computer and renamed (see `Saved data`_).
 - **Dial + response box.** Unchecked, the keyboard is used instead: hold
   ``t`` / ``b`` to turn, and press SPACE to confirm. With the dial and no
   DataPixx, SPACE confirms.
 - **Simulate responses.** Generates the responses automatically, so no
-  participant, dial or response box is needed. The instruction and end
-  screens continue by themselves after 2 s, and the run is saved in
-  ``data_test/`` instead of ``Data/``, so simulated runs never mix with real
-  ones. The simulated settings are in the ``sim.*`` block at the top of the
-  script.
+  participant, dial or response box is needed. The run first waits on a
+  ``SIMULATION`` screen, with no trigger: start the MEG recording there, then
+  press SPACE or ENTER (ESC quits). The instruction and end screens then
+  continue by themselves after 2 s, and the run is saved in ``data_test/``
+  instead of ``Data/``, so simulated runs never mix with real ones. The
+  simulated settings are in the ``sim.*`` block at the top of the script.
 
 The participant starts the run from the instruction screen with a button
 press, and ends it from the end screen. **ESC** stops the run at any time.
@@ -290,7 +294,7 @@ run to 2 digits. Subject 101, session 1, run 1 gives:
      sub-101/ses-01/
        beh/sub-101_ses-01_task-mswm_run-01_beh.tsv                  one row per trial
        meg/sub-101_ses-01_task-mswm_run-01_events.tsv               one row per trigger (DataPixx runs)
-       meg/sub-101_ses-01_task-mswm_run-01_events.json              trigger mode, start time, timing constraints
+       meg/sub-101_ses-01_task-mswm_run-01_events.json              trigger mode and duration, start time, timing constraints
      sourcedata/
        task-mswm_desc-runsummary_beh.mat                            points and bonus of every completed run
        sub-101/ses-01/
@@ -324,6 +328,12 @@ After the session, copy the content of ``Data/`` into the dataset folder on
 NYU Box (``MEG/Data/MSWM``) and save each KIT recording next to its events
 files, under the same name:
 ``sub-101/ses-01/meg/sub-101_ses-01_task-mswm_run-01_meg.con``.
+A simulated run recorded as a trigger test is copied the same way, from
+``data_test/``.
+
+One launch of the script is one run and one events file, so make one KIT
+recording per launch: start it before the first screen is passed, and stop it
+only after the end screen, which sends the last trigger (``run_end``).
 
 Behaviour file
 ^^^^^^^^^^^^^^
@@ -377,7 +387,8 @@ Events file and trigger check
 When DataPixx is on, the trigger log is written again at the end of the run,
 and also after a crash, as ``meg/<name>_events.tsv``: tab-separated, with
 missing values as ``n/a``. It holds every column of the trigger log, with six
-columns in front, in the form read by the lab's KIT pipeline:
+columns in front and ``trigger_duration`` at the end, in the form read by the
+lab's KIT pipeline:
 
 .. list-table::
    :header-rows: 1
@@ -389,7 +400,11 @@ columns in front, in the form read by the lab's KIT pipeline:
      - ``n/a``: the time of the trigger in the MEG recording, filled during
        preprocessing.
    * - ``duration``
-     - Trigger duration (s).
+     - Duration of the event (s): the time from this trigger to the next one.
+       For the fixed-duration screens this is the time the screen was shown;
+       for ``select`` and ``report`` it is the time until the response was
+       confirmed. For the last ``ITI`` it also includes the saving done
+       before the end screen. ``n/a`` for the last row.
    * - ``trial_type``
      - Name of the event (same as ``Event``).
    * - ``value``
@@ -401,11 +416,18 @@ columns in front, in the form read by the lab's KIT pipeline:
      - Flip time of the first frame with the trigger (same as ``OnsetAbs``).
    * - ``trial_index``
      - Trial number (same as ``Trial``; 0 for ``exp_start`` and ``run_end``).
+   * - ``trigger_duration``
+     - Time the trigger code stayed on (s), from the flip times
+       (``DurationMs`` / 1000). ``n/a`` when the screen ended before the
+       trigger did.
 
 ``meg/<name>_events.json`` is written at start-up, on every launch. It
 declares:
 
 - ``TriggerMode``: ``binary_coded``.
+- ``TriggerDuration``: the number of frames the trigger stays on and the
+  measured frame duration, for example ``{"Frames": 4, "FrameMs": 8.3357}``
+  (33.3 ms).
 - ``RunStarted``: date and time of the launch.
 - ``TimingConstraints``: the time expected between the onsets of two
   consecutive fixed-duration screens (fixation to stimuli, stimuli to mask,
@@ -419,7 +441,24 @@ With the recording saved next to these two files, stage 1 of the pipeline
 (:doc:`trigger count sanity check </6-meg-pipeline-gallery/notebooks/mne/1-mne_pipeline_trigger_count_sanity_check>`,
 script ``1-kit_count_sanity_check_multi_channel.py``) compares the recording
 with the events file: the number of triggers, the count of every code, the
-order of the codes, and the timing constraints.
+order of the codes, the timing constraints and the trigger duration.
+
+The stage needs a pipeline configuration whose ``project.name`` is ``MSWM``
+(a copy of ``pipeline_config_files/config_template.yml``):
+
+.. code-block:: bash
+
+   python -m pipeline.mne_pipelines.kit_general_pipelines.1-kit_count_sanity_check_multi_channel \
+       -c pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/<mswm config>.yml
+
+The result is in
+``MSWM/derivatives/1-kit_count_sanity_check_multi_channel/sanity_check_overview.csv``.
+A complete run has 242 triggers (10 per trial, ``exp_start`` and
+``run_end``). The count, the codes and their order decide PASS or FAIL. The
+timing and the trigger duration are reported next to it (``timing_status``,
+``trigger_duration_status``) and do not change the PASS. A run stopped with
+ESC is checked on the triggers it sent; its unfinished trial appears as one
+timing violation ("no To event").
 
 Files
 =====
