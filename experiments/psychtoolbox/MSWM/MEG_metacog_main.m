@@ -249,7 +249,7 @@ try
         struct('Name', 'recording against the stimulus log', 'From', '*', 'To', '*', ...
         'ExpectedFromColumn', 'OnsetAbs', 'ColumnUnit', 's', 'ToleranceMs', half, 'OnlyBelowMs', 10000)};
     fidJ = fopen([sessPath 'meg' filesep bidsBase '_events.json'], 'w');
-    fprintf(fidJ, '%s', jsonencode(sidecar));
+    fprintf(fidJ, '%s', jsonencode(sidecar, 'PrettyPrint', true));
     fclose(fidJ);
 
 
