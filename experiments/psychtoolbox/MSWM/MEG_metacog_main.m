@@ -135,13 +135,10 @@ end
 
 try
     %% ======================= 3. Output files =======================
-    if exist('subjectMat.mat', 'file')
-        load('subjectMat.mat', 'subjectMat');
-    else
-        subjectMat = table({},[],[],[],{},[],[],[], 'VariableNames', ...
-            {'Expt','Subject','Session','Run','Gender','Age','TotalPts','Bonus'});
-        save('subjectMat.mat', 'subjectMat');
-    end
+
+
+
+
 
     % folder layout: Data/sub-001/ses-01/{beh, meg, sourcedata}
     % behavioural output goes to beh/; meg/ and sourcedata/ are created empty
@@ -157,6 +154,16 @@ try
     for folder = {[sessPath 'beh'], [sessPath 'meg'], [srcPath 'beh']}
         if ~exist(folder{1}, 'dir'), mkdir(folder{1}); end
     end
+
+    subjFile = [mainPath dataRoot filesep 'sourcedata' filesep 'task-mswm_desc-runsummary_beh.mat'];
+    if exist(subjFile, 'file')
+        load(subjFile, 'subjectMat');
+    else
+        subjectMat = table({},[],[],[],{},[],[],[], 'VariableNames', ...
+            {'Expt','Subject','Session','Run','Gender','Age','TotalPts','Bonus'});
+        save(subjFile, 'subjectMat');
+    end
+
     behFile    = [dataPath bidsBase '_beh.tsv'];
     eventsFile = [sessPath 'meg' filesep bidsBase '_events.tsv'];
     trgFile    = [srcPath 'beh' filesep bidsBase '_desc-triggers_beh.csv'];
@@ -164,7 +171,7 @@ try
         error('Run %02d of sub-%s ses-%s already exists. Choose another run number.', runNum, subLabel, sessLabel);
     end
 
-    timeStamp = datestr(now, 'ddmmmyy_HHMM');
+
     % fid = fopen([dataPath sprintf('%s_%s_%s_%02d_%s.csv', expt, subject, session, runNum, timeStamp)], 'w');
 
     fid = fopen(behFile, 'w');
@@ -481,14 +488,19 @@ try
         disp('Experiment Successfully Completed!');
     end
     disp('**************')
-    save('subjectMat.mat', 'subjectMat');
+    save(subjFile, 'subjectMat');
 
     if eyeTracker
         Eyelink('Message', 'xDAT %i', 111);
         Eyelink('StopRecording');
         Eyelink('CloseFile');
         Eyelink('ReceiveFile', [], eyeDir, 1);
-        movefile([eyeDir edfHost], [eyeDir bidsBase '_eyetrack.edf']);
+
+        if exist([eyeDir edfHost], 'file')
+            movefile([eyeDir edfHost], [eyeDir bidsBase '_eyetrack.edf']);
+        else
+            warning('EDF file %s was not received; copy it from the EyeLink host by hand.', edfHost);
+        end
     end
 
     if ~quit
@@ -497,7 +509,13 @@ try
     end
     fclose(fidTrg);
 
-    if p.usedatapixx, writeEventsFile(trgFile, eventsFile); end
+    if p.usedatapixx
+        try
+            writeEventsFile(trgFile, eventsFile);
+        catch err
+            warning('events.tsv was not written (%s). The trigger log is safe in %s', err.message, trgFile);
+        end
+    end
 
     cleanupExperiment(dial, p.usedatapixx);
     fprintf('*******************\nExperiment duration = %.2f min\n*******************\n', exptEnd/60);
@@ -1109,8 +1127,27 @@ subj = strtrim(get(h.subject, 'String'));
 sess = strtrim(get(h.session, 'String'));
 runN = str2double(get(h.run, 'String'));
 ageN = str2double(get(h.age, 'String'));
-if isempty(subj) || isempty(sess) || isnan(runN) || isnan(ageN)
-    uiwait(errordlg('Subject and Session must be filled in; Run and Age must be numbers.', 'Input error', 'modal'));
+if isempty(subj) || isempty(sess) || isnan(runN) || isnan(ageN) || runN < 1 || runN ~= round(runN)
+    uiwait(errordlg('Subject and Session must be filled in; Run and Age must be numbers (Run: 1, 2, 3, ...).', 'Input error', 'modal'));
+    return
+end
+
+% a run that already has a behaviour file cannot be used again: put the next free number in the Run field
+subLabel  = subj;
+sessLabel = sess;
+if ~isnan(str2double(subj)), subLabel  = sprintf('%03d', str2double(subj)); end
+if ~isnan(str2double(sess)), sessLabel = sprintf('%02d', str2double(sess)); end
+if get(h.simulate, 'Value'), dataRoot = 'data_test'; else, dataRoot = 'Data'; end
+behDir   = [fileparts(mfilename('fullpath')) filesep dataRoot filesep 'sub-' subLabel filesep 'ses-' sessLabel filesep 'beh' filesep];
+prefix   = sprintf('sub-%s_ses-%s_task-mswm_run-', subLabel, sessLabel);
+saved    = dir([behDir prefix '*_beh.tsv']);
+runsDone = cellfun(@(name) sscanf(name, [prefix '%d']), {saved.name});
+if ismember(runN, runsDone)
+    nextRun = max(runsDone) + 1;
+    set(h.run, 'String', num2str(nextRun));
+    uiwait(warndlg(sprintf(['Run %02d of sub-%s ses-%s is already saved.\n' ...
+        'The run number was changed to %02d. Check it and press Start again.'], ...
+        runN, subLabel, sessLabel, nextRun), 'Run already exists', 'modal'));
     return
 end
 set(fig, 'UserData', 'ok');

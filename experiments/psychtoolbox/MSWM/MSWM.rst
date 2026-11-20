@@ -122,7 +122,7 @@ Conditions and randomization
 A run has ``nTrials`` = 24 trials, which must be a multiple of 12. Half are
 retro-cue and half self-selected. In retro-cue trials, each of the three
 locations is cued equally often. Within each run the trial order is shuffled
-(saved as ``AllCond`` in the ``taskMap`` file). The three ITI values are used
+(saved as ``AllCond`` in the ``taskmap`` file, see `Saved data`_). The three ITI values are used
 equally often and are also shuffled. The orientations are drawn at random on
 every trial.
 
@@ -220,6 +220,9 @@ on the KIT.
 
 Every trigger that is sent is written to the trigger log (see `Saved data`_),
 with its channels, onset, offset, duration and the gap to the next trigger.
+At the end of the run the log is also written as the events file that the
+lab's pipeline compares with the MEG recording (see
+`Events file and trigger check`_).
 
 Running the experiment
 ======================
@@ -243,19 +246,25 @@ participant confirms with the response box (DataPixx digital input).
 
 The start-up window asks for:
 
-- **Subject code, Session, Run, Age, Gender.** Run and Age must be numbers.
+- **Subject code, Session, Run, Age, Gender.** Run and Age must be numbers,
+  and Run a whole number (1, 2, 3, ...). If that run is already saved for
+  this subject and session, a message appears and the Run field changes to
+  the next free number: check it and press Start again.
 - **Testing on my own computer.** Uses screen 0 and a visible 50 x 50 px
   trigger patch. Unchecked, it uses screen 2 and a 1 px trigger (MEG room).
 - **Use DataPixx.** Pixel-mode triggers and response-box buttons.
 - **Eye tracker (EyeLink).** Runs the 9-point calibration, then records to
-  ``M<subject><session><run>.edf``.
+  ``M<subject><session><run>.edf`` on the EyeLink host, which accepts names
+  of 8 characters at most. At the end of the run the file is copied to the
+  stimulus computer and renamed (see `Saved data`_).
 - **Dial + response box.** Unchecked, the keyboard is used instead: hold
   ``t`` / ``b`` to turn, and press SPACE to confirm. With the dial and no
   DataPixx, SPACE confirms.
 - **Simulate responses.** Generates the responses automatically, so no
   participant, dial or response box is needed. The instruction and end
-  screens continue by themselves after 2 s, and the data file names get
-  ``_SIM``. The simulated settings are in the ``sim.*`` block at the top of the
+  screens continue by themselves after 2 s, and the run is saved in
+  ``data_test/`` instead of ``Data/``, so simulated runs never mix with real
+  ones. The simulated settings are in the ``sim.*`` block at the top of the
   script.
 
 The participant starts the run from the instruction screen with a button
@@ -264,31 +273,57 @@ press, and ends it from the end screen. **ESC** stops the run at any time.
 Saved data
 ==========
 
-Behavioural files go to
-``Data/sub-<subject>/sess-<session>/beh/``. A numeric subject is padded to 3
-digits and a numeric session to 2 digits. The script also creates the empty
-``meg/`` and ``sourcedata/`` folders next to ``beh/``, and ``Data/`` is
-Git-ignored.
+The files follow the lab's BIDS naming. They are written inside the experiment
+folder: in ``Data/`` for real runs and in ``data_test/`` for simulated runs.
+Both folders are Git-ignored. Every file of a run starts with the same name:
 
 .. code-block:: text
 
-   Data/sub-101/sess-01/
-     beh/MetaCog_MEG_101_1_01_<ddmmmyy_HHMM>.csv             one row per trial
-     beh/MetaCog_MEG_101_1_01_<ddmmmyy_HHMM>_triggers.csv    one row per trigger
-     beh/Subj101_1_run01_taskMap_<ddmmmyy_HHMM>.mat          trial order (AllCond)
-     beh/eye/M101101.edf                                     if the eye tracker is on
-     beh/error_msg.mat                                       only after a crash
-     meg/
-     sourcedata/
+   sub-<subject>_ses-<session>_task-mswm_run-<run>
 
-``subjectMat.mat`` in the experiment folder collects the total points and
-bonus of every completed run.
+A numeric subject is padded to 3 digits, a numeric session to 2 digits and the
+run to 2 digits. Subject 101, session 1, run 1 gives:
+
+.. code-block:: text
+
+   Data/
+     sub-101/ses-01/
+       beh/sub-101_ses-01_task-mswm_run-01_beh.tsv                  one row per trial
+       meg/sub-101_ses-01_task-mswm_run-01_events.tsv               one row per trigger (DataPixx runs)
+       meg/sub-101_ses-01_task-mswm_run-01_events.json              trigger mode, start time, timing constraints
+     sourcedata/
+       task-mswm_desc-runsummary_beh.mat                            points and bonus of every completed run
+       sub-101/ses-01/
+         beh/sub-101_ses-01_task-mswm_run-01_desc-triggers_beh.csv  trigger log, as written during the run
+         beh/sub-101_ses-01_task-mswm_run-01_desc-taskmap_beh.mat   trial order (AllCond)
+         beh/sub-101_ses-01_task-mswm_run-01_desc-error_beh.mat     only after a crash
+         eyetrack/sub-101_ses-01_task-mswm_run-01_eyetrack.edf      if the eye tracker is on
+
+The behaviour file and the trigger log are written as the run goes, one row
+per trial and one row per trigger, so a run that is stopped or crashes keeps
+what was recorded until then.
+
+**One run number, one launch.** The script does not start a run whose
+behaviour file already exists. The start-up window checks this when Start is
+pressed, and the script checks it again before the screen opens. A run that
+was stopped or crashed keeps its files: start again with the next run number.
+
+``task-mswm_desc-runsummary_beh.mat`` holds the table ``subjectMat``, with one
+row per completed run: experiment name (``MetaCog_MEG``, or ``MetaCog_MEG_SIM``
+for a simulated run), subject, session, run, gender, age, total points and
+bonus.
+
+After the session, copy the content of ``Data/`` into the dataset folder on
+NYU Box (``MEG/Data/MSWM``) and save each KIT recording next to its events
+files, under the same name:
+``sub-101/ses-01/meg/sub-101_ses-01_task-mswm_run-01_meg.con``.
 
 Behaviour file
 ^^^^^^^^^^^^^^
 
-All times are in seconds relative to ``expStart``, which is the end of the
-5 s start screen. Durations and RTs are in ms.
+``beh/<name>_beh.tsv``, tab-separated, one row per completed trial. All times
+are in seconds relative to ``expStart``, which is the end of the 5 s start
+screen. Durations and RTs are in ms.
 
 .. list-table::
    :header-rows: 1
@@ -321,12 +356,63 @@ All times are in seconds relative to ``expStart``, which is the end of the
 Trigger log
 ^^^^^^^^^^^
 
+``sourcedata/.../beh/<name>_desc-triggers_beh.csv``, comma-separated.
 One row per trigger: ``Subject``, ``Session``, ``Run``, ``Trial``,
 ``CueCondition``, ``Event``, ``TrigR``/``TrigG``/``TrigB`` (8-bit pixel value),
 ``MEGChannels``, ``OnsetAbs`` (``GetSecs``), ``OnsetRel`` and ``OffsetRel``
 (s relative to ``expStart``), ``DurationMs`` and ``GapToNextMs``.
 ``GapToNextMs`` is the time with no trigger between this trigger's offset and
 the next trigger's onset; it is NaN for the last trigger.
+
+Events file and trigger check
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When DataPixx is on, the trigger log is written again at the end of the run,
+and also after a crash, as ``meg/<name>_events.tsv``: tab-separated, with
+missing values as ``n/a``. It holds every column of the trigger log, with six
+columns in front, in the form read by the lab's KIT pipeline:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 78
+
+   * - Column
+     - Content
+   * - ``onset``
+     - ``n/a``: the time of the trigger in the MEG recording, filled during
+       preprocessing.
+   * - ``duration``
+     - Trigger duration (s).
+   * - ``trial_type``
+     - Name of the event (same as ``Event``).
+   * - ``value``
+     - Binary trigger code, 1 to 255: the sum of the weights of the channels
+       that are high (224 = 1, 225 = 2, 226 = 4, 227 = 8, 228 = 16, 229 = 32,
+       230 = 64, 231 = 128). ``fixation`` in the retro-cue condition
+       (224+227+228) is 25.
+   * - ``stim_time``
+     - Flip time of the first frame with the trigger (same as ``OnsetAbs``).
+   * - ``trial_index``
+     - Trial number (same as ``Trial``; 0 for ``exp_start`` and ``run_end``).
+
+``meg/<name>_events.json`` is written at start-up, on every launch. It
+declares:
+
+- ``TriggerMode``: ``binary_coded``.
+- ``RunStarted``: date and time of the launch.
+- ``TimingConstraints``: the time expected between the onsets of two
+  consecutive fixed-duration screens (fixation to stimuli, stimuli to mask,
+  mask to ISI, ISI to cue, cue to delay, delay to select, feedback to ITI).
+  Each is the number of frames shown times the measured frame duration, with
+  a tolerance of half a frame. A last rule asks that every interval between
+  two consecutive triggers in the recording equals the interval logged in
+  ``OnsetAbs``.
+
+With the recording saved next to these two files, stage 1 of the pipeline
+(:doc:`trigger count sanity check </6-meg-pipeline-gallery/notebooks/mne/1-mne_pipeline_trigger_count_sanity_check>`,
+script ``1-kit_count_sanity_check_multi_channel.py``) compares the recording
+with the events file: the number of triggers, the count of every code, the
+order of the codes, and the timing constraints.
 
 Files
 =====
