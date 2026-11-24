@@ -138,7 +138,11 @@ so an update of the template never changes what a running study does.
 - To move an experiment to a newer version, replace the lab files of its folder, do a test run and check the output before the next participant.
 - Every run records which copy wrote it: the snapshot holds ``NWSaveVersion`` and ``NWSaveFile``, and the first lines of the console log show them.
 
-The current version is 1.0.
+The current version is 1.1.
+
+- 1.1: the trigger duration is written. ``events.json`` declares how long a pulse is meant to stay on (``TriggerDuration``),
+  and ``events.tsv`` has a ``trigger_duration`` column with how long each pulse stayed on. Stage 1 of the pipeline compares both with the recording.
+- 1.0: first version.
 
 
 Step 2: describe your experiment in ``experiment.json``
@@ -208,7 +212,7 @@ nothing in it is typed a second time in the code.
      - The same, one entry per code, named ``"1"`` to ``"255"``.
    * - ``PulseFrames``
      - optional
-     - Length of a trigger pulse in frames. Default 1.
+     - Length of a trigger pulse in frames. Default 1. It is written in ``events.json`` as ``TriggerDuration``, with the frame duration measured on the display.
    * - ``Devices``
      - optional
      - What the experiment uses besides the display and the triggers: any of ``responsepixx``, ``photodiode``, ``eyelink``, ``audio``, ``microphone``, ``dial``, each with its settings or ``{}``. Only the files of these devices are written, and each one gets a tick box in the start-up window.
@@ -372,7 +376,7 @@ Everything marked MANDATORY in ``main`` is there for one of these reasons.
    * - Introduction page
      - Pixel Mode is switched on only once a page with a black trigger pixel is on the screen, and the run waits there for the operator (SPACE), as the lab rules require. Start the MEG recording while it is shown.
    * - The two flips
-     - A black trigger pixel on every flip without a trigger; a pulse of ``PulseFrames`` frames, with the photodiode patch, on a flip with a trigger; the pulse logged with the time of its flip, so that what is sent and what is logged cannot differ.
+     - A black trigger pixel on every flip without a trigger; a pulse of ``PulseFrames`` frames, with the photodiode patch, on a flip with a trigger; the pulse logged with the time of its flip and with how long it stayed on (``trigger_duration``), so that what is sent and what is logged cannot differ.
    * - Saving the trial
      - One row of ``beh.tsv`` per trial, written to disk at once.
    * - End, ESC, error
@@ -613,7 +617,8 @@ The numbers (1) to (5) are the five places of the table above.
            'cue',      struct('line', 224, 'modality', 'visual'), ...
            'target',   struct('line', 225, 'modality', 'visual'), ...
            'response', struct('line', 226, 'modality', 'response')), ...
-       'devices', {'responsepixx'});                           % what else this script uses
+       'devices', {'responsepixx'}, ...                        % what else this script uses
+       'triggerDuration', struct('Frames', 1, 'FrameMs', 1000 / 120));   % a pulse stays on for 1 frame at 120 Hz
 
    % Optional: say once what a column of your own means (it goes into the .json files).
    nw_save('Describe', 'cue_side', 'side the arrow points to');           % <-- nw_save
@@ -723,6 +728,7 @@ Leaving the ``with run:`` block is the Finish call: a normal end saves the run a
                  "target":   {"line": 225, "modality": "visual"},
                  "response": {"line": 226, "modality": "response"}},
        devices=["responsepixx"],                                       # what else this script uses
+       trigger_duration={"Frames": 1, "FrameMs": 1000 / 120},          # a pulse stays on for 1 frame at 120 Hz
        software={"name": "PsychoPy", "version": psychopy.__version__})
 
    # Optional: say once what a column of your own means (it goes into the .json files).
@@ -784,16 +790,17 @@ After two trials of the experiment above (a response in the first, none in the s
        sourcedata/sub-0955/ses-01/beh/sub-0955_ses-01_task-mystudy_run-01_desc-presses_beh.tsv
        sourcedata/sub-0955/ses-01/beh/sub-0955_ses-01_task-mystudy_run-01_desc-presses_beh.json
 
-``events.tsv``, one row per ``Trigger`` call. The first nine columns are filled by ``nw_save``; ``cue_side`` is the column the script added:
+``events.tsv``, one row per ``Trigger`` call. The first ten columns are filled by ``nw_save``; ``cue_side`` is the column the script added.
+``duration`` and ``trigger_duration`` are ``n/a`` because this script did not give them:
 
 .. code-block:: text
 
-   onset  duration  trial_type  value  channel  trigger_delay  stim_time  trial_index  sent  cue_side
-   n/a    n/a       cue         224    224      0.000000       12.341700  1            1     left
-   n/a    n/a       target      225    225      0.000000       12.841700  1            1     left
-   n/a    n/a       response    226    226      0.004300       13.258300  1            1     left
-   n/a    n/a       cue         224    224      0.000000       15.100000  2            1     right
-   n/a    n/a       target      225    225      0.000000       15.600000  2            1     right
+   onset  duration  trial_type  value  channel  trigger_delay  stim_time  trial_index  sent  trigger_duration  cue_side
+   n/a    n/a       cue         224    224      0.000000       12.341700  1            1     n/a               left
+   n/a    n/a       target      225    225      0.000000       12.841700  1            1     n/a               left
+   n/a    n/a       response    226    226      0.004300       13.258300  1            1     n/a               left
+   n/a    n/a       cue         224    224      0.000000       15.100000  2            1     n/a               right
+   n/a    n/a       target      225    225      0.000000       15.600000  2            1     n/a               right
 
 ``beh.tsv``, one row per ``Trial`` call, with exactly the columns the script gave:
 
@@ -860,6 +867,9 @@ The MATLAB names are given first, the Python names in brackets.
    * - ``taskDescription``, ``instructions``, ``clock``, ``timingConstraints`` (``task_description``, ``instructions``, ``clock``, ``timing_constraints``)
      - Optional. A sentence describing the task, the instructions given to the participant, the clock your times come from, and the intervals between triggers the pipeline should check (see `The events sidecar: events.json`_).
      - Fixed in the script.
+   * - ``triggerDuration`` (``trigger_duration``)
+     - How long your script keeps a pulse on: ``struct('Frames', 1, 'FrameMs', 1000 / 120)`` (``{"Frames": 1, "FrameMs": 1000 / 120}``) for a pulse of one frame at 120 Hz, or ``struct('Ms', 30)`` (``{"Ms": 30}``) for a pulse that is not tied to the display. It is written in ``events.json`` as ``TriggerDuration``, and stage 1 compares every pulse of the recording with it. Without it the self-check gives a warning. It can also be given after Start, once the frame duration is measured: ``nw_save('SetTriggerDuration', 'frames', 1, 'frameMs', ifi * 1000)`` (``run.set_trigger_duration(frames=1, frame_ms=ifi * 1000)``).
+     - Fixed in the script: the number of frames your pulse lasts, and the frame duration of the display.
 
 If a label is not valid, a trigger line is not between 224 and 231, two triggers share a line, or a device name is unknown, Start stops the script with a message that says what to correct.
 That is why it comes before the window is opened: the message is visible and the participant is not waiting.
@@ -884,6 +894,8 @@ That is why it comes before the window is opened: the message is visible and the
      - Only in a test with the triggers switched off: ``false``. Leave it out otherwise.
    * - ``duration``
      - Optional: how long the stimulus stayed on, in seconds.
+   * - ``trigger_duration``
+     - Optional: how long the pulse itself stayed on, in seconds: the time returned by the flip that switched the trigger pixel off, minus ``flipTime``. Stage 1 compares it with the width of the pulse in the recording.
    * - any other column
      - A column of your own (``'cue_side', side``). Give the same ones on every call.
 
@@ -1176,8 +1188,9 @@ One row per trigger pulse, in the order the pulses are sent. The table starts wi
    * - ``sent``
      - 1 if the pulse was sent to the KIT system, 0 if not (a test run with the triggers off).
    * - ``trigger_duration``
-     - Optional. How long the pulse stayed on, in seconds, as measured by the experiment. Not the same as ``duration``, which is how long the event lasts.
-       Stage 1 compares it with the width of the pulse in the recording (a difference is a warning). The template does not write this column yet.
+     - How long the pulse stayed on, in seconds, as measured by the experiment: from the flip that starts the pulse to the flip that ends it. ``n/a`` when not measured.
+       Not the same as ``duration``, which is how long the event lasts. Stage 1 compares it with the width of the pulse in the recording (a difference is a warning).
+       The template fills it for every pulse. A table written by version 1.0 does not have this column.
 
 Three rules follow from how the pipeline reads the table:
 
@@ -1213,8 +1226,9 @@ The pipeline needs the table and its ``.json`` together. A recording whose ``eve
    * - ``TimingConstraints``
      - Optional. The intervals between trigger events that stage 1 checks in the recording, for example "the target comes 500 ms after the cue".
    * - ``TriggerDuration``
-     - Optional. How long a pulse stays on, as a number of frames: ``{"Frames": 4, "FrameMs": 8.3333}`` (33.3 ms), or ``{"Ms": 30}``.
-       Stage 1 compares every pulse of the recording with it (a difference is a warning, never a FAIL). The template does not write this field yet.
+     - How long a pulse is meant to stay on, as a number of frames: ``{"Frames": 4, "FrameMs": 8.3333}`` (33.3 ms), or ``{"Ms": 30}``.
+       Stage 1 compares every pulse of the recording with it (a difference is a warning, never a FAIL).
+       The template writes it from ``PulseFrames`` and the frame duration it measures on the display; without the template, give it to Start (``triggerDuration``).
    * - ``StimulusPresentation``, ``StimulusClock``, ``OnsetRule``
      - Software and version, which clock ``stim_time`` comes from, and how ``onset`` is obtained.
    * - one entry per column
@@ -1233,6 +1247,7 @@ The pipeline needs the table and its ``.json`` together. A recording whose ``eve
      },
      "ExpectedTriggerCounts": {"KIT224": 120, "KIT225": 120, "KIT226": 113},
      "Photodiode": {"Used": true, "Channel": "KIT232", "MNEChannel": "MISC 009", "Patch": "white square, top right corner, on the frames a trigger line is high"},
+     "TriggerDuration": {"Frames": 1, "FrameMs": 8.3357},
      "TimingConstraints": [
        {"Name": "cue to target", "From": "cue", "To": "target", "GroupBy": "trial_index", "ExpectedMs": 500.0, "ToleranceMs": 4.2},
        {"Name": "response window", "From": "target", "To": "response", "GroupBy": "trial_index", "MaxMs": 1500, "Required": false},

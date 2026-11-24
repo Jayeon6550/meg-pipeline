@@ -199,6 +199,9 @@ class Hardware(object):
         if self.use["eyelink"]:
             self._eyelink_open(definition["devices"]["eyelink"])
 
+        if self.triggers:
+            # how long a pulse is meant to stay on, with the frame duration measured on this display
+            self.run.set_trigger_duration(frames=self.pulse_frames, frame_ms=self.ifi * 1000.0)
         self.run.info["Display"] = {
             "ScreenNumber": int(screen), "WindowSize": [self.width, self.height], "FullScreen": self.full_screen,
             "MeasuredRefreshRateHz": rate, "FrameDurationS": self.ifi, "PhotodiodeRect": patch_rect,
@@ -268,10 +271,10 @@ class Hardware(object):
             self.tracker.sendMessage("TRIGGER %s" % name)
         for _ in range(self.pulse_frames - 1):
             self._flip(None, trigger["rgb"], trigger["patch"], False)
-        self._flip(None, [0, 0, 0], False, True)                           # pulse off, the drawing stays on screen
+        t_off = self._flip(None, [0, 0, 0], False, True)                   # pulse off, the drawing stays on screen
         if event_time is not None:
             columns["trigger_delay"] = t - event_time
-        self.run.trigger(name, stim_time=t, sent=self.use["triggers"], **columns)
+        self.run.trigger(name, stim_time=t, sent=self.use["triggers"], trigger_duration=t_off - t, **columns)
         return t
 
     def _flip(self, when, trigger_rgb, patch_on, clear):

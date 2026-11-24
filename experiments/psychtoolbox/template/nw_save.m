@@ -1,7 +1,7 @@
 function varargout = nw_save(command, varargin)
 %NW_SAVE One way to save what an experiment produces on the MEG stimulus computer.
 %
-% NYUAD MEG lab standard, version 1.0. Documentation: docs "Experiment
+% NYUAD MEG lab standard, version 1.1. Documentation: docs "Experiment
 % design". The Python twin of this function is
 % experiments/psychopy/template/nw_save.py: same folders, same file names,
 % same columns.
@@ -68,12 +68,21 @@ function varargout = nw_save(command, varargin)
 %                      with one field per device holding its settings
 %       taskDescription, instructions, clock (which clock the times come from),
 %       software (struct), codeVersion, timingConstraints (cell array of structs,
-%       see nw_save('StimulusLogConstraint')), autosave (true: save after every
-%       trial), captureConsole (true: diary to the console log)
+%       see nw_save('StimulusLogConstraint')), triggerDuration (how long a pulse
+%       stays on: struct('Frames', 1, 'FrameMs', 8.3333) or struct('Ms', 30);
+%       with a definition, PulseFrames frames of the Display.RefreshRateHz of
+%       experiment.json), autosave (true: save after every trial),
+%       captureConsole (true: diary to the console log)
 %   nw_save('Trigger', name, stimTime, column, value, ...)   one trigger pulse;
 %       stimTime is the time of the flip that carries it. Columns the function
-%       knows: trial_index, duration, trigger_delay (0), sent (true), trial_type
-%       (name); any other column is added to events.tsv.
+%       knows: trial_index, duration (of the event), trigger_delay (0), sent
+%       (true), trial_type (name), trigger_duration (how long the pulse stayed
+%       on, s: time of the flip that ends it - stimTime); any other column is
+%       added to events.tsv.
+%   nw_save('SetTriggerDuration', 'frames', n, 'frameMs', ms)   how long a pulse
+%       is meant to stay on, for events.json (TriggerDuration); or 'ms', 30 for
+%       a pulse not tied to the display. Stage 1 of the pipeline compares
+%       every pulse of the recording with it.
 %   nw_save('Trial', column, value, ...)         one trial of beh.tsv; saves the run
 %   nw_save('Press', stimTime, button, column, value, ...)   responsepixx, keyboard
 %   nw_save('Dial', stimTime, value, column, value, ...)     dial
@@ -252,6 +261,10 @@ switch lower(command)
             R.devices.(name).(names{k}) = extra.(names{k});
         end
 
+    case 'settriggerduration'
+        localNeedOpen(R);
+        R.triggerDuration = localTriggerDuration(localPairs(varargin));
+
     case 'info'
         localNeedOpen(R);
         R.info.(varargin{1}) = varargin{2};
@@ -356,7 +369,7 @@ end
 % =========================================================================
 function columns = localEventsColumns()
 columns = {'onset', 'duration', 'trial_type', 'value', 'channel', ...
-    'trigger_delay', 'stim_time', 'trial_index', 'sent'};
+    'trigger_delay', 'stim_time', 'trial_index', 'sent', 'trigger_duration'};
 end
 
 function d = localEventsDescriptions()
@@ -380,6 +393,9 @@ d.stim_time = localD(['time of the trigger pulse on the clock of the stimulus co
 d.trial_index = localD(['trial this pulse belongs to (same number as in beh.tsv, ' ...
     '1 = first trial); n/a outside trials']);
 d.sent = localD('1 if the pulse was sent to the KIT system, 0 if not (triggers off)');
+d.trigger_duration = localD(['how long the trigger pulse stayed on, measured by the experiment ' ...
+    '(from the flip that starts the pulse to the flip that ends it); ' ...
+    'not the duration of the event; n/a when not measured'], 's');
 d.stim_file = localD('sound file played (path relative to the stimuli folder of the experiment)');
 end
 
@@ -483,6 +499,7 @@ o = struct('experimentdir', '', 'dataset', '', 'task', '', 'subject', '', 'sessi
     'codeversion', '', 'autosave', true, 'captureconsole', true);
 o.devices = {};
 o.timingconstraints = {};
+o.triggerduration = [];
 o.definition = [];
 o.launch = [];
 names = fieldnames(given);
@@ -516,6 +533,10 @@ if ~isempty(o.definition)
     if ~isfield(was, 'taskdescription'), o.taskdescription = def.taskDescription; end
     if ~isfield(was, 'instructions'), o.instructions = def.instructions; end
     if ~isfield(was, 'timingconstraints'), o.timingconstraints = def.timingConstraints; end
+    if ~isfield(was, 'triggerduration') && ~strcmpi(strtrim(o.triggermode), 'none')
+        % the nominal frame; the hardware helper replaces it with the measured one
+        o.triggerduration = struct('Frames', def.pulseFrames, 'FrameMs', 1000 / def.display.RefreshRateHz);
+    end
 end
 % the launcher gives who is recorded
 if ~isempty(o.launch)
@@ -532,7 +553,10 @@ for need = {'dataset', 'task', 'subject'}
 end
 
 R = struct('open', false);
-R.version = '1.0';
+R.version = '1.1';
+% 1.1  trigger duration: events.json TriggerDuration (how long a pulse is meant to stay on) and
+%      the trigger_duration column of events.tsv (how long each pulse stayed on); stage 1 of
+%      the pipeline compares both with the recording.
 R.task = localLabel(o.task, 'task');
 R.subject = localLabel(o.subject, 'sub');
 R.session = localLabel(o.session, 'ses');
@@ -647,6 +671,7 @@ if isstruct(o.timingconstraints)
     o.timingconstraints = num2cell(o.timingconstraints);
 end
 R.timingConstraints = o.timingconstraints;
+R.triggerDuration = localTriggerDuration(o.triggerduration);   % events.json TriggerDuration, or []
 R.autosave = logical(o.autosave);
 R.info = struct();
 R.described = struct();           % 'Describe': columns of the experiment, any table
@@ -1119,6 +1144,7 @@ row.trigger_delay = localTake(extra, 'trigger_delay', 0);
 row.stim_time = varargin{2};
 row.trial_index = localTake(extra, 'trial_index', []);
 row.sent = sent;
+row.trigger_duration = localTake(extra, 'trigger_duration', []);
 names = fieldnames(extra);
 for k = 1:numel(names)
     if ~isfield(row, names{k})
@@ -1142,6 +1168,62 @@ if isnumeric(row.stim_time) && isscalar(row.stim_time)
         R.timeOrderOk = false;
     end
     R.lastTime = row.stim_time;
+end
+end
+
+function spec = localTriggerDuration(given)
+% The TriggerDuration field of events.json: struct('Frames', n, 'FrameMs', ms) for a
+% pulse that lasts a number of frames of the display, struct('Ms', ms) otherwise;
+% ToleranceMs is optional. given: such a struct (any letter case), a number of ms, or [].
+spec = [];
+if isempty(given)
+    return
+end
+if isnumeric(given)
+    given = struct('Ms', given);
+end
+if ~isstruct(given) || numel(given) ~= 1
+    error('nw_save:TriggerDuration', ['The trigger duration is struct(''Frames'', n, ''FrameMs'', ms), ' ...
+        'struct(''Ms'', ms) or a number of ms.']);
+end
+low = struct();
+names = fieldnames(given);
+for k = 1:numel(names)
+    key = lower(strrep(names{k}, '_', ''));
+    if ~any(strcmp(key, {'frames', 'framems', 'ms', 'tolerancems', 'description'}))
+        error('nw_save:TriggerDuration', ...
+            'TriggerDuration: unknown field "%s" (use Frames, FrameMs, Ms, ToleranceMs).', names{k});
+    end
+    low.(key) = given.(names{k});
+end
+labels = struct('frames', 'Frames', 'framems', 'FrameMs', 'ms', 'Ms', 'tolerancems', 'ToleranceMs');
+keys = fieldnames(labels);
+for k = 1:numel(keys)
+    if isfield(low, keys{k}) && ~isempty(low.(keys{k}))
+        v = low.(keys{k});
+        if ~isnumeric(v) || ~isscalar(v) || ~isfinite(v) || v <= 0
+            error('nw_save:TriggerDuration', 'TriggerDuration: %s must be a positive number.', labels.(keys{k}));
+        end
+    elseif isfield(low, keys{k})
+        low = rmfield(low, keys{k});
+    end
+end
+spec = struct();
+if isfield(low, 'frames') || isfield(low, 'framems')
+    if ~isfield(low, 'frames') || ~isfield(low, 'framems')
+        error('nw_save:TriggerDuration', ...
+            'TriggerDuration: Frames and FrameMs go together (number of frames, ms per frame).');
+    end
+    spec.Frames = double(low.frames);
+    spec.FrameMs = round(double(low.framems) * 1e4) / 1e4;
+elseif isfield(low, 'ms')
+    spec.Ms = double(low.ms);
+else
+    spec = [];
+    return
+end
+if isfield(low, 'tolerancems')
+    spec.ToleranceMs = double(low.tolerancems);
 end
 end
 
@@ -1321,6 +1403,9 @@ md.StimulusPresentation = localStimulusPresentation(R);
 if ~isempty(R.timingConstraints)
     md.TimingConstraints = R.timingConstraints;
 end
+if ~isempty(R.triggerDuration)
+    md.TriggerDuration = R.triggerDuration;
+end
 md = localColumnBlock(md, R.tables.events.columns, R.tables.events.descriptions, R.described, ...
     localEventsDescriptions());
 end
@@ -1478,6 +1563,10 @@ if ~strcmp(R.mode, 'none')
     if ~R.timeOrderOk
         findings(end + 1, :) = {'error', 'events.tsv', ...
             'stim_time goes back in time; rows must be in the order the pulses were sent'};
+    end
+    if isempty(R.triggerDuration)
+        findings(end + 1, :) = {'warning', 'events.json', ...
+            'TriggerDuration is not declared: stage 1 cannot check how long the pulses stay on'};
     end
 end
 for k = 1:numel(R.voiceFiles)
