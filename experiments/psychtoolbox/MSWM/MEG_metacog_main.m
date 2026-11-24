@@ -336,8 +336,11 @@ try
             mkdir(eyeDir);
         end
         initEyeTracker(window, col.black);
-        edfHost = sprintf('M%s%s%02d.edf', subject, session, runNum);
-        Eyelink('openfile', edfHost);
+        edfHost = sprintf('%s%s%02d', subLabel, sessLabel, runNum);
+        edfHost = ['M' edfHost(max(1, end-6):end) '.edf'];   % 8 characters at most
+        if Eyelink('OpenFile', edfHost) ~= 0
+            error('EyeLink could not open %s. Run not started.', edfHost);
+        end
         %Eyelink('openfile', sprintf('M%s%s%02d.edf', subject, session, runNum));   % host needs <= 8 chars
     end
 
