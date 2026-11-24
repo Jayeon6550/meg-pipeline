@@ -250,3 +250,7 @@ publication/
 # --- Empty-room dashboard download cache (large raw MEG, not committed) ---
 .dashboard_cache/
 empty-room-cache/
+
+# --- Stimulus-computer output of the experiments (nw_save standard): participant data, never in Git ---
+experiments/**/data/
+experiments/**/data_test/

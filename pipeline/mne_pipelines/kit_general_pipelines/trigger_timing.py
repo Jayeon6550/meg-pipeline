@@ -34,7 +34,10 @@ From, To             which events start and end the interval (selectors, below)
 GroupBy              optional column of the events table: the To event must be
                      in the same group as the From event (same trial_index).
                      Without it, To is the first matching event after From and
-                     before the next From.
+                     before the next From. Rows without a value in this column
+                     (n/a) belong to no group and are left out of the
+                     constraint. With the same selector for From and To, each
+                     event is paired with the next one of its group.
 ExpectedMs           the interval must be this long ...
 ExpectedFromColumn   ... or as long as the difference of this column between
                      the two rows (a time stamp logged by the stimulus
@@ -46,7 +49,8 @@ OnlyBelowMs          with ExpectedFromColumn: ignore pairs whose expected
                      interval is longer than this (breaks between blocks,
                      where the drift between the two clocks adds up)
 Required             true (default): a From event without its To event is a
-                     violation; false: it is only counted (no response given)
+                     violation; false: it is only counted (no response given).
+                     true/false, or the text "true"/"false", "yes"/"no"
 
 Selectors (From, To)
 --------------------
@@ -62,6 +66,32 @@ Selectors (From, To)
 The events of the recording and the rows of the events table are paired in
 order, which is only meaningful when the count check has passed: the timing is
 not checked otherwise.
+
+Trigger duration
+----------------
+How long a trigger (a pulse, or a binary code) stays on is a choice of the
+experiment. The dataset declares it in its events.json, as a number of frames
+of the display:
+
+    "TriggerDuration": {"Frames": 4, "FrameMs": 8.3357}
+
+The expected duration is Frames x FrameMs (here 33.3 ms) and, unless
+"ToleranceMs" is given, the tolerance is half a frame. A trigger that is not
+tied to the display declares its duration directly: {"Ms": 30} or simply 30
+(tolerance: ToleranceMs, else trigger_timing.default_tolerance_ms). As for
+the constraints, the events.json of the recording is used when it has the
+field, otherwise the dataset-level sidecar.
+
+Two comparisons are made with the duration measured in the recording:
+
+trigger duration (declared)  every detected trigger against the declared value
+trigger duration (logged)    every detected trigger against the duration the
+                             stimulus computer logged for it, in the
+                             trigger_duration column of the events table (s);
+                             only when rows and events can be paired
+
+A trigger outside the tolerance is a WARNING: it is reported in the overview,
+the log and the comments, and never changes the PASS of the recording.
 """
 from __future__ import annotations
 
@@ -84,8 +114,13 @@ PAIR_COLUMNS = [
     "interval_ms", "expected_ms", "deviation_ms", "violation",
 ]
 SUMMARY_COLUMNS = ["timing_status", "timing_constraints", "timing_violations"]
+DURATION_SUMMARY_COLUMNS = ["trigger_duration_status", "trigger_duration_warnings"]
+DURATION_FIELD = "TriggerDuration"          # events.json
+DURATION_COLUMN = "trigger_duration"        # events table, seconds
+_DURATION_KEYS = {"frames", "framems", "ms", "tolerancems", "description"}
 DEFAULTS = {"enabled": True, "default_tolerance_ms": 2.0, "on_violation": "warn", "max_listed": 10,
             "constraints": []}
+_EPS_MS = 1e-6   # numerical slack on the limits of a constraint, far below the 1 ms of a sample
 _FIELDS = {"name", "from", "to", "groupby", "expectedms", "expectedfromcolumn", "columnunit", "tolerancems",
            "minms", "maxms", "onlybelowms", "required", "description"}
 
@@ -142,6 +177,20 @@ def constraints_for_recording(metadata: dict, bids_root, task, settings: dict):
     return constraints, source
 
 
+def _boolean(value, default: bool, what: str) -> bool:
+    """true/false as JSON gives them, or written as text ("false", "no", 0); raises ValueError otherwise."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return default
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    text = str(value).strip().lower()
+    if text in ("true", "yes", "1"):
+        return True
+    if text in ("false", "no", "0"):
+        return False
+    raise ValueError(f"{what} must be true or false")
+
+
 def _normalise(constraint, index: int, default_tolerance: float) -> dict:
     """One constraint with lower-case keys and checked values; raises ValueError with the reason."""
     if not isinstance(constraint, dict):
@@ -171,7 +220,7 @@ def _normalise(constraint, index: int, default_tolerance: float) -> dict:
         "column_unit": str(low.get("columnunit") or "s").strip().lower(),
         "tolerance_ms": number("tolerancems"),
         "min_ms": number("minms"), "max_ms": number("maxms"), "only_below_ms": number("onlybelowms"),
-        "required": True if low.get("required") is None else bool(low["required"]),
+        "required": _boolean(low.get("required"), True, "Required"),
     }
     if out["tolerance_ms"] is None:
         out["tolerance_ms"] = float(default_tolerance)
@@ -266,7 +315,11 @@ def select_events(table: pd.DataFrame, selector, line_names: dict | None, code_c
 # The check
 # ---------------------------------------------------------------------------
 def _pairs(from_rows, to_rows, groups, same_selector: bool):
-    """(from_row, to_row or -1) for every From event."""
+    """(from_row, to_row or -1) for every From event.
+
+    With the same selector on both sides, each event is paired with the next
+    one (of its group, with ``groups``); the last one has no successor, which
+    is not a missing To."""
     out = []
     to_rows = np.asarray(to_rows)
     if groups is not None:
@@ -275,6 +328,8 @@ def _pairs(from_rows, to_rows, groups, same_selector: bool):
             by_group.setdefault(groups[row], []).append(int(row))
         for row in from_rows:
             later = [t for t in by_group.get(groups[row], []) if t > row]
+            if same_selector and not later:
+                continue    # last event of its group
             out.append((int(row), later[0] if later else -1))
         return out
     for k, row in enumerate(from_rows):
@@ -316,6 +371,10 @@ def check_timing(table: pd.DataFrame, onsets_s, constraints, settings: dict,
                 if c["groupby"] not in table.columns:
                     raise ValueError(f"the events table has no column '{c['groupby']}' (GroupBy)")
                 groups = _as_text(table[c["groupby"]]).to_numpy()
+                # a row without a group value (n/a) belongs to no group: it is neither a From nor a To
+                in_a_group = ~np.isin(groups, ["", "n/a", "nan"])
+                from_mask = from_mask & in_a_group
+                to_mask = to_mask & in_a_group
             stamps = None
             if c["expected_column"]:
                 if c["expected_column"] not in table.columns:
@@ -329,7 +388,7 @@ def check_timing(table: pd.DataFrame, onsets_s, constraints, settings: dict,
 
         from_rows = np.flatnonzero(from_mask)
         same = bool(np.array_equal(from_mask, to_mask))
-        pairs = _pairs(from_rows, np.flatnonzero(to_mask), groups, same and groups is None)
+        pairs = _pairs(from_rows, np.flatnonzero(to_mask), groups, same)
         intervals, deviations, listed = [], [], []
         n_unpaired = n_violations = n_skipped = 0
         for from_row, to_row in pairs:
@@ -350,11 +409,12 @@ def check_timing(table: pd.DataFrame, onsets_s, constraints, settings: dict,
                     continue
             deviation = interval - expected if expected is not None else np.nan
             reasons = []
-            if expected is not None and abs(deviation) > c["tolerance_ms"]:
+            # _EPS_MS: an interval exactly on a limit is inside it, whatever the rounding of the subtraction
+            if expected is not None and abs(deviation) > c["tolerance_ms"] + _EPS_MS:
                 reasons.append(f"{interval:.1f} ms instead of {expected:.1f}")
-            if c["min_ms"] is not None and interval < c["min_ms"]:
+            if c["min_ms"] is not None and interval < c["min_ms"] - _EPS_MS:
                 reasons.append(f"{interval:.1f} ms, below {c['min_ms']:g}")
-            if c["max_ms"] is not None and interval > c["max_ms"]:
+            if c["max_ms"] is not None and interval > c["max_ms"] + _EPS_MS:
                 reasons.append(f"{interval:.1f} ms, above {c['max_ms']:g}")
             if reasons:
                 n_violations += 1
@@ -422,28 +482,200 @@ def log_lines(results: list, source: str) -> list:
     return lines
 
 
+# ---------------------------------------------------------------------------
+# Trigger duration
+# ---------------------------------------------------------------------------
+def _sidecar_field(metadata: dict, bids_root, task, field: str):
+    """A field of the recording's events.json, else of the dataset-level sidecars, and where it was found."""
+    if isinstance(metadata, dict) and field in metadata:
+        return metadata.get(field), "events.json of the recording"
+    root = Path(bids_root)
+    for name in ([f"task-{task}_events.json"] if task else []) + ["events.json"]:
+        data = _load_json(root / name)
+        if field in data:
+            return data.get(field), name
+    return None, ""
+
+
+def declared_trigger_duration(metadata: dict, bids_root, task, settings: dict):
+    """The duration the dataset declares for its triggers.
+
+    Returns (spec, source); spec is None when nothing is declared, else a dict
+    with expected_ms, tolerance_ms and rule (text). A field that cannot be read
+    raises ValueError."""
+    raw, source = _sidecar_field(metadata, bids_root, task, DURATION_FIELD)
+    if raw is None:
+        return None, source
+
+    def number(value, what):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not np.isfinite(value) or value <= 0:
+            raise ValueError(f"{DURATION_FIELD}: {what} must be a positive number")
+        return float(value)
+
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        raw = {"Ms": raw}
+    if not isinstance(raw, dict):
+        raise ValueError(f'{DURATION_FIELD} must be an object such as {{"Frames": 4, "FrameMs": 8.33}} or a number of ms')
+    spec = {str(key).strip().lower(): value for key, value in raw.items()}
+    unknown = sorted(set(spec) - _DURATION_KEYS)
+    if unknown:
+        raise ValueError(f"{DURATION_FIELD}: unknown field(s) {', '.join(unknown)} (use Frames, FrameMs, Ms, ToleranceMs)")
+    frame = number(spec["framems"], "FrameMs") if "framems" in spec else None
+    if "frames" in spec:
+        frames = number(spec["frames"], "Frames")
+        if frame is None:
+            raise ValueError(f"{DURATION_FIELD}: Frames needs FrameMs, the duration of one frame in ms")
+        expected = frames * frame
+        text = f"{frames:g} frame(s) x {frame:g} ms = {expected:.3f} ms"
+        if "ms" in spec and abs(number(spec["ms"], "Ms") - expected) > 0.01:
+            raise ValueError(f"{DURATION_FIELD}: Ms ({spec['ms']:g}) is not Frames x FrameMs ({expected:.3f})")
+    elif "ms" in spec:
+        expected = number(spec["ms"], "Ms")
+        text = f"{expected:g} ms"
+    else:
+        raise ValueError(f"{DURATION_FIELD} needs Frames with FrameMs, or Ms")
+    if "tolerancems" in spec:
+        tolerance = number(spec["tolerancems"], "ToleranceMs")
+    else:
+        tolerance = frame / 2.0 if frame is not None else float(settings["default_tolerance_ms"])
+    return {"expected_ms": expected, "tolerance_ms": tolerance, "frame_ms": frame,
+            "rule": f"{text}, tolerance {round(tolerance, 3):g} ms"}, source
+
+
+def _duration_row(name: str, rule: str, widths, expected, tolerance: float, onsets, rows, n_events: int,
+                  max_listed: int) -> dict:
+    """One overview row: the measured durations of the triggers in ``rows`` against ``expected`` (ms)."""
+    widths = np.asarray(widths, dtype=float)
+    deviation = widths - expected
+    bad = np.abs(deviation) > tolerance + 1e-9
+    expected_each = np.broadcast_to(np.asarray(expected, dtype=float), widths.shape)
+    listed = [f"event {int(rows[i]) + 1} at {onsets[i]:.3f} s: {widths[i]:.1f} ms (expected {expected_each[i]:.1f})"
+              for i in np.flatnonzero(bad)[:max_listed]]
+    n_bad = int(bad.sum())
+    if n_bad > max_listed:
+        listed.append(f"and {n_bad - max_listed} more")
+    result = {"constraint": name, "status": "warning" if n_bad else "pass", "from": "*", "to": "", "rule": rule,
+              "n_from": int(n_events), "n_intervals": int(len(widths)), "n_unpaired": int(n_events - len(widths)),
+              "n_violations": n_bad, "violations": "; ".join(listed)}
+    if len(widths):
+        result.update(
+            interval_mean_ms=round(float(widths.mean()), 3),
+            interval_sd_ms=round(float(widths.std(ddof=1)), 3) if len(widths) > 1 else 0.0,
+            interval_min_ms=round(float(widths.min()), 3), interval_max_ms=round(float(widths.max()), 3),
+            deviation_mean_ms=round(float(deviation.mean()), 3),
+            deviation_max_abs_ms=round(float(np.abs(deviation).max()), 3))
+    return result
+
+
+def check_trigger_durations(table: pd.DataFrame, onsets_s, widths_ms, spec, settings: dict,
+                            comparable: bool = True) -> list:
+    """Measured trigger durations against the declared one and against the logged ones.
+
+    ``widths_ms`` and ``onsets_s`` describe the detected triggers, in time order.
+    ``spec`` comes from declared_trigger_duration (None: nothing declared). The
+    events table is used only when ``comparable`` (its rows are the detected
+    triggers, in order) and it has a trigger_duration column."""
+    widths = np.asarray(widths_ms, dtype=float)
+    onsets = np.asarray(onsets_s, dtype=float)
+    max_listed = int(settings.get("max_listed", 10))
+    everything = np.arange(len(widths))
+    results = []
+    if spec is not None:
+        results.append(_duration_row(
+            "trigger duration (declared)", spec["rule"], widths, spec["expected_ms"], spec["tolerance_ms"],
+            onsets, everything, len(widths), max_listed))
+    if comparable and table is not None and DURATION_COLUMN in getattr(table, "columns", []) \
+            and len(table) == len(widths):
+        logged = pd.to_numeric(table[DURATION_COLUMN], errors="coerce").to_numpy(dtype=float) * 1000.0
+        valid = np.isfinite(logged)
+        tolerance = spec["tolerance_ms"] if spec is not None else float(settings["default_tolerance_ms"])
+        if valid.any():
+            results.append(_duration_row(
+                "trigger duration (logged)",
+                f"{DURATION_COLUMN} column of the events table (s), tolerance {round(tolerance, 3):g} ms",
+                widths[valid], logged[valid], tolerance, onsets[valid], everything[valid], len(widths), max_listed))
+    return results
+
+
+def _durations_for_recording(*, subject, raw_path, table, onsets_s, widths_ms, metadata, bids_root, task,
+                             settings, comparable) -> dict:
+    """Summary columns, overview rows, log lines and notes of the trigger duration check."""
+    out = {"summary": dict.fromkeys(DURATION_SUMMARY_COLUMNS, ""), "overview": [], "log": [], "notes": []}
+    if widths_ms is None:
+        return out
+    try:
+        spec, source = declared_trigger_duration(metadata, bids_root, task, settings)
+    except ValueError as exc:
+        out["summary"].update(trigger_duration_status="invalid", trigger_duration_warnings="")
+        out["log"] = ["", "[Trigger duration]", f"not checked: {exc}"]
+        out["notes"] = [f"WARNING, trigger duration not checked: {exc}"]
+        return out
+    results = check_trigger_durations(table, onsets_s, widths_ms, spec, settings, comparable)
+    if not results:
+        out["summary"]["trigger_duration_status"] = "not_declared"
+        out["log"] = ["", "[Trigger duration]",
+                      f"not declared (events.json {DURATION_FIELD}, events table column {DURATION_COLUMN})"]
+        return out
+    for r in results:
+        r.update(subject=subject, file=str(raw_path))
+    n_warnings = int(sum(r["n_violations"] for r in results))
+    out["summary"].update(trigger_duration_status="warning" if n_warnings else "pass",
+                          trigger_duration_warnings=n_warnings)
+    out["overview"] = results
+    lines = ["", f"[Trigger duration] (declared in: {source or 'nowhere'}; a difference is a warning, never a FAIL)"]
+    for r in results:
+        lines.append(f"- {r['constraint']}: {r['status']} | {r['rule']}")
+        if r["n_intervals"]:
+            lines.append(f"    {r['n_intervals']} trigger(s): mean {r['interval_mean_ms']} ms, SD {r['interval_sd_ms']}, "
+                         f"range {r['interval_min_ms']} to {r['interval_max_ms']}; "
+                         f"{r['n_violations']} outside the tolerance")
+        if r["violations"]:
+            lines.append(f"    {r['violations']}")
+    out["log"] = lines
+    out["notes"] = [f"WARNING, {r['constraint']}: {r['n_violations']} of {r['n_intervals']} trigger(s) outside "
+                    f"the tolerance ({r['rule']}); first: {r['violations'].split('; ')[0]}"
+                    for r in results if r["n_violations"]]
+    return out
+
+
 def run_for_recording(*, subject, raw_path, table, onsets_s, metadata, bids_root, task, settings,
-                      line_names=None, code_column="channel", comparable=True, pairs_path=None):
+                      line_names=None, code_column="channel", comparable=True, pairs_path=None, widths_ms=None):
     """Everything a sanity-check script needs for one recording.
 
-    Returns a dict: ``summary`` (the three columns added to the script's
-    summary row), ``overview`` (rows of timing_check_overview.csv),
-    ``log`` (lines for the log file), ``notes`` (text for the comments) and
-    ``fails`` (True when the configuration turns violations into a FAIL)."""
-    empty = {"summary": {"timing_status": "", "timing_constraints": "", "timing_violations": ""},
+    Returns a dict: ``summary`` (the columns added to the script's summary
+    row), ``overview`` (rows of timing_check_overview.csv), ``log`` (lines for
+    the log file), ``notes`` (text for the comments) and ``fails`` (True when
+    the configuration turns violations into a FAIL).
+
+    ``widths_ms`` (the measured duration of every detected trigger, in the
+    order of ``onsets_s``) switches the trigger duration check on. Its results
+    are added to the same outputs; they are warnings and never set ``fails``."""
+    empty = {"summary": {"timing_status": "", "timing_constraints": "", "timing_violations": "",
+                         **dict.fromkeys(DURATION_SUMMARY_COLUMNS, "")},
              "overview": [], "log": [], "notes": [], "fails": False}
     if not settings.get("enabled", True):
         return empty
+    duration = _durations_for_recording(
+        subject=subject, raw_path=raw_path, table=table, onsets_s=onsets_s, widths_ms=widths_ms,
+        metadata=metadata, bids_root=bids_root, task=task, settings=settings, comparable=comparable)
+
+    def with_duration(out: dict) -> dict:
+        out["summary"].update(duration["summary"])
+        out["overview"] = list(out["overview"]) + duration["overview"]
+        out["log"] = list(out["log"]) + duration["log"]
+        out["notes"] = list(out["notes"]) + duration["notes"]
+        return out
+
     constraints, source = constraints_for_recording(metadata, bids_root, task, settings)
     if not constraints:
         empty["summary"]["timing_status"] = "not_defined"
         empty["log"] = log_lines([], source)
-        return empty
+        return with_duration(empty)
     if not comparable:
         empty["summary"].update(timing_status="not_checked", timing_constraints=len(constraints))
         empty["log"] = ["", "[Timing constraints]", "not checked: the events of the recording could not be "
                         "paired with the rows of the events table (count or order mismatch)"]
-        return empty
+        return with_duration(empty)
     results, pairs = check_timing(table, onsets_s, constraints, settings, line_names, code_column)
     for r in results:
         r.update(subject=subject, file=str(raw_path))
@@ -454,11 +686,11 @@ def run_for_recording(*, subject, raw_path, table, onsets_s, metadata, bids_root
     n_violations = int(sum(int(r.get("n_violations") or 0) for r in results))
     notes = [f"timing '{r['constraint']}': " + (r.get("violations") or r.get("status", ""))
              for r in results if r.get("status") in ("violations", "invalid")]
-    return {
+    return with_duration({
         "summary": {"timing_status": status, "timing_constraints": len(results), "timing_violations": n_violations},
         "overview": results, "log": log_lines(results, source), "notes": notes,
         "fails": status in ("violations", "invalid") and settings["on_violation"] == "fail",
-    }
+    })
 
 
 def write_overview(stage_dir, rows: list, files_checked) -> Path:
