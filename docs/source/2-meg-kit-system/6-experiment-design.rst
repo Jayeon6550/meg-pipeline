@@ -65,8 +65,14 @@ Depending on the number of different event types that your experiment requires, 
 - TriggerMode ``single_channel``: each event code is associated with a single channel. Whenever the event happens, a pulse is sent on that channel, typically lasting for a single frame (8.3 ms on a 120 Hz monitor).
 - TriggerMode ``binary_coded``: each event code is interpreted as a byte over the 8 channels, which allows up to 255 event types to be represented (the zero code cannot be used to code an event).
 
+The pipeline reads the mode, and what each line (``single_channel``) or code (``binary_coded``) means, from the ``events.json`` sidecar written next to the events table of every run: ``sub-<ID>/ses-<SS>/meg/<base>_events.json`` (see `The events sidecar: events.json`_).
 
-The mode, and what each line or code means, is written once in the ``experiment.json`` of the experiment (see :ref:`experiment_template`); it ends up in ``events.json``, where the pipeline reads it.
+- If your experiment is built from the lab template (next section), you do not write ``events.json`` yourself.
+  You fill ``TriggerMode`` and ``TriggerChannels`` or ``TriggerCodes`` once in the ``experiment.json`` of your experiment folder
+  (``experiments/psychtoolbox/<your_experiment>/experiment.json`` or ``experiments/psychopy/<your_experiment>/experiment.json``,
+  copied from the template in Step 1 and edited in Step 2), and ``nw_save`` writes them into the ``events.json`` of every run.
+- If your script does not use the template, it writes ``events.json`` itself, with at least ``TriggerMode``
+  (the MSWM experiment, :github-file:`experiments/psychtoolbox/MSWM/MEG_metacog_main.m`, is an example).
 
 
 
@@ -1169,6 +1175,9 @@ One row per trigger pulse, in the order the pulses are sent. The table starts wi
      - Trial the pulse belongs to, the same number as in ``beh.tsv`` (1 is the first trial); ``n/a`` outside trials.
    * - ``sent``
      - 1 if the pulse was sent to the KIT system, 0 if not (a test run with the triggers off).
+   * - ``trigger_duration``
+     - Optional. How long the pulse stayed on, in seconds, as measured by the experiment. Not the same as ``duration``, which is how long the event lasts.
+       Stage 1 compares it with the width of the pulse in the recording (a difference is a warning). The template does not write this column yet.
 
 Three rules follow from how the pipeline reads the table:
 
@@ -1203,6 +1212,9 @@ The pipeline needs the table and its ``.json`` together. A recording whose ``eve
      - ``Used`` (true or false; always present), and when used ``Channel`` (``KIT232``), ``MNEChannel`` and ``Patch``. The photodiode stage of the pipeline (stage 23) runs when ``Used`` is true and moves the events whose ``Modality`` is ``visual`` to the photodiode onset.
    * - ``TimingConstraints``
      - Optional. The intervals between trigger events that stage 1 checks in the recording, for example "the target comes 500 ms after the cue".
+   * - ``TriggerDuration``
+     - Optional. How long a pulse stays on, as a number of frames: ``{"Frames": 4, "FrameMs": 8.3333}`` (33.3 ms), or ``{"Ms": 30}``.
+       Stage 1 compares every pulse of the recording with it (a difference is a warning, never a FAIL). The template does not write this field yet.
    * - ``StimulusPresentation``, ``StimulusClock``, ``OnsetRule``
      - Software and version, which clock ``stim_time`` comes from, and how ``onset`` is obtained.
    * - one entry per column
@@ -1230,8 +1242,12 @@ The pipeline needs the table and its ``.json`` together. A recording whose ``eve
 
 The last constraint is worth declaring in every experiment: it asks that every interval between two consecutive pulses in the recording
 equals the interval the stimulus computer logged in ``stim_time``, which catches dropped frames and missing pulses anywhere in the run.
-Both helpers build it for you (``stimulus_log_constraint`` in Python, ``'StimulusLogConstraint'`` in MATLAB). The fields of a constraint are described in
-:github-file:`pipeline/mne_pipelines/kit_general_pipelines/trigger_timing.py`.
+Both helpers build it for you (``stimulus_log_constraint`` in Python, ``'StimulusLogConstraint'`` in MATLAB). The fields of a constraint, and how
+``TriggerDuration`` is checked, are described on the
+:doc:`trigger count sanity check page </6-meg-pipeline-gallery/notebooks/mne/1-mne_pipeline_trigger_count_sanity_check>`.
+
+The ``bids-template`` dataset on NYU Box (``MEG/Data/bids-template``) has a complete events table and sidecar for each trigger mode,
+and a recording that passes stage 1; its ``README.md`` describes every column and field.
 
 
 The behavioural table: ``beh.tsv``
