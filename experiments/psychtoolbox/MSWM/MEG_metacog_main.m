@@ -175,6 +175,14 @@ try
     diary off;   % in case a previous crash left one open
     diary([srcPath 'beh' filesep bidsBase '_desc-console_log.txt']);
 
+    % copy of the code that runs this run: every .m file of the experiment folder
+    try
+        codeFiles = dir([mainPath '*.m']);
+        zip([srcPath 'beh' filesep bidsBase '_desc-code_beh.zip'], {codeFiles.name}, mainPath);
+    catch err
+        warning('The copy of the code was not saved (%s).', err.message);
+    end
+
     % fid = fopen([dataPath sprintf('%s_%s_%s_%02d_%s.csv', expt, subject, session, runNum, timeStamp)], 'w');
 
     fid = fopen(behFile, 'w');
