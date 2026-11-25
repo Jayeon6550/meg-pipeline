@@ -1,0 +1,50 @@
+{
+  "_about": "Demo of the experiment template: a spatial cueing task with binary-coded triggers and an eye tracker.",
+
+  "Dataset": "nw-template-demo",
+  "TaskName": "cueing",
+  "TaskDescription": "Spatial cueing: an arrow points left or right, 500 ms later a dot appears on the left or on the right; the participant presses the button as soon as the dot appears.",
+  "Instructions": "Keep looking at the cross. Press the button as fast as you can when the dot appears.",
+
+  "TriggerMode": "binary_coded",
+  "TriggerCodes": {
+    "1": {"TrialType": "cue_left",       "Modality": "visual",   "Description": "first frame of the arrow pointing left"},
+    "2": {"TrialType": "cue_right",      "Modality": "visual",   "Description": "first frame of the arrow pointing right"},
+    "3": {"TrialType": "target_valid",   "Modality": "visual",   "Description": "first frame of the dot, on the side the arrow pointed to"},
+    "4": {"TrialType": "target_invalid", "Modality": "visual",   "Description": "first frame of the dot, on the other side"},
+    "5": {"TrialType": "response",       "Modality": "response", "Description": "button press, sent on the first frame after the press"}
+  },
+
+  "Devices": {
+    "responsepixx": {},
+    "eyelink": {"CalibrationType": "HV9"}
+  },
+
+  "Responses": {
+    "press": {"Button": "right box/red", "Key": "j"}
+  },
+
+  "Columns": {
+    "cue_side":    {"Description": "side the arrow points to", "Levels": {"left": "left", "right": "right"}},
+    "target_side": {"Description": "side of the dot", "Levels": {"left": "left", "right": "right"}},
+    "validity":    {"Description": "whether the dot is on the cued side", "Levels": {"valid": "cued side", "invalid": "other side"}}
+  },
+
+  "TimingConstraints": [
+    {"Name": "cue to target",
+     "From": {"trial_type": ["cue_left", "cue_right"]}, "To": {"trial_type": ["target_valid", "target_invalid"]},
+     "GroupBy": "trial_index", "ExpectedMs": 500, "ToleranceMs": 4.2},
+    {"Name": "response window",
+     "From": {"trial_type": ["target_valid", "target_invalid"]}, "To": "response",
+     "GroupBy": "trial_index", "MaxMs": 1520, "Required": false},
+    {"Name": "recording against the stimulus log", "From": "*", "To": "*",
+     "ExpectedFromColumn": "stim_time", "ColumnUnit": "s", "ToleranceMs": 4.2, "OnlyBelowMs": 10000}
+  ],
+
+  "Display": {"RefreshRateHz": 120, "BackgroundColor": [0, 0, 0], "TextColor": [255, 255, 255], "TextSize": 48},
+
+  "Launcher": {"Fields": [
+    {"Name": "n_trials", "Label": "Number of trials", "Default": "40"},
+    {"Name": "percent_valid", "Label": "Valid cues (%)", "Default": "75"}
+  ]}
+}

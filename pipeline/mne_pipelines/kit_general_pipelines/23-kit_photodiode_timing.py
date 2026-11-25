@@ -4,19 +4,27 @@
 # dataset, and write event files in which the VISUAL events are moved to the
 # moment the screen actually lit up.
 #
-# Runs after stage 8 (single-channel events) and before stage 9 (epochs).
+# Runs after stage 8 (single-channel or multi-channel events) and before stage 9 (epochs).
+# The events.json field TriggerMode of a recording says which stage 8 it reads:
+#   single_channel  one trigger line per event; an event is identified by its line
+#   binary_coded    one code (1-255) per event, written on the eight lines together;
+#                   an event is identified by its code
 #
 # Input
 #   - the raw .con of each recording (the photodiode channel)
 #   - the stage-8 detail table of the recording
 #       derivatives/8-kit_compute_events_single_channel/sub-*/[ses-*/]*_desc-<desc>_events_detail.tsv
+#       derivatives/8-kit_compute_events_multi_channel/sub-*/[ses-*/]*_desc-<desc>_events_detail.tsv
 #   - the events.json sidecars of the dataset (BIDS inheritance: dataset root,
 #     then subject / session, then the recording; the more specific file wins):
 #       "Photodiode": {"Used": true, "Channel": "KIT232", "MNEChannel": "MISC 009", ...}
+#     single_channel:
 #       "TriggerChannels": {"KIT224": {"Modality": "visual", "PhotodiodePatch": true, ...}, ...}
+#     binary_coded:
+#       "TriggerCodes": {"25": {"TrialType": "fixation", "Modality": "visual", "PhotodiodePatch": true}, ...}
 #     Modality says what the event is: only "visual" events are moved.
-#     PhotodiodePatch says that the patch flashes with the pulse of that line:
-#     only those pulses are used to measure the delay (a response line can
+#     PhotodiodePatch says that the patch flashes with the pulse of that line or
+#     code: only those pulses are used to measure the delay (a response can
 #     flash the patch without being a visual event).
 #   - the YAML configuration, block "photodiode" (config_template.yml)
 #
@@ -24,6 +32,7 @@
 #   configs/config_<timestamp>.yml                 the configuration of the run
 #   photodiode_summary.csv                         one row per recording (kept across runs)
 #   photodiode_dataset_summary.csv                 the delay over the whole dataset and per trigger line
+#                                                  (binary_coded: per event name)
 #   figures/dataset_desc-photodiodelag.png         the delay per recording and pooled
 #   sub-*/[ses-*/]<recording>_desc-<desc>_events.eve          events with the visual events corrected
 #   sub-*/[ses-*/]<recording>_desc-<desc>_events_detail.tsv   the stage-8 table + the measurement of every event
@@ -60,6 +69,15 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
 )
 
 STAGE8_SINGLE_CHANNEL = "8-kit_compute_events_single_channel"
+STAGE8_MULTI_CHANNEL = "8-kit_compute_events_multi_channel"
+# TriggerMode values of a binary-coded recording (the names 8-kit_compute_events_multi_channel.py accepts).
+MULTI_CHANNEL_MODES = {
+    "multi_channel", "multi_channel_trigger", "multi_channel_trigger_mode", "multi_channels",
+    "multiple_channel", "multiple_channels", "multiple_channel_trigger_mode",
+    "binary_coded", "binary_coded_trigger", "binary_coded_trigger_mode",
+    "multichannel", "binarycoded", "binarycodedtriggermode",
+}
+ALL_CODES = "all"   # photodiode.visual_codes / measure_codes: every code of the recording
 SUMMARY_NAME = "photodiode_summary.csv"
 DATASET_SUMMARY_NAME = "photodiode_dataset_summary.csv"
 RECORD_DESC = "photodiodetiming"
@@ -72,6 +90,7 @@ SUMMARY_COLUMNS = [
     "correction", "visual_lines", "n_events", "n_visual_events", "n_corrected",
     "shift_mean_ms", "shift_min_ms", "shift_max_ms",
     "events_eve", "detail_tsv", "record_json", "figure", "comments", "mne_version",
+    "trigger_mode", "visual_codes",
 ]
 DATASET_COLUMNS = [
     "scope", "n_recordings", "n_flashes", "n_outliers",
@@ -85,6 +104,8 @@ DEFAULTS = {
     "channel": None,               # null: the sidecars' Photodiode.MNEChannel / Channel
     "visual_channels": None,       # null: lines whose sidecar Modality is "visual"
     "measure_channels": None,      # null: lines whose sidecar PhotodiodePatch is true (else the visual lines)
+    "visual_codes": None,          # binary_coded; null: codes whose sidecar Modality is "visual"
+    "measure_codes": None,         # binary_coded; null: codes whose sidecar PhotodiodePatch is true (else the visual codes)
     "events_desc": None,           # null: events.desc
     "polarity": "auto",            # auto | positive | negative (brighter = higher or lower voltage)
     "search_window_ms": [-5.0, 60.0],
@@ -183,7 +204,7 @@ def merged_sidecar(bids_root, entities: dict, raw_path):
     """The events.json fields of a recording after inheritance, and the files they came from.
 
     A more specific file replaces the fields of a less specific one;
-    ``TriggerChannels`` (per line) and ``Photodiode`` are merged field by field,
+    ``TriggerChannels`` (per line), ``TriggerCodes`` (per code) and ``Photodiode`` are merged field by field,
     so the dataset-level sidecar can declare the photodiode once for every run."""
     merged, used = {}, []
     for path in sidecar_candidates(bids_root, entities, raw_path):
@@ -199,7 +220,7 @@ def merged_sidecar(bids_root, entities: dict, raw_path):
             continue
         used.append(str(path))
         for key, value in data.items():
-            if key == "TriggerChannels" and isinstance(value, dict) and isinstance(merged.get(key), dict):
+            if key in ("TriggerChannels", "TriggerCodes") and isinstance(value, dict) and isinstance(merged.get(key), dict):
                 lines = dict(merged[key])
                 for line, info in value.items():
                     if isinstance(info, dict) and isinstance(lines.get(line), dict):
@@ -270,6 +291,79 @@ def lines_from_setting(setting, lines: dict):
             raise ValueError(f"photodiode: '{item}' is not a trigger line of this recording")
         out.add(number)
     return out
+
+
+def code_number(value):
+    """25 from 25, "25", "25.0" or "code_25" (a name MATLAB can use as a field); None when it is not a code."""
+    if isinstance(value, (int, np.integer)) and not isinstance(value, bool):
+        number = int(value)
+    else:
+        text = str(value).strip()
+        try:
+            number = float(text)
+        except ValueError:
+            match = re.fullmatch(r"[A-Za-z_]*?(\d+)", text)
+            if not match:
+                return None
+            number = int(match.group(1))
+        if number != int(number):
+            return None
+        number = int(number)
+    return number if number > 0 else None
+
+
+def trigger_codes(meta: dict) -> dict:
+    """{25: {"name": "fixation", "modality": "visual", "patch": True}} from the sidecar's TriggerCodes."""
+    codes = {}
+    for key, info in (meta.get("TriggerCodes") or {}).items():
+        number = code_number(key)
+        if number is None:
+            continue
+        info = info if isinstance(info, dict) else {}
+        patch = info.get("PhotodiodePatch")
+        codes[number] = {
+            "name": str(info.get("TrialType") or number),
+            "modality": str(info.get("Modality") or "").strip().lower(),
+            "patch": None if patch is None else bool(patch),
+        }
+    return codes
+
+
+def codes_from_setting(setting, codes: dict):
+    """A configured list of codes (25, "25" or a TrialType name: every code of that name) as numbers.
+
+    ``all`` (every code of the recording) is returned as ALL_CODES: the codes of a
+    recording are known once its events are read."""
+    if setting is None:
+        return None
+    if isinstance(setting, str) and setting.strip().lower() == ALL_CODES:
+        return ALL_CODES
+    by_name = {}
+    for number, info in codes.items():
+        by_name.setdefault(info["name"].lower(), set()).add(number)
+    out = set()
+    for item in (setting if isinstance(setting, (list, tuple)) else [setting]):
+        named = by_name.get(str(item).strip().lower())
+        if named:
+            out |= named
+            continue
+        number = code_number(item)
+        if number is None:
+            raise ValueError(f"photodiode: '{item}' is not a trigger code or an event name of this recording "
+                             "(events.json TriggerCodes)")
+        out.add(number)
+    return out
+
+
+def codes_text(numbers, codes: dict) -> str:
+    """"fixation (25, 41); stimuli (73, 137)": the codes of a set, gathered by event name."""
+    by_name = {}
+    for number in sorted(numbers):
+        name = codes.get(number, {}).get("name", "")
+        by_name.setdefault(name if name != str(number) else "", []).append(number)
+    parts = [f"{name} ({', '.join(map(str, numbers))})" for name, numbers in by_name.items() if name]
+    parts += [str(number) for number in by_name.get("", [])]
+    return "; ".join(parts)
 
 
 # ---------------------------------------------------------------------------
@@ -382,6 +476,8 @@ def measure_flashes(signal, sfreq, pulses, settings) -> dict:
 # Figures
 # ---------------------------------------------------------------------------
 _LINE_COLOURS = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#8c564b", "#17becf", "#7f7f7f"]
+# Further colours for a binary-coded recording with more event names than trigger lines.
+_MORE_COLOURS = ["#e377c2", "#bcbd22", "#000000", "#aec7e8", "#ff9896", "#98df8a", "#c5b0d5", "#ffbb78"]
 
 
 def recording_figure(path, title, measure, line_of_pulse, line_names, pulse_times_s, sfreq, settings, unit="V"):
@@ -390,7 +486,8 @@ def recording_figure(path, title, measure, line_of_pulse, line_names, pulse_time
     polarity = measure["polarity"] or 1
     t_ms = (s0 + np.arange(segments.shape[1])) * 1000.0 / sfreq
     lines = sorted(set(line_of_pulse))
-    colour = {line: _LINE_COLOURS[i % len(_LINE_COLOURS)] for i, line in enumerate(lines)}
+    palette = _LINE_COLOURS if len(lines) <= len(_LINE_COLOURS) else _LINE_COLOURS + _MORE_COLOURS
+    colour = {line: palette[i % len(palette)] for i, line in enumerate(lines)}
     found = np.isin(measure["state"], ("ok", "outlier"))
     fig, axes = plt.subplots(2, 2, figsize=(12.5, 8.2))
     ax = axes[0, 0]
@@ -400,7 +497,7 @@ def recording_figure(path, title, measure, line_of_pulse, line_names, pulse_time
             continue
         seg = polarity * segments[rows]
         ax.plot(t_ms, np.mean(seg, axis=0), color=colour[line], lw=1.6,
-                label=f"{line} {line_names.get(line, '')} (n={rows.size})")
+                label=f"{line} {line_names.get(line, '')}".strip() + f" (n={rows.size})")
         ax.fill_between(t_ms, np.percentile(seg, 5, axis=0), np.percentile(seg, 95, axis=0),
                         color=colour[line], alpha=0.15, lw=0)
     ax.axvline(0.0, color="k", lw=0.8, ls=":")
@@ -431,7 +528,7 @@ def recording_figure(path, title, measure, line_of_pulse, line_names, pulse_time
         bins = np.arange(lo - step / 2, hi + step, step)
         ax.hist([lags[found & (np.asarray(line_of_pulse) == line)] for line in lines], bins=bins, stacked=True,
                 color=[colour[line] for line in lines],
-                label=[f"{line} {line_names.get(line, '')}" for line in lines])
+                label=[f"{line} {line_names.get(line, '')}".strip() for line in lines])
         ax.legend(fontsize=8)
     else:
         ax.text(0.5, 0.5, "no flash found", ha="center", va="center", transform=ax.transAxes)
@@ -511,10 +608,13 @@ def recording_base(raw_path) -> str:
     return stem[: -len("_meg")] if stem.endswith("_meg") else stem
 
 
-def stage8_detail_for(bids_root, raw_path, desc: str):
-    """The stage-8 detail table of a recording (same entities, desc-<desc>), or None; and the candidates seen."""
+def stage8_detail_for(bids_root, raw_path, desc: str, stage: str = STAGE8_SINGLE_CHANNEL):
+    """The stage-8 detail table of a recording (same entities, desc-<desc>), or None; and the candidates seen.
+
+    ``stage`` is the stage-8 folder read: single-channel events by default,
+    STAGE8_MULTI_CHANNEL for a binary-coded recording."""
     entities = parse_bids_entities_from_name(raw_path)
-    folder = Path(bids_root) / "derivatives" / STAGE8_SINGLE_CHANNEL
+    folder = Path(bids_root) / "derivatives" / stage
     if entities.get("subject"):
         folder = folder / f"sub-{entities['subject']}"
     if entities.get("session"):
@@ -577,39 +677,58 @@ def process_recording(raw_match, bids_root, deriv_root, cfg, settings, args, eve
     if not sidecars:
         return done("skipped_missing_events_json", "No events.json applies to this recording")
     mode = str(meta.get("TriggerMode", "")).strip().lower().replace("-", "_").replace(" ", "_")
-    if mode != "single_channel":
-        return done("skipped_wrong_trigger_mode", f"TriggerMode={mode or '<missing>'} (this stage reads single_channel events)")
+    binary = mode in MULTI_CHANNEL_MODES
+    if mode != "single_channel" and not binary:
+        return done("skipped_wrong_trigger_mode",
+                    f"TriggerMode={mode or '<missing>'} (this stage reads single_channel and binary_coded events)")
+    row["trigger_mode"] = "binary_coded" if binary else "single_channel"
+    stage8 = STAGE8_MULTI_CHANNEL if binary else STAGE8_SINGLE_CHANNEL
     declared = meta.get("Photodiode") if isinstance(meta.get("Photodiode"), dict) else {}
     forced = tri_state(settings["enabled"])
     used = bool(declared.get("Used")) if forced is None else forced
     if not used:
         return done("not_required", "The sidecars do not declare a photodiode (events.json: Photodiode.Used)")
 
-    lines = trigger_lines(meta)
-    visual = lines_from_setting(settings["visual_channels"], lines)
+    # "lines" is what identifies an event: the trigger line (single_channel) or the code (binary_coded).
+    if binary:
+        lines = trigger_codes(meta)
+        visual = codes_from_setting(settings["visual_codes"], lines)
+        measured = codes_from_setting(settings["measure_codes"], lines)
+    else:
+        lines = trigger_lines(meta)
+        visual = lines_from_setting(settings["visual_channels"], lines)
+        measured = lines_from_setting(settings["measure_channels"], lines)
     if visual is None:
         visual = {number for number, info in lines.items() if info["modality"] == "visual"}
-    measured = lines_from_setting(settings["measure_channels"], lines)
     if measured is None:
         measured = {number for number, info in lines.items() if info["patch"]}
         if not measured:   # no PhotodiodePatch flag anywhere: the patch marks the visual events
-            measured = set(visual)
-    row["visual_lines"] = ";".join(f"{n} {lines.get(n, {}).get('name', '')}".strip() for n in sorted(visual))
+            measured = visual if visual == ALL_CODES else set(visual)
+    if not binary:
+        row["visual_lines"] = ";".join(f"{n} {lines.get(n, {}).get('name', '')}".strip() for n in sorted(visual))
     if settings["correction"] != "none" and not visual:
+        if binary:
+            return done("missing_visual_codes",
+                        "No trigger code is labelled visual (events.json TriggerCodes.<code>.Modality: visual, "
+                        "or photodiode.visual_codes)")
         return done("missing_visual_lines",
                     "No trigger line is labelled visual (events.json TriggerChannels.<line>.Modality: visual, "
                     "or photodiode.visual_channels)")
     if not measured:
+        if binary:
+            return done("missing_patch_codes",
+                        "No trigger code flashes the photodiode patch (TriggerCodes.<code>.PhotodiodePatch, "
+                        "or photodiode.measure_codes)")
         return done("missing_patch_lines",
                     "No trigger line flashes the photodiode patch (TriggerChannels.<line>.PhotodiodePatch, "
                     "or photodiode.measure_channels)")
 
-    detail_path, candidates = stage8_detail_for(bids_root, raw_path, events_desc)
+    detail_path, candidates = stage8_detail_for(bids_root, raw_path, events_desc, stage8)
     if detail_path is None:
         if candidates:
             return done("ambiguous_events", "Several stage-8 detail tables match: " + ", ".join(map(str, candidates)))
         return done("missing_events", f"No stage-8 desc-{events_desc} detail table: run "
-                                      f"{STAGE8_SINGLE_CHANNEL}.py on this recording first")
+                                      f"{stage8}.py on this recording first")
 
     out_dir = Path(deriv_root)
     if entities.get("subject"):
@@ -665,13 +784,21 @@ def process_recording(raw_match, bids_root, deriv_root, cfg, settings, args, eve
     if "sample_pulse" in detail.columns:
         known = detail["sample_pulse"].notna().to_numpy()
         pulse[known] = detail.loc[known, "sample_pulse"].astype(int).to_numpy()
-    kit_line = detail["channel_kit"].map(kit_number).to_numpy()
+    if binary:
+        kit_line = detail["event_id"].astype(int).to_numpy()   # the code of every event
+        present = {int(code) for code in kit_line}
+        visual = present if visual == ALL_CODES else visual
+        measured = present if measured == ALL_CODES else measured
+        row["visual_codes"] = codes_text(visual & present, lines)
+    else:
+        kit_line = detail["channel_kit"].map(kit_number).to_numpy()
     is_measured = np.array([line in measured for line in kit_line])
     is_visual = np.array([line in visual for line in kit_line])
     row.update(n_events=int(len(detail)), n_visual_events=int(is_visual.sum()),
                n_patch_pulses=int(is_measured.sum()))
     if not is_measured.any():
-        return done("no_patch_pulses", "The recording has no pulse on the lines that flash the patch")
+        return done("no_patch_pulses", "The recording has no pulse on the "
+                    + ("codes" if binary else "lines") + " that flash the patch")
 
     rows_measured = np.flatnonzero(is_measured)
     measure = measure_flashes(signal, sfreq, pulse[rows_measured] - first_samp, settings)
@@ -686,10 +813,19 @@ def process_recording(raw_match, bids_root, deriv_root, cfg, settings, args, eve
         row[f"lag_{key}_ms"] = fmt(stats.get(key))
     line_names = {number: info["name"] for number, info in lines.items()}
     per_line = {}
-    for line in sorted(measured):
+    for line in sorted(measured if not binary else measured & present):
         rows = found & (kit_line[rows_measured] == line)
         per_line[str(line)] = {"name": line_names.get(line, ""), **describe(measure["lag_ms"][rows]),
                                "n_pulses": int((kit_line[rows_measured] == line).sum())}
+    # binary_coded: several codes can be one event (fixation of condition 1 and of condition 2):
+    # the figure and the statistics per event go by the event name, and by the code where it has no name.
+    event_name = np.array([line_names.get(line, str(line)) for line in kit_line], dtype=object)
+    per_event = {}
+    if binary:
+        for name in sorted(set(event_name[rows_measured])):
+            of_name = event_name[rows_measured] == name
+            per_event[name] = {"codes": sorted({int(code) for code in kit_line[rows_measured][of_name]}),
+                               **describe(measure["lag_ms"][found & of_name]), "n_pulses": int(of_name.sum())}
 
     detected_frac = found.sum() / float(len(rows_measured))
     usable = bool(found.any()) and detected_frac >= float(settings["min_detected_frac"])
@@ -708,7 +844,9 @@ def process_recording(raw_match, bids_root, deriv_root, cfg, settings, args, eve
             title = (f"{base}   {channel}   " + (
                 f"delay {stats['mean']:.2f} ms (SD {stats['sd']:.2f}, median {stats['median']:.1f}, n={stats['n']})"
                 if stats.get("n") else "no flash found") + ("   NOT USABLE" if problem else ""))
-            recording_figure(figure_path, title, measure, kit_line[rows_measured], line_names,
+            recording_figure(figure_path, title, measure,
+                             event_name[rows_measured] if binary else kit_line[rows_measured],
+                             {} if binary else line_names,
                              (pulse[rows_measured] - first_samp) / sfreq, sfreq, settings)
             row["figure"] = str(figure_path)
         except Exception as exc:  # noqa: BLE001
@@ -755,6 +893,8 @@ def process_recording(raw_match, bids_root, deriv_root, cfg, settings, args, eve
     state_column[rows_measured] = measure["state"]
     onset_column = np.full(len(detail), np.nan)
     onset_column[rows_measured[found]] = measure["onset"][found] + first_samp
+    if binary:
+        detail_out["trial_type"] = event_name
     detail_out["modality"] = [lines.get(line, {}).get("modality", "") for line in kit_line]
     detail_out["visual"] = is_visual
     detail_out["photodiode_sample"] = pd.array(onset_column, dtype="Float64").astype("Int64")
@@ -789,12 +929,17 @@ def process_recording(raw_match, bids_root, deriv_root, cfg, settings, args, eve
         "recording": str(raw_path), "entities": entities, "status": status, "problem": problem,
         "sidecars": sidecars, "photodiode": declared, "photodiode_channel": channel, "sfreq": sfreq,
         "settings": settings, "events_desc": events_desc, "stage8_detail": str(detail_path),
-        "visual_lines": sorted(int(n) for n in visual), "patch_lines": sorted(int(n) for n in measured),
+        "trigger_mode": row["trigger_mode"], "stage8": stage8,
+        "visual_lines": [] if binary else sorted(int(n) for n in visual),
+        "patch_lines": [] if binary else sorted(int(n) for n in measured),
+        "visual_codes": sorted(int(n) for n in visual & present) if binary else [],
+        "patch_codes": sorted(int(n) for n in measured & present) if binary else [],
         "polarity": row["polarity"], "flash_amplitude": measure["amplitude"], "noise_sd": measure["noise_sd"],
         "snr": measure["snr"], "threshold": measure["threshold"],
         "n_patch_pulses": int(len(rows_measured)), "n_flashes": int(found.sum()), "n_outliers": n_outliers,
         "states": {str(k): int(v) for k, v in zip(*np.unique(measure["state"].astype(str), return_counts=True))},
-        "lag_ms": stats, "lag_ms_per_line": per_line,
+        "lag_ms": stats, "lag_ms_per_line": {} if binary else per_line,
+        "lag_ms_per_code": per_line if binary else {}, "lag_ms_per_event": per_event,
         "correction": correction, "n_visual_events": int(is_visual.sum()),
         "shift_sources": {str(k): int(v) for k, v in zip(*np.unique(source[is_visual].astype(str), return_counts=True))},
         "events_eve": written_eve, "detail_tsv": str(tsv_path),
@@ -845,8 +990,13 @@ def write_dataset_summary(deriv_root: Path, merged_rows: list, project_name: str
         label = recording_base(row.get("file", path.name))
         per_recording[label] = table["photodiode_lag_ms"].astype(float).tolist()
         outliers += int((table["photodiode_state"] == "outlier").sum())
-        for line, group in table.groupby("channel_kit"):
-            per_line.setdefault(str(line), {})[label] = group["photodiode_lag_ms"].astype(float).tolist()
+        if "channel_kit" in table.columns:
+            groups = [(f"line {line}", group) for line, group in table.groupby("channel_kit")]
+        else:   # binary-coded recording: per event name (the code where the sidecar names none)
+            column = "trial_type" if "trial_type" in table.columns else "event_id"
+            groups = [(f"event {name}", group) for name, group in table.groupby(column)]
+        for scope, group in groups:
+            per_line.setdefault(scope, {})[label] = group["photodiode_lag_ms"].astype(float).tolist()
     target = deriv_root / DATASET_SUMMARY_NAME
     if not per_recording:
         if target.is_file():
@@ -863,8 +1013,8 @@ def write_dataset_summary(deriv_root: Path, merged_rows: list, project_name: str
                 "recording_mean_min_ms": fmt(means.min()), "recording_mean_max_ms": fmt(means.max())}
 
     rows = [scope_row("dataset (all patch lines)", per_recording, outliers)]
-    for line in sorted(per_line):
-        rows.append(scope_row(f"line {line}", per_line[line], ""))
+    for scope in sorted(per_line):
+        rows.append(scope_row(scope, per_line[scope], ""))
     pd.DataFrame(rows, columns=DATASET_COLUMNS).to_csv(target, index=False)
     top = rows[0]
     print(f"\nDataset: delay {top['lag_mean_ms']} ms (SD {top['lag_sd_ms']}, median {top['lag_median_ms']}, "

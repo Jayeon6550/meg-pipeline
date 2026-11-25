@@ -814,20 +814,29 @@ def _first_matching_path_exact(
             return cand.fpath
     return None
 
+def _root_events_name(task, ext: str) -> str:
+    """Name of a dataset-level events file: task-<label>_events<ext>, or events<ext> without a task."""
+    return (f"task-{task}_" if task else "") + f"events{ext}"
+
+
 def resolve_events_pair_with_joint_fallback(raw_match, bids_root):
     """
-    Return (events_table_path, events_json_path, scope_dict) where table (.tsv/.csv)
-    and JSON sidecar exist and share the SAME entity scope.
+    Return (events_table_path, events_json_path, scope_dict) for a recording.
 
-    Fallback order (most specific → least), always keeping subject/session fixed until dataset root:
+    Levels, from the most specific to the least, always keeping subject/session fixed until dataset root:
       1) exact: subject[/session][task][run][acq]
       2) subject[/session][task]         (drop run,acq)
       3) subject[/session]               (drop task,run,acq)
-      4) dataset root                    (no subject/session/task/run/acq)
+      4) dataset root, one task          (<root>/task-<label>_events.*)
+      5) dataset root                    (no subject/session/task/run/acq)
 
     Rules:
       - Never borrow files from another subject/session/task/run.
-      - Accept a level only if BOTH the table and JSON exist at that same level.
+      - First choice: the most specific level that holds BOTH the table (.tsv/.csv)
+        and the JSON sidecar. ``scope_dict`` is that level.
+      - Otherwise (BIDS inheritance): the most specific table, with the JSON of the
+        closest less specific level, so one dataset-level events.json can serve the
+        tables written for every run. ``scope_dict`` is the level of the table.
       - Dataset-root files must have NO entities (apply to all data).
     """
     e = raw_match.entities or {}
@@ -846,15 +855,22 @@ def resolve_events_pair_with_joint_fallback(raw_match, bids_root):
         dict(subject=None, session=None, task=None, run=None, acquisition=None),  # dataset root
     ]
 
-    for scope in scopes:
-        at_root = all(scope.get(k) is None for k in ("subject","session","task","run","acquisition"))
-        # root-level sidecars (with or without a task label) sit outside the meg/ folders
-        dtype = None if scope["subject"] is None else NYUAD_KIT_CONSTANTS.DATATYPE
+    def _root_file(scope, ext):
+        # Dataset-level files carry no subject, and MNE-BIDS does not list them: look
+        # for <root>/task-<label>_events.<ext> and <root>/events.<ext> by name.
+        if scope["subject"] is not None:
+            return None
+        cand = Path(bids_root) / _root_events_name(scope["task"], ext)
+        return str(cand) if cand.exists() else None
 
-        # Table. Query one extension at a time because MNE-BIDS sorts a
+    def _datatype(scope):
+        # root-level sidecars (with or without a task label) sit outside the meg/ folders
+        return None if scope["subject"] is None else NYUAD_KIT_CONSTANTS.DATATYPE
+
+    def _table_at(scope):
+        # Query one extension at a time because MNE-BIDS sorts a
         # multi-extension result lexically; that would otherwise make legacy
         # CSV win over the standard BIDS TSV whenever both are present.
-        tbl = None
         for ext in NYUAD_KIT_CONSTANTS.EVENTS_EXTENSIONS:
             tbl = _first_matching_path_exact(
                 bids_root=bids_root,
@@ -864,21 +880,17 @@ def resolve_events_pair_with_joint_fallback(raw_match, bids_root):
                 acquisitions=scope["acquisition"],
                 runs=scope["run"],
                 extensions=(ext,),
-                datatypes=dtype,
+                datatypes=_datatype(scope),
             )
             if tbl:
-                break
-        if not tbl and at_root:
-            # Explicit root fallback: events.csv/tsv sitting at BIDS root
-            for ext in NYUAD_KIT_CONSTANTS.EVENTS_EXTENSIONS:
-                cand = Path(bids_root) / f"events{ext}"
-                if cand.exists():
-                    tbl = str(cand)
-                    break
-        if not tbl:
-            continue  # need a PAIR at this scope
+                return tbl
+        for ext in NYUAD_KIT_CONSTANTS.EVENTS_EXTENSIONS:
+            tbl = _root_file(scope, ext)
+            if tbl:
+                return tbl
+        return None
 
-        # JSON
+    def _json_at(scope):
         js = _first_matching_path_exact(
             bids_root=bids_root,
             subjects=scope["subject"],
@@ -887,22 +899,33 @@ def resolve_events_pair_with_joint_fallback(raw_match, bids_root):
             acquisitions=scope["acquisition"],
             runs=scope["run"],
             extensions=tuple(NYUAD_KIT_CONSTANTS.METADATA_EXTENSIONS),
-            datatypes=dtype,
+            datatypes=_datatype(scope),
         )
-        if not js and at_root:
-            cand = Path(bids_root) / "events.json"
-            if cand.exists():
-                js = str(cand)
-        if not js:
-            continue  # require a PAIR at the same scope
+        return js or _root_file(scope, ".json")
 
-        # Pair found at the same scope
-        return tbl, js, scope
+    # 1) table and JSON at the same level
+    tables = []
+    for scope in scopes:
+        tbl = _table_at(scope)
+        tables.append(tbl)
+        if not tbl:
+            continue
+        js = _json_at(scope)
+        if js:
+            return tbl, js, scope
 
-    # No paired files at any scope
+    # 2) the most specific table, with the JSON inherited from a less specific level
+    for index, (scope, tbl) in enumerate(zip(scopes, tables)):
+        if not tbl:
+            continue
+        for wider in scopes[index + 1:]:
+            js = _json_at(wider)
+            if js:
+                return tbl, js, scope
+        break
+
+    # No table with a JSON that applies to it
     return None, None, None
-
-
 
 def resolve_events_json_with_fallback(raw_match, bids_root):
     """
@@ -913,7 +936,8 @@ def resolve_events_json_with_fallback(raw_match, bids_root):
       1) exact: subject[/session][task][run][acq]
       2) subject[/session][task]         (drop run,acq)
       3) subject[/session]               (drop task,run,acq)
-      4) dataset root                    (no subject/session/task/run/acq)
+      4) dataset root, one task          (<root>/task-<label>_events.json)
+      5) dataset root                    (no subject/session/task/run/acq)
 
     Rules:
       - Never borrow files from another subject/session/task/run.
@@ -937,7 +961,6 @@ def resolve_events_json_with_fallback(raw_match, bids_root):
     ]
 
     for scope in scopes:
-        at_root = all(scope.get(k) is None for k in ("subject", "session", "task", "run", "acquisition"))
         # root-level sidecars (with or without a task label) sit outside the meg/ folders
         dtype = None if scope["subject"] is None else NYUAD_KIT_CONSTANTS.DATATYPE
 
@@ -953,9 +976,10 @@ def resolve_events_json_with_fallback(raw_match, bids_root):
             datatypes=dtype,
         )
 
-        # Explicit dataset-root fallback: "<bids_root>/events.json"
-        if not js and at_root:
-            cand = Path(bids_root) / "events.json"
+        # Dataset-level files carry no subject, and MNE-BIDS does not list them:
+        # "<bids_root>/task-<label>_events.json", then "<bids_root>/events.json"
+        if not js and scope["subject"] is None:
+            cand = Path(bids_root) / _root_events_name(scope["task"], ".json")
             if cand.exists():
                 js = str(cand)
 

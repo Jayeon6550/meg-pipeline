@@ -1152,11 +1152,19 @@ if bids_root and os.path.exists(bids_root):
             "`violations`, `no_events` (no event matches `from`) or `invalid` (the constraint could not be read: "
             "the reason is in `violations`). A violation leaves the recording's `pass` unchanged unless the "
             "configuration says `trigger_timing.on_violation: fail`.\n\n"
+            "**Trigger duration.** The rows named `trigger duration (declared)` and `trigger duration (logged)` "
+            "compare how long each trigger stayed on in the recording with the duration the dataset declares "
+            "(`events.json`, `TriggerDuration`: a number of frames times the frame duration) and with the "
+            "duration the stimulus computer logged for it (`trigger_duration` column of the events table). "
+            "There `interval_*` are the measured durations, `n_intervals` the triggers compared and "
+            "`n_violations` the triggers outside the tolerance. Their `status` is `pass` or `warning`: "
+            "a warning never changes the recording's `pass`.\n\n"
         ))
         n_bad = int((timing["status"] == "violations").sum())
+        n_warn = int((timing["status"] == "warning").sum())
         display(Markdown(
-            f"**{len(timing)} constraint check(s) on {timing['file'].nunique()} recording(s): "
-            f"{int((timing['status'] == 'pass').sum())} pass, {n_bad} with violations.**\n\n"))
+            f"**{len(timing)} check(s) on {timing['file'].nunique()} recording(s): "
+            f"{int((timing['status'] == 'pass').sum())} pass, {n_bad} with violations, {n_warn} with warnings.**\n\n"))
         shown = timing.copy()
         shown["file"] = shown["file"].map(lambda p: os.path.basename(str(p).replace("\\", "/")))
         display(Markdown(_md_table(shown, collapse=False)))
@@ -1193,7 +1201,7 @@ if bids_root and os.path.exists(bids_root):
             "\n\n## Trigger-encoding conventions\n\n"
             "There are two ways an experiment can encode events on the 8 trigger lines:\n\n"
             "- **Single-channel mode** (this script): each event type uses **one dedicated channel**. A pulse on `MISC 001` means \"event of type 1\", a pulse on `MISC 002` means \"event of type 2\", etc. Up to 8 distinct event types can be encoded.\n"
-            "- **Binary-coded mode** (handled separately by `8-kit_compute_events_STI014.py`): each event is encoded as a *bit pattern* across the 8 channels, so `00000101` is event 5, `00010000` is event 16, etc. Up to 255 event types.\n\n"
+            "- **Binary-coded mode** (checked by `1-kit_count_sanity_check_multi_channel.py`, events computed by `8-kit_compute_events_multi_channel.py`): each event is encoded as a *bit pattern* across the 8 channels, so `00000101` is event 5, `00010000` is event 16, etc. Up to 255 event types.\n\n"
             "Use whichever encoding your experiment was programmed for."
         ))
         display(Markdown(""))
@@ -1241,9 +1249,16 @@ if bids_root and os.path.exists(bids_root):
         "1-kit_count_sanity_check_multi_channel",
         "Multi-channel trigger sanity check",
         "sanity_check_overview.csv",
-        "This script checks trigger counts when the experiment uses multiple "
-        "trigger channels. Review each recording's count and mismatch fields "
-        "before using its events downstream. It does not compare event order. "
+        "This script checks the trigger events when the experiment uses binary-coded "
+        "(multi-channel) triggers: the lines that rise together are one event with one code. "
+        "The number of events is compared with the number of rows of the events table. "
+        "When the table has a code column (`value`), the count of every code "
+        "(`code_counts_match`) and the code of every row against the event detected at "
+        "that position (`code_order_match`) are compared too, and both must match for a PASS; "
+        "without a code column only the number of events is compared and "
+        "`comments` says so, and a code column that cannot be read is a FAIL. "
+        "Review each recording's mismatch fields "
+        "before using its events downstream. "
         "The configured onset delay groups channel rises into one event; "
         "held channels, noncoactive codes, and late falling-only changes need signal review and "
         "prevent an overall PASS.",
@@ -4398,7 +4413,10 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
         "recorded on a MEG channel, measures that delay in every recording: the experiment draws a small patch "
         "under it that turns white on the frames a trigger line is high. This stage runs on the recordings whose "
         "`events.json` declares a photodiode (`\"Photodiode\": {\"Used\": true, \"MNEChannel\": ...}`; the "
-        "dataset-level sidecar applies to every run) and comes after stage 8, whose pulses it uses.\n\n"
+        "dataset-level sidecar applies to every run) and comes after stage 8, whose pulses it uses. A "
+        "`single_channel` recording is read from the single-channel stage 8 and its events are told apart by "
+        "their trigger line (`TriggerChannels`); a `binary_coded` recording is read from the multi-channel "
+        "stage 8 and its events are told apart by their code (`TriggerCodes.<code>`, same fields).\n\n"
         "1. **Which pulses.** The pulses of the trigger lines that flash the patch "
         "(`TriggerChannels.<line>.PhotodiodePatch: true`), from the stage-8 detail table (the pulse itself, before "
         "the `trigger_delay` of stage 8).\n"
@@ -4448,7 +4466,8 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                         f"range {_top['lag_min_ms']} to {_top['lag_max_ms']} ms) over {_top['n_flashes']} flashes of "
                         f"{_top['n_recordings']} recording(s){_between}.\n\n"
                         "**How to read the table:** the first row pools every flash of every measured recording, "
-                        "the next rows are the same per trigger line. `lag_sd_ms` is the SD over all flashes, "
+                        "the next rows are the same per trigger line (per event name in a binary-coded dataset). "
+                        "`lag_sd_ms` is the SD over all flashes, "
                         "`lag_sem_ms` the standard error of the mean, `recording_means_sd_ms` the SD of the "
                         "per-recording means (how much the delay changes from one recording to the next), with the "
                         "smallest and largest recording mean next to it.\n\n"
@@ -4467,7 +4486,8 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 "flash the patch, `n_flashes` how many flashes were found and `n_outliers` how many of them are "
                 "more than `outlier_ms` from the recording's median. `lag_*` describe the delay of the recording "
                 "(ms). `snr` is the flash amplitude over the noise. `n_visual_events` of the `n_events` events "
-                "belong to the lines in `visual_lines`; `n_corrected` were moved, by `shift_mean_ms` on average "
+                "belong to the lines in `visual_lines` (binary-coded recording: to the codes in `visual_codes`, "
+                "listed by event name); `n_corrected` were moved, by `shift_mean_ms` on average "
                 "(`shift_min_ms` to `shift_max_ms`). `status`: `created` (measured, event file written), "
                 "`computed` (measured only, `correction: none`), `created_fallback` / "
                 "`created_constant_no_signal` (moved by a fixed delay, the photodiode was not usable), "
@@ -4477,7 +4497,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             _show_table(df_pd, ["subject", "session", "task", "run", "status", "photodiode_channel", "polarity",
                                 "n_patch_pulses", "n_flashes", "n_outliers", "lag_mean_ms", "lag_sd_ms",
                                 "lag_median_ms", "lag_mad_ms", "lag_iqr_ms", "lag_min_ms", "lag_max_ms", "snr",
-                                "correction", "visual_lines", "n_events", "n_visual_events", "n_corrected",
+                                "correction", "visual_lines", "visual_codes", "n_events", "n_visual_events", "n_corrected",
                                 "shift_mean_ms", "shift_min_ms", "shift_max_ms", "comments"])
             items = []
             for path in sorted(_glob.glob(os.path.join(pd_dir, "sub-*", "**", "*_desc-photodiodetiming.json"), recursive=True)):
@@ -4488,12 +4508,13 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                     continue
                 label = os.path.basename(path).replace("_desc-photodiodetiming.json", "")
                 per_line = []
-                for line, st in (record.get("lag_ms_per_line") or {}).items():
+                # single-channel: per trigger line; binary-coded: per event name (its codes together)
+                for line, st in (record.get("lag_ms_per_line") or record.get("lag_ms_per_event") or {}).items():
                     if st.get("n"):
-                        per_line.append(f"{line} {st.get('name', '')}: {st['mean']:.2f} ms (SD {st['sd'] or 0:.2f}, "
+                        per_line.append(f"{line} {st.get('name', '')}".strip() + f": {st['mean']:.2f} ms (SD {st['sd'] or 0:.2f}, "
                                         f"n={st['n']} of {st.get('n_pulses', '?')})")
                     else:
-                        per_line.append(f"{line} {st.get('name', '')}: no flash ({st.get('n_pulses', '?')} pulses)")
+                        per_line.append(f"{line} {st.get('name', '')}".strip() + f": no flash ({st.get('n_pulses', '?')} pulses)")
                 caption = (f"{label} ({record.get('photodiode_channel', '')}, {record.get('status', '')}). "
                            "Top left: mean photodiode signal around the pulses of each line. Top right: every pulse, "
                            "in order of time. Bottom: the delays and the delay over the recording. "

@@ -581,6 +581,11 @@ time_frequency:
 # (task-<task>_events.json, then events.json). They are checked on the
 # recordings whose trigger counts match, and reported in
 # timing_check_overview.csv and in the report.
+# The same block switches the trigger duration check: the dataset declares how
+# long a trigger stays on ("TriggerDuration": {"Frames": 4, "FrameMs": 8.3357},
+# or {"Ms": 30}) and may log the duration of each trigger (events table column
+# trigger_duration, in s). A trigger outside the tolerance (ToleranceMs, else
+# half a frame, else default_tolerance_ms) is a warning, never a FAIL.
 trigger_timing:
   enabled: true
   default_tolerance_ms: 2.0 # for a constraint without ToleranceMs
@@ -595,6 +600,10 @@ trigger_timing:
 # was recorded ("Photodiode": {"Used": true, "MNEChannel": "MISC 009"}), which
 # trigger lines flash the patch (TriggerChannels.<line>.PhotodiodePatch: true)
 # and which lines are visual events (TriggerChannels.<line>.Modality: visual).
+# A binary-coded dataset (TriggerMode: binary_coded, events of
+# 8-kit_compute_events_multi_channel.py) says the same per code:
+# "TriggerCodes": {"25": {"TrialType": "fixation", "Modality": "visual",
+# "PhotodiodePatch": true}, ...}.
 # The dataset-level sidecar (task-<task>_events.json) applies to every run; a
 # run's own events.json overrides it field by field.
 photodiode:
@@ -602,6 +611,9 @@ photodiode:
   channel: null # photodiode channel ("MISC 009", "KIT232" or 232); null = the sidecar's
   visual_channels: null # lines moved by the correction, e.g. [224, 225] or [prime, target]; null = sidecar Modality
   measure_channels: null # lines whose pulse comes with a flash of the patch; null = sidecar PhotodiodePatch (else the visual lines)
+  # Binary-coded recordings (visual_channels and measure_channels are for single-channel ones):
+  visual_codes: null # codes moved by the correction, e.g. [25, 41], [fixation, stimuli] (TrialType names) or all; null = sidecar TriggerCodes Modality
+  measure_codes: null # codes whose pulse comes with a flash of the patch, same forms; null = sidecar PhotodiodePatch (else the visual codes)
   events_desc: null # desc of the stage-8 events to correct; null = events.desc
   polarity: auto # auto | positive | negative: light raises or lowers the photodiode voltage
   # Where the flash is looked for and where the reference level is taken, in
