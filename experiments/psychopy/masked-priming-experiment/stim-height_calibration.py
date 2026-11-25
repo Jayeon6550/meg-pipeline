@@ -2,8 +2,8 @@ import numpy as np
 from psychopy import visual
 
 # 1. Replace with your monitor resolution and the 1-degree value from the calculator
-RES_X, RES_Y = 1920, 1080
-ONE_DEG_IN_HEIGHT_UNITS = 0.035  # <--- Paste your calculator Y value here
+RES_X, RES_Y = 1920, 1080 # distance nasion-center: 60 cm; distance nasion-perp: 54 cm
+ONE_DEG_IN_HEIGHT_UNITS = 0.02  # <--- 0.040 is roughly = 1.0 degree; 0.03 roughly corresponds to 0.8 degrees
 FONT_NAME = 'Courier New'        # Use a monospace font
 
 win = visual.Window(size=(RES_X, RES_Y), units='height', fullscr=True)
