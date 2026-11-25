@@ -1152,11 +1152,19 @@ if bids_root and os.path.exists(bids_root):
             "`violations`, `no_events` (no event matches `from`) or `invalid` (the constraint could not be read: "
             "the reason is in `violations`). A violation leaves the recording's `pass` unchanged unless the "
             "configuration says `trigger_timing.on_violation: fail`.\n\n"
+            "**Trigger duration.** The rows named `trigger duration (declared)` and `trigger duration (logged)` "
+            "compare how long each trigger stayed on in the recording with the duration the dataset declares "
+            "(`events.json`, `TriggerDuration`: a number of frames times the frame duration) and with the "
+            "duration the stimulus computer logged for it (`trigger_duration` column of the events table). "
+            "There `interval_*` are the measured durations, `n_intervals` the triggers compared and "
+            "`n_violations` the triggers outside the tolerance. Their `status` is `pass` or `warning`: "
+            "a warning never changes the recording's `pass`.\n\n"
         ))
         n_bad = int((timing["status"] == "violations").sum())
+        n_warn = int((timing["status"] == "warning").sum())
         display(Markdown(
-            f"**{len(timing)} constraint check(s) on {timing['file'].nunique()} recording(s): "
-            f"{int((timing['status'] == 'pass').sum())} pass, {n_bad} with violations.**\n\n"))
+            f"**{len(timing)} check(s) on {timing['file'].nunique()} recording(s): "
+            f"{int((timing['status'] == 'pass').sum())} pass, {n_bad} with violations, {n_warn} with warnings.**\n\n"))
         shown = timing.copy()
         shown["file"] = shown["file"].map(lambda p: os.path.basename(str(p).replace("\\", "/")))
         display(Markdown(_md_table(shown, collapse=False)))
@@ -1193,7 +1201,7 @@ if bids_root and os.path.exists(bids_root):
             "\n\n## Trigger-encoding conventions\n\n"
             "There are two ways an experiment can encode events on the 8 trigger lines:\n\n"
             "- **Single-channel mode** (this script): each event type uses **one dedicated channel**. A pulse on `MISC 001` means \"event of type 1\", a pulse on `MISC 002` means \"event of type 2\", etc. Up to 8 distinct event types can be encoded.\n"
-            "- **Binary-coded mode** (handled separately by `8-kit_compute_events_STI014.py`): each event is encoded as a *bit pattern* across the 8 channels, so `00000101` is event 5, `00010000` is event 16, etc. Up to 255 event types.\n\n"
+            "- **Binary-coded mode** (checked by `1-kit_count_sanity_check_multi_channel.py`, events computed by `8-kit_compute_events_multi_channel.py`): each event is encoded as a *bit pattern* across the 8 channels, so `00000101` is event 5, `00010000` is event 16, etc. Up to 255 event types.\n\n"
             "Use whichever encoding your experiment was programmed for."
         ))
         display(Markdown(""))
@@ -1241,9 +1249,16 @@ if bids_root and os.path.exists(bids_root):
         "1-kit_count_sanity_check_multi_channel",
         "Multi-channel trigger sanity check",
         "sanity_check_overview.csv",
-        "This script checks trigger counts when the experiment uses multiple "
-        "trigger channels. Review each recording's count and mismatch fields "
-        "before using its events downstream. It does not compare event order. "
+        "This script checks the trigger events when the experiment uses binary-coded "
+        "(multi-channel) triggers: the lines that rise together are one event with one code. "
+        "The number of events is compared with the number of rows of the events table. "
+        "When the table has a code column (`value`), the count of every code "
+        "(`code_counts_match`) and the code of every row against the event detected at "
+        "that position (`code_order_match`) are compared too, and both must match for a PASS; "
+        "without a code column only the number of events is compared and "
+        "`comments` says so, and a code column that cannot be read is a FAIL. "
+        "Review each recording's mismatch fields "
+        "before using its events downstream. "
         "The configured onset delay groups channel rises into one event; "
         "held channels, noncoactive codes, and late falling-only changes need signal review and "
         "prevent an overall PASS.",

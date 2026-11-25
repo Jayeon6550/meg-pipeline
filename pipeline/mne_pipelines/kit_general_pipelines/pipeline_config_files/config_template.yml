@@ -581,6 +581,11 @@ time_frequency:
 # (task-<task>_events.json, then events.json). They are checked on the
 # recordings whose trigger counts match, and reported in
 # timing_check_overview.csv and in the report.
+# The same block switches the trigger duration check: the dataset declares how
+# long a trigger stays on ("TriggerDuration": {"Frames": 4, "FrameMs": 8.3357},
+# or {"Ms": 30}) and may log the duration of each trigger (events table column
+# trigger_duration, in s). A trigger outside the tolerance (ToleranceMs, else
+# half a frame, else default_tolerance_ms) is a warning, never a FAIL.
 trigger_timing:
   enabled: true
   default_tolerance_ms: 2.0 # for a constraint without ToleranceMs

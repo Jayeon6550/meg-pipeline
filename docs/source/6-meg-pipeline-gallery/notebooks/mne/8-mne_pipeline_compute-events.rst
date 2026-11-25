@@ -50,7 +50,8 @@ What you need to provide
   declaring the trigger mode (``"TriggerMode": "single_channel"`` or a
   multi-channel/binary-coded label). The JSON is located with the same
   fallback hierarchy as the stage-1 sanity check (exact scope, then
-  subject + task, subject, dataset root).
+  subject + task, subject, ``task-<task>_events.json`` at the dataset root,
+  ``events.json`` at the dataset root).
 - **STI 014 variant**: the FIFs written by stage 2 and listed in its
   ``kit2fiff_summary.csv``; no events table or JSON is needed.
 
@@ -164,7 +165,9 @@ then:
    a new event** even if other lines are still high; a falling edge never
    starts one; a gap of up to 2 ms where every line is low is tolerated
    inside an event. The code of an event is built from the lines that rose
-   within its onset group.
+   within its onset group. Falling edges get the same tolerance as rising
+   ones: a line that falls within ``max_onset_skew_ms`` of the end of the
+   event is not flagged.
 3. Give each event the **event id = its binary code** (1 to 255) and write
    the events array with the sample of the first rising edge (including the
    recording's ``first_samp``, like MNE's own events).
@@ -172,7 +175,8 @@ then:
    index: an earlier line still high at the onset
    (``held_channels_at_onset``), grouped lines that were never high together
    (``grouped_bits_never_coactive``), and a code change without a new rising
-   edge (``late_falling_code_transitions``). Any of these makes the index
+   edge, earlier than ``max_onset_skew_ms`` before the end of the event
+   (``late_falling_code_transitions``). Any of these makes the index
    status ``created_review_required`` instead of ``created``; the ``.eve``
    is still written and stage 9 can read it, but the flagged events should
    be checked against the raw lines (stim-channel plot) first. A recording
