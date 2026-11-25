@@ -367,6 +367,7 @@ BIDS-like layout under ``data/<project>/`` (mirrors the lab's Psychtoolbox tasks
    sourcedata/sub-<ID>/ses-<SS>/beh/<base>_desc-snapshot_beh.json   configuration + summary
                                      <base>_desc-console_log.txt      everything printed
                                      <base>_desc-psychopy_log.txt     PsychoPy log
+                                     <base>_desc-code_beh.zip         the code (.py) and the two lists of the run
    sourcedata/sub-<ID>/ses-<SS>/eyetrack/<base>_eyetrack.edf        EyeLink recording (eye tracker on)
 
 ``beh.tsv`` has one row per trial (prime, target, condition and the other
@@ -386,6 +387,15 @@ sent, in the form the KIT general pipeline reads:
    * - ``onset``
      - ``n/a``: filled from the trigger channels of the recording during
        preprocessing (lab convention)
+   * - ``duration``
+     - how long the event lasted, in seconds (BIDS): the prime until the frame
+       that replaced it, the target until the frame that removed it (the
+       response, or the time-out), from the flip times of the trial; ``0`` for
+       a button press; ``n/a`` for a trial that was not finished
+   * - ``trigger_duration``
+     - how long the trigger pulse was held, in seconds (one frame); the same
+       value is declared as ``TriggerDuration`` in ``events.json``, and the
+       pipeline compares both with the pulses of the recording
    * - ``trial_type``
      - ``prime``, ``target``, ``response_word`` or ``response_nonword``
    * - ``channel``
@@ -422,8 +432,11 @@ accept the table: ``"TriggerMode": "single_channel"`` and ``TriggerChannels``
 The EDF is copied from the Host PC when the run ends: first under a temporary
 name, then, once the copy is there and not empty, under its final name. An
 existing file is never overwritten. On the Host PC the recording keeps the
-name it was made under, the start time of the run (``MMDDHHMM.EDF``, written
-in the console log and in the snapshot), so a recording whose copy failed can
+name it was made under: the first letter of the project, the participant, the
+session and the run (``P0010101.EDF`` for plp, sub-001, ses-01, run-01, as the
+lab's Psychtoolbox experiments name theirs), or the start time of the run
+(``MMDDHHMM.EDF``) when those labels do not fit in 8 characters. The name is
+written in the console log and in the snapshot, so a recording whose copy failed can
 be fetched from there. The snapshot (``eyetracker``) says whether the copy
 succeeded, its size, the tracker, the eye, and every visit of the set-up
 screen with the calibration message of the tracker. When the task is complete

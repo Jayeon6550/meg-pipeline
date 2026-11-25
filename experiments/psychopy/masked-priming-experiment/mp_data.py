@@ -415,6 +415,38 @@ def next_run(root, subject, session):
             raise RuntimeError("More than 99 runs for this subject/session")
 
 
+def edf_host_name(project, subject, session, run):
+    """Name of the recording on the EyeLink Host PC, which accepts at most 8
+    letters or digits: the first letter of the project, then participant,
+    session and run (``P0010101`` = plp, sub-001, ses-01, run-01; the lab's
+    Psychtoolbox experiments name theirs the same way). ``None`` when the
+    labels do not fit: the caller then uses the start time."""
+    name = "%s%s%s%02d" % (str(project)[:1].upper(), subject, session, int(run))
+    return name if re.fullmatch(r"[A-Za-z0-9]{1,8}", name) else None
+
+
+def save_code_copy(path, base_dir, list_paths=()):
+    """Zip the code that runs this experiment (every .py of the experiment
+    folder) and the stimulus lists of the run into ``path``
+    (sourcedata/.../<base>_desc-code_beh.zip), so that each run keeps the
+    exact code and lists that produced it. Returns the names stored."""
+    import zipfile
+    names = []
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name in sorted(os.listdir(base_dir)):
+            if name.endswith(".py") and os.path.isfile(os.path.join(base_dir, name)):
+                archive.write(os.path.join(base_dir, name), name)
+                names.append(name)
+        for item in list_paths:
+            if item and os.path.isfile(item):
+                inside = os.path.relpath(os.path.abspath(item), os.path.abspath(base_dir)).replace(os.sep, "/")
+                if inside.startswith(".."):
+                    inside = "lists/" + os.path.basename(item)
+                archive.write(item, inside)
+                names.append(inside)
+    return names
+
+
 def make_paths(root, subject, session, run, create=True):
     """Every folder and file of a run, as a dictionary. ``base`` is the common
     start of the file names (``sub-07_ses-01_task-maskedpriming_run-01``).
@@ -443,6 +475,7 @@ def make_paths(root, subject, session, run, create=True):
     paths["console_log"] = os.path.join(paths["source_dir"], base + "_desc-console_log.txt")
     paths["psychopy_log"] = os.path.join(paths["source_dir"], base + "_desc-psychopy_log.txt")
     paths["edf"] = os.path.join(paths["eye_dir"], base + "_eyetrack.edf")
+    paths["code"] = os.path.join(paths["source_dir"], base + "_desc-code_beh.zip")
     if create:
         for d in (paths["beh_dir"], paths["meg_dir"], paths["source_dir"]):
             os.makedirs(d, exist_ok=True)
@@ -524,7 +557,7 @@ BEH_COLUMNS = [
     "response_trigger_delay_frames", "frames_dropped", "eye_recording",
 ]
 EVENTS_COLUMNS = [
-    "onset", "duration", "trial_type", "channel", "value", "trigger_delay",
+    "onset", "duration", "trigger_duration", "trial_type", "channel", "value", "trigger_delay",
     "trial_index", "phase", "condition", "prime", "target", "stim_time",
     "delay_frames", "response", "response_time", "sent", "dout",
 ]
@@ -566,7 +599,7 @@ EVENT_DESCRIPTIONS = {
 }
 
 
-def events_rows(sent, frame_s, pulse_frames=1):
+def events_rows(sent, frame_s, pulse_frames=1, trials=None, bmask_frames=0):
     """The rows of events.tsv, one per trigger pulse, in the order the pulses
     were sent. ``sent`` is ``TriggerController.sent``.
 
@@ -574,6 +607,14 @@ def events_rows(sent, frame_s, pulse_frames=1):
     recording (stage 1: number of pulses per line and their order; stage 8:
     event times), so:
 
+    * ``duration`` is how long the event itself lasted (BIDS): the prime from
+      its first frame to the frame that replaced it, the target from its first
+      frame to the frame that removed it (the response, or the time-out), both
+      from the flip times of the trial in ``trials`` (the rows of beh.tsv); a
+      button press has no extent: 0. ``n/a`` for a trial that was not finished.
+    * ``trigger_duration`` is how long the trigger pulse was held (the
+      pipeline compares it with the recording and with ``TriggerDuration`` of
+      events.json).
     * ``channel`` is the KIT line of the pulse, and ``n/a`` when no pulse
       went out (triggers switched off, or the run stopped before the flip):
       the pipeline does not count such rows.
@@ -592,9 +633,21 @@ def events_rows(sent, frame_s, pulse_frames=1):
     for rec in sent:
         if rec["label"] == "target" and rec.get("flip_time") is not None:
             target_flip[(rec.get("phase"), rec["trial_index"])] = rec["flip_time"]
+    # the finished trials, to read how long each prime and target stayed on
+    trial_of = {(t.get("phase"), t.get("trial_index")): t for t in (trials or [])}
     rows = []
     for rec in sent:
         flip = rec.get("flip_time")                      # when the pulse went out
+        trial = trial_of.get((rec.get("phase"), rec["trial_index"]), {})
+        prime_on, target_on, target_off = (trial.get("prime_onset"), trial.get("target_onset"),
+                                           trial.get("target_offset"))
+        if rec["label"] == "prime":
+            # until the backward mask (when there is one) or the target replaced it
+            duration = (target_on - prime_on - bmask_frames * frame_s) if None not in (prime_on, target_on) else None
+        elif rec["label"] == "target":
+            duration = (target_off - target_on) if None not in (target_on, target_off) else None
+        else:
+            duration = 0.0                               # a button press: an instant
         on_wire = bool(rec["sent"]) and flip is not None    # did a pulse really reach the KIT system?
         lines = list(rec["lines"])
         # prime / target: the pulse goes out with the stimulus (0, unless it
@@ -607,7 +660,7 @@ def events_rows(sent, frame_s, pulse_frames=1):
             rt = rec.get("response_time")
             delay = (flip - (t0 + rt)) if None not in (flip, t0, rt) else None
         row = {
-            "onset": None, "duration": pulse_frames * frame_s,
+            "onset": None, "duration": duration, "trigger_duration": pulse_frames * frame_s,
             "trial_type": rec["label"],
             "channel": rec["channel"] if on_wire else None,
             "value": lines[0] if (on_wire and len(lines) == 1) else None,
@@ -699,10 +752,18 @@ def events_json(event_lines=None, timing=None):
                      "(one frame per pulse: prime, target and response), black otherwise",
         },
         "OnsetRule": "onset = time of the pulse in the recording - trigger_delay",
+        **({"TriggerDuration": {"Frames": int(timing["pulse_frames"]),
+                                "FrameMs": round(float(timing["frame_ms"]), 4)}}
+           if timing and timing.get("pulse_frames") else {}),
         **({"TimingConstraints": constraints} if constraints else {}),
         "onset": {"Description": "n/a here: filled from the KIT trigger channels during preprocessing",
                   "Units": "s"},
-        "duration": {"Description": "trigger pulse duration", "Units": "s"},
+        "duration": {"Description": "how long the event lasted: the prime until the frame that replaced "
+                                    "it, the target until the frame that removed it (response or "
+                                    "time-out), from the flip times of the trial; 0 for a button press; "
+                                    "n/a for a trial that was not finished", "Units": "s"},
+        "trigger_duration": {"Description": "how long the trigger pulse was held (TriggerDuration)",
+                             "Units": "s"},
         "trial_type": {"Description": "prime, target, response_word or response_nonword"},
         "channel": {"Description": "KIT trigger channel pulsed (224-231); n/a = no pulse was sent "
                                    "for this row (triggers off), so it is not in the recording"},
