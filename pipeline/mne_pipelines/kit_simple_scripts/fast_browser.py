@@ -1,7 +1,7 @@
 # fast_browser.py
 """Open MNE's raw-data browser so that it stays fast.
 
-What the KIT general pipeline learned (stages 5 and 6):
+What the KIT general pipeline learned (stages 7 and 8):
   - use the Qt browser (mne-qt-browser) when it is installed;
   - mne-qt-browser restores "antialiasing" from its saved settings, and with
     Qt 6 software rendering antialiased traces cost seconds per redraw:

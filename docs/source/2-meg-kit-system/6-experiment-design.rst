@@ -404,7 +404,7 @@ A device is switched on by adding it to ``Devices`` in ``experiment.json``.
      - ``WaitResponse`` / ``wait_response``. Nothing else.
    * - Photodiode
      - ``"photodiode": {"Patch": "...", "SizePx": 100}``
-     - Nothing. A white square in the top right corner flashes with every pulse, except for the triggers marked ``"PhotodiodePatch": false``. The pipeline's photodiode stage reads ``single_channel`` experiments.
+     - Nothing. A white square in the top right corner flashes with every pulse, except for the triggers marked ``"PhotodiodePatch": false``. The pipeline's photodiode stage reads ``single_channel`` and ``binary_coded`` experiments.
    * - Eye tracker
      - ``"eyelink": {"CalibrationType": "HV9"}``
      - Nothing. The calibration runs when the window opens, the message ``TRIGGER <name>`` is written to the EDF on the frame of every pulse, and the EDF is received and named when the run ends. For a test without the tracker, untick it in the start-up window.
@@ -1134,7 +1134,7 @@ Triggers are declared with the trigger mode; every other device is declared by n
      - one call per press
    * - Photodiode (KIT 232)
      - ``photodiode``
-     - ``Photodiode`` block of ``events.json``; each trigger line gets ``Modality`` and ``PhotodiodePatch``
+     - ``Photodiode`` block of ``events.json``; each trigger line (or code) gets ``Modality`` and ``PhotodiodePatch``
      - the modality of every trigger (required with this device) and a description of the patch
    * - EyeLink eye tracker
      - ``eyelink``
@@ -1170,7 +1170,7 @@ One row per trigger pulse, in the order the pulses are sent. The table starts wi
    * - Column
      - Content
    * - ``onset``
-     - ``n/a``. The pipeline fills it from the trigger channels of the recording (stage 8). Do not fill it from the experiment.
+     - ``n/a``. The pipeline fills it from the trigger channels of the recording (stage 3). Do not fill it from the experiment.
    * - ``duration``
      - Duration of the event in seconds (time on screen, length of the sound); ``n/a`` when not measured.
    * - ``trial_type``
@@ -1218,11 +1218,11 @@ The pipeline needs the table and its ``.json`` together. A recording whose ``eve
    * - ``TriggerChannels``
      - ``single_channel`` mode. One entry per trigger line, ``KIT224`` to ``KIT231``: ``TrialType`` (the name of the event), ``MNEChannel``, ``Modality`` (``visual``, ``auditory``, ``response`` or ``other``), ``PhotodiodePatch``, ``Description``.
    * - ``TriggerCodes``
-     - ``binary_coded`` mode. One entry per code: ``TrialType``, ``Modality``, ``Lines``, ``Description``.
+     - ``binary_coded`` mode. One entry per code, named by the code (``"25"``): ``TrialType``, ``Modality``, ``PhotodiodePatch``, ``Lines``, ``Description``. Several codes can carry the same ``TrialType`` in a sidecar written by hand (the same event in two conditions); the photodiode stage then reports them together.
    * - ``ExpectedTriggerCounts``
      - Number of pulses sent per line or per code in this run. Compare it with what you see in MEG160 after a test.
    * - ``Photodiode``
-     - ``Used`` (true or false; always present), and when used ``Channel`` (``KIT232``), ``MNEChannel`` and ``Patch``. The photodiode stage of the pipeline (stage 23) runs when ``Used`` is true and moves the events whose ``Modality`` is ``visual`` to the photodiode onset.
+     - ``Used`` (true or false; always present), and when used ``Channel`` (``KIT232``), ``MNEChannel`` and ``Patch``. The photodiode stage of the pipeline (stage 4) runs when ``Used`` is true and moves the events whose ``Modality`` is ``visual`` to the photodiode onset. It measures the delay on the pulses whose ``PhotodiodePatch`` is true, per trigger line in ``single_channel`` mode and per code in ``binary_coded`` mode.
    * - ``TimingConstraints``
      - Optional. The intervals between trigger events that stage 1 checks in the recording, for example "the target comes 500 ms after the cue".
    * - ``TriggerDuration``

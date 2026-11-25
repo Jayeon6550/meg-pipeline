@@ -91,7 +91,7 @@ EVENTS_COLUMNS = ["onset", "duration", "trial_type", "value", "channel",
                   "trigger_delay", "stim_time", "trial_index", "sent", "trigger_duration"]
 EVENTS_DESCRIPTIONS = {
     "onset": {"Description": "n/a here: filled from the KIT trigger channels of the recording "
-                             "during preprocessing (KIT general pipeline, stage 8)", "Units": "s"},
+                             "during preprocessing (KIT general pipeline, stage 3)", "Units": "s"},
     "duration": {"Description": "duration of the event (time on screen, length of the sound); "
                                 "n/a when not measured", "Units": "s"},
     "trial_type": {"Description": "name of the event"},
@@ -781,8 +781,6 @@ class Run(object):
             raise ValueError('trigger_mode "%s" is not one of %s.' % (trigger_mode, ", ".join(TRIGGER_MODES)))
         self.devices = _normalise_devices(devices)
         self.triggers = _normalise_triggers(self.trigger_mode, triggers, "photodiode" in self.devices)
-        if "photodiode" in self.devices and self.trigger_mode != "single_channel":
-            print("nw_save: note - the photodiode stage of the pipeline reads single_channel events only.")
         if run is None:
             run = next_run(self.root, self.subject, self.session, self.task)
         if isinstance(run, bool) or int(run) != run or not 1 <= int(run) <= 99:
@@ -1102,6 +1100,7 @@ class Run(object):
             codes = {}
             for name, spec in sorted(self.triggers.items(), key=lambda item: item[1]["number"]):
                 codes[str(spec["number"])] = {"TrialType": name, "Modality": spec["modality"],
+                                              "PhotodiodePatch": bool(patch_used and spec["patch"]),
                                               "Lines": ["KIT%d" % line for line in _lines_of_code(spec["number"])],
                                               "Description": spec["description"]}
                 counts[str(spec["number"])] = sum(1 for row in self.events
@@ -1367,10 +1366,11 @@ def check_run(root, base):
             if not numbers:
                 add("error", os.path.basename(paths["events_json"]),
                     "%s is missing or empty" % ("TriggerChannels" if mode == "single_channel" else "TriggerCodes"))
-            if mode == "single_channel" and "photodiode" in devices and not any(
+            if "photodiode" in devices and not any(
                     str(v.get("Modality", "")).lower() == "visual" for v in declared.values() if isinstance(v, dict)):
                 add("error", os.path.basename(paths["events_json"]),
-                    "a photodiode is used but no trigger line has Modality visual")
+                    "a photodiode is used but no trigger %s has Modality visual"
+                    % ("line" if mode == "single_channel" else "code"))
             sent_rows, last_time = 0, None
             for number, row in enumerate(rows, start=2):       # line number in the file
                 sent = row.get("sent") == "1"

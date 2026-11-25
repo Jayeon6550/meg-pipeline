@@ -693,6 +693,49 @@ def run_for_recording(*, subject, raw_path, table, onsets_s, metadata, bids_root
     })
 
 
+def already_checked(summary_path, subject, raw_path, inputs, bids_root=None, task=None):
+    """Was this recording checked by an earlier run, and is that result still current?
+
+    True when the summary table has a pass or fail row for the recording, its
+    log file exists, and no input is newer than that log: the recording, its
+    events table and events.json (``inputs``) and the dataset-level sidecars
+    (task-<task>_events.json, events.json). Returns (bool, reason): the reason
+    says why a recording is checked again, or names the earlier result.
+    Changes of the YAML configuration are not seen: use --overwrite after them."""
+    summary_path, raw_path = Path(summary_path), Path(raw_path)
+    if not summary_path.is_file():
+        return False, "no earlier result"
+    try:
+        table = pd.read_csv(summary_path, dtype=str, keep_default_na=False)
+    except Exception:  # noqa: BLE001
+        return False, "the summary table cannot be read"
+    if "file" not in table.columns or "status" not in table.columns:
+        return False, "no earlier result"
+    rows = table[table["file"].map(lambda value: Path(str(value)).name == raw_path.name and
+                                   str(value).replace("\\", "/").lower() == str(raw_path).replace("\\", "/").lower())]
+    if rows.empty:
+        return False, "no earlier result"
+    row = rows.iloc[-1]
+    status = str(row.get("status", "")).strip().lower()
+    if status not in ("pass", "fail"):
+        return False, f"earlier status was '{status or 'empty'}'"
+    log_file = Path(str(row.get("log_file", "")))
+    if not str(row.get("log_file", "")).strip() or not log_file.is_file():
+        return False, "the log of the earlier result is missing"
+    checked_at = log_file.stat().st_mtime
+    candidates = [Path(p) for p in inputs if p]
+    if bids_root is not None:
+        root = Path(bids_root)
+        candidates += [root / "events.json"] + ([root / f"task-{task}_events.json"] if task else [])
+    for path in candidates:
+        try:
+            if path.is_file() and path.stat().st_mtime > checked_at:
+                return False, f"{path.name} changed since the earlier check"
+        except OSError:
+            continue
+    return True, f"earlier result: {status}"
+
+
 def write_overview(stage_dir, rows: list, files_checked) -> Path:
     """timing_check_overview.csv: the recordings checked now replace their rows, the others keep theirs."""
     path = Path(stage_dir) / OVERVIEW_NAME

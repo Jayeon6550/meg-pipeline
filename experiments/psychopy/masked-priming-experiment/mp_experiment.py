@@ -212,9 +212,15 @@ class Experiment:
         self.log("Run: %s" % describe_run(cfg))
         if cfg["eyetracker"]:
             self.eye = EyeTracker(EYETRACKER, dummy=cfg["eyetracker_dummy"], log=self.log)
-            # the name on the Host PC is the start time (month day hour minute): at most
-            # 8 characters, and a run never overwrites the file of another run
-            self.eye.connect(time.strftime("%m%d%H%M"),
+            # the name on the Host PC (at most 8 characters): project letter, participant,
+            # session, run (P0010101), as the lab's Psychtoolbox experiments do; the start
+            # time (month day hour minute) when the labels are too long for that
+            root = os.path.join(self.base_dir, cfg["output_root"], self.spec["project"])
+            subject = mp_data.bids_label(self.spec["participant"], "participant")
+            session = mp_data.bids_label(self.spec.get("session") or "01", "session")
+            run = self.spec.get("run") or mp_data.next_run(root, subject, session)
+            host_name = mp_data.edf_host_name(self.spec["project"], subject, session, run)
+            self.eye.connect(host_name or time.strftime("%m%d%H%M"),
                              note="masked-priming-experiment %s" % self.spec["project"])
         self.dpx = DataPixx(cfg["use_datapixx"], pixel_mode=cfg["trigger_method"] == "pixel",
                             log=self.log)
@@ -278,6 +284,13 @@ class Experiment:
             t["trial_index"] = i
         self.practice, self.main = practice, main
         self.list_paths = {"practice": ppath, "main": mpath}
+        # a copy of the code and of the two lists of this run, kept with its logs
+        try:
+            stored = mp_data.save_code_copy(self.paths["code"], self.base_dir, [ppath, mpath])
+            self.log("Code of this run saved: %s (%d files)"
+                     % (os.path.basename(self.paths["code"]), len(stored)))
+        except Exception as exc:   # noqa: BLE001  (never a reason to stop a run)
+            self.log("WARNING: the copy of the code could not be saved: %s" % exc)
         # which list this is, for the snapshot: its fingerprint and whether it
         # was approved with validate_lists.py
         fingerprint = mp_data.list_fingerprint(self.project_cfg, self.spec["list"], self.base_dir)
@@ -1089,13 +1102,15 @@ class Experiment:
             self.spec["project"], self.run_cfg["name"], timing_info))
         # ---- events.tsv: one row per trigger pulse (read by the KIT pipeline) ----
         events = mp_data.events_rows(self.trig.sent if self.trig else [], self.frame_dur,
-                                     TIMING["pulse_frames"])
+                                     TIMING["pulse_frames"], trials=self.beh_rows,
+                                     bmask_frames=self.frames.get("bmask", 0))
         event_columns = mp_data.EVENTS_COLUMNS + extra_columns(events, mp_data.EVENTS_COLUMNS)
         mp_data.write_tsv(self.paths["events"], events, event_columns)
         mp_data.write_json(self.paths["events_json"], mp_data.events_json(timing={
             "frame_ms": 1000.0 * self.frame_dur,
             "prime_to_target_frames": self.frames["prime"] + self.frames["bmask"],
             "target_max_frames": self.frames["target_max"],
+            "pulse_frames": TIMING["pulse_frames"],
         }))
         # ---- snapshot: every setting of the run and a summary ----------------------
         summary = self.summary()

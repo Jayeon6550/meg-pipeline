@@ -62,6 +62,7 @@ parser.add_argument(
     default="pipeline_config_files/config_template.yml",
     help="Path to YAML config (default: pipeline_config_files/config_template.yml)"
 )
+parser.add_argument("--overwrite", action="store_true", help="Check every selected recording again. Without it, a recording that already has a pass or fail result is skipped unless its recording, events table or events.json changed since.")
 args = parser.parse_args()
 
 config_path = Path(args.config).expanduser()
@@ -138,9 +139,10 @@ print(f"Saved copy of config to: {config_save_path}")
 
 
 
-MIN_WIDTH_MS = 3.0  # detect_pulses_on_channel default, as stage 8
+MIN_WIDTH_MS = 3.0  # detect_pulses_on_channel default, as stage 3
 TIMING = trigger_timing.timing_settings(CFG)
 timing_rows, timing_files = [], []
+n_skipped_existing = 0
 
 
 def _own_events_files(raw_path) -> list[Path]:
@@ -190,6 +192,19 @@ for sub in subjects:
 
         # Resolve a PAIRED table+json with safe fallback
         events_table_path, events_json_path, scope = resolve_events_pair_with_joint_fallback(raw_match, bids_root)
+
+        # A recording checked by an earlier run keeps its result (and its rows of the two
+        # tables) unless --overwrite is given or one of its input files changed since.
+        if not args.overwrite:
+            current, reason = trigger_timing.already_checked(
+                DERIV_ROOT / "sanity_check_overview.csv", sub, raw_path,
+                [raw_path, events_table_path, events_json_path], bids_root, entities.get("task"))
+            if current:
+                print(f"Already checked ({reason}); skipped. Pass --overwrite to check it again.")
+                n_skipped_existing += 1
+                continue
+            if reason != "no earlier result":
+                print(f"Checked again: {reason}.")
 
         if not events_json_path and not events_table_path and not _own_events_files(raw_path):
             print(f"No events table or JSON for: {raw_path}; nothing to check (no stimulus events).")
@@ -584,6 +599,8 @@ for record in summary_records:
 # so a run on one subject does not drop the others from the table.
 merged = merge_summary_rows(summary_out, summary_records, ("subject", "file"), summary_columns)
 print(f"\nWrote summary table: {summary_out} ({len(merged)} rows, {len(summary_records)} from this run)")
+if n_skipped_existing:
+    print(f"{n_skipped_existing} recording(s) already checked were skipped and keep their rows (--overwrite checks them again).")
 timing_out = trigger_timing.write_overview(DERIV_ROOT, timing_rows, timing_files)
 if timing_rows:
     print(f"Wrote timing table: {timing_out} ({len(timing_rows)} constraint rows from this run)")

@@ -88,7 +88,7 @@ EVENT_LINES = {
 }
 
 # What each event is, written into every events.json (TriggerChannels.<line>.Modality).
-# The pipeline's photodiode stage (23-kit_photodiode_timing.py) moves only the
+# The pipeline's photodiode stage (4-kit_photodiode_timing.py) moves only the
 # "visual" events to the moment the screen lit up; a response keeps its time.
 EVENT_MODALITY = {
     "prime": "visual",

@@ -44,9 +44,9 @@ FreeSurfer for source localisation
 
 Source localisation with MNE needs a FreeSurfer reconstruction of each
 participant's T1w MRI. FreeSurfer runs on Linux (on Windows, inside WSL2), and
-stage 10 of the KIT general pipeline runs it for a whole BIDS dataset, and
-stage 11 has every reconstruction checked by a reviewer before the MEG-MRI
-coregistration (stage 12) uses it. Its
+stage 13 of the KIT general pipeline runs it for a whole BIDS dataset, and
+stage 14 has every reconstruction checked by a reviewer before the MEG-MRI
+coregistration (stage 15) uses it. Its
 installation is described on :ref:`kit_setup_freesurfer`.
 
 .. _kit_pipeline_project_config:
@@ -68,7 +68,7 @@ will be partly or entirely skipped. The layout it expects is:
            dataset_description.json
            participants.tsv
            sub-001/
-               anat/sub-001_T1w.nii.gz        # only needed for stage 10
+               anat/sub-001_T1w.nii.gz        # only needed for stage 13
                ses-01/                        # only if the subject has several sessions
                    meg/
                        sub-001_ses-01_task-<task>_run-01_meg.con
@@ -169,27 +169,27 @@ page of that step below, and you complete the same YAML as you progress:
   pre-filled values).
 - ``kit2fiff`` (stage 2): trigger decoding (``stim``, ``slope``,
   ``stimthresh``, ``stim_code``). The conversion always goes through the
-  KIT-to-FIFF GUI; stage 3 has no settings of its own.
-- ``head_movement`` (stage 4): ``warn_mm`` and the figure switches.
-- ``events.multi_channel.max_onset_skew_ms`` (stages 1 and 8): grouping of
+  KIT-to-FIFF GUI; stage 5 has no settings of its own.
+- ``head_movement`` (stage 6): ``warn_mm`` and the figure switches.
+- ``events.multi_channel.max_onset_skew_ms`` (stages 1 and 3): grouping of
   binary-coded triggers.
-- ``bad_channels`` (stage 5): segment plan, detector thresholds (flat/peak,
+- ``bad_channels`` (stage 7): segment plan, detector thresholds (flat/peak,
   variance, PSD, line noise, LOF, Maxwell), decision rule
   (``decision.min_detectors``), per-subject ``manual`` and
   ``ignore_detected`` lists, and the review browser settings.
-- ``filters`` (stage 7): notch and band-pass. When the block is absent, stage 7
+- ``filters`` (stage 9): notch and band-pass. When the block is absent, stage 9
   applies a notch at the 50 Hz harmonics and a 1 to 40 Hz band-pass.
-- ``events`` and ``plots`` (stage 8): the ``desc`` label written by stage 8
-  and read by stage 9, the ``source`` branch used by stage 9, ``find_events``
+- ``events`` and ``plots`` (stage 3): the ``desc`` label written by stage 3
+  and read by stage 10, the ``source`` branch used by stage 10, ``find_events``
   kwargs for the STI 014 variant, and the stim-channel plots.
-- ``epoching`` (stage 9): global ``tmin``, ``tmax`` and ``baseline`` plus
+- ``epoching`` (stage 10): global ``tmin``, ``tmax`` and ``baseline`` plus
   per-event-code ``windows``.
-- ``freesurfer`` (stage 10): ``missing_anat: fsaverage | error``, resource
+- ``freesurfer`` (stage 13): ``missing_anat: fsaverage | error``, resource
   planning (``jobs``, ``threads_per_subject``), ``auto_cw256`` and the
   ``mkheadsurf`` scalp surface (``scalp_surface``, ``scalp_threshold``).
-- ``freesurfer_qc`` (stage 11): flag thresholds, figures, freeview button and
+- ``freesurfer_qc`` (stage 14): flag thresholds, figures, freeview button and
   YAML verdict overrides.
-- ``coregistration`` (stage 12): ``require_mri_qc`` and the QA figures.
+- ``coregistration`` (stage 15): ``require_mri_qc`` and the QA figures.
 - ``reports`` (all stages): per-script switches, ``quarto_env`` and
   ``output_dir``.
 
@@ -211,41 +211,47 @@ stages. Every stage has its own page; the page number is the stage number.
 - **Stage 2, KIT to FIFF**: convert the raw ``.con`` files (with and without
   CALM noise reduction) to ``.fif`` with head shape and markers, through the
   KIT-to-FIFF GUI, one window per recording. The GUI walkthrough page shows
-  the controls of this GUI and of the coregistration GUI of stage 12.
-- **Stage 3, head shape and sensor alignment plots**: a picture of the
+  the controls of this GUI and of the coregistration GUI of stage 15.
+- **Stage 3, compute events**: write the ``.eve`` files from the analog
+  trigger lines or from the ``STI 014`` channel; stage 10 epochs from them.
+- **Stage 4, photodiode timing** (experiments with a photodiode): measure
+  the delay between each trigger and the light of the screen and move the
+  visual events to the time the participant saw them.
+- **Stage 5, head shape and sensor alignment plots**: a picture of the
   alignment accepted in stage 2 for every FIF, the QC of the conversion.
-- **Stage 4, head movement between marker measurements**: a timeline per
+- **Stage 6, head movement between marker measurements**: a timeline per
   session of the HPI coil positions and of the displacement attributed to
   each recording, from the marker files only.
-- **Stage 5, bad channel detection**: human-in-the-loop audit of the 207
+- **Stage 7, bad channel detection**: human-in-the-loop audit of the 207
   KIT gradiometers (inspection in MNE's browser, automatic candidates,
-  confirmation); the resulting list is applied by stage 7 and inherited by
+  confirmation); the resulting list is applied by stage 9 and inherited by
   every later stage.
-- **Stage 6, ICA**: COGNESTIC-style ICA (fit on a 1 Hz high-passed copy,
-  ECG/EOG proposals, review in MNE's source browser); stage 7 applies the
+- **Stage 8, ICA**: COGNESTIC-style ICA (fit on a 1 Hz high-passed copy,
+  ECG/EOG proposals, review in MNE's source browser); stage 9 applies the
   reviewed exclusions to the unfiltered data before filtering.
-- **Stage 7, apply filters**: write the cleaned continuous recording (bad
+- **Stage 9, apply filters**: write the cleaned continuous recording (bad
   channels marked, ICA applied, notch and band-pass) with its provenance.
-- **Stage 8, compute events**: write the ``.eve`` files from the analog
-  trigger lines or from the ``STI 014`` channel; stage 9 epochs from them.
-- **Stage 9, epochs and evoked responses**: one epochs file and one evoked
-  response per event code, from the stage-7 FIF and the stage-8 events, with
+- **Stage 10, epochs and evoked responses**: one epochs file and one evoked
+  response per event code, from the stage-9 FIF and the stage-3 events, with
   the sensor-level figures (joint plot, single epochs, drop log) and peaks.
-- **Stage 10, FreeSurfer reconstruction**: ``recon-all`` and the scalp
+- **Stages 11 and 12, time-frequency and spectra**: time-frequency power and
+  inter-trial coherence of the epochs; spectra and band powers over time for
+  long recordings without events (sleep, rest).
+- **Stage 13, FreeSurfer reconstruction**: ``recon-all`` and the scalp
   surface for every subject with a T1w (Linux, HPC or WSL).
-- **Stage 11, FreeSurfer QC**: metrics, flags, figures and a reviewer's
+- **Stage 14, FreeSurfer QC**: metrics, flags, figures and a reviewer's
   verdict on every reconstruction before it is used.
-- **Stage 12, manual MEG-MRI coregistration**: the MNE coregistration GUI
+- **Stage 15, manual MEG-MRI coregistration**: the MNE coregistration GUI
   per subject, on the approved reconstruction or on ``fsaverage``, with QA
   distances.
-- **Stages 13 to 22, source analysis, statistics and multivariate**:
-  automatic template coregistration, forward model, inverse solution, group
-  averages and contrasts, cluster permutation tests, RSA and decoding,
-  movies of the source estimates (individual and group), equivalent current
-  dipole fits of the evoked components (with the variance they explain and
-  the field topographies), spectra and band powers over time for long
-  recordings without events (sleep, rest), and time-frequency power and
-  inter-trial coherence of the epochs.
+- **Stages 16 to 24, source analysis, statistics and multivariate**:
+  automatic template coregistration (16), forward model (17), inverse
+  solution (18), band-limited power in source space for oscillations that
+  are not phase-locked to the event (19), equivalent current dipole fits of
+  the evoked components, with the variance they explain and the field
+  topographies (20), group averages and contrasts (21), cluster permutation
+  tests (22), RSA and decoding (23), and movies of the source estimates,
+  individual and group (24).
 - **The results in Python**: every figure and table of the report carries
   the code that reproduces it (``results.py``); see the last page below.
 
@@ -257,18 +263,19 @@ stages. Every stage has its own page; the page number is the stage number.
     notebooks/mne/1-mne_pipeline_trigger_count_sanity_check
     notebooks/mne/2-mne_pipeline_kit2fiff
     notebooks/mne/mne_manual-usage_kit2fiff
-    notebooks/mne/3-mne_pipeline_kit_sensor_alignment
-    notebooks/mne/4-mne_pipeline_kit_head_movement
-    notebooks/mne/5-mne_pipeline_kit_detect_bad_channels
-    notebooks/mne/6-mne_pipeline_kit_ica
-    notebooks/mne/7-mne_pipeline_kit_apply_filters
-    notebooks/mne/8-mne_pipeline_compute-events
-    notebooks/mne/9-mne_pipeline_kit_evoked_responses
-    notebooks/mne/10-mne_pipeline_freesurfer_reconstruction
-    notebooks/mne/11-mne_pipeline_freesurfer_qc
-    notebooks/mne/12-mne_pipeline_kit_mri_coreg
-    notebooks/mne/14-mne_pipeline_kit_source_analysis
-    notebooks/mne/22-mne_pipeline_kit_time_frequency
+    notebooks/mne/3-mne_pipeline_compute-events
+    notebooks/mne/5-mne_pipeline_kit_sensor_alignment
+    notebooks/mne/6-mne_pipeline_kit_head_movement
+    notebooks/mne/7-mne_pipeline_kit_detect_bad_channels
+    notebooks/mne/8-mne_pipeline_kit_ica
+    notebooks/mne/9-mne_pipeline_kit_apply_filters
+    notebooks/mne/10-mne_pipeline_kit_evoked_responses
+    notebooks/mne/11-mne_pipeline_kit_time_frequency
+    notebooks/mne/13-mne_pipeline_freesurfer_reconstruction
+    notebooks/mne/14-mne_pipeline_freesurfer_qc
+    notebooks/mne/15-mne_pipeline_kit_mri_coreg
+    notebooks/mne/17-mne_pipeline_kit_source_analysis
+    notebooks/mne/19-mne_pipeline_kit_source_band_power
     notebooks/mne/results-python-access
 
 

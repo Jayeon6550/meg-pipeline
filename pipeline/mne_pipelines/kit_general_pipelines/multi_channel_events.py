@@ -1,7 +1,7 @@
 """Shared handling of binary KIT trigger events.
 
 Grouping of the pulses of the eight trigger lines into coded events (stages 1
-and 8), and the comparison of those codes with the events table (stage 1).
+and 3), and the comparison of those codes with the events table (stage 1).
 """
 
 from __future__ import annotations

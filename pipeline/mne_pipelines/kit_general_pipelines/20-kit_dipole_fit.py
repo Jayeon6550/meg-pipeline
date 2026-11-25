@@ -2,20 +2,20 @@
 # Stage 20: equivalent current dipole (ECD) fits of the evoked responses.
 #
 # A dipole fit answers a different question from the distributed estimates of
-# stage 15: where is the single (or bilateral) generator of a well-defined
+# stage 18: where is the single (or bilateral) generator of a well-defined
 # evoked component, how strong is it and how well does one point source
 # explain the field. It is the classical localiser for the primary visual,
 # auditory and motor responses, and the quantity clinicians read.
 #
 # Per fit of ``dipoles.fits`` (a name, a task, the event codes to pool, a time
 # window and the number of dipoles):
-#   1. Evoked: the stage-9 averages of the chosen codes of every recording of
+#   1. Evoked: the stage-10 averages of the chosen codes of every recording of
 #      the task, pooled with nave weights (``combine_evokeds_nave``), MEG
 #      channels only, bad channels dropped.
-#   2. Noise covariance: the stage-15 covariance of the recording when it
-#      exists, otherwise computed from the baselines of the stage-9 epochs.
-#   3. Head model: the transform of ``source.coregistration`` (stage 12 or 13)
-#      and the stage-14 BEM solution of the subject.
+#   2. Noise covariance: the stage-18 covariance of the recording when it
+#      exists, otherwise computed from the baselines of the stage-10 epochs.
+#   3. Head model: the transform of ``source.coregistration`` (stage 15 or 16)
+#      and the stage-17 BEM solution of the subject.
 #   4. ``mne.fit_dipole`` at every sample of the window: one dipole per time
 #      point (free position and orientation). ``n_dipoles: 1`` fits all
 #      sensors; ``n_dipoles: 2`` fits the left and the right sensor half
@@ -162,7 +162,7 @@ def _stage15_cov(bids_root: Path, subject: str, stem: str) -> Path | None:
 
 def _baseline_covariance(recordings: list[dict], codes: list[str], method: str,
                          ch_names: list[str]) -> tuple[mne.Covariance, dict]:
-    """Covariance of the baseline samples of the stage-9 epochs of the chosen codes, all recordings
+    """Covariance of the baseline samples of the stage-10 epochs of the chosen codes, all recordings
     pooled, on ``ch_names`` (the channels of the evoked that is fitted, in its order)."""
     pieces, used = [], []
     for rec in recordings:
@@ -190,11 +190,11 @@ def _baseline_covariance(recordings: list[dict], codes: list[str], method: str,
             pieces.append(epochs.crop(lo, hi, include_tmax=False))
             used.append({"recording": rec["stem"], "code": code, "window": [lo, hi], "n_epochs": len(epochs)})
     if not pieces:
-        raise RuntimeError("no stage-9 epochs with a baseline are available for the noise covariance")
+        raise RuntimeError("no stage-10 epochs with a baseline are available for the noise covariance")
     n = min(len(p.times) for p in pieces)
     data = np.concatenate([p.get_data()[:, :, :n] for p in pieces], axis=0)
     pooled = mne.EpochsArray(data, pieces[0].info.copy(), tmin=0.0, verbose=False)
-    # data rank with a relative tolerance: ICA leaves the data rank-deficient (see stage 15)
+    # data rank with a relative tolerance: ICA leaves the data rank-deficient (see stage 18)
     rank = {k: int(v) for k, v in mne.compute_rank(pooled, rank=None, tol=1e-6, tol_kind="relative",
                                                     verbose=False).items()}
     cov = mne.compute_covariance(pooled, method=method, rank=rank, verbose=False)
@@ -215,9 +215,9 @@ def _hemisphere_picks(info) -> dict[str, list[str]]:
 
 def _ica_maps(task_recs: list[dict], ch_names: list[str]) -> tuple[np.ndarray | None, list[str]]:
     """
-    Sensor topographies of the ICA components stage 7 removed from the recordings
-    of a fit (rows, over ``ch_names``), read through the stage-9 record (its input,
-    the stage-7 FIF, names the ICA solution in its provenance file).
+    Sensor topographies of the ICA components stage 9 removed from the recordings
+    of a fit (rows, over ``ch_names``), read through the stage-10 record (its input,
+    the stage-9 FIF, names the ICA solution in its provenance file).
 
     ICA removes those components from the data but not from the forward model:
     a dipole's field still contains them, so the fit would try to explain parts
@@ -472,7 +472,7 @@ def main():
     snapshot_config(cfg, out_root, config_path)
     save_plots = settings["save_plots"] and not args.no_plots
     subjects = select_subjects(cfg, stage6_subjects(bids_root))
-    print(f"Subjects with stage-9 evoked responses: {subjects}; fits: {[f['name'] for f in fits]}")
+    print(f"Subjects with stage-10 evoked responses: {subjects}; fits: {[f['name'] for f in fits]}")
 
     rows = []
     for subject in subjects:
@@ -504,10 +504,10 @@ def main():
                 if coreg is None:
                     raise RuntimeError(coreg_message)
                 if bem_path is None:
-                    raise RuntimeError("no stage-14 BEM solution for this subject (run 14-kit_forward_model.py)")
+                    raise RuntimeError("no stage-17 BEM solution for this subject (run 17-kit_forward_model.py)")
                 task_recs = [r for r in recordings if not fit["task"] or str(r["entities"].get("task") or "") == fit["task"]]
                 if not task_recs:
-                    raise RuntimeError(f"no stage-9 recording of task {fit['task']!r}")
+                    raise RuntimeError(f"no stage-10 recording of task {fit['task']!r}")
                 codes = fit["codes"] or sorted({c for r in task_recs for c in r["conditions"]}, key=natural_key)
                 evokeds, naves = [], 0
                 for rec in task_recs:
@@ -534,9 +534,9 @@ def main():
                 if cov is not None:
                     missing = [name for name in evoked.ch_names if name not in cov.ch_names]
                     if missing:
-                        # bad channels re-reviewed after stage 15: its covariance
+                        # bad channels re-reviewed after stage 18: its covariance
                         # lacks channels of the evoked; use the epoch baselines
-                        print(f"  the stage-15 covariance lacks {len(missing)} channel(s) of the evoked "
+                        print(f"  the stage-18 covariance lacks {len(missing)} channel(s) of the evoked "
                               f"({', '.join(missing[:5])}...); using the epoch baselines")
                         cov, cov_source = None, ""
                 if cov is None:

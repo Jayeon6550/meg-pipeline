@@ -20,8 +20,8 @@ equivalent check for **binary-coded (multi-channel) trigger mode**, where one
 event is encoded by several lines rising together.
 
 Datasets whose triggers are read from the digital ``STI 014`` channel (such as
-KidLang) do not go through this check; their events are extracted in stage 8
-with ``8-kit_compute_events_STI014.py``.
+KidLang) do not go through this check; their events are extracted in stage 3
+with ``3-kit_compute_events_STI014.py``.
 
 What you need to provide
 ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -87,7 +87,7 @@ different tasks.
 otherwise from ``task-<task>_events.json`` and then ``events.json`` at the
 dataset root, so values common to every run can be written once.
 
-Stage 8 looks for the events JSON with the same order of levels (it needs no
+Stage 3 looks for the events JSON with the same order of levels (it needs no
 table).
 
 Configuration file
@@ -268,7 +268,7 @@ Interpretation:
 
 - Stable amplitude and width across pulses: reliable triggering.
 - Large width variance: noisy line or timing drift; inspect the stim plots
-  saved by stage 8.
+  saved by stage 3.
 - Count mismatch on one channel: an event was dropped or doubled on that line,
   or the events table is wrong.
 - Order mismatch with equal counts: the table and the acquisition disagree
@@ -281,7 +281,7 @@ Troubleshooting
   no JSON at its level or above (or a JSON and no table); check the fallback
   hierarchy above.
 - **Run skipped, wrong TriggerMode**: the JSON declares another mode. Use the
-  multi-channel script, or stage 8 for ``STI 014`` datasets.
+  multi-channel script, or stage 3 for ``STI 014`` datasets.
 - **"Events table is missing the required channel column"**: the table needs
   a ``channel`` column with KIT channel numbers.
 - **Too many or too few pulses**: the pulses may not start within the first
@@ -648,8 +648,8 @@ Interpretation:
   overlapped in time, so the code is a guess; the onset delay between the
   lines is longer than their pulses.
 
-Stage 8's ``8-kit_compute_events_multi_channel.py`` uses the same grouping
-rule and the same ``max_onset_skew_ms``, so a PASS here means stage 8 will
+Stage 3's ``3-kit_compute_events_multi_channel.py`` uses the same grouping
+rule and the same ``max_onset_skew_ms``, so a PASS here means stage 3 will
 produce one event per table row, with the code of that row when the codes
 were compared.
 

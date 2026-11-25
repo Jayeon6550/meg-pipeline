@@ -15,7 +15,7 @@
 #     res = Results(bids_root=Path(os.environ["MEG_DATA"]) / "epilepsy-project")
 #     # or Results("<the YAML the pipeline ran with>"), resolved as the stages do
 #     res.stages()                          # stages with outputs, as a table
-#     res.table(15)                         # a stage's summary table (pandas)
+#     res.table(18)                         # a stage's summary table (pandas)
 #     rec = res.recording("0989", task="flippedsquares", run="01")
 #     evoked = rec.evoked("224")            # mne.Evoked of one event code
 #     stc = rec.stc("flippedsquares_reversal_to_a")   # dSPM estimate on fsaverage
@@ -43,44 +43,46 @@ from typing import Any, Mapping
 import numpy as np
 import pandas as pd
 
-# Stage number -> (derivative folder, summary table). Folder names before the
-# 2026-10 renumbering are listed after the current one and used when only they
-# exist (the stages themselves read those trees the same way).
+# Stage number -> (derivative folder, summary table), in order of execution. The names a folder had
+# before are listed after the current one (first the name before the 2026-11-25 renumbering, then the
+# names before 2026-10) and used when only they exist. A number was reused by another stage (stage 8
+# was the events, now the ICA), a whole folder name never, so an old folder cannot be read as another stage.
 STAGES: dict[int, tuple[tuple[str, ...], str]] = {
     1: (("1-kit_count_sanity_check_single_channel", "sanity_check"), "sanity_check_overview.csv"),
     2: (("2-kit_con_to_fif", "2-kit_con_to_fif_manual", "kit2fiff"), "kit2fiff_summary.csv"),
-    3: (("3-kit_fif_plot_headshape_sensor_alignment", "2-a-kit_fif_plot_headshape_sensor_alignment",
-         "sensor_digitization_coregistration"), "alignment_summary.csv"),
-    4: (("4-kit_head_movement", "2-b-kit_head_movement"), "head_movement_summary.csv"),
-    5: (("5-kit_detect_bad_channels", "3-a-kit_detect_bad_channels"), "bad_channels_summary.csv"),
-    6: (("6-kit_ica", "3-b-kit_ica"), "ica_summary.csv"),
-    7: (("7-kit_apply_filters", "4-kit_apply_filters", "filtered_data"), "filter_summary.csv"),
-    8: (("8-kit_compute_events_single_channel", "5-kit_compute_events_single_channel", "triggers_to_events"),
-        "auto_events_index.csv"),
-    9: (("9-kit_evoked_response_single_channel", "6-kit_evoked_response_single_channel", "epochs_evoked"),
-        "epochs_evoked_summary.csv"),
-    10: (("10-freesurfer_reconstruction", "7-freesurfer_reconstruction"), "freesurfer_summary.csv"),
-    11: (("11-freesurfer_qc", "7-a-freesurfer_qc"), "freesurfer_qc_summary.csv"),
-    12: (("12-kit_mri_coreg", "8-kit_mri_coreg"), "coreg_summary.csv"),
-    13: (("13-kit_auto_coreg", "8-a-kit_auto_coreg"), "auto_coreg_summary.csv"),
-    14: (("14-kit_forward_model", "9-kit_forward_model"), "forward_summary.csv"),
-    15: (("15-kit_inverse_solution", "10-kit_inverse_solution"), "inverse_summary.csv"),
-    16: (("16-kit_group_source", "11-kit_group_source"), "group_source_summary.csv"),
-    17: (("17-kit_cluster_stats", "12-kit_cluster_stats"), "cluster_stats_summary.csv"),
-    18: (("18-kit_rsa_decoding", "13-kit_rsa_decoding"), "rsa_decoding_summary.csv"),
-    19: (("19-kit_source_movie",), "source_movie_summary.csv"),
+    3: (("3-kit_compute_events_single_channel", "8-kit_compute_events_single_channel",
+         "5-kit_compute_events_single_channel", "triggers_to_events"), "auto_events_index.csv"),
+    4: (("4-kit_photodiode_timing", "23-kit_photodiode_timing"), "photodiode_summary.csv"),
+    5: (("5-kit_fif_plot_headshape_sensor_alignment", "3-kit_fif_plot_headshape_sensor_alignment",
+         "2-a-kit_fif_plot_headshape_sensor_alignment", "sensor_digitization_coregistration"), "alignment_summary.csv"),
+    6: (("6-kit_head_movement", "4-kit_head_movement", "2-b-kit_head_movement"), "head_movement_summary.csv"),
+    7: (("7-kit_detect_bad_channels", "5-kit_detect_bad_channels", "3-a-kit_detect_bad_channels"),
+         "bad_channels_summary.csv"),
+    8: (("8-kit_ica", "6-kit_ica", "3-b-kit_ica"), "ica_summary.csv"),
+    9: (("9-kit_apply_filters", "7-kit_apply_filters", "4-kit_apply_filters", "filtered_data"), "filter_summary.csv"),
+    10: (("10-kit_evoked_response_single_channel", "9-kit_evoked_response_single_channel",
+          "6-kit_evoked_response_single_channel", "epochs_evoked"), "epochs_evoked_summary.csv"),
+    11: (("11-kit_time_frequency", "22-kit_time_frequency"), "time_frequency_summary.csv"),
+    12: (("12-kit_sleep_spectra", "21-kit_sleep_spectra"), "spectra_summary.csv"),
+    13: (("13-freesurfer_reconstruction", "10-freesurfer_reconstruction",
+          "7-freesurfer_reconstruction"), "freesurfer_summary.csv"),
+    14: (("14-freesurfer_qc", "11-freesurfer_qc", "7-a-freesurfer_qc"), "freesurfer_qc_summary.csv"),
+    15: (("15-kit_mri_coreg", "12-kit_mri_coreg", "8-kit_mri_coreg"), "coreg_summary.csv"),
+    16: (("16-kit_auto_coreg", "13-kit_auto_coreg", "8-a-kit_auto_coreg"), "auto_coreg_summary.csv"),
+    17: (("17-kit_forward_model", "14-kit_forward_model", "9-kit_forward_model"), "forward_summary.csv"),
+    18: (("18-kit_inverse_solution", "15-kit_inverse_solution", "10-kit_inverse_solution"), "inverse_summary.csv"),
     20: (("20-kit_dipole_fit",), "dipole_fit_summary.csv"),
-    21: (("21-kit_sleep_spectra",), "spectra_summary.csv"),
-    22: (("22-kit_time_frequency",), "time_frequency_summary.csv"),
-    23: (("23-kit_photodiode_timing",), "photodiode_summary.csv"),
+    21: (("21-kit_group_source", "16-kit_group_source", "11-kit_group_source"), "group_source_summary.csv"),
+    22: (("22-kit_cluster_stats", "17-kit_cluster_stats", "12-kit_cluster_stats"), "cluster_stats_summary.csv"),
+    23: (("23-kit_rsa_decoding", "18-kit_rsa_decoding", "13-kit_rsa_decoding"), "rsa_decoding_summary.csv"),
+    24: (("24-kit_source_movie", "19-kit_source_movie"), "source_movie_summary.csv"),
 }
 STAGE_TITLES = {
-    1: "trigger sanity check", 2: "KIT to FIF conversion", 3: "sensor alignment", 4: "head movement",
-    5: "bad channels", 6: "ICA", 7: "filtering", 8: "events", 9: "epochs and evoked", 10: "FreeSurfer",
-    11: "FreeSurfer QC", 12: "MRI coregistration (manual)", 13: "MRI coregistration (automatic)",
-    14: "forward model", 15: "inverse solution", 16: "group source", 17: "cluster statistics",
-    18: "RSA and decoding", 19: "source frames", 20: "dipole fits", 21: "spectra", 22: "time-frequency",
-    23: "photodiode timing",
+    1: "trigger sanity check", 2: "KIT to FIF conversion", 3: "events", 4: "photodiode timing",
+    5: "sensor alignment", 6: "head movement", 7: "bad channels", 8: "ICA", 9: "filtering", 10: "epochs and evoked",
+    11: "time-frequency", 12: "spectra", 13: "FreeSurfer", 14: "FreeSurfer QC", 15: "MRI coregistration (manual)",
+    16: "MRI coregistration (automatic)", 17: "forward model", 18: "inverse solution", 20: "dipole fits",
+    21: "group source", 22: "cluster statistics", 23: "RSA and decoding", 24: "source frames",
 }
 _ENTITY_NAMES = {"sub": "subject", "ses": "session", "task": "task", "run": "run", "acq": "acq", "split": "split",
                  "proc": "proc", "cond": "condition", "fit": "fit", "hemi": "hemi", "contrast": "contrast",
@@ -115,7 +117,7 @@ def _same(a, b) -> bool:
 
 
 # Columns holding a path from which the recording's entities can be read when a
-# stage table has no entity columns (stages 1, 3, 8) or incomplete ones (stage 2).
+# stage table has no entity columns (stages 1, 5, 3) or incomplete ones (stage 2).
 _PATH_COLUMNS = ("fif_out", "out_fif", "in_fif", "input_fif", "raw_in", "file", "con_path", "input", "stc",
                  "dip_file", "psd_tsv", "evoked_out", "epochs_out", "ica_fif", "record_json")
 
@@ -152,14 +154,14 @@ def entities_of(path: str | Path) -> dict[str, str]:
 
     The extension is removed first; a hemisphere suffix of a source estimate (``-lh``/``-rh``)
     is kept in the value of the last entity (``space='fsaverage-lh'``). When an entity appears
-    twice (stage 19 frames: ``desc-dSPM..._desc-peakframe``) the last one wins.
+    twice (stage 24 frames: ``desc-dSPM..._desc-peakframe``) the last one wins.
     """
     name = Path(path).name
     for suffix in _SUFFIXES:
         if name.lower().endswith(suffix):
             name = name[: -len(suffix)]
             break
-    # stage 9 names its per-code files "_ev<code>" (no dash): read it as the entity ev-<code>
+    # stage 10 names its per-code files "_ev<code>" (no dash): read it as the entity ev-<code>
     name = re.sub(r"_ev(\d+)(?=_|$)", r"_ev-\1", name)
     starts = list(_ENTITY_START.finditer(name))
     out: dict[str, str] = {}
@@ -338,7 +340,7 @@ class Results:
             return yaml.safe_load(handle) or {}
 
     # ---- recordings and subjects ------------------------------------------
-    def recordings(self, stage: int = 9, include_failed: bool = False, **entities) -> list["Recording"]:
+    def recordings(self, stage: int = 10, include_failed: bool = False, **entities) -> list["Recording"]:
         """Recordings a stage processed (default: those with evoked responses), filtered by entities.
 
         Rows whose status is a failure or a skip for a missing input (no events,
@@ -369,7 +371,7 @@ class Results:
             wanted["session"] = _strip(session, "ses-")
         wanted.update({k: str(v) for k, v in more.items()})
         matches = []
-        for stage in (9, 7, 2, 21, 5, 6, 8):
+        for stage in (10, 9, 2, 12, 7, 8, 3):
             try:
                 found = self.recordings(stage, **wanted)
             except FileNotFoundError:
@@ -401,8 +403,8 @@ class Results:
         return Subject(self, _strip(label, "sub-"))
 
     def conditions(self) -> pd.DataFrame:
-        """Condition names and event codes known to the source stages (from stage 15)."""
-        frame = self.rows(15)
+        """Condition names and event codes known to the source stages (from stage 18)."""
+        frame = self.rows(18)
         cols = [c for c in ("task", "condition", "code") if c in frame.columns]
         return frame[cols].drop_duplicates().reset_index(drop=True)
 
@@ -423,9 +425,9 @@ class Results:
         return self._catalog
 
     def group_stc(self, name: str, kind: str = "condition"):
-        """Grand average (kind='condition') or contrast (kind='contrast') of stage 16, on fsaverage."""
+        """Grand average (kind='condition') or contrast (kind='contrast') of stage 21, on fsaverage."""
         import mne
-        row = self._one(self.rows(16, kind=kind, name=name), f"group {kind} {name!r}")
+        row = self._one(self.rows(21, kind=kind, name=name), f"group {kind} {name!r}")
         return mne.read_source_estimate(str(self._stc_base(row["stc"])), subject="fsaverage")
 
     def _stc_base(self, value) -> Path:
@@ -435,13 +437,13 @@ class Results:
         return Path(str(lh)[: -len("-lh.stc")]) if str(lh).endswith("-lh.stc") else Path(base)
 
     def group_labels(self, name: str, kind: str = "condition") -> pd.DataFrame:
-        row = self._one(self.rows(16, kind=kind, name=name), f"group {kind} {name!r}")
+        row = self._one(self.rows(21, kind=kind, name=name), f"group {kind} {name!r}")
         return pd.read_csv(self.local(row["labels_mean_tsv"]), sep="\t")
 
     def cluster_test(self, contrast: str, level: str = "source") -> dict:
-        """Stage 17 outputs of one test: the row, tobs.npz arrays and clusters.json."""
-        row = self._one(self.rows(17, level=level, contrast=contrast), f"cluster test {level} {contrast!r}")
-        out_dir = self.stage_dir(17) / "group" / level / f"contrast-{contrast}"
+        """Stage 22 outputs of one test: the row, tobs.npz arrays and clusters.json."""
+        row = self._one(self.rows(22, level=level, contrast=contrast), f"cluster test {level} {contrast!r}")
+        out_dir = self.stage_dir(22) / "group" / level / f"contrast-{contrast}"
         result = {"row": row.to_dict(), "dir": out_dir}
         if (out_dir / "tobs.npz").is_file():
             result.update(dict(np.load(out_dir / "tobs.npz", allow_pickle=True)))
@@ -450,23 +452,23 @@ class Results:
         return result
 
     def rsa(self, subject: str | None = None) -> dict:
-        """Stage 18 RSA outputs: the RDMs (npz) and the RSA time courses (tsv), group or one subject."""
+        """Stage 23 RSA outputs: the RDMs (npz) and the RSA time courses (tsv), group or one subject."""
         if subject is None:
-            group = self.stage_dir(18) / "group"
+            group = self.stage_dir(23) / "group"
             return {"rdm": dict(np.load(group / "rdm_group.npz", allow_pickle=True)) if (group / "rdm_group.npz").is_file() else {},
                     "rsa": pd.read_csv(group / "rsa_group.tsv", sep="\t") if (group / "rsa_group.tsv").is_file() else None}
-        sub_dir = self.stage_dir(18) / f"sub-{_strip(subject, 'sub-')}"
+        sub_dir = self.stage_dir(23) / f"sub-{_strip(subject, 'sub-')}"
         rdm = sub_dir / f"sub-{_strip(subject, 'sub-')}_desc-rdm.npz"
         rsa = sub_dir / f"sub-{_strip(subject, 'sub-')}_desc-rsa.tsv"
         return {"rdm": dict(np.load(rdm, allow_pickle=True)) if rdm.is_file() else {},
                 "rsa": pd.read_csv(rsa, sep="\t") if rsa.is_file() else None}
 
     def decoding(self, contrast: str, subject: str | None = None):
-        """Stage 18 decoding scores over time (tsv) and, per subject, the temporal generalisation matrix."""
+        """Stage 23 decoding scores over time (tsv) and, per subject, the temporal generalisation matrix."""
         if subject is None:
-            path = self.stage_dir(18) / "group" / f"decoding_{contrast}.tsv"
+            path = self.stage_dir(23) / "group" / f"decoding_{contrast}.tsv"
             return pd.read_csv(path, sep="\t") if path.is_file() else None
-        sub_dir = self.stage_dir(18) / f"sub-{_strip(subject, 'sub-')}"
+        sub_dir = self.stage_dir(23) / f"sub-{_strip(subject, 'sub-')}"
         tsv = sub_dir / f"sub-{_strip(subject, 'sub-')}_contrast-{contrast}_desc-decoding.tsv"
         npz = sub_dir / f"sub-{_strip(subject, 'sub-')}_contrast-{contrast}_desc-generalization.npz"
         return {"scores": pd.read_csv(tsv, sep="\t") if tsv.is_file() else None,
@@ -536,28 +538,28 @@ class Recording:
 
     @property
     def filtered_fif(self) -> Path:
-        return self.path(7, "out_fif")
+        return self.path(9, "out_fif")
 
     @property
     def events_eve(self) -> Path:
-        return self.path(8, "events_eve")
+        return self.path(3, "events_eve")
 
     @property
     def evoked_fif(self) -> Path:
-        return self.path(9, "evoked_out")
+        return self.path(10, "evoked_out")
 
     # loaders ----------------------------------------------------------------
     def raw(self, kind: str = "filtered", preload: bool = False):
-        """mne.io.Raw: kind='filtered' (stage 7, bad channels marked, ICA applied, filtered) or 'converted' (stage 2)."""
+        """mne.io.Raw: kind='filtered' (stage 9, bad channels marked, ICA applied, filtered) or 'converted' (stage 2)."""
         import mne
         path = self.filtered_fif if kind == "filtered" else self.converted_fif
         return mne.io.read_raw_fif(str(path), preload=preload, verbose=False)
 
     def events(self) -> tuple[np.ndarray, dict[str, int]]:
-        """Stage-8 events (sample, 0, code) and the condition names of the codes as event_id.
+        """Stage-3 events (sample, 0, code) and the condition names of the codes as event_id.
 
         Names follow the stages (``events.conditions`` of the config through
-        ``source_common.ConditionCatalog``, then the names stage 15 wrote); a
+        ``source_common.ConditionCatalog``, then the names stage 18 wrote); a
         code without a name keeps its number.
         """
         import mne
@@ -570,10 +572,10 @@ class Recording:
                 name = catalog.name(str(code), {"entities": dict(self.entities)})
                 if name and not name.startswith("code-") and not name.endswith(f"code-{code}"):
                     names[name] = code
-        except Exception:  # noqa: BLE001  (no catalogue: fall back to stage 15)
+        except Exception:  # noqa: BLE001  (no catalogue: fall back to stage 18)
             pass
         try:
-            for _, row in self.rows(15).iterrows():
+            for _, row in self.rows(18).iterrows():
                 code, name = _norm(row.get("code")), _norm(row.get("condition"))
                 if code.isdigit() and name and int(code) not in names.values():
                     names[name] = int(code)
@@ -585,16 +587,16 @@ class Recording:
         return events, names
 
     def events_table(self) -> pd.DataFrame:
-        """The per-event detail table of stage 8 (sample, onset, channel, pulse width ...)."""
-        return pd.read_csv(self.path(8, "detail_tsv"), sep="\t")
+        """The per-event detail table of stage 3 (sample, onset, channel, pulse width ...)."""
+        return pd.read_csv(self.path(3, "detail_tsv"), sep="\t")
 
     def epochs(self, code: str, preload: bool = True):
-        """mne.Epochs of one event code (stage 9)."""
+        """mne.Epochs of one event code (stage 10)."""
         import mne
-        return mne.read_epochs(str(self.path(9, "epochs_out", ev_code=str(code))), preload=preload, verbose=False)
+        return mne.read_epochs(str(self.path(10, "epochs_out", ev_code=str(code))), preload=preload, verbose=False)
 
     def evokeds(self) -> dict[str, Any]:
-        """All evoked responses of the recording, keyed by event code (stage 9)."""
+        """All evoked responses of the recording, keyed by event code (stage 10)."""
         import mne
         out = {}
         for evoked in mne.read_evokeds(str(self.evoked_fif), verbose=False):
@@ -603,7 +605,7 @@ class Recording:
         return out
 
     def evoked(self, code: str):
-        """mne.Evoked of one event code or condition name (stage 9)."""
+        """mne.Evoked of one event code or condition name (stage 10)."""
         evokeds = self.evokeds()
         key = str(code)
         if key not in evokeds:
@@ -615,32 +617,32 @@ class Recording:
         return evokeds[key]
 
     def condition_code(self, condition: str) -> str:
-        """Event code of a condition name (stage 15 naming), or the code itself."""
+        """Event code of a condition name (stage 18 naming), or the code itself."""
         if str(condition).isdigit():
             return str(condition)
-        rows = self.rows(15, condition=condition)
+        rows = self.rows(18, condition=condition)
         if rows.empty:
             raise KeyError(f"{self.stem}: unknown condition {condition!r}")
         return _norm(rows.iloc[0]["code"])
 
     def bad_channels(self) -> dict:
-        """Stage-5 record: final list, candidates, review, metrics table path."""
-        record = json.loads(self.path(5, "record_json").read_text(encoding="utf-8"))
+        """Stage-7 record: final list, candidates, review, metrics table path."""
+        record = json.loads(self.path(7, "record_json").read_text(encoding="utf-8"))
         return record
 
     def bad_channel_metrics(self) -> pd.DataFrame:
-        return pd.read_csv(self.path(5, "metrics_tsv"), sep="\t")
+        return pd.read_csv(self.path(7, "metrics_tsv"), sep="\t")
 
     def ica(self):
-        """(mne.preprocessing.ICA, record dict) of stage 6; record['exclude'] are the removed components."""
+        """(mne.preprocessing.ICA, record dict) of stage 8; record['exclude'] are the removed components."""
         from mne.preprocessing import read_ica
-        ica = read_ica(str(self.path(6, "ica_fif")), verbose=False)
-        record = json.loads(self.path(6, "record_json").read_text(encoding="utf-8"))
+        ica = read_ica(str(self.path(8, "ica_fif")), verbose=False)
+        record = json.loads(self.path(8, "record_json").read_text(encoding="utf-8"))
         ica.exclude = [int(i) for i in record.get("exclude", [])]
         return ica, record
 
     def ica_scores(self) -> pd.DataFrame:
-        return pd.read_csv(self.path(6, "scores_tsv"), sep="\t")
+        return pd.read_csv(self.path(8, "scores_tsv"), sep="\t")
 
     def noise_cov(self):
         import mne
@@ -648,63 +650,63 @@ class Recording:
 
     def forward(self):
         import mne
-        return mne.read_forward_solution(str(self.path(14, "fwd_fif")), verbose=False)
+        return mne.read_forward_solution(str(self.path(17, "fwd_fif")), verbose=False)
 
     def inverse(self):
         from mne.minimum_norm import read_inverse_operator
-        method = _norm(self.row(15).get("method")) or "dSPM"
+        method = _norm(self.row(18).get("method")) or "dSPM"
         return read_inverse_operator(str(self._inverse_dir() / f"{self.stem}_desc-{method}_inv.fif"), verbose=False)
 
     def _inverse_dir(self) -> Path:
-        return self.results._stc_base(self.row(15)["stc"]).parent
+        return self.results._stc_base(self.row(18)["stc"]).parent
 
     def stc(self, condition: str):
-        """mne.SourceEstimate (stage 15, on fsaverage) of a condition name or event code."""
+        """mne.SourceEstimate (stage 18, on fsaverage) of a condition name or event code."""
         import mne
-        rows = self.rows(15, condition=condition) if not str(condition).isdigit() else self.rows(15, code=str(condition))
+        rows = self.rows(18, condition=condition) if not str(condition).isdigit() else self.rows(18, code=str(condition))
         row = Results._one(rows, f"{self.stem} estimate of {condition!r}")
         return mne.read_source_estimate(str(self.results._stc_base(row["stc"])), subject="fsaverage")
 
     def labels(self, condition: str) -> pd.DataFrame:
-        """ROI time courses of a condition (stage 15, aparc labels)."""
-        rows = self.rows(15, condition=condition)
+        """ROI time courses of a condition (stage 18, aparc labels)."""
+        rows = self.rows(18, condition=condition)
         row = Results._one(rows, f"{self.stem} labels of {condition!r}")
         return pd.read_csv(self.results.local(row["labels_tsv"]), sep="\t")
 
     def coreg(self) -> dict:
         return self.results.subject(self.subject).coreg()
 
-    # spectra (stage 21) ------------------------------------------------------
+    # spectra (stage 12) ------------------------------------------------------
     def psd(self) -> pd.DataFrame:
-        """Mean spectrum over sensors (stage 21): frequency and power columns."""
-        return pd.read_csv(self.path(21, "psd_tsv"), sep="\t")
+        """Mean spectrum over sensors (stage 12): frequency and power columns."""
+        return pd.read_csv(self.path(12, "psd_tsv"), sep="\t")
 
     def psd_sensors(self) -> dict:
-        base = self.path(21, "psd_tsv")
+        base = self.path(12, "psd_tsv")
         return dict(np.load(base.with_name(base.name.replace("_desc-psd.tsv", "_desc-psd_sensors.npz")), allow_pickle=True))
 
     def band_powers(self) -> pd.DataFrame:
-        """Band powers over time (stage 21): one row per window."""
-        return pd.read_csv(self.path(21, "timecourse_tsv"), sep="\t")
+        """Band powers over time (stage 12): one row per window."""
+        return pd.read_csv(self.path(12, "timecourse_tsv"), sep="\t")
 
     def band_powers_sensors(self) -> pd.DataFrame:
-        base = self.path(21, "psd_tsv")
+        base = self.path(12, "psd_tsv")
         return pd.read_csv(base.with_name(base.name.replace("_desc-psd.tsv", "_desc-bandpower_sensors.tsv")), sep="\t")
 
     def spectrogram(self) -> dict:
-        """Spectrum of every analysis window (stage 21): time_s, freqs, power (window x frequency)."""
-        base = self.path(21, "psd_tsv")
+        """Spectrum of every analysis window (stage 12): time_s, freqs, power (window x frequency)."""
+        base = self.path(12, "psd_tsv")
         data = dict(np.load(base.with_name(base.name.replace("_desc-psd.tsv", "_desc-spectrogram.npz")), allow_pickle=True))
         return data
 
-    # time-frequency (stage 22) --------------------------------------------
+    # time-frequency (stage 11) --------------------------------------------
     def tfr(self, condition: str, kind: str = "power"):
-        """Stage-22 time-frequency result of a condition as an ``AverageTFR``: kind='power'
+        """Stage-11 time-frequency result of a condition as an ``AverageTFR``: kind='power'
         (not baseline-corrected: apply ``tfr.apply_baseline((tmin, 0), mode='logratio')``) or 'itc'.
         MNE's HDF5 file is read when it exists (h5io), else the npz + info FIF the stage always writes."""
         import mne
         from mne.time_frequency import AverageTFRArray
-        rows = self.rows(22, condition=condition) if not str(condition).isdigit() else self.rows(22, code=str(condition))
+        rows = self.rows(11, condition=condition) if not str(condition).isdigit() else self.rows(11, code=str(condition))
         row = Results._one(rows, f"{self.stem} TFR of {condition!r}")
         h5 = self.results.local(row.get(f"{kind}_h5")) if _norm(row.get(f"{kind}_h5")) else None
         if h5 is not None and h5.is_file():
@@ -719,8 +721,8 @@ class Recording:
                                nave=int(data["nave"]) or None, comment=str(data["comment"]), method="morlet")
 
     def tfr_bands(self, condition: str) -> pd.DataFrame:
-        """Band power over time (stage 22): time + one column per band (baseline-corrected, mean over sensors)."""
-        rows = self.rows(22, condition=condition) if not str(condition).isdigit() else self.rows(22, code=str(condition))
+        """Band power over time (stage 11): time + one column per band (baseline-corrected, mean over sensors)."""
+        rows = self.rows(11, condition=condition) if not str(condition).isdigit() else self.rows(11, code=str(condition))
         row = Results._one(rows, f"{self.stem} band power of {condition!r}")
         return pd.read_csv(self.results.local(row["bandpower_tsv"]), sep="\t")
 
@@ -735,7 +737,7 @@ class Subject:
 
     def coreg(self) -> dict:
         """The head-to-MRI transform the source stages use for this subject (``source.coregistration``
-        policy: the reviewed stage-12 transform when complete, else the automatic stage-13 one):
+        policy: the reviewed stage-15 transform when complete, else the automatic stage-16 one):
         ``trans_fif``, ``mri_subject``, ``subjects_dir``, ``source`` ('manual'/'auto'), ``qa``."""
         from . import source_common
         coreg, message = source_common.coreg_for_subject(self.results.bids_root, self.results.config, self.label)
@@ -748,7 +750,7 @@ class Subject:
 
     def freesurfer_subjects_dir(self) -> Path:
         try:
-            row = Results._one(self.results.rows(14, subject=self.label), "forward")
+            row = Results._one(self.results.rows(17, subject=self.label), "forward")
             if _norm(row.get("subjects_dir")):
                 return self.results.local(row["subjects_dir"])
         except FileNotFoundError:
@@ -756,7 +758,7 @@ class Subject:
         cfg = self.results.config.get("freesurfer", {}) or {}
         if cfg.get("subjects_dir"):
             return Path(os.path.expandvars(str(cfg["subjects_dir"]))).expanduser()
-        return self.results.stage_dir(10) / "subjects"
+        return self.results.stage_dir(13) / "subjects"
 
     def trans(self):
         import mne
@@ -797,10 +799,10 @@ class Subject:
         return evoked
 
     def head_movement(self) -> pd.DataFrame:
-        return self.results.rows(4, subject=self.label)
+        return self.results.rows(6, subject=self.label)
 
     def recon_qc(self) -> dict:
-        path = self.results.stage_dir(11) / f"sub-{self.label}" / f"sub-{self.label}_desc-reconqc.json"
+        path = self.results.stage_dir(14) / f"sub-{self.label}" / f"sub-{self.label}_desc-reconqc.json"
         return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
@@ -941,7 +943,7 @@ def _stage2(path, ent, desc, name, pre, rec, sub, res):
     return _sn("KIT marker (HPI) fit (stage 2)", code, [res.summary_path(2)])
 
 
-def _stage3(path, ent, desc, name, pre, rec, sub, res):
+def _stage5(path, ent, desc, name, pre, rec, sub, res):
     code = (pre + "import mne\n" + rec + "\n"
             "raw = rec.raw('converted')               # stage-2 FIF: sensors, digitised head shape, dev_head_t\n"
             "fig = mne.viz.plot_alignment(raw.info, meg=['helmet', 'sensors'], dig=True, coord_frame='meg',\n"
@@ -953,20 +955,20 @@ def _stage3(path, ent, desc, name, pre, rec, sub, res):
         files = [res.recording(**{k: v for k, v in ent.items() if k in ("subject", "task", "run", "session")}).converted_fif]
     except Exception:  # noqa: BLE001
         pass
-    return _sn("Sensor and head-shape alignment (stage 3)", code, files)
+    return _sn("Sensor and head-shape alignment (stage 5)", code, files)
 
 
-def _stage4(path, ent, desc, name, pre, rec, sub, res):
+def _stage6(path, ent, desc, name, pre, rec, sub, res):
     code = (pre + "import pandas as pd\n" + f"sub = res.subject({sub!r})\n"
             "table = sub.head_movement()      # one row per recording: displacement between its two marker measurements\n"
             "fig, ax = plt.subplots(figsize=(7, 3))\n"
             "values = pd.to_numeric(table['displacement_rms_mm'], errors='coerce')   # empty for a single marker set\n"
             "ax.bar(table['task'] + ' ' + table['run'], values)\n"
             "ax.set_ylabel('marker displacement RMS (mm)'); ax.tick_params(axis='x', rotation=45)\n" + _SAVE)
-    return _sn("Head movement between marker measurements (stage 4)", code, [res.summary_path(4)])
+    return _sn("Head movement between marker measurements (stage 6)", code, [res.summary_path(6)])
 
 
-def _stage5(path, ent, desc, name, pre, rec, sub, res):
+def _stage7(path, ent, desc, name, pre, rec, sub, res):
     kind = desc.replace("badchannels_", "") if desc.startswith("badchannels_") else name.rsplit("_", 1)[-1].split(".")[0]
     head = pre + "import mne\n" + rec + "\n" "raw = rec.raw('converted', preload=True)\n" \
         "record = rec.bad_channels()                     # final list, candidates, review\n" \
@@ -991,13 +993,13 @@ def _stage5(path, ent, desc, name, pre, rec, sub, res):
     files = []
     try:
         r = res.recording(**{k: v for k, v in ent.items() if k in ("subject", "task", "run", "session")})
-        files = [r.path(5, "record_json"), r.path(5, "metrics_tsv")]
+        files = [r.path(7, "record_json"), r.path(7, "metrics_tsv")]
     except Exception:  # noqa: BLE001
         pass
-    return _sn(f"Bad-channel evidence, {kind} (stage 5)", code, files)
+    return _sn(f"Bad-channel evidence, {kind} (stage 7)", code, files)
 
 
-def _stage6(path, ent, desc, name, pre, rec, sub, res):
+def _stage8(path, ent, desc, name, pre, rec, sub, res):
     # figure names: <stem>_desc-ica_components-<n>, _scores-<ecg|eog|muscle>, _properties-ICA<nnn>, _overlay,
     # _overlay-final, _ecg_sources
     kind = desc[4:] if desc.startswith("ica_") else desc
@@ -1029,28 +1031,28 @@ def _stage6(path, ent, desc, name, pre, rec, sub, res):
     files = []
     try:
         r = res.recording(**{k: v for k, v in ent.items() if k in ("subject", "task", "run", "session")})
-        files = [r.path(6, "ica_fif"), r.path(6, "record_json"), r.path(6, "scores_tsv")]
+        files = [r.path(8, "ica_fif"), r.path(8, "record_json"), r.path(8, "scores_tsv")]
     except Exception:  # noqa: BLE001
         pass
-    return _sn(f"ICA, {kind or 'figure'} (stage 6)", code, files)
+    return _sn(f"ICA, {kind or 'figure'} (stage 8)", code, files)
 
 
-def _stage8(path, ent, desc, name, pre, rec, sub, res):
+def _stage3(path, ent, desc, name, pre, rec, sub, res):
     code = (pre + "import mne\n" + rec + "\n"
             "raw = rec.raw('converted')\n"
-            "events, event_id = rec.events()            # stage-8 events (sample, 0, code) and the condition names\n"
+            "events, event_id = rec.events()            # stage-3 events (sample, 0, code) and the condition names\n"
             "fig = mne.viz.plot_events(events, sfreq=raw.info['sfreq'], first_samp=raw.first_samp, event_id=event_id, show=False)\n"
             "fig2 = raw.plot(picks='misc', duration=20, scalings={'misc': 2}, show=False)   # the trigger channels themselves\n" + _SAVE)
     files = []
     try:
         r = res.recording(**{k: v for k, v in ent.items() if k in ("subject", "task", "run", "session")})
-        files = [r.events_eve, r.path(8, "detail_tsv")]
+        files = [r.events_eve, r.path(3, "detail_tsv")]
     except Exception:  # noqa: BLE001
         pass
-    return _sn("Trigger channels and events (stage 8)", code, files)
+    return _sn("Trigger channels and events (stage 3)", code, files)
 
 
-def _stage9(path, ent, desc, name, pre, rec, sub, res):
+def _stage10(path, ent, desc, name, pre, rec, sub, res):
     code = ent.get("code", "")
     head = pre + "import mne\n" + rec + "\n"
     if desc == "evokedjoint":
@@ -1075,21 +1077,21 @@ def _stage9(path, ent, desc, name, pre, rec, sub, res):
         files = [r.evoked_fif]
     except Exception:  # noqa: BLE001
         pass
-    return _sn("Evoked response (stage 9)", head + body, files)
+    return _sn("Evoked response (stage 10)", head + body, files)
 
 
-def _stage11(path, ent, desc, name, pre, rec, sub, res):
+def _stage14(path, ent, desc, name, pre, rec, sub, res):
     view = name.rsplit("_desc-reconqc_", 1)[-1].split(".")[0] if "_desc-reconqc_" in name else "view"
     code = (pre + "import mne\n" f"sub = res.subject({sub!r})\n"
             "subjects_dir = sub.freesurfer_subjects_dir()\n"
             f"fig = mne.viz.plot_bem(subject='sub-{sub}', subjects_dir=subjects_dir, brain_surfaces='white',\n"
             "                       orientation='coronal', slices=range(60, 200, 20), show=False)   # pial/white on the T1\n"
-            "qc = sub.recon_qc()                       # the metrics, flags and verdict of stage 11\n" + _SAVE)
-    return _sn(f"FreeSurfer reconstruction check, {view} (stage 11)", code,
-               [res.stage_dir(11) / f"sub-{sub}" / f"sub-{sub}_desc-reconqc.json"])
+            "qc = sub.recon_qc()                       # the metrics, flags and verdict of stage 14\n" + _SAVE)
+    return _sn(f"FreeSurfer reconstruction check, {view} (stage 14)", code,
+               [res.stage_dir(14) / f"sub-{sub}" / f"sub-{sub}_desc-reconqc.json"])
 
 
-def _stage12_13(path, ent, desc, name, pre, rec, sub, res):
+def _stage15_16(path, ent, desc, name, pre, rec, sub, res):
     code = (pre + "import mne\n" f"sub = res.subject({sub!r})\n"
             "coreg = sub.coreg()                       # trans_fif, mri_subject, subjects_dir, source (manual/automatic)\n"
             "rec = sub.recordings()[0]\n"
@@ -1101,11 +1103,11 @@ def _stage12_13(path, ent, desc, name, pre, rec, sub, res):
             "                                  subjects_dir=str(coreg['subjects_dir'])) * 1000\n"
             "print(f'head shape to scalp: median {np.median(distances):.1f} mm')\n")
     code = code.replace("import mne\n", "import mne\nimport numpy as np\n", 1)
-    stage = 12 if "autocoreg" not in desc else 13
+    stage = 15 if "autocoreg" not in desc else 16
     return _sn(f"MEG-MRI coregistration check (stage {stage})", code, [res.summary_path(stage)])
 
 
-def _stage14(path, ent, desc, name, pre, rec, sub, res):
+def _stage17(path, ent, desc, name, pre, rec, sub, res):
     code = (pre + "import mne\n" + rec + "\n"
             "fwd = rec.forward()                        # lead field (channels x sources x 3)\n"
             "coreg = rec.coreg()\n"
@@ -1119,24 +1121,24 @@ def _stage14(path, ent, desc, name, pre, rec, sub, res):
     files = []
     try:
         r = res.recording(**{k: v for k, v in ent.items() if k in ("subject", "task", "run", "session")})
-        files = [r.path(14, "fwd_fif"), r.path(14, "src_fif"), r.path(14, "bem_fif")]
+        files = [r.path(17, "fwd_fif"), r.path(17, "src_fif"), r.path(17, "bem_fif")]
     except Exception:  # noqa: BLE001
         pass
-    return _sn("Forward model (stage 14)", code, files)
+    return _sn("Forward model (stage 17)", code, files)
 
 
-def _stage15(path, ent, desc, name, pre, rec, sub, res):
+def _stage18(path, ent, desc, name, pre, rec, sub, res):
     cond = ent.get("condition", "")
     head = pre + "import mne\n" + rec + "\n"
     if desc == "stc":
         peak = ""
         try:
             r = res.recording(**{k: v for k, v in ent.items() if k in ("subject", "task", "run", "session")})
-            peak = _norm(r.rows(15, condition=cond).iloc[0].get("peak_time_s"))
+            peak = _norm(r.rows(18, condition=cond).iloc[0].get("peak_time_s"))
         except Exception:  # noqa: BLE001
             pass
         t = f"initial_time={float(peak):.3f}" if peak else "initial_time=0.1"
-        body = (f"stc = rec.stc({cond!r})                   # dSPM on fsaverage (stage 15)\n"
+        body = (f"stc = rec.stc({cond!r})                   # dSPM on fsaverage (stage 18)\n"
                 "brain = stc.plot(subject='fsaverage', subjects_dir=str(res.template_subjects_dir), hemi='split',\n"
                 f"                 views=['lat', 'med'], {t}, time_viewer=False, size=(900, 700))\n"
                 "brain.save_image('source_estimate.png')\n"
@@ -1147,24 +1149,24 @@ def _stage15(path, ent, desc, name, pre, rec, sub, res):
                 "plt.imsave('source_estimate_offscreen.png', image)\n")
         files = []
         try:
-            base = res._stc_base(r.rows(15, condition=cond).iloc[0]["stc"])
+            base = res._stc_base(r.rows(18, condition=cond).iloc[0]["stc"])
             files = [Path(str(base) + "-lh.stc"), Path(str(base) + "-rh.stc")]
         except Exception:  # noqa: BLE001
             pass
-        return _sn(f"Source estimate of {cond} (stage 15)", head + body, files)
+        return _sn(f"Source estimate of {cond} (stage 18)", head + body, files)
     if desc in ("noisecov", "covspectrum"):
-        body = ("cov = rec.noise_cov()                      # baseline covariance (stage 15)\n"
+        body = ("cov = rec.noise_cov()                      # baseline covariance (stage 18)\n"
                 "info = rec.evokeds()[next(iter(rec.evokeds()))].info\n"
                 "fig_cov, fig_svd = cov.plot(info, show=False)\n"
                 "fig_cov.savefig('noise_covariance.pdf', bbox_inches='tight')\n")
-        return _sn("Noise covariance (stage 15)", head + body, [])
+        return _sn("Noise covariance (stage 18)", head + body, [])
     if desc == "whitened":
         body = (f"evoked = rec.evoked({cond or '224'!r})\n"
                 "cov = rec.noise_cov()\n"
                 "fig = evoked.plot_white(cov, show=False)   # whitened evoked: baseline should be ~N(0,1), GFP ~1\n" + _SAVE)
-        return _sn("Whitened evoked (stage 15)", head + body, [])
+        return _sn("Whitened evoked (stage 18)", head + body, [])
     if desc == "labels":
-        body = ("conditions = [c for c in rec.rows(15)['condition'] if c]       # every condition of this recording\n"
+        body = ("conditions = [c for c in rec.rows(18)['condition'] if c]       # every condition of this recording\n"
                 "fig, axes = plt.subplots(len(conditions), 1, figsize=(7, 2.5 * len(conditions)), sharex=True, squeeze=False)\n"
                 "for ax, condition in zip(axes[:, 0], conditions):\n"
                 "    courses = rec.labels(condition)             # ROI time courses (aparc labels): time + one column per label\n"
@@ -1172,24 +1174,24 @@ def _stage15(path, ent, desc, name, pre, rec, sub, res):
                 "        ax.plot(courses['time'], courses[label], label=label, lw=0.8)\n"
                 "    ax.set_title(condition, fontsize=9); ax.set_ylabel('dSPM')\n"
                 "axes[0, 0].legend(fontsize=6, ncol=4); axes[-1, 0].set_xlabel('time (s)')\n" + _SAVE)
-        return _sn("ROI time courses (stage 15)", head + body, [])
+        return _sn("ROI time courses (stage 18)", head + body, [])
     return None
 
 
-def _stage16(path, ent, desc, name, pre, rec, sub, res):
+def _stage21(path, ent, desc, name, pre, rec, sub, res):
     kind = "contrast" if name.startswith("contrast-") else "condition"
     gname = ent.get("contrast") or ent.get("condition") or name.split("_")[0].split("-", 1)[-1]
     head = pre + "import mne\n"
     if desc == "grandavg":
-        body = (f"stc = res.group_stc({gname!r}, kind={kind!r})     # grand average / contrast on fsaverage (stage 16)\n"
+        body = (f"stc = res.group_stc({gname!r}, kind={kind!r})     # grand average / contrast on fsaverage (stage 21)\n"
                 "brain = stc.plot(subject='fsaverage', subjects_dir=str(res.template_subjects_dir), hemi='split',\n"
                 "                 views=['lat', 'med'], initial_time=0.1, time_viewer=False"
                 + (", colormap='mne', clim='auto'" if kind == "contrast" else "") + ")\n"
                 "brain.save_image('group.png')\n")
-        return _sn(f"Group {kind} {gname} (stage 16)", head + body, [])
+        return _sn(f"Group {kind} {gname} (stage 21)", head + body, [])
     if name.startswith(("conditions_", "contrasts_")):
         which = "condition" if name.startswith("conditions_") else "contrast"
-        body = (f"table = res.rows(16, kind={which!r})\n"
+        body = (f"table = res.rows(21, kind={which!r})\n"
                 "names = [n for n in table['name'] if n]\n"
                 "fig, axes = plt.subplots(len(names), 1, figsize=(7, 2.2 * len(names)), sharex=True, squeeze=False)\n"
                 "for ax, gname in zip(axes[:, 0], names):\n"
@@ -1198,7 +1200,7 @@ def _stage16(path, ent, desc, name, pre, rec, sub, res):
                 "        ax.plot(courses['time'], courses[label], label=label, lw=0.8)\n"
                 "    ax.set_title(gname, fontsize=9)\n"
                 "axes[0, 0].legend(fontsize=6, ncol=4); axes[-1, 0].set_xlabel('time (s)')\n" + _SAVE)
-        return _sn(f"ROI time courses of every {which} (stage 16)", head + body, [])
+        return _sn(f"ROI time courses of every {which} (stage 21)", head + body, [])
     if desc.startswith("labels"):
         body = (f"courses = res.group_labels({gname!r}, kind={kind!r})   # mean ROI time courses across subjects (time + one column per label)\n"
                 "fig, ax = plt.subplots(figsize=(7, 3.5))\n"
@@ -1206,17 +1208,17 @@ def _stage16(path, ent, desc, name, pre, rec, sub, res):
                 "    ax.plot(courses['time'], courses[label], label=label)\n"
                 "ax.set_xlabel('time (s)'); ax.legend(fontsize=7, ncol=2)\n"
                 "# the between-subject SEM sits next to it: " + name.split("_desc-")[0] + "_desc-labels_sem.tsv\n" + _SAVE)
-        return _sn(f"Group ROI time courses, {gname} (stage 16)", head + body, [])
+        return _sn(f"Group ROI time courses, {gname} (stage 21)", head + body, [])
     if desc == "peaks" or "peaks" in name:
         body = ("import pandas as pd\n"
-                "peaks = pd.read_csv(res.stage_dir(16) / 'group' / 'subjects_desc-peaks.tsv', sep='\\t')\n"
+                "peaks = pd.read_csv(res.stage_dir(21) / 'group' / 'subjects_desc-peaks.tsv', sep='\\t')\n"
                 "fig, ax = plt.subplots(figsize=(6, 3)); ax.scatter(peaks['peak_time_s'] * 1000, peaks['peak_value'])\n"
                 "ax.set_xlabel('peak time (ms)'); ax.set_ylabel('peak dSPM')\n" + _SAVE)
-        return _sn("Per-subject peaks (stage 16)", head + body, [])
+        return _sn("Per-subject peaks (stage 21)", head + body, [])
     return None
 
 
-def _stage17(path, ent, desc, name, pre, rec, sub, res):
+def _stage22(path, ent, desc, name, pre, rec, sub, res):
     parts = path.parts
     level = next((p for p in parts if p in ("sensor", "source")), "source")
     contrast = next((p.split("contrast-", 1)[1] for p in parts if p.startswith("contrast-")), "")
@@ -1228,10 +1230,10 @@ def _stage17(path, ent, desc, name, pre, rec, sub, res):
             "for cluster in test.get('clusters', {}).get('clusters', []):\n"
             "    if cluster.get('p', 1) < 0.05:\n"
             "        ax.axvspan(cluster['tmin'], cluster['tmax'], color='gold', alpha=0.3)\n" + _SAVE)
-    return _sn(f"Cluster test {contrast} ({level}) (stage 17)", code, [res.stage_dir(17) / "group" / level / f"contrast-{contrast}" / "clusters.json"])
+    return _sn(f"Cluster test {contrast} ({level}) (stage 22)", code, [res.stage_dir(22) / "group" / level / f"contrast-{contrast}" / "clusters.json"])
 
 
-def _stage18(path, ent, desc, name, pre, rec, sub, res):
+def _stage23(path, ent, desc, name, pre, rec, sub, res):
     contrast = ent.get("contrast", "")
     subject_arg = f"{sub!r}" if sub else ""
     stem = name.rsplit(".", 1)[0]
@@ -1248,7 +1250,7 @@ def _stage18(path, ent, desc, name, pre, rec, sub, res):
                     "fig, ax = plt.subplots(figsize=(4.5, 4))\n"
                     "im = ax.imshow(scores, origin='lower', extent=[times[0], times[-1]] * 2, vmin=0.3, vmax=0.7, cmap='RdBu_r')\n"
                     "ax.set_xlabel('test time (s)'); ax.set_ylabel('train time (s)'); fig.colorbar(im, label='score')\n" + _SAVE)
-            return _sn(f"Group temporal generalisation {contrast} (stage 18)", code, [])
+            return _sn(f"Group temporal generalisation {contrast} (stage 23)", code, [])
         elif stem == "rsa_group":
             desc = "rsa"
         elif stem == "rdm_group":
@@ -1263,7 +1265,7 @@ def _stage18(path, ent, desc, name, pre, rec, sub, res):
                     "fig, ax = plt.subplots(figsize=(4.5, 4)); ax.scatter(xy[:, 0], xy[:, 1])\n"
                     "for (x, y), label in zip(xy, names):\n"
                     "    ax.annotate(label, (x, y), fontsize=8)\n" + _SAVE)
-            return _sn("Group RDM, multidimensional scaling (stage 18)", code, [])
+            return _sn("Group RDM, multidimensional scaling (stage 23)", code, [])
         elif stem == "rdm_models":
             code = (pre + "import numpy as np\n"
                     "from scipy.spatial.distance import squareform\n"
@@ -1282,7 +1284,7 @@ def _stage18(path, ent, desc, name, pre, rec, sub, res):
                     "for ax, (factor, matrix) in zip(axes[0], models.items()):\n"
                     "    ax.imshow(matrix, cmap='Greys', vmin=0, vmax=1); ax.set_title(factor)\n"
                     "    ax.set_xticks(range(len(names)), names, rotation=90, fontsize=6); ax.set_yticks(range(len(names)), names, fontsize=6)\n" + _SAVE)
-            return _sn("Model RDMs (stage 18)", code, [])
+            return _sn("Model RDMs (stage 23)", code, [])
         else:
             return None
     if desc == "rdm":
@@ -1293,7 +1295,7 @@ def _stage18(path, ent, desc, name, pre, rec, sub, res):
                 "window = (times >= 0.1) & (times <= 0.3)       # average the RDM over a time window (rsa.rdm_windows in the config)\n"
                 "fig, ax = plt.subplots(figsize=(4, 3.5)); im = ax.imshow(squareform(rdms[window].mean(0)), cmap='viridis')\n"
                 "ax.set_xticks(range(len(names)), names, rotation=90); ax.set_yticks(range(len(names)), names); fig.colorbar(im)\n" + _SAVE)
-        return _sn("Representational dissimilarity matrix (stage 18)", code, [])
+        return _sn("Representational dissimilarity matrix (stage 23)", code, [])
     if desc == "rsa":
         code = (pre + f"rsa = res.rsa({subject_arg})['rsa']         # columns: time, one per model RDM (group file: + <model>_sem)\n"
                 "models = [c for c in rsa.columns[1:] if not c.endswith('_sem')]\n"
@@ -1301,23 +1303,23 @@ def _stage18(path, ent, desc, name, pre, rec, sub, res):
                 "for column in models:\n"
                 "    ax.plot(rsa['time'], rsa[column], label=column)\n"
                 "ax.axhline(0, color='k', lw=0.5); ax.set_xlabel('time (s)'); ax.legend()\n" + _SAVE)
-        return _sn("RSA over time (stage 18)", code, [])
+        return _sn("RSA over time (stage 23)", code, [])
     if desc == "decoding":
         code = (pre + f"dec = res.decoding({contrast!r}{', ' + repr(sub) if sub else ''})\n"
                 "scores = dec['scores'] if isinstance(dec, dict) else dec   # columns: time, <scoring> (group file: mean and sem)\n"
                 "fig, ax = plt.subplots(figsize=(7, 3)); ax.plot(scores['time'], scores.iloc[:, 1])\n"
                 "ax.axhline(0.5, color='k', lw=0.5); ax.set_xlabel('time (s)'); ax.set_ylabel('AUC')\n" + _SAVE)
-        return _sn(f"Decoding {contrast} (stage 18)", code, [])
+        return _sn(f"Decoding {contrast} (stage 23)", code, [])
     if desc == "generalization":
         code = (pre + f"gen = res.decoding({contrast!r}, {sub!r})['generalization']   # scores: train time x test time\n"
                 "fig, ax = plt.subplots(figsize=(4.5, 4))\n"
                 "im = ax.imshow(gen['scores'], origin='lower', extent=[gen['times'][0], gen['times'][-1]] * 2, vmin=0.3, vmax=0.7, cmap='RdBu_r')\n"
                 "ax.set_xlabel('test time (s)'); ax.set_ylabel('train time (s)'); fig.colorbar(im, label='AUC')\n" + _SAVE)
-        return _sn(f"Temporal generalisation {contrast} (stage 18)", code, [])
+        return _sn(f"Temporal generalisation {contrast} (stage 23)", code, [])
     return None
 
 
-def _stage19(path, ent, desc, name, pre, rec, sub, res):
+def _stage24(path, ent, desc, name, pre, rec, sub, res):
     cond = ent.get("condition") or ent.get("contrast") or ""
     is_group = "group" in path.parts
     load = (f"stc = res.group_stc({cond!r}, kind={'contrast' if name.startswith('contrast-') else 'condition'!r})\n"
@@ -1330,7 +1332,7 @@ def _stage19(path, ent, desc, name, pre, rec, sub, res):
             "plt.imsave('frame_peak.png', images[int(np.argmax([np.abs(stc.data[:, np.argmin(np.abs(stc.times - t))]).max() for t in times]))])\n"
             "# MNE's own viewer (interactive): stc.plot(subject='fsaverage', subjects_dir=str(res.template_subjects_dir), hemi='split', views=['lat', 'med'])\n")
     code = code.replace("import mne\n", "import mne\nimport numpy as np\n", 1)
-    return _sn(f"Source estimate frames, {cond} (stage 19)", code, [])
+    return _sn(f"Source estimate frames, {cond} (stage 24)", code, [])
 
 
 def _stage20(path, ent, desc, name, pre, rec, sub, res):
@@ -1356,7 +1358,7 @@ def _stage20(path, ent, desc, name, pre, rec, sub, res):
     else:  # dipolefield
         body = (f"evoked = sub.dipole_evoked({fit!r})               # the pooled evoked the fit used\n"
                 "coreg = sub.coreg()\n"
-                "bem = res.stage_dir(14) / f'sub-{sub.label}' / f'sub-{sub.label}_bem-sol.fif'\n"
+                "bem = res.stage_dir(17) / f'sub-{sub.label}' / f'sub-{sub.label}_bem-sol.fif'\n"
                 f"hemis = list(res.rows(20, subject=sub.label, fit={fit!r})['hemi'])   # 'all', or one row per dipole\n"
                 f"t = sub.dipole({fit!r}, hemis[0])[1]['explained_variance_percent']['time_s']   # the instant the stage drew\n"
                 "measured = evoked.copy().crop(t, t)\n"
@@ -1374,7 +1376,7 @@ def _stage20(path, ent, desc, name, pre, rec, sub, res):
                 "    mne.viz.plot_topomap(values * 1e15, measured.info, axes=ax, vlim=(-vmax, vmax), cmap='RdBu_r',\n"
                 "                         sensors=False, contours=6, show=False)\n"
                 "    ax.set_title(label)\n"
-                "# the stage also projects out the ICA components removed in stage 7 (not done here)\n" + _SAVE)
+                "# the stage also projects out the ICA components removed in stage 9 (not done here)\n" + _SAVE)
     head = head.replace("import mne\n", "import mne\nimport numpy as np\n", 1)
     files = []
     try:
@@ -1385,7 +1387,7 @@ def _stage20(path, ent, desc, name, pre, rec, sub, res):
     return _sn(f"Dipole fit {fit} (stage 20)", head + body, files)
 
 
-def _stage21(path, ent, desc, name, pre, rec, sub, res):
+def _stage12(path, ent, desc, name, pre, rec, sub, res):
     head = pre + "import numpy as np\n" + rec + "\n"
     if desc == "spectrum":
         body = ("psd = rec.psd()                           # mean spectrum over sensors: freq_hz, mean_power_ft2_per_hz\n"
@@ -1403,7 +1405,7 @@ def _stage21(path, ent, desc, name, pre, rec, sub, res):
                 "mne.viz.plot_topomap(values.loc[names].to_numpy(), mne.pick_info(info, mne.pick_channels(info['ch_names'], names, ordered=True)), axes=ax, show=False)\n" + _SAVE)
     elif desc == "spectrogram":
         body = ("import numpy as np\n"
-                "spec = rec.spectrogram()                   # windows: time_s, freqs, power (window x frequency), from the npz of stage 21\n"
+                "spec = rec.spectrogram()                   # windows: time_s, freqs, power (window x frequency), from the npz of stage 12\n"
                 "fig, ax = plt.subplots(figsize=(7, 3))\n"
                 "mesh = ax.pcolormesh(spec['time_s'] / 60, spec['freqs'], 10 * np.log10(spec['power']).T, shading='nearest', cmap='magma')\n"
                 "ax.set_xlabel('time (min)'); ax.set_ylabel('frequency (Hz)'); fig.colorbar(mesh, label='power (dB)')\n" + _SAVE)
@@ -1411,13 +1413,13 @@ def _stage21(path, ent, desc, name, pre, rec, sub, res):
         stem = name.rsplit("_bandtime", 1)[0]
         folder = f"'sub-{sub}' / 'ses-{ent['session']}'" if ent.get("session") else f"'sub-{sub}'"
         code = (pre + "import pandas as pd\n"
-                f"table = pd.read_csv(res.stage_dir(21) / {folder} / {stem + '_bandtime.tsv'!r}, sep='\\t')\n"
+                f"table = pd.read_csv(res.stage_dir(12) / {folder} / {stem + '_bandtime.tsv'!r}, sep='\\t')\n"
                 "# columns: minutes_from_first_run, <band>_rel ..., ratio (every run of the task on one clock)\n"
                 "fig, ax = plt.subplots(figsize=(8, 3))\n"
                 "for band in [c for c in table.columns if c.endswith('_rel')]:\n"
                 "    ax.plot(table['minutes_from_first_run'], table[band], label=band.replace('_rel', ''))\n"
                 "ax.set_xlabel('minutes from the first run'); ax.set_ylabel('relative band power'); ax.legend(ncol=3, fontsize=8)\n" + _SAVE)
-        return _sn(f"Band power over the session, {ent.get('task', '')} (stage 21)", code, [])
+        return _sn(f"Band power over the session, {ent.get('task', '')} (stage 12)", code, [])
     elif desc == "bandtime":
         body = ("course = rec.band_powers()                 # per window: time_s, <band>_abs_ft2, <band>_rel, peak_alpha_hz, ratio\n"
                 "fig, ax = plt.subplots(figsize=(7, 3))\n"
@@ -1429,20 +1431,20 @@ def _stage21(path, ent, desc, name, pre, rec, sub, res):
     files = []
     try:
         r = res.recording(**{k: v for k, v in ent.items() if k in ("subject", "task", "run", "session", "acq")})
-        files = [r.path(21, "psd_tsv"), r.path(21, "timecourse_tsv")]
+        files = [r.path(12, "psd_tsv"), r.path(12, "timecourse_tsv")]
     except Exception:  # noqa: BLE001
         pass
-    return _sn(f"Spectra, {desc} (stage 21)", head + body, files)
+    return _sn(f"Spectra, {desc} (stage 12)", head + body, files)
 
 
-def _stage22(path, ent, desc, name, pre, rec, sub, res):
+def _stage11(path, ent, desc, name, pre, rec, sub, res):
     cond = ent.get("condition", "")
     head = pre + "import mne\n" + rec + "\n"
     settings, baseline, mode = "", "(None, 0)", "logratio"
     try:
-        row = Results._one(res.rows(22, condition=cond, **{k: v for k, v in ent.items()
-                                                          if k in ("subject", "task", "run", "session")}), "stage 22")
-        settings = (f"# stage 22 used baseline {row.get('baseline_mode')} over {row.get('baseline_window')}; "
+        row = Results._one(res.rows(11, condition=cond, **{k: v for k, v in ent.items()
+                                                          if k in ("subject", "task", "run", "session")}), "stage 11")
+        settings = (f"# stage 11 used baseline {row.get('baseline_mode')} over {row.get('baseline_window')}; "
                     f"{row.get('n_freqs')} frequencies {row.get('fmin')}-{row.get('fmax')} Hz; the first and last "
                     f"{row.get('edge_s')} s of the epoch are wavelet edge (edge_s in the table)\n")
         m = re.match(r"\s*(-?[\d.]+) to (-?[\d.]+) s", str(row.get("baseline_window", "")))
@@ -1473,24 +1475,24 @@ def _stage22(path, ent, desc, name, pre, rec, sub, res):
     else:
         body = (f"power = rec.tfr({cond!r})                          # AverageTFR: sensors x frequencies x times, not baseline-corrected\n"
                 + settings +
-                f"power.apply_baseline({baseline}, mode={mode!r})    # the window stage 22 used; percent / zscore / ratio also work\n"
+                f"power.apply_baseline({baseline}, mode={mode!r})    # the window stage 11 used; percent / zscore / ratio also work\n"
                 "fig = power.plot(picks='mag', combine='mean', show=False, cmap='RdBu_r')[0]   # mean over sensors\n"
                 "fig.savefig('tfr.pdf', bbox_inches='tight')\n"
                 "# every sensor: power.plot_topo(show=False); a region: power.plot(picks=['MEG 001', 'MEG 002'], combine='mean')\n")
     files = []
     try:
         r = res.recording(**{k: v for k, v in ent.items() if k in ("subject", "task", "run", "session")})
-        row = r.rows(22, condition=cond).iloc[0]
+        row = r.rows(11, condition=cond).iloc[0]
         files = [res.local(row.get(c)) for c in ("power_npz", "power_h5", "bandpower_tsv") if _norm(row.get(c))]
     except Exception:  # noqa: BLE001
         pass
-    return _sn(f"Time-frequency {desc} of {cond} (stage 22)", head + body, files)
+    return _sn(f"Time-frequency {desc} of {cond} (stage 11)", head + body, files)
 
 
 _SNIPPETS = {
-    2: _stage2, 3: _stage3, 4: _stage4, 5: _stage5, 6: _stage6, 8: _stage8, 9: _stage9, 11: _stage11,
-    12: _stage12_13, 13: _stage12_13, 14: _stage14, 15: _stage15, 16: _stage16, 17: _stage17, 18: _stage18,
-    19: _stage19, 20: _stage20, 21: _stage21, 22: _stage22,
+    2: _stage2, 3: _stage3, 5: _stage5, 6: _stage6, 7: _stage7, 8: _stage8, 10: _stage10, 11: _stage11,
+    12: _stage12, 14: _stage14, 15: _stage15_16, 16: _stage15_16, 17: _stage17, 18: _stage18, 20: _stage20,
+    21: _stage21, 22: _stage22, 23: _stage23, 24: _stage24,
 }
 
 
@@ -1514,11 +1516,11 @@ def snippet_for_table(csv_path: str | Path, results: Results) -> Snippet | None:
 
 
 def browse_filtered_snippet(results: Results, recording: "Recording | None" = None) -> Snippet:
-    """Code that opens a stage-7 filtered recording in MNE's interactive browser, with its events."""
+    """Code that opens a stage-9 filtered recording in MNE's interactive browser, with its events."""
     if recording is None:
-        # an example with events: a recording stage 9 epoched (its failed rows are left out)
+        # an example with events: a recording stage 10 epoched (its failed rows are left out)
         candidates = []
-        for stage in (9, 7):
+        for stage in (10, 9):
             try:
                 candidates = results.recordings(stage)
             except FileNotFoundError:
@@ -1530,13 +1532,13 @@ def browse_filtered_snippet(results: Results, recording: "Recording | None" = No
     code = (_preamble(results.config_path, results.bids_root, results.config).replace(
                 "import matplotlib.pyplot as plt\n", "import mne\n") +
             "\n"
-            "for r in res.recordings(7):                 # every filtered recording of the table above\n"
+            "for r in res.recordings(9):                 # every filtered recording of the table above\n"
             "    print(r.stem)\n"
             f"{rec_line}\n"
             "\n"
-            "raw = rec.raw('filtered', preload=True)     # stage 7: bad channels marked, ICA applied, notch and band-pass\n"
+            "raw = rec.raw('filtered', preload=True)     # stage 9: bad channels marked, ICA applied, notch and band-pass\n"
             "try:\n"
-            "    events, event_id = rec.events()         # stage-8 events, drawn as markers with their condition names\n"
+            "    events, event_id = rec.events()         # stage-3 events, drawn as markers with their condition names\n"
             "except FileNotFoundError:\n"
             "    events, event_id = None, None           # a recording without events (sleep, rest)\n"
             "\n"
@@ -1548,9 +1550,9 @@ def browse_filtered_snippet(results: Results, recording: "Recording | None" = No
             "         scalings=dict(mag=2e-12), title=rec.stem, block=True)\n"
             "# arrows: scroll time and channels; +/-: amplitude; Home/End: window length; press ? for every key.\n"
             "# Bad channels are grey. Clicking a channel marks it bad in this session only: the\n"
-            "# pipeline's bad channels come from the stage-5 review.\n"
+            "# pipeline's bad channels come from the stage-7 review.\n"
             "\n"
-            "# The same recording before stage 7, to compare:\n"
+            "# The same recording before stage 9, to compare:\n"
             "# rec.raw('converted', preload=True).plot(events=events, event_id=event_id, duration=20.0,\n"
             "#                                         scalings=dict(mag=2e-12), title=rec.stem + ' (stage 2)', block=True)\n"
             "# Its spectrum after filtering (notch and band-pass visible):\n"
@@ -1561,14 +1563,14 @@ def browse_filtered_snippet(results: Results, recording: "Recording | None" = No
             files = [recording.filtered_fif, recording.events_eve]
     except Exception:  # noqa: BLE001
         pass
-    return _sn("Browse the filtered data in MNE (stage 7)", code, files)
+    return _sn("Browse the filtered data in MNE (stage 9)", code, files)
 
 
 def quick_start(results: Results) -> str:
     """The first snippet of the report: how to open the results of this dataset."""
     return (_preamble(results.config_path, results.bids_root, results.config) +
             "res.stages()                          # which stages have outputs\n"
-            "res.table(9)                          # any stage's summary table (pandas)\n"
+            "res.table(10)                          # any stage's summary table (pandas)\n"
             "res.subjects(); res.conditions()\n"
             "rec = res.recording('<subject>', task='<task>', run='01')\n"
             "raw = rec.raw('filtered')             # cleaned continuous data (bad channels marked, ICA applied, filtered)\n"
