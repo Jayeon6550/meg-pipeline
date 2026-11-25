@@ -894,6 +894,41 @@
                 "MPLBACKEND": "Agg"
             }
         },
+        {
+            "name": "(MSWM) 23 Photodiode timing (after 8, binary coded)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/23-kit_photodiode_timing.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 23 Photodiode timing (overwrite)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/23-kit_photodiode_timing.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml",
+                "--overwrite"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
         // The script name says single_channel, but it reads the stage-8 multi-channel events too (events.source in the config).
         {
             "name": "(MSWM) 9 Epochs + evoked",

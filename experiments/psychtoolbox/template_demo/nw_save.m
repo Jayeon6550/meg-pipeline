@@ -600,9 +600,6 @@ for k = 1:numel(list)
     R.devices.(name) = merged;
 end
 R.triggers = localTriggers(R.mode, o.triggers, isfield(R.devices, 'photodiode'));
-if isfield(R.devices, 'photodiode') && ~strcmp(R.mode, 'single_channel')
-    fprintf('nw_save: note - the photodiode stage of the pipeline reads single_channel events only.\n');
-end
 
 % run number and paths
 sourceDir = fullfile(R.root, 'sourcedata', ['sub-' R.subject], ['ses-' R.session]);
@@ -1372,7 +1369,7 @@ else
     for k = 1:numel(R.triggers)
         t = R.triggers(k);
         lines = 223 + find(bitget(t.number, 1:8));
-        entry = struct('TrialType', t.name, 'Modality', t.modality);
+        entry = struct('TrialType', t.name, 'Modality', t.modality, 'PhotodiodePatch', patchUsed && t.patch);
         entry.Lines = arrayfun(@(n) sprintf('KIT%d', n), lines, 'UniformOutput', false);
         entry.Description = t.description;
         codes(sprintf('%d', t.number)) = entry;

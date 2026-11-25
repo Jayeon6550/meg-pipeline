@@ -94,8 +94,11 @@ Presses are also ignored while the onset trigger is on. After an accepted
 press the screen stays (frozen) for the trigger duration, so the next trigger
 cannot start too early.
 
-**Timing.** At start-up the script measures the frame duration and prints it
-(``Frame timing`` in the command window). Each fixed-duration screen ends by
+**Timing.** At start-up the script measures the frame duration over 120 flips
+and prints it (``Frame timing`` in the command window). When the measurement
+agrees with Psychtoolbox's own calibration (``GetFlipInterval``) within 2 %,
+the calibrated value is used, because it is more precise than a median over
+120 flips; otherwise the measured value is used. Each fixed-duration screen ends by
 the clock, not by a fixed number of frames. Frames are shown until the next
 flip is the one closest to onset + duration. On a display locked to the
 refresh, this gives exactly ``round(duration / frame)`` frames. The command
@@ -247,9 +250,12 @@ participant confirms with the response box (DataPixx digital input).
 The start-up window asks for:
 
 - **Subject code, Session, Run, Age, Gender.** Run and Age must be numbers,
-  and Run a whole number (1, 2, 3, ...). If that run is already saved for
-  this subject and session, a message appears and the Run field changes to
-  the next free number: check it and press Start again.
+  and Run a whole number (1, 2, 3, ...). The Run field shows the next free
+  run of the subject and session typed: it is filled when the window opens
+  and again when Subject, Session or the Simulate box changes. If you type a
+  run that is already saved for this subject and session, a message appears
+  when you press Start and the Run field changes to the next free number:
+  check it and press Start again.
 - **Testing on my own computer.** Uses screen 0 and a visible 50 x 50 px
   trigger patch. Unchecked, it uses screen 2 and a 1 px trigger (MEG room).
 - **Use DataPixx.** Pixel-mode triggers and response-box buttons.
@@ -294,7 +300,7 @@ run to 2 digits. Subject 101, session 1, run 1 gives:
      sub-101/ses-01/
        beh/sub-101_ses-01_task-mswm_run-01_beh.tsv                  one row per trial
        meg/sub-101_ses-01_task-mswm_run-01_events.tsv               one row per trigger (DataPixx runs)
-       meg/sub-101_ses-01_task-mswm_run-01_events.json              trigger mode and duration, start time, timing constraints
+       meg/sub-101_ses-01_task-mswm_run-01_events.json              trigger mode, duration and codes, devices, photodiode, timing constraints
      sourcedata/
        task-mswm_desc-runsummary_beh.mat                            points and bonus of every completed run
        sub-101/ses-01/
@@ -315,8 +321,9 @@ crashed. It starts after the run number check, so a launch that is refused
 writes nothing into the log of the existing run.
 
 **One run number, one launch.** The script does not start a run whose
-behaviour file already exists. The start-up window checks this when Start is
-pressed, and the script checks it again before the screen opens. A run that
+behaviour file already exists. The start-up window proposes the next free run
+and checks the number when Start is pressed, and the script checks it again
+before the screen opens. A run that
 was stopped or crashed keeps its files: start again with the next run number.
 
 ``task-mswm_desc-runsummary_beh.mat`` holds the table ``subjectMat``, with one
@@ -426,14 +433,23 @@ declares:
 
 - ``TriggerMode``: ``binary_coded``.
 - ``TriggerDuration``: the number of frames the trigger stays on and the
-  measured frame duration, for example ``{"Frames": 4, "FrameMs": 8.3357}``
+  frame duration, for example ``{"Frames": 4, "FrameMs": 8.3357}``
   (33.3 ms).
 - ``RunStarted``: date and time of the launch.
+- ``Devices``: what was ticked in the start-up window for this run
+  (``DataPixx``, ``EyeTracker``, ``Dial``, ``Simulated``, ``OwnComputer``,
+  each true or false).
+- ``Photodiode``: ``{"Used": true, "Channel": "KIT232", "MNEChannel": "MISC 009", "Patch": "..."}``.
+- ``TriggerCodes``: one entry per trigger code (22 codes: 10 trial events in
+  2 cue conditions, ``exp_start`` and ``run_end``), named by the code, for
+  example ``"25": {"TrialType": "fixation", "Modality": "visual", "PhotodiodePatch": true}``.
+  ``TrialType`` is the event, ``PhotodiodePatch`` says whether the patch
+  flashes with that trigger (false for ``exp_start`` and ``run_end``).
 - ``TimingConstraints``: the time expected between the onsets of two
   consecutive fixed-duration screens (fixation to stimuli, stimuli to mask,
   mask to ISI, ISI to cue, cue to delay, delay to select, feedback to ITI).
-  Each is the number of frames shown times the measured frame duration, with
-  a tolerance of half a frame. A last rule asks that every interval between
+  Each is the number of frames shown times the frame duration, with
+  a tolerance of half a frame (both in ms, rounded to 0.001 ms). A last rule asks that every interval between
   two consecutive triggers in the recording equals the interval logged in
   ``OnsetAbs``.
 
@@ -459,6 +475,13 @@ timing and the trigger duration are reported next to it (``timing_status``,
 ``trigger_duration_status``) and do not change the PASS. A run stopped with
 ESC is checked on the triggers it sent; its unfinished trial appears as one
 timing violation ("no To event").
+
+After stage 8 (``8-kit_compute_events_multi_channel.py``), the photodiode
+stage (``23-kit_photodiode_timing.py``) reads ``Photodiode`` and
+``TriggerCodes``: it measures, on the photodiode channel, the delay between
+every trial trigger and the light of the patch, reports it per event, and
+writes event files in which the events are moved to the photodiode onset
+(``MSWM/derivatives/23-kit_photodiode_timing/``).
 
 Files
 =====
