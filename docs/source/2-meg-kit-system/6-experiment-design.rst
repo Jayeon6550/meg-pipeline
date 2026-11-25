@@ -1170,7 +1170,7 @@ One row per trigger pulse, in the order the pulses are sent. The table starts wi
    * - Column
      - Content
    * - ``onset``
-     - ``n/a``. The pipeline fills it from the trigger channels of the recording (stage 8). Do not fill it from the experiment.
+     - ``n/a``. The pipeline fills it from the trigger channels of the recording (stage 3). Do not fill it from the experiment.
    * - ``duration``
      - Duration of the event in seconds (time on screen, length of the sound); ``n/a`` when not measured.
    * - ``trial_type``
@@ -1222,7 +1222,7 @@ The pipeline needs the table and its ``.json`` together. A recording whose ``eve
    * - ``ExpectedTriggerCounts``
      - Number of pulses sent per line or per code in this run. Compare it with what you see in MEG160 after a test.
    * - ``Photodiode``
-     - ``Used`` (true or false; always present), and when used ``Channel`` (``KIT232``), ``MNEChannel`` and ``Patch``. The photodiode stage of the pipeline (stage 23) runs when ``Used`` is true and moves the events whose ``Modality`` is ``visual`` to the photodiode onset. It measures the delay on the pulses whose ``PhotodiodePatch`` is true, per trigger line in ``single_channel`` mode and per code in ``binary_coded`` mode.
+     - ``Used`` (true or false; always present), and when used ``Channel`` (``KIT232``), ``MNEChannel`` and ``Patch``. The photodiode stage of the pipeline (stage 4) runs when ``Used`` is true and moves the events whose ``Modality`` is ``visual`` to the photodiode onset. It measures the delay on the pulses whose ``PhotodiodePatch`` is true, per trigger line in ``single_channel`` mode and per code in ``binary_coded`` mode.
    * - ``TimingConstraints``
      - Optional. The intervals between trigger events that stage 1 checks in the recording, for example "the target comes 500 ms after the cue".
    * - ``TriggerDuration``

@@ -1,13 +1,13 @@
-"""Shared FreeSurfer conventions for stages 10, 11 and 12, and the file-identity helpers of every stage.
+"""Shared FreeSurfer conventions for stages 13, 14 and 15, and the file-identity helpers of every stage.
 
-Standard library only. Stage 10 runs inside WSL/Linux where neither MNE nor
+Standard library only. Stage 13 runs inside WSL/Linux where neither MNE nor
 the pipeline package is installed, so it loads this file by path; the other
 stages import it normally (``utilities`` re-exports the identity helpers).
 
 Stage order (anatomy first, coregistration last):
-    10  10-freesurfer_reconstruction.py  recon-all + mkheadsurf scalp (Linux/WSL)
-    11  11-freesurfer_qc.py              reconstruction QC, human verdict (Windows/MNE)
-    12  12-kit_mri_coreg.py              manual MEG-MRI coregistration (Windows/MNE)
+    10  13-freesurfer_reconstruction.py  recon-all + mkheadsurf scalp (Linux/WSL)
+    11  14-freesurfer_qc.py              reconstruction QC, human verdict (Windows/MNE)
+    12  15-kit_mri_coreg.py              manual MEG-MRI coregistration (Windows/MNE)
 """
 
 from __future__ import annotations
@@ -69,18 +69,20 @@ def replace_file(source, destination, attempts: int = 6, delay: float = 0.5):
         print(f"warning: {destination} written, but its temporary copy {source} could not be removed ({exc})")
     return destination
 
-RECON_STAGE = "10-freesurfer_reconstruction"
-MRI_QC_STAGE = "11-freesurfer_qc"
+RECON_STAGE = "13-freesurfer_reconstruction"
+MRI_QC_STAGE = "14-freesurfer_qc"
 MRI_QC_DESC = "reconqc"
-COREG_STAGE = "12-kit_mri_coreg"
-# Folder names used before the 2026-10-07 and 2026-10-20 renumberings (read-only fallbacks).
-LEGACY_RECON_STAGES = ("7-freesurfer_reconstruction", "8-freesurfer_reconstruction_script")
-LEGACY_COREG_STAGES = ("8-kit_mri_coreg", "7-kit_mri_coreg")
+COREG_STAGE = "15-kit_mri_coreg"
+# Folder names used before the 2026-11-25, 2026-10-20 and 2026-10-07 renumberings (read-only fallbacks,
+# most recent first).
+LEGACY_RECON_STAGES = ("10-freesurfer_reconstruction", "7-freesurfer_reconstruction",
+                       "8-freesurfer_reconstruction_script")
+LEGACY_COREG_STAGES = ("12-kit_mri_coreg", "8-kit_mri_coreg", "7-kit_mri_coreg")
 
 # mkheadsurf intensity threshold; 20 is MNE's make_scalp_surfaces default.
 SCALP_THRESHOLD_DEFAULT = 20
 
-# QC verdicts a reviewer can give in stage 11.
+# QC verdicts a reviewer can give in stage 14.
 QC_VERDICTS = ("pass", "pass_with_note", "fail_needs_edit", "use_fsaverage")
 QC_ACCEPTED = ("pass", "pass_with_note")
 
@@ -106,7 +108,7 @@ REQUIRED_OUTPUTS = (
 def default_subjects_dir(bids_root: str | Path) -> Path:
     """FreeSurfer SUBJECTS_DIR when the config leaves it null.
 
-    Uses ``derivatives/10-freesurfer_reconstruction/subjects``; a dataset
+    Uses ``derivatives/13-freesurfer_reconstruction/subjects``; a dataset
     reconstructed before the renumbering keeps working from the legacy folder
     as long as the new one does not exist yet.
     """
@@ -165,10 +167,10 @@ def scalp_surface_status(subject_dir: str | Path) -> tuple[bool, str]:
     seghead = seghead_path(subject_dir)
     t1 = subject_dir / "mri" / "T1.mgz"
     if not _nonempty_file(seghead):
-        return False, "surf/lh.seghead missing (run stage 10 to create the scalp surface)"
+        return False, "surf/lh.seghead missing (run stage 13 to create the scalp surface)"
     try:
         if t1.is_file() and seghead.stat().st_mtime < t1.stat().st_mtime:
-            return False, "surf/lh.seghead is older than mri/T1.mgz (rerun stage 10)"
+            return False, "surf/lh.seghead is older than mri/T1.mgz (rerun stage 13)"
     except OSError as exc:
         return False, f"cannot stat scalp surface: {exc}"
     return True, "surf/lh.seghead present and newer than mri/T1.mgz"
@@ -189,9 +191,9 @@ def watershed_status(subject_dir: str | Path, subject: str) -> tuple[bool, str]:
             final = subject_dir / "bem" / f"{name}.surf"
             present = [path for path in (final, raw) if _nonempty_file(path)]
             if not present:
-                return False, f"bem/watershed/{subject}_{name}_surface missing (stage 10 runs mri_watershed)"
+                return False, f"bem/watershed/{subject}_{name}_surface missing (stage 13 runs mri_watershed)"
             if max(path.stat().st_mtime for path in present) < t1_time:
-                return False, f"the {name} BEM surface is older than mri/T1.mgz (rerun stage 10)"
+                return False, f"the {name} BEM surface is older than mri/T1.mgz (rerun stage 13)"
     except OSError as exc:
         return False, f"cannot stat the BEM surfaces: {exc}"
     return True, "watershed BEM surfaces present and newer than mri/T1.mgz"
@@ -217,7 +219,7 @@ def finalize_watershed_bem(subjects_dir: str | Path, subject: str, *, overwrite:
                 not source.is_file() or target.stat().st_mtime >= source.stat().st_mtime):
             continue
         if not source.is_file():
-            raise FileNotFoundError(f"{source} missing: run stage 10 (mri_watershed) for {subject}")
+            raise FileNotFoundError(f"{source} missing: run stage 13 (mri_watershed) for {subject}")
         rr, tris, volume_info = mne.read_surface(str(source), read_metadata=True)
         volume_info.update(new_info or {})
         mne.write_surface(str(target), rr, tris, volume_info=volume_info, overwrite=True)
@@ -226,7 +228,7 @@ def finalize_watershed_bem(subjects_dir: str | Path, subject: str, *, overwrite:
 
 
 def head_surface_paths(subjects_dir: str | Path, subject: str) -> dict[str, Path]:
-    """MNE scalp tessellations written by make_scalp_surfaces (stage 11)."""
+    """MNE scalp tessellations written by make_scalp_surfaces (stage 14)."""
     bem = Path(subjects_dir) / subject / "bem"
     return {level: bem / f"{subject}-head-{level}.fif" for level in ("dense", "medium", "sparse")}
 
@@ -328,7 +330,7 @@ def identities_match(saved, current) -> bool:
 
 
 def qc_inputs(subjects_dir: str | Path, subject: str) -> dict:
-    """Files a stage 11 verdict is valid for; any change makes it stale."""
+    """Files a stage 14 verdict is valid for; any change makes it stale."""
     subject_dir = Path(subjects_dir) / subject
     return {
         "recon_done": file_identity(subject_dir / "scripts" / "recon-all.done"),
@@ -344,13 +346,13 @@ def qc_inputs_match(saved: dict | None, current: dict) -> bool:
 
 
 def mri_qc_record_path(bids_root: str | Path, subject: str) -> Path:
-    """``derivatives/11-freesurfer_qc/sub-X/sub-X_desc-reconqc.json``."""
+    """``derivatives/14-freesurfer_qc/sub-X/sub-X_desc-reconqc.json``."""
     subject = subject if subject.startswith("sub-") else f"sub-{subject}"
     return Path(bids_root) / "derivatives" / MRI_QC_STAGE / subject / f"{subject}_desc-{MRI_QC_DESC}.json"
 
 
 def read_mri_qc(bids_root: str | Path, subjects_dir: str | Path, subject: str) -> dict:
-    """The stage 11 decision for one subject, checked against the current files.
+    """The stage 14 decision for one subject, checked against the current files.
 
     Returns a dict with ``status`` one of ``no_record``, ``pending`` (no human
     verdict yet), ``stale`` (verdict given on different reconstruction or scalp

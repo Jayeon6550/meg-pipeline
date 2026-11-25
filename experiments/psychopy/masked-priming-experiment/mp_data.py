@@ -604,7 +604,7 @@ def events_rows(sent, frame_s, pulse_frames=1, trials=None, bmask_frames=0):
     were sent. ``sent`` is ``TriggerController.sent``.
 
     The table is what the lab's KIT general pipeline compares with the
-    recording (stage 1: number of pulses per line and their order; stage 8:
+    recording (stage 1: number of pulses per line and their order; stage 3:
     event times), so:
 
     * ``duration`` is how long the event itself lasted (BIDS): the prime from

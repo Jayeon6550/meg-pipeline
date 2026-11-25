@@ -10,8 +10,8 @@ opened for you:
   with the CON, MRK, head-shape and digitizer-point files of each recording
   and a pre-filled output path;
 - the **coregistration GUI** (``mne.gui.coregistration``) by
-  ``12-kit_mri_coreg.py`` (stage 12), preloaded with the subject's FreeSurfer
-  reconstruction (stage 10, approved in the stage 11 review) or the
+  ``15-kit_mri_coreg.py`` (stage 15), preloaded with the subject's FreeSurfer
+  reconstruction (stage 13, approved in the stage 14 review) or the
   ``fsaverage`` template.
 
 Use the pipeline scripts for real datasets so that the outputs, summaries and
@@ -81,11 +81,11 @@ does not fix it, the triggers were not sent properly.
 Coreg with the subject's own MRI
 --------------------------------
 
-Stage 12 (``12-kit_mri_coreg.py``) opens this GUI with the right ``SUBJECTS_DIR``
+Stage 15 (``15-kit_mri_coreg.py``) opens this GUI with the right ``SUBJECTS_DIR``
 and digitisation source for each subject. A subject with a T1w uses its own
-reconstruction once stage 11 recorded ``pass`` or ``pass_with_note``; the
+reconstruction once stage 14 recorded ``pass`` or ``pass_with_note``; the
 scalp surface the GUI shows is ``bem/sub-<id>-head-dense.fif`` (from
-``mkheadsurf`` in stage 10 and ``make_scalp_surfaces`` in stage 11).
+``mkheadsurf`` in stage 13 and ``make_scalp_surfaces`` in stage 14).
 The steps are printed in the console and shown in a help window beside the
 GUI, with the transform path and a live save status.
 
@@ -98,20 +98,20 @@ GUI, with the transform path and a live save status.
 3. Check the fit by rotating the head; omit points that are far from the
    surface only when they are clearly digitisation errors.
 4. Under *HEAD <> MRI Transform* press **Save...**; the dialog is pre-filled
-   with the path stage 12 reads (``derivatives/12-kit_mri_coreg/sub-<id>/
+   with the path stage 15 reads (``derivatives/15-kit_mri_coreg/sub-<id>/
    sub-<id>-trans.fif``). Keep it, then close the GUI. The fiducials file
    alone is not the transform.
 
-Stage 12 then reports the distance of every head-shape point to the scalp, the
+Stage 15 then reports the distance of every head-shape point to the scalp, the
 distance between the digitised and MRI fiducials, and a 3-D QA figure.
 
 Coreg without native MRI
 ------------------------
 
-Subjects without a T1w (or with a ``use_fsaverage`` verdict in stage 11) are
-coregistered to ``fsaverage``. In stage 12 keep *Scaling Mode* at *None*
+Subjects without a T1w (or with a ``use_fsaverage`` verdict in stage 14) are
+coregistered to ``fsaverage``. In stage 15 keep *Scaling Mode* at *None*
 (the saved transform holds no scaling and the later stages use the unscaled
-template); use stage 13 for a scaled template. The scaling steps below
+template); use stage 16 for a scaled template. The scaling steps below
 apply only to a hand-run session outside the pipeline. To open it by hand,
 run ``mne coreg`` in the activated environment; the interface looks like this:
 
@@ -121,8 +121,8 @@ run ``mne coreg`` in the activated environment; the interface looks like this:
 1. Navigate to the MRI folder (``SUBJECTS_DIR``) at the spot indicated by the
    blue arrow. If this is the first coregistration for the dataset, the
    ``fsaverage`` folder must be present there to serve as the template for
-   subjects without an MRI (stage 12 fetches a copy under
-   ``derivatives/12-kit_mri_coreg/subjects/fsaverage`` when needed).
+   subjects without an MRI (stage 15 fetches a copy under
+   ``derivatives/15-kit_mri_coreg/subjects/fsaverage`` when needed).
 
 2. In Digitization Source, load the ``.fif`` created earlier for the subject.
 
@@ -162,11 +162,11 @@ red group.
 6. When satisfied with the fit, hit Save. With a scaled template this produces
    the scaled MRI, BEM and anatomical files and takes some time; in all cases it
    writes the ``-trans.fif`` that maps the MRI to the MEG head coordinates.
-   When launched from stage 12, save one ``sub-<id>-trans.fif`` per MEG
-   subject under ``derivatives/12-kit_mri_coreg/sub-<id>/``; never overwrite the
+   When launched from stage 15, save one ``sub-<id>-trans.fif`` per MEG
+   subject under ``derivatives/15-kit_mri_coreg/sub-<id>/``; never overwrite the
    shared template fiducials.
 
-7. Close the GUI. Stage 12 then records the saved transform in
+7. Close the GUI. Stage 15 then records the saved transform in
    ``coreg_summary.csv``.
 
 Quick checks:
@@ -175,7 +175,7 @@ Quick checks:
   for it in the stage-2 derivatives folder (``kit2fiff_summary.csv`` lists the
   current ones);
 - a subject still needs coregistration if there is no ``sub-<id>-trans.fif``
-  under ``derivatives/12-kit_mri_coreg/sub-<id>/``.
+  under ``derivatives/15-kit_mri_coreg/sub-<id>/``.
 
 Suggested fit sequence:
 

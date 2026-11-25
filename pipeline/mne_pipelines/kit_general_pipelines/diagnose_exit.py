@@ -17,7 +17,7 @@ process can end is written to a log file with a stack trace:
 
 The log is ``<stage name>_exit_diagnostic_<timestamp>.log`` in the system
 temporary folder; its path is printed first. Use it when a stage stops
-without any message, as happened with ``6-kit_ica.py`` on 2026-10-08.
+without any message, as happened with ``8-kit_ica.py`` on 2026-10-08.
 """
 
 from __future__ import annotations

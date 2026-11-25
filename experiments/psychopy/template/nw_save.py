@@ -91,7 +91,7 @@ EVENTS_COLUMNS = ["onset", "duration", "trial_type", "value", "channel",
                   "trigger_delay", "stim_time", "trial_index", "sent", "trigger_duration"]
 EVENTS_DESCRIPTIONS = {
     "onset": {"Description": "n/a here: filled from the KIT trigger channels of the recording "
-                             "during preprocessing (KIT general pipeline, stage 8)", "Units": "s"},
+                             "during preprocessing (KIT general pipeline, stage 3)", "Units": "s"},
     "duration": {"Description": "duration of the event (time on screen, length of the sound); "
                                 "n/a when not measured", "Units": "s"},
     "trial_type": {"Description": "name of the event"},

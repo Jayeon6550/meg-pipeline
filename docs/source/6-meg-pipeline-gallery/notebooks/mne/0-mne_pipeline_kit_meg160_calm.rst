@@ -190,7 +190,7 @@ recording: ``overflow_channels`` and ``overflow_samples`` in the summary, the
 count per channel in the provenance JSON, and a warning. With
 ``calm.on_overflow: warn`` (default) the file is kept, so the result is the
 one the manual routine gives, and the listed channels should be marked bad
-in stage 5; ``fail`` moves such files to ``failed/``. In the test data, one
+in stage 7; ``fail`` moves such files to ``failed/``. In the test data, one
 empty-room recording of 2024-10-08 had 9535 such samples on 52 channels.
 
 Statuses in ``calm_summary.csv``

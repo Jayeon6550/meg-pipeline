@@ -117,7 +117,7 @@ def test_compute_events_single_channel_pipeline():
     repo_root = Path(__file__).resolve().parents[1]
 
     # Script path: prefer kit_compute_events_single_channel.py; fallback to kit_make_events_from_triggers.py
-    script_path = repo_root / "pipeline" / "mne_pipelines" / "kit_general_pipelines" / "8-kit_compute_events_single_channel.py"
+    script_path = repo_root / "pipeline" / "mne_pipelines" / "kit_general_pipelines" / "3-kit_compute_events_single_channel.py"
     if not script_path.exists():
         script_path = repo_root / "pipeline" / "mne_pipelines" / "kit_general_pipelines" / "kit_make_events_from_triggers.py"
     assert script_path.exists(), f"Events script not found at {script_path}"
@@ -153,8 +153,8 @@ def test_compute_events_single_channel_pipeline():
     print("\n====== STDERR ======\n", result.stderr)
     assert result.returncode == 0, f"Events script failed with exit code {result.returncode}"
 
-    # Index CSV under derivatives/8-kit_compute_events_single_channel
-    deriv_root = bids_root / "derivatives" / "8-kit_compute_events_single_channel"
+    # Index CSV under derivatives/3-kit_compute_events_single_channel
+    deriv_root = bids_root / "derivatives" / "3-kit_compute_events_single_channel"
     index_csv = deriv_root / "auto_events_index.csv"
     assert index_csv.exists(), f"Events index CSV not found at {index_csv}"
 

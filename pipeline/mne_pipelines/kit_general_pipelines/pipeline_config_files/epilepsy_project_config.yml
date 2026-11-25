@@ -26,9 +26,9 @@ subjects:
 
 # Optional selection filters (empty => all)
 bids_selection:
-  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stages 10 and 11
+  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stages 13 and 14
   sessions: [] # e.g., ["01"]
-  # All recordings. Stages 1, 5 and 6 need events files, which only the four
+  # All recordings. Stages 1, 7 and 8 need events files, which only the four
   # stimulus tasks have; they skip artifacts and sleep by themselves. To run a
   # single task, e.g. for a dipole fit: tasks: [twotones]
   tasks: []
@@ -54,7 +54,7 @@ kit2fiff:
   stimthresh: 1.0
   # Value coding: 'binary' = decode as binary code, 'channel' = encode channel number
   stim_code: "binary"
-# Head movement between the HPI marker measurements (stage 4). Uses the
+# Head movement between the HPI marker measurements (stage 6). Uses the
 # stage-2 marker pairing; one figure per subject and session.
 head_movement:
   enabled: true
@@ -62,13 +62,13 @@ head_movement:
   save_plots: true
   save_svg: false # also write an SVG next to the PNG
 
-# FreeSurfer anatomical reconstruction and scalp surface (stage 10, Linux/WSL/HPC)
+# FreeSurfer anatomical reconstruction and scalp surface (stage 13, Linux/WSL/HPC)
 freesurfer:
   enabled: true
   # Every participant of this project has a T1w (anat/ in the MEG session);
   # report a missing image instead of silently using the template.
   missing_anat: error
-  subjects_dir: null # null -> <bids_root>/derivatives/10-freesurfer_reconstruction/subjects
+  subjects_dir: null # null -> <bids_root>/derivatives/13-freesurfer_reconstruction/subjects
   freesurfer_home: null
   license_file: null
   jobs: null
@@ -80,7 +80,7 @@ freesurfer:
   scalp_threshold: 20
   bem_surfaces: true # mri_watershed BEM surfaces (inner skull for the forward model)
 
-# Reconstruction QC (stage 11, Windows/MNE)
+# Reconstruction QC (stage 14, Windows/MNE)
 freesurfer_qc:
   enabled: true
   save_plots: true
@@ -95,7 +95,7 @@ freesurfer_qc:
   wsl_distro: null
   override: {}
 
-# MEG-MRI coregistration (stage 12, MNE GUI)
+# MEG-MRI coregistration (stage 15, MNE GUI)
 coregistration:
   require_mri_qc: true
   save_plots: true
@@ -104,7 +104,7 @@ coregistration:
     # Each participant's own FreeSurfer reconstruction when there is one,
     # the scaled fsaverage template otherwise (no MRI, or recon not done).
     mri: individual_then_template
-    # A reconstruction is used once stage 11 accepted it. sub-0989's visual
+    # A reconstruction is used once stage 14 accepted it. sub-0989's visual
     # check is still pending; it is used anyway (recorded as qc_status:
     # pending). Remove it from the list once the verdict is given; new
     # participants are not affected.
@@ -117,7 +117,7 @@ coregistration:
     subjects_dir: null
     save_plots: true
 
-# Bad channel detection (stage 5)
+# Bad channel detection (stage 7)
 bad_channels:
   enabled: true
   manual: {} # e.g. {"0989": ["MEG 045"]}
@@ -154,7 +154,7 @@ bad_channels:
     use_opengl: false
     whole_recording: false
 
-# Stage 6: ICA artefact decomposition, reviewed by a human.
+# Stage 8: ICA artefact decomposition, reviewed by a human.
 # The `artifacts` recording (tongue/swallow, eye movements, blinks) is the
 # reference for what these components look like in this participant.
 ica:
@@ -195,7 +195,7 @@ ica:
   save_plots: true
   save_cleaned: false
 
-# Stage 7 filters (evoked analyses of the stimulus tasks; the sleep
+# Stage 9 filters (evoked analyses of the stimulus tasks; the sleep
 # recordings need their own filtering outside this stage)
 filters:
   notch:
@@ -205,18 +205,18 @@ filters:
     l_freq: 1.0
     h_freq: 40.0
 
-# Event extraction (stage 8) and the event files used by stage 9.
+# Event extraction (stage 3) and the event files used by stage 10.
 # All four stimulus tasks are single-channel protocols: one KIT channel per
 # event type (224-229, MISC 001-006); the integer event value equals the KIT
 # channel number and only has a meaning together with the run's events.json.
 events:
-  desc: autopulses # stage 8 (single channel) writes this desc; stage 9 reads matching .eve files
+  desc: autopulses # stage 3 (single channel) writes this desc; stage 10 reads matching .eve files
   source: single_channel
   multi_channel:
     max_onset_skew_ms: 2.0
   # The tasks reuse the codes for different events (224 = tone_low in
   # twotones, cue_left in buttonlr, reversal_to_a in flippedsquares). Stages
-  # 15 to 20 therefore name every condition from the run's events.json
+  # 18 to 24 therefore name every condition from the run's events.json
   # (TriggerChannels.KIT<code>.TrialType) and prefix it with the task:
   # twotones_tone_low, buttonlr_cue_left, ... so that two tasks never pool.
   # Names given here per task take precedence; a flat catalogue (code -> name)
@@ -228,7 +228,7 @@ events:
     buttonlr: {"224": cue_left, "225": cue_right, "226": press_left, "227": press_right, "228": run_start, "229": run_end}
   name_conditions_by_task: auto # auto (prefix names that are not from a flat catalogue), true, false
 
-# Stage 9 epoching (stimulus tasks)
+# Stage 10 epoching (stimulus tasks)
 epoching:
   input: filtered
   tmin: -0.2
@@ -279,7 +279,7 @@ plots:
   misc_scaling: 1.0
   subdir: figures
 
-# Source analysis (stages 14-16): single-subject for now; group stages need
+# Source analysis (stages 17, 18 and 21): single-subject for now; group stages need
 # at least source.group.min_subjects participants.
 source:
   coregistration: manual_then_auto
@@ -399,17 +399,17 @@ dipoles:
     - name: visual_faces_houses      # occipito-temporal response to the images, one dipole
       task: housesvsfaces
       codes: ["226", "227"]
-      window: [0.10, 0.40]     # the stage-15 estimates peak at 340 to 390 ms for this subject
+      window: [0.10, 0.40]     # the stage-18 estimates peak at 340 to 390 ms for this subject
       n_dipoles: 1
     - name: auditory_tones           # N100m, one dipole per hemisphere
       task: twotones
       codes: ["224", "225"]
-      window: [0.08, 0.20]     # N100m; the stage-15 estimate peaks at 150 ms for this subject
+      window: [0.08, 0.20]     # N100m; the stage-18 estimate peaks at 150 ms for this subject
       n_dipoles: 2
     # Motor field (MF): the activity of the primary motor cortex opposite the
     # hand that builds up before the press and peaks just before it. One
     # dipole on the sensors over that hemisphere, reported at the peak of the
-    # field in the window. Stage 8 moves every press event to the press itself
+    # field in the window. Stage 3 moves every press event to the press itself
     # (events.apply_trigger_delay subtracts the events.tsv trigger_delay, 7 to
     # 15 ms), so the times are relative to the press: -0.09 to 0.0 s is the
     # last 90 ms before it.
@@ -428,11 +428,11 @@ dipoles:
       sensors: left
       fit_at: field_peak
 
-# Stage 21: sleep block (run-01 to run-04): spectra, delta/theta/alpha over time and over the session
+# Stage 12: sleep block (run-01 to run-04): spectra, delta/theta/alpha over time and over the session
 spectra:
   enabled: true
   tasks: [sleep]
-  input: filtered          # stage 7: 1-40 Hz band-pass, notch 50/100/150
+  input: filtered          # stage 9: 1-40 Hz band-pass, notch 50/100/150
   fmin: 0.5
   fmax: 40
   bands: {delta: [1, 4], theta: [4, 8], alpha: [8, 12], sigma: [12, 16], beta: [16, 30]}
@@ -444,13 +444,13 @@ spectra:
   save_plots: true
   n_jobs: 1
 
-# Stage 22: time-frequency power and inter-trial coherence of the stage-9 epochs
+# Stage 11: time-frequency power and inter-trial coherence of the stage-10 epochs
 # (Morlet wavelets, mne.Epochs.compute_tfr). Oscillatory activity that is not
 # phase-locked to the event (alpha suppression, beta rebound) averages out in
 # the evoked response; the trial-wise power keeps it.
 time_frequency:
   enabled: true
-  tasks: []               # BIDS task labels; [] = every task with stage-9 epochs
+  tasks: []               # BIDS task labels; [] = every task with stage-10 epochs
   conditions: []          # condition names or codes; [] = all
   freqs: {fmin: 4, fmax: 40, n_freqs: 20, spacing: log}   # Morlet centre frequencies
   cycles_per_hz: 0.5      # n_cycles = cycles_per_hz x frequency (freqs / 2): the wavelet envelope is
@@ -475,28 +475,28 @@ reports:
     1-kit_count_sanity_check_single_channel: true
     1-kit_count_sanity_check_multi_channel: true
     2-kit_con_to_fif: true
-    3-kit_fif_plot_headshape_sensor_alignment: true
-    4-kit_head_movement: true
-    5-kit_detect_bad_channels: true
-    6-kit_ica: true
-    7-kit_apply_filters: true
-    8-kit_compute_events_STI014: true
-    8-kit_compute_events_multi_channel: true
-    8-kit_compute_events_single_channel: true
-    9-kit_evoked_response_single_channel: true
-    10-freesurfer_reconstruction: true
-    11-freesurfer_qc: true
-    12-kit_mri_coreg: true
-    13-kit_auto_coreg: true
-    14-kit_forward_model: true
-    15-kit_inverse_solution: true
-    16-kit_group_source: true
-    17-kit_cluster_stats: true
-    18-kit_rsa_decoding: true
-    19-kit_source_movie: true
+    3-kit_compute_events_STI014: true
+    3-kit_compute_events_multi_channel: true
+    3-kit_compute_events_single_channel: true
+    5-kit_fif_plot_headshape_sensor_alignment: true
+    6-kit_head_movement: true
+    7-kit_detect_bad_channels: true
+    8-kit_ica: true
+    9-kit_apply_filters: true
+    10-kit_evoked_response_single_channel: true
+    11-kit_time_frequency: true
+    12-kit_sleep_spectra: true
+    13-freesurfer_reconstruction: true
+    14-freesurfer_qc: true
+    15-kit_mri_coreg: true
+    16-kit_auto_coreg: true
+    17-kit_forward_model: true
+    18-kit_inverse_solution: true
     20-kit_dipole_fit: true
-    21-kit_sleep_spectra: true
-    22-kit_time_frequency: true
+    21-kit_group_source: true
+    22-kit_cluster_stats: true
+    23-kit_rsa_decoding: true
+    24-kit_source_movie: true
     report_template_refresh: true
   formats: ["html"] # the report is HTML only
   fail_on_error: false

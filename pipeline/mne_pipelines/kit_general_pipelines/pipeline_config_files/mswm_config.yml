@@ -1,6 +1,6 @@
 # Configuration for the MSWM dataset (MEG/Data/MSWM): a copy of config_template.yml with the
 # dataset name. Binary-coded triggers: stage 1 is 1-kit_count_sanity_check_multi_channel.py,
-# stage 8 is 8-kit_compute_events_multi_channel.py.
+# stage 3 is 3-kit_compute_events_multi_channel.py.
 project:
   # Dataset folder name under the root path
   name: "MSWM"
@@ -18,7 +18,7 @@ subjects:
 
 # Optional selection filters (empty => all)
 bids_selection:
-  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stages 10 and 11
+  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stages 13 and 14
   sessions: [] # e.g., ["01", "02"]
   tasks: [] # e.g., ["language"]
   acquisitions: [] # e.g., ["highres"] (acq-...)
@@ -47,7 +47,7 @@ kit2fiff:
   stimthresh: 1.0
   # Value coding: 'binary' = decode as binary code, 'channel' = encode channel number
   stim_code: "binary"
-# Head movement between the HPI marker measurements (stage 4). Uses the
+# Head movement between the HPI marker measurements (stage 6). Uses the
 # stage-2 marker pairing; one figure per subject and session.
 head_movement:
   enabled: true
@@ -55,13 +55,13 @@ head_movement:
   save_plots: true
   save_svg: false # also write an SVG next to the PNG
 
-# FreeSurfer anatomical reconstruction and scalp surface (stage 10, Linux/WSL/HPC)
+# FreeSurfer anatomical reconstruction and scalp surface (stage 13, Linux/WSL/HPC)
 freesurfer:
   enabled: true
   # fsaverage = use template in manual coregistration; error = report missing T1w.
   # A failed reconstruction with an existing T1w never falls back automatically.
   missing_anat: fsaverage
-  # null -> <bids_root>/derivatives/10-freesurfer_reconstruction/subjects
+  # null -> <bids_root>/derivatives/13-freesurfer_reconstruction/subjects
   subjects_dir: null
   # Leave these null when FreeSurfer setup populated the environment.
   freesurfer_home: null
@@ -82,10 +82,10 @@ freesurfer:
   # recon-all; MNE's make_scalp_surfaces threshold).
   scalp_surface: true
   scalp_threshold: 20
-  bem_surfaces: true # mri_watershed BEM surfaces for the forward model (bem/inner_skull.surf, stage 14)
+  bem_surfaces: true # mri_watershed BEM surfaces for the forward model (bem/inner_skull.surf, stage 17)
 
-# Reconstruction QC (stage 11, Windows/MNE). Builds MNE's scalp surfaces from
-# stage 10's lh.seghead, computes metrics, flags candidates and shows every
+# Reconstruction QC (stage 14, Windows/MNE). Builds MNE's scalp surfaces from
+# stage 13's lh.seghead, computes metrics, flags candidates and shows every
 # reconstruction to a reviewer. Flags never decide; the reviewer's verdict does.
 freesurfer_qc:
   enabled: true
@@ -119,32 +119,32 @@ freesurfer_qc:
   # verdict: pass | pass_with_note | fail_needs_edit | use_fsaverage; note required unless pass.
   override: {} # e.g. {Y0312: {verdict: pass_with_note, note: "small dura inclusion, frontal"}}
 
-# MEG-MRI coregistration (stage 12, MNE GUI).
+# MEG-MRI coregistration (stage 15, MNE GUI).
 coregistration:
-  # Individual MRIs need a stage 11 verdict of pass or pass_with_note.
+  # Individual MRIs need a stage 14 verdict of pass or pass_with_note.
   require_mri_qc: true
   # 3-D QA figure (scalp, head-shape points coloured by distance, sensors).
   save_plots: true
-  # Stage 13: automatic coregistration to the fsaverage template (MNE's
+  # Stage 16: automatic coregistration to the fsaverage template (MNE's
   # Coregistration API: fiducial fit, then ICP on the digitised head shape).
-  # It covers the subjects stage 12 has not coregistered yet (no MRI, verdict
-  # pending, or a first pass before the GUI session); a complete stage-12
+  # It covers the subjects stage 15 has not coregistered yet (no MRI, verdict
+  # pending, or a first pass before the GUI session); a complete stage-15
   # transform always takes precedence downstream (source.coregistration).
   automatic:
     enabled: true
     mri: template # template (fsaverage, scaled) | individual (own reconstruction) | individual_then_template
-    require_qc_verdict: true # individual: use a reconstruction only after stage 11 accepted it
-    qc_pending_allowed: [] # subjects whose reconstruction may be used while their stage-11 verdict is pending
-    apply_to: missing # missing = subjects without a complete stage-12 transform; all = every selected subject
+    require_qc_verdict: true # individual: use a reconstruction only after stage 14 accepted it
+    qc_pending_allowed: [] # subjects whose reconstruction may be used while their stage-14 verdict is pending
+    apply_to: missing # missing = subjects without a complete stage-15 transform; all = every selected subject
     scale_mode: 3-axis # none | uniform | 3-axis; the scaled template is written as sub-<label> next to fsaverage
     icp_iterations: 20
     omit_distance_mm: 10.0 # after the first ICP, points farther than this from the scalp are dropped and the fit repeated (0 = keep all)
-    subjects_dir: null # fsaverage and the scaled copies; null = derivatives/13-kit_auto_coreg/subjects (fsaverage is fetched there if missing)
+    subjects_dir: null # fsaverage and the scaled copies; null = derivatives/16-kit_auto_coreg/subjects (fsaverage is fetched there if missing)
     save_plots: true
 
-# Bad channel detection (stage 5). Audits the 207 KIT head gradiometers
+# Bad channel detection (stage 7). Audits the 207 KIT head gradiometers
 # (MNE type 'mag'); reference magnetometers and MEG 092 ('ref_meg') are never
-# analysed. The final list is written into info['bads'] by stage 7.
+# analysed. The final list is written into info['bads'] by stage 9.
 bad_channels:
   enabled: true
   # Channels to mark bad regardless of the detectors, per subject label.
@@ -186,7 +186,7 @@ bad_channels:
     use_opengl: false # draw on the GPU (fast even with antialiasing; needs a working OpenGL driver)
     whole_recording: false # true = browser gets the entire recording and filters on the fly (slow)
 
-ica: # Stage 6: ICA artefact decomposition (COGNESTIC / MNE recipe), reviewed by a human
+ica: # Stage 8: ICA artefact decomposition (COGNESTIC / MNE recipe), reviewed by a human
   enabled: true
   fit:
     l_freq: 1.0 # high-pass of the copy the ICA is fitted on (slow drifts hurt the decomposition)
@@ -223,7 +223,7 @@ ica: # Stage 6: ICA artefact decomposition (COGNESTIC / MNE recipe), reviewed by
     whole_recording: false # true = browse the entire high-passed recording (slow to open)
     max_properties: 8 # at most this many property figures of proposed components are opened
   save_plots: true
-  save_cleaned: false # also write <entities>_desc-icaclean_raw.fif (large); stage 7 applies the ICA itself
+  save_cleaned: false # also write <entities>_desc-icaclean_raw.fif (large); stage 9 applies the ICA itself
 
 filters: # Used when executing kit_apply_filters.py
   notch:
@@ -240,25 +240,25 @@ filters: # Used when executing kit_apply_filters.py
     #   phase: zero
     #   fir_window: hamming
 
-events: # Event extraction and the event files used by stage 9
-  desc: autopulses # stage 8 writes this desc; stage 9 reads matching .eve files
+events: # Event extraction and the event files used by stage 10
+  desc: autopulses # stage 3 writes this desc; stage 10 reads matching .eve files
   # Single-channel events: when the run's BIDS events.tsv has a trigger_delay
   # column (the lab's stimulus scripts: delay between the event and the video
   # frame carrying its trigger), every pulse is moved to the event it marks
   # (onset = pulse - trigger_delay, the events.json OnsetRule).
   apply_trigger_delay: true
-  # Stage 9 event source: null searches the available stage-8 branches and
+  # Stage 10 event source: null searches the available stage-3 branches and
   # skips recordings with ambiguous matches. Pin one branch when needed:
   # single_channel | multi_channel | sti014 | legacy.
   source: null
   multi_channel:
     # Maximum delay between the first and later channel rising edges of one
     # binary-coded event. A later onset starts another event, even if another
-    # channel stays high. Stages 1 and 8 use the same value. Set 0 to group
+    # channel stays high. Stages 1 and 3 use the same value. Set 0 to group
     # only same-sample onsets. Review ambiguous codes when channels overlap.
     max_onset_skew_ms: 2.0
 
-  # Condition catalogue of stages 15-20 and the report: event code -> name and
+  # Condition catalogue of stages 18 to 24 and the report: event code -> name and
   # factor levels. Every key other than name is a factor (used for RSA model
   # RDMs and for factor selectors such as {condition: phrase} in contrasts).
   # Flat form (one catalogue for every task): {"224": {name: tone, task: listening, condition: tone}}
@@ -266,13 +266,13 @@ events: # Event extraction and the event files used by stage 9
   # A code that is not listed is named from the run's events.json
   # (TriggerChannels.KIT<code>.TrialType) or code-<code>; names that do not
   # come from the flat catalogue are prefixed with the task (twotones_tone_low)
-  # so two tasks sharing a code never pool in stages 16 to 19.
+  # so two tasks sharing a code never pool in stages 21 to 24.
   conditions: {}
   name_conditions_by_task: auto # auto, true (prefix every name) or false (never)
-epoching: # Used when executing 9-kit_evoked_response_single_channel.py
-  # Which FIF is epoched. filtered (default): the stage-7 output, which already
-  # carries the stage 5 bad channels, the stage 6 ICA and the filters; a
-  # recording without a valid stage-7 FIF is reported, not epoched. raw: the
+epoching: # Used when executing 10-kit_evoked_response_single_channel.py
+  # Which FIF is epoched. filtered (default): the stage-9 output, which already
+  # carries the stage 7 bad channels, the stage 8 ICA and the filters; a
+  # recording without a valid stage-9 FIF is reported, not epoched. raw: the
   # unfiltered stage-2 FIF (bad channels applied, no ICA, no filter), for an
   # explicit unfiltered analysis only.
   input: filtered
@@ -313,7 +313,7 @@ epoching: # Used when executing 9-kit_evoked_response_single_channel.py
   #   tones:   {tmin: -0.1, tmax: 0.5, baseline: [-0.1, 0.0]}
   #   motor:   {tmin: -0.8, tmax: 0.5, baseline: [-0.8, -0.6], reject: {mag: 5.0e-12}}
   #   sleep:   {tmin: -1.0, tmax: 3.0, baseline: null, windows: {"224": {tmax: 5.0}}}
-  # Sensor-level figures and peaks of every evoked response (stage 9):
+  # Sensor-level figures and peaks of every evoked response (stage 10):
   # figures/<recording>_ev<code>_desc-evokedjoint.png (butterfly + topographies
   # at the peaks), _desc-epochsimage.png (single epochs as an image), and
   # _desc-droplog.png when epochs were dropped; the summary gets the largest
@@ -340,22 +340,22 @@ plots:
   subdir: figures # saved under derivatives/triggers_to_events/.../figures
 
 # ---------------------------------------------------------------------------
-# Source analysis: stages 14 (forward), 15 (inverse), 16 (group)
+# Source analysis: stages 17 (forward), 18 (inverse), 21 (group)
 # ---------------------------------------------------------------------------
 source:
   # Which head -> MRI transform the forward model uses: manual_then_auto (the
-  # reviewed stage-12 transform when complete, else the automatic stage 13
-  # one), manual (reviewed only), auto (stage 13 only).
+  # reviewed stage-15 transform when complete, else the automatic stage 16
+  # one), manual (reviewed only), auto (stage 16 only).
   coregistration: manual_then_auto
-  template_subjects_dir: null # SUBJECTS_DIR with fsaverage for morphing/labels; null = found automatically (stage 13, FreeSurfer, stage 12)
-  forward: # stage 14
+  template_subjects_dir: null # SUBJECTS_DIR with fsaverage for morphing/labels; null = found automatically (stage 16, FreeSurfer, stage 15)
+  forward: # stage 17
     spacing: ico4 # setup_source_space spacing (ico4 = 2562 sources per hemisphere; oct6 = 4098)
     bem_ico: 4 # make_bem_model surface downsampling (4 = 5120 triangles)
     conductivity: [0.3] # one layer (inner skull) is sufficient for MEG
     mindist_mm: 5.0 # sources closer than this to the inner skull are excluded
     n_jobs: 1
     save_plots: true
-  inverse: # stage 15
+  inverse: # stage 18
     method: dSPM # MNE | dSPM | sLORETA | eLORETA (dSPM and sLORETA are noise-normalised)
     snr: 3.0 # regularisation: lambda2 = 1 / snr**2 (3 for evoked responses, lower for single trials)
     loose: 0.2 # orientation constraint: 0 = strictly normal to the cortex (same as fixed: true), 1 = free
@@ -378,22 +378,22 @@ source:
                  # mean_flip / pca_flip only for signed estimates (fixed: true or pick_ori: normal): a sign
                  # flip on a non-negative map cancels one part of the label against the other
     save_plots: true
-  group: # stage 16 (also the contrasts stages 17 and 18 test by default)
-    conditions: [] # names, codes or factor selectors; [] = every condition stage 15 produced
+  group: # stage 21 (also the contrasts stages 22 and 23 test by default)
+    conditions: [] # names, codes or factor selectors; [] = every condition stage 18 produced
     contrasts: # a minus b; entries are condition names, codes or factor selectors
       - { name: phrase_vs_object, a: [{ condition: phrase }], b: [{ condition: object }] }
     min_subjects: 3 # a condition/contrast needs this many subjects to be averaged or tested
     peak_window: [0.0, 1.0] # where the peak reported in the tables is searched (s)
     save_plots: true
 
-  # Stage 19: the source estimates over time (individual and group) as frames
+  # Stage 24: the source estimates over time (individual and group) as frames
   # browsed with a slider in the report; a GIF and an MP4 can be added.
   movies:
-    # Stage 19: each estimate as frames browsed with a slider in the report, as the
+    # Stage 24: each estimate as frames browsed with a slider in the report, as the
     # MNE-BIDS-Pipeline report (mne.Report.add_stc): inflated cortex, lateral + medial
     # views of both hemispheres, MNE's colour table, one colour scale for all frames.
     enabled: true
-    levels: [individual, group]   # individual = one per subject and condition; group = stage-16 averages and contrasts
+    levels: [individual, group]   # individual = one per subject and condition; group = stage-21 averages and contrasts
     conditions: []                # names from events.conditions; [] = every condition with an estimate
     contrasts: true               # group level: also the contrasts of source.group.contrasts
     tmin: null                    # seconds; null = start of the estimate
@@ -416,7 +416,7 @@ source:
     timeline: false               # true adds a strip under each frame: peak |value| over the window and a cursor
 
 # ---------------------------------------------------------------------------
-# Statistics: stage 17 (spatio-temporal cluster permutation tests)
+# Statistics: stage 22 (spatio-temporal cluster permutation tests)
 # ---------------------------------------------------------------------------
 stats:
   cluster:
@@ -438,11 +438,11 @@ stats:
     seed: 97
 
 # ---------------------------------------------------------------------------
-# Multivariate analyses: stage 18 (RDMs, RSA, decoding)
+# Multivariate analyses: stage 23 (RDMs, RSA, decoding)
 # ---------------------------------------------------------------------------
 rsa:
   enabled: true
-  space: source # source = stage-16 subject estimates on fsaverage; sensor = evoked fields
+  space: source # source = stage-21 subject estimates on fsaverage; sensor = evoked fields
   conditions: [] # [] = every condition
   window: null # [tmin, tmax]; null = the common window of the conditions
   resample_hz: 100
@@ -487,14 +487,14 @@ decoding:
 # If 'quarto' is not on PATH, the runner can use the registered Conda
 # environment below or an explicit reports.quarto_path.
 # Stage 20: equivalent current dipole fits of evoked components. One entry per
-# fit: the task, the stage-8 event codes to pool, the time window (s) in which
+# fit: the task, the stage-3 event codes to pool, the time window (s) in which
 # a dipole is fitted at every sample, and n_dipoles: 1 (all sensors) or 2 (the
 # left and the right sensor half fitted separately, one dipole per hemisphere).
 # The stage reports the best-GOF instant, the dipole position (head, MRI, MNI),
 # amplitude, how much of the field it explains, and the topographies.
 dipoles:
   enabled: true
-  noise_cov: stage15      # stage15 = reuse the stage-15 covariance of the recording; baseline = compute from the stage-9 epochs
+  noise_cov: stage15      # stage15 = reuse the stage-18 covariance of the recording; baseline = compute from the stage-10 epochs
   cov_method: shrunk      # when computed here
   min_gof: 70             # % goodness of fit below which a dipole is flagged
   min_separation_mm: 30 # two hemisphere dipoles closer than this found the same source (flagged)
@@ -507,11 +507,11 @@ dipoles:
   #   - {name: auditory, task: tones, codes: ["224", "225"], window: [0.07, 0.13], n_dipoles: 2}
   #   - {name: motor_left, task: buttons, codes: ["226"], window: [-0.05, 0.05], n_dipoles: 2}
 
-# Stage 21: spectra and band powers over time of long recordings (sleep, rest).
+# Stage 12: spectra and band powers over time of long recordings (sleep, rest).
 spectra:
   enabled: true
   tasks: []               # BIDS task labels to analyse, e.g. [sleep, rest]; [] = every recording
-  input: filtered         # filtered = stage-7 FIF (its band-pass limits the bands); raw = stage-2 FIF
+  input: filtered         # filtered = stage-9 FIF (its band-pass limits the bands); raw = stage-2 FIF
   fmin: 0.5
   fmax: 40
   bands: {delta: [1, 4], theta: [4, 8], alpha: [8, 12], sigma: [12, 16], beta: [16, 30]}
@@ -523,13 +523,13 @@ spectra:
   save_plots: true
   n_jobs: 1
 
-# Stage 22: time-frequency power and inter-trial coherence of the stage-9 epochs
+# Stage 11: time-frequency power and inter-trial coherence of the stage-10 epochs
 # (Morlet wavelets, mne.Epochs.compute_tfr). Oscillatory activity that is not
 # phase-locked to the event (alpha suppression, beta rebound) averages out in
 # the evoked response; the trial-wise power keeps it.
 time_frequency:
   enabled: true
-  tasks: []               # BIDS task labels; [] = every task with stage-9 epochs
+  tasks: []               # BIDS task labels; [] = every task with stage-10 epochs
   conditions: []          # condition names or codes; [] = all
   freqs: {fmin: 4, fmax: 40, n_freqs: 20, spacing: log}   # Morlet centre frequencies
   cycles_per_hz: 0.5      # n_cycles = cycles_per_hz x frequency (freqs / 2): the wavelet envelope is
@@ -567,7 +567,7 @@ trigger_timing:
   max_listed: 10 # violations spelled out per constraint (all are in the *_desc-timingcheck_intervals.tsv)
   constraints: [] # constraints added to those of the dataset, same fields
 
-# Stage 23 (23-kit_photodiode_timing.py, run after stage 8): the delay between
+# Stage 4 (4-kit_photodiode_timing.py, run after stage 3): the delay between
 # the trigger pulses and the light of the screen, measured with the photodiode
 # of each recording, and event files in which the VISUAL events are moved to
 # the photodiode onset. The dataset says in its events.json that a photodiode
@@ -575,7 +575,7 @@ trigger_timing:
 # trigger lines flash the patch (TriggerChannels.<line>.PhotodiodePatch: true)
 # and which lines are visual events (TriggerChannels.<line>.Modality: visual).
 # A binary-coded dataset (TriggerMode: binary_coded, events of
-# 8-kit_compute_events_multi_channel.py) says the same per code:
+# 3-kit_compute_events_multi_channel.py) says the same per code:
 # "TriggerCodes": {"25": {"TrialType": "fixation", "Modality": "visual",
 # "PhotodiodePatch": true}, ...}.
 # The dataset-level sidecar (task-<task>_events.json) applies to every run; a
@@ -588,7 +588,7 @@ photodiode:
   # Binary-coded recordings (visual_channels and measure_channels are for single-channel ones):
   visual_codes: null # codes moved by the correction, e.g. [25, 41], [fixation, stimuli] (TrialType names) or all; null = sidecar TriggerCodes Modality
   measure_codes: null # codes whose pulse comes with a flash of the patch, same forms; null = sidecar PhotodiodePatch (else the visual codes)
-  events_desc: null # desc of the stage-8 events to correct; null = events.desc
+  events_desc: null # desc of the stage-3 events to correct; null = events.desc
   polarity: auto # auto | positive | negative: light raises or lowers the photodiode voltage
   # Where the flash is looked for and where the reference level is taken, in
   # ms from the trigger pulse. The search of a pulse stops at the next pulse
@@ -619,29 +619,29 @@ reports:
     1-kit_count_sanity_check_single_channel: true
     1-kit_count_sanity_check_multi_channel: true
     2-kit_con_to_fif: true
-    3-kit_fif_plot_headshape_sensor_alignment: true
-    4-kit_head_movement: true
-    5-kit_detect_bad_channels: true
-    6-kit_ica: true
-    7-kit_apply_filters: true
-    8-kit_compute_events_STI014: true
-    8-kit_compute_events_multi_channel: true
-    8-kit_compute_events_single_channel: true
-    9-kit_evoked_response_single_channel: true
-    10-freesurfer_reconstruction: true
-    11-freesurfer_qc: true
-    12-kit_mri_coreg: true
-    13-kit_auto_coreg: true
-    14-kit_forward_model: true
-    15-kit_inverse_solution: true
-    16-kit_group_source: true
-    17-kit_cluster_stats: true
-    18-kit_rsa_decoding: true
-    19-kit_source_movie: true
+    3-kit_compute_events_STI014: true
+    3-kit_compute_events_multi_channel: true
+    3-kit_compute_events_single_channel: true
+    4-kit_photodiode_timing: true
+    5-kit_fif_plot_headshape_sensor_alignment: true
+    6-kit_head_movement: true
+    7-kit_detect_bad_channels: true
+    8-kit_ica: true
+    9-kit_apply_filters: true
+    10-kit_evoked_response_single_channel: true
+    11-kit_time_frequency: true
+    12-kit_sleep_spectra: true
+    13-freesurfer_reconstruction: true
+    14-freesurfer_qc: true
+    15-kit_mri_coreg: true
+    16-kit_auto_coreg: true
+    17-kit_forward_model: true
+    18-kit_inverse_solution: true
     20-kit_dipole_fit: true
-    21-kit_sleep_spectra: true
-    22-kit_time_frequency: true
-    23-kit_photodiode_timing: true
+    21-kit_group_source: true
+    22-kit_cluster_stats: true
+    23-kit_rsa_decoding: true
+    24-kit_source_movie: true
     report_template_refresh: true # refresh command/watch trigger
   formats: ["html"] # the report is HTML only (self-contained, with the movies)
   fail_on_error: false # if true, a failing quarto raises in the pipeline script

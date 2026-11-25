@@ -474,10 +474,10 @@ of its own.
    (``sanity_check_overview.csv`` and one log per recording) and in the
    pipeline report.
 4. The same config is the starting point for the other stages: conversion,
-   bad channels, ICA, 1 to 40 Hz filter, events (stage 8, which moves each
+   bad channels, ICA, 1 to 40 Hz filter, events (stage 3, which moves each
    response event back to the button press with ``trigger_delay``) and epochs
-   around prime, target and response (stage 9).
-5. The photodiode: after stage 8, ``23-kit_photodiode_timing.py`` (same
+   around prime, target and response (stage 10).
+5. The photodiode: after stage 3, ``4-kit_photodiode_timing.py`` (same
    config, block ``photodiode``) measures in every recording the delay between
    the trigger pulses and the light of the screen, from the photodiode channel
    (KIT 232, ``MISC 009``) and the patch that flashes with every pulse. It

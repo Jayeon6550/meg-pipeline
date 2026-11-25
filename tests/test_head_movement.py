@@ -1,5 +1,5 @@
 # tests/test_head_movement.py
-"""Unit tests of the stage 4 geometry and figure (synthetic HPI coils, no data needed)."""
+"""Unit tests of the stage 6 geometry and figure (synthetic HPI coils, no data needed)."""
 import math
 from pathlib import Path
 

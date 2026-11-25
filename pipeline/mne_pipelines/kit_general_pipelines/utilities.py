@@ -559,7 +559,7 @@ def write_scans_draft(out_path: str | Path, rows: list[Mapping], *, subject_root
     out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     sidecar = out_path.with_suffix(".json")
     sidecar.write_text(json.dumps({
-        "acq_time": {"Description": "Start of the recording from the KIT file header, in UTC (ISO 8601 with a trailing Z, as mne-bids writes it); stages 4 and 21 read naive values as UTC too."},
+        "acq_time": {"Description": "Start of the recording from the KIT file header, in UTC (ISO 8601 with a trailing Z, as mne-bids writes it); stages 6 and 12 read naive values as UTC too."},
         "marker_before": {"Description": "HPI marker coil measurement (.mrk) taken before this recording; path relative to the subject or session folder; n/a when none."},
         "marker_after": {"Description": "HPI marker coil measurement (.mrk) taken after this recording; the same file may serve as marker_after of one recording and marker_before of the next; n/a when none."},
     }, indent=2) + "\n", encoding="utf-8")
@@ -577,8 +577,8 @@ def con_acquisition_time(con_path: str | Path) -> str:
     """Start of a KIT recording from its header, UTC with a trailing ``Z`` (ISO 8601), or ``n/a``.
 
     MNE reads the KIT header stamp as a UTC epoch (``info['meas_date']`` is
-    timezone-aware UTC); the draft keeps that clock and says so, so stage 4
-    (markers, header times) and stage 21 (session clock) read every time on UTC.
+    timezone-aware UTC); the draft keeps that clock and says so, so stage 6
+    (markers, header times) and stage 12 (session clock) read every time on UTC.
     """
     try:
         import warnings
@@ -1126,9 +1126,9 @@ def detect_pulses_on_channel(
 
 
 # -------------------------------
-# Bad-channel records (stage 5) shared by later stages
+# Bad-channel records (stage 7) shared by later stages
 # -------------------------------
-BAD_CHANNELS_STAGE = "5-kit_detect_bad_channels"
+BAD_CHANNELS_STAGE = "7-kit_detect_bad_channels"
 BAD_CHANNELS_DESC = "badchannels"  # BIDS desc label of the per-recording record
 
 
@@ -1147,7 +1147,7 @@ def file_identity(path: str | Path, *, digest: bool = True) -> dict:
 
 
 def bad_channel_record_path(bids_root: str | Path, entities: Mapping) -> Path:
-    """Where stage 5 stores the bad-channel decision for one recording."""
+    """Where stage 7 stores the bad-channel decision for one recording."""
     stage_root = Path(bids_root) / "derivatives" / BAD_CHANNELS_STAGE
     subject = entities.get("subject") or entities.get("sub")
     out_dir = stage_root / f"sub-{subject}"
@@ -1159,7 +1159,7 @@ def bad_channel_record_path(bids_root: str | Path, entities: Mapping) -> Path:
 
 
 def read_bad_channel_record(record_path: str | Path) -> dict | None:
-    """Load a stage 5 record, or None when it is absent or unreadable."""
+    """Load a stage 7 record, or None when it is absent or unreadable."""
     try:
         with open(record_path, "r", encoding="utf-8") as handle:
             record = json.load(handle)
@@ -1174,15 +1174,15 @@ def final_bad_channels_for_recording(
     bids_root: str | Path, entities: Mapping, source_fif: str | Path | None = None,
 ) -> tuple[list[str], str, Path]:
     """
-    Bad channels decided by stage 5 for one recording.
+    Bad channels decided by stage 7 for one recording.
 
     Returns ``(bad_channels, status, record_path)`` where status is one of
     ``"ok"`` (reviewed record found and, when ``source_fif`` is given, written
-    from the same file), ``"pending_review"`` (stage 5 computed candidates
+    from the same file), ``"pending_review"`` (stage 7 computed candidates
     but no human has confirmed them yet; the list holds only human-provided
     channels), ``"stale_input"`` (record exists but was computed from a
     different version of the source FIF; the list is still returned so the
-    caller can decide), or ``"no_record"`` (stage 5 has not run for this
+    caller can decide), or ``"no_record"`` (stage 7 has not run for this
     recording; an empty list is returned).
     """
     record_path = bad_channel_record_path(bids_root, entities)
@@ -1204,14 +1204,14 @@ def final_bad_channels_for_recording(
 
 
 # ---------------------------------------------------------------------------
-# Stage 6 (ICA) record, read by stage 7
+# Stage 8 (ICA) record, read by stage 9
 # ---------------------------------------------------------------------------
-ICA_STAGE = "6-kit_ica"
+ICA_STAGE = "8-kit_ica"
 ICA_DESC = "ica"  # BIDS desc label of the per-recording record and solution
 
 
 def ica_record_path(bids_root: str | Path, entities: Mapping) -> Path:
-    """Where stage 6 stores the ICA decision for one recording."""
+    """Where stage 8 stores the ICA decision for one recording."""
     stage_root = Path(bids_root) / "derivatives" / ICA_STAGE
     subject = entities.get("subject") or entities.get("sub")
     out_dir = stage_root / f"sub-{subject}"
@@ -1223,7 +1223,7 @@ def ica_record_path(bids_root: str | Path, entities: Mapping) -> Path:
 
 
 def read_ica_record(record_path: str | Path) -> dict | None:
-    """Load a stage 6 record, or None when it is absent or unreadable."""
+    """Load a stage 8 record, or None when it is absent or unreadable."""
     try:
         with open(record_path, "r", encoding="utf-8") as handle:
             record = json.load(handle)
@@ -1238,7 +1238,7 @@ def final_ica_for_recording(
     bids_root: str | Path, entities: Mapping, source_fif: str | Path | None = None,
 ) -> tuple[Path | None, list[int], str, Path]:
     """
-    ICA decision of stage 6 for one recording.
+    ICA decision of stage 8 for one recording.
 
     Returns ``(ica_fif, exclude, status, record_path)`` where ``ica_fif`` is
     the saved solution (``mne.preprocessing.read_ica``), ``exclude`` the
@@ -1328,7 +1328,7 @@ def latest_config_copy(stage_root: str | Path) -> Path | None:
 # ---------------------------------------------------------------------------
 # Later stages and the report only trust what a stage's summary CSV lists, so a
 # stage run on one subject (subjects.include, bids_selection) must not forget
-# the recordings it processed earlier. Stages 5 and 6 always worked this
+# the recordings it processed earlier. Stages 7 and 8 always worked this
 # way; since 2026-10-11 the other stages merge their rows the same way.
 PLACEHOLDER_STATUSES = ("skipped", "skipped_existing_output")
 # Statuses that describe a usable output. A placeholder row ("an existing output
@@ -1395,7 +1395,7 @@ def merge_summary_rows(
 
     ``key_columns`` identify a recording (for example subject, session, task,
     run, split, proc). All existing rows sharing a key with a new row are
-    replaced, so a stage that writes several rows per recording (stage 9: one
+    replaced, so a stage that writes several rows per recording (stage 10: one
     per event code) replaces them as a group. A new row whose ``status`` is a
     placeholder (``skipped``: an existing output was left alone) only fills in
     when the summary has nothing for that recording yet, so the row that
@@ -1508,11 +1508,11 @@ KIT2FIFF_SUMMARY_KEY = ("subject", "session", "run", "split", "con_path")  # sta
 
 
 # ---------------------------------------------------------------------------
-# What stage 7 did to a filtered FIF (read by stage 9 and the report)
+# What stage 9 did to a filtered FIF (read by stage 10 and the report)
 # ---------------------------------------------------------------------------
 def filter_provenance_for_output(filtered_fif: str | Path) -> dict | None:
     """
-    The provenance sidecar stage 7 writes next to each filtered FIF
+    The provenance sidecar stage 9 writes next to each filtered FIF
     (``<fif>.json``): input identity, filter settings, the bad channels and
     the ICA components it applied. ``None`` when there is no readable sidecar
     (filtered files made before 2026-10-06).

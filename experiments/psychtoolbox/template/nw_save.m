@@ -375,7 +375,7 @@ end
 function d = localEventsDescriptions()
 d = struct();
 d.onset = localD(['n/a here: filled from the KIT trigger channels of the recording ' ...
-    'during preprocessing (KIT general pipeline, stage 8)'], 's');
+    'during preprocessing (KIT general pipeline, stage 3)'], 's');
 d.duration = localD(['duration of the event (time on screen, length of the sound); ' ...
     'n/a when not measured'], 's');
 d.trial_type = localD('name of the event');

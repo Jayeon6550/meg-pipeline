@@ -44,7 +44,7 @@ both):
   still end up in the published report.
 - **Freshness.** After taking the lock, a producer compares the fingerprint of
   the report inputs (templates, dataset YAML, stage summaries and config
-  snapshots, saved figures, stage 3/10 provenance) with the stamp written by the
+  snapshots, saved figures, stage 5/13 provenance) with the stamp written by the
   last successful render and skips the render when nothing changed. This is why
   a stage that finishes right after the watcher rendered the same data reports
   `report already up to date`.
@@ -121,15 +121,15 @@ reports:
     1-kit_count_sanity_check_multi_channel: true
     2-kit_con_to_fif: true
     2-kit_con_to_fif: true
-    3-kit_fif_plot_headshape_sensor_alignment: true
-    7-kit_apply_filters: true
-    8-kit_compute_events_STI014: true
-    8-kit_compute_events_multi_channel: true
-    8-kit_compute_events_single_channel: true
-    9-kit_evoked_response_single_channel: true
-    10-freesurfer_reconstruction: true
-    11-freesurfer_qc: true
-    12-kit_mri_coreg: true
+    5-kit_fif_plot_headshape_sensor_alignment: true
+    9-kit_apply_filters: true
+    3-kit_compute_events_STI014: true
+    3-kit_compute_events_multi_channel: true
+    3-kit_compute_events_single_channel: true
+    10-kit_evoked_response_single_channel: true
+    13-freesurfer_reconstruction: true
+    14-freesurfer_qc: true
+    15-kit_mri_coreg: true
     report_template_refresh: true
   formats: ["html"]             # HTML only; "pdf" in older configs is ignored
   fail_on_error: false          # if true, a render failure raises in the pipeline
@@ -176,7 +176,7 @@ Set-up for a project: create a **private group** on hypothes.is, put its name
 and invite link in the config, and send the link to the reviewers. Reviewers
 must choose that group in the drop-down at the top of the panel: the default
 layer, *Public*, is visible to anyone (the group cannot be imposed from the page
-with ordinary Hypothesis accounts). Use tags (`open`, `resolved`, `stage-15`) to
+with ordinary Hypothesis accounts). Use tags (`open`, `resolved`, `stage-18`) to
 track notes; the group page on hypothes.is lists every note with a link back to
 its passage. A note whose passage changed in a new render is listed under
 *Orphans*. Notes quote the passage they are attached to, so report text is
@@ -191,29 +191,29 @@ stored on hypothes.is: check that this is allowed for the dataset first.
 - **Table of contents**: section headings are emitted from `output: asis` cells. Do not add the R-only `message: false` option to those cells: on the Jupyter engine it keeps a `div.cell` wrapper around the output and Quarto then drops the headings inside it from the TOC. Python and MNE warnings are silenced in the first cell instead.
 - **Portable HTML**: saved PNG and SVG plots are embedded in the HTML report. PDF stimulus plots are identified by their derivative path and should be opened from the dataset.
 - **Coregistration review**: a cumulative subject overview from verified saved FIF records, with a 300 dpi PNG, vector SVG, subject-level `coreg_rms_overview.csv`, and per-recording `coreg_rms_recordings.csv` in the stage-2 derivative folder. Each subject has one unlabeled point: the horizontal and vertical coordinates are duration-weighted arithmetic means of final-fit RMS and pre/post HPI coil displacement. Duration comes from saved Raw sample count divided by sampling frequency, including matching KIT-header or FIF-header recovery for existing saves. A single-marker recording has no displacement (`unavailable`, `single_marker_source_no_displacement`) and does not contribute to the displacement average. Invalid marker pairs and older records without a trustworthy displacement remain unknown and do not contribute to that coordinate's average; a subject with no known displacement is displayed at the plot baseline with a distinct unknown-value marker. This marker-based displacement is not exact head motion during the recording.
-- **FreeSurfer reconstruction audit**: reports per-subject T1 input, run/resume/skip action, status, duration, scalp-surface status, output directory, and log paths from the latest stage-10 run.
-- **Reconstruction QC (stage 11)**: explains every check and parameter, shows the review status and verdicts (rechecked against the current files), per-subject metrics and flags, cohort statistics, and the evidence figures per subject in collapsed blocks.
-- **MRI coregistration (stage 12)**: rechecks each transform and its provenance, shows head-shape-to-scalp and fiducial distances per subject with cohort mean ± SD, median and range, and the 3-D QA figures.
-- **Incremental**: processing sections appear in numeric script order when their relevant outputs are available, regardless of execution time. Re-rendering after a pipeline step adds or refreshes those sections. Stage 3 uses its latest alignment audit to show only plots whose source FIF still matches; older reports without an audit label their images as unverified. Stage 12 shows the saved participant transforms and rechecks readability and saved input provenance before displaying a current status.
+- **FreeSurfer reconstruction audit**: reports per-subject T1 input, run/resume/skip action, status, duration, scalp-surface status, output directory, and log paths from the latest stage-13 run.
+- **Reconstruction QC (stage 14)**: explains every check and parameter, shows the review status and verdicts (rechecked against the current files), per-subject metrics and flags, cohort statistics, and the evidence figures per subject in collapsed blocks.
+- **MRI coregistration (stage 15)**: rechecks each transform and its provenance, shows head-shape-to-scalp and fiducial distances per subject with cohort mean ± SD, median and range, and the 3-D QA figures.
+- **Incremental**: processing sections appear in numeric script order when their relevant outputs are available, regardless of execution time. Re-rendering after a pipeline step adds or refreshes those sections. Stage 5 uses its latest alignment audit to show only plots whose source FIF still matches; older reports without an audit label their images as unverified. Stage 15 shows the saved participant transforms and rechecks readability and saved input provenance before displaying a current status.
 
-For stage 9, set `events.desc` to the label emitted by the chosen stage-8
-script. Each stage-8 variant uses this YAML value unless its `--desc` option
+For stage 10, set `events.desc` to the label emitted by the chosen stage-3
+script. Each stage-3 variant uses this YAML value unless its `--desc` option
 overrides it. Without a YAML value, STI 014 defaults to `sti014`; the other
 variants default to `autopulses`. Match a CLI override in YAML before running
-stage 9. `events.source` can select `single_channel`, `multi_channel`,
-`sti014`, or `legacy`. With `source: null`, stage 9 searches all branches and
+stage 10. `events.source` can select `single_channel`, `multi_channel`,
+`sti014`, or `legacy`. With `source: null`, stage 10 searches all branches and
 skips a recording if more than one event file matches.
 
 For binary-coded multi-channel triggers, `events.multi_channel.max_onset_skew_ms`
 sets the maximum delay between channel rising edges that make one event. Stages
-1 and 8 both use this value (default `2.0` ms). A later rise begins another
+1 and 3 both use this value (default `2.0` ms). A later rise begins another
 event even when a previous channel is still high. Check overlap, noncoactive
 code, and falling-edge warnings against the trigger traces, because some codes
 can remain ambiguous. The event code combines channels that rose within the
 configured interval, even when their pulses did not overlap.
 A change caused only by falling edges cannot identify a new event reliably.
-Review-required status is advisory; stage 9 can read the generated event file.
-After changing the setting, rerun stage 8 with `--overwrite` to replace existing
+Review-required status is advisory; stage 10 can read the generated event file.
+After changing the setting, rerun stage 3 with `--overwrite` to replace existing
 event files.
 
 `bids_selection.descriptions` selects `desc-` labels in the current stage's

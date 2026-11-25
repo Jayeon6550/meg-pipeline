@@ -1,17 +1,17 @@
 """
 Shared helpers of the source-analysis stages:
 
-    13-kit_auto_coreg.py      automatic template coregistration (fsaverage)
-    14-kit_forward_model.py     source space, BEM and forward solution
-    15-kit_inverse_solution.py noise covariance, inverse operator, source estimates
-    16-kit_group_source.py     group averages and contrasts in source space
-    17-kit_cluster_stats.py    spatio-temporal cluster permutation tests
-    18-kit_rsa_decoding.py     dissimilarity matrices, RSA and time-resolved decoding
+    16-kit_auto_coreg.py      automatic template coregistration (fsaverage)
+    17-kit_forward_model.py     source space, BEM and forward solution
+    18-kit_inverse_solution.py noise covariance, inverse operator, source estimates
+    21-kit_group_source.py     group averages and contrasts in source space
+    22-kit_cluster_stats.py    spatio-temporal cluster permutation tests
+    23-kit_rsa_decoding.py     dissimilarity matrices, RSA and time-resolved decoding
 
 Everything here is plumbing shared by those stages: dataset root and subject
-resolution (the same rules as stages 1-12), the condition catalogue of
-``events.conditions``, where the earlier stages left their outputs (stage 9
-epochs/evoked, stage 12 and 13 transforms), coregistration QA, and a few
+resolution (the same rules as stages 1 to 15), the condition catalogue of
+``events.conditions``, where the earlier stages left their outputs (stage 10
+epochs/evoked, stage 15 and 16 transforms), coregistration QA, and a few
 matplotlib helpers. The science (what MNE computes) lives in the stages.
 """
 
@@ -45,17 +45,17 @@ from pipeline.mne_pipelines.kit_general_pipelines.utilities import (
 )
 
 # Stage folder names under <bids_root>/derivatives/
-STAGE_EPOCHS = "9-kit_evoked_response_single_channel"
-STAGE_AUTO_COREG = "13-kit_auto_coreg"
-STAGE_FORWARD = "14-kit_forward_model"
-STAGE_INVERSE = "15-kit_inverse_solution"
-STAGE_GROUP = "16-kit_group_source"
-STAGE_CLUSTER = "17-kit_cluster_stats"
-STAGE_RSA = "18-kit_rsa_decoding"
+STAGE_EPOCHS = "10-kit_evoked_response_single_channel"
+STAGE_AUTO_COREG = "16-kit_auto_coreg"
+STAGE_FORWARD = "17-kit_forward_model"
+STAGE_INVERSE = "18-kit_inverse_solution"
+STAGE_GROUP = "21-kit_group_source"
+STAGE_CLUSTER = "22-kit_cluster_stats"
+STAGE_RSA = "23-kit_rsa_decoding"
 
 FSAVERAGE = "fsaverage"
 
-# One row per recording in the source stages: the same key as stages 7-9.
+# One row per recording in the source stages: the same key as stages 3, 9 and 10.
 RECORDING_KEY = RECORDING_KEY_COLUMNS
 
 
@@ -145,7 +145,7 @@ def snapshot_config(cfg: Mapping, stage_dir: Path, config_path: Path) -> Path:
 
 
 def subjects_dir_from_config(cfg: Mapping, bids_root: Path) -> Path:
-    """FreeSurfer SUBJECTS_DIR of stages 10/11/12 (``freesurfer.subjects_dir`` or the stage-10 default)."""
+    """FreeSurfer SUBJECTS_DIR of stages 13/14/15 (``freesurfer.subjects_dir`` or the stage-13 default)."""
     fs_cfg = cfg.get("freesurfer", {}) or {}
     value = fs_cfg.get("subjects_dir") or os.environ.get("FREESURFER_SUBJECTS_DIR")
     if value:
@@ -297,18 +297,18 @@ class ConditionCatalog:
     the catalogue:
 
     - a flat catalogue only (KidLang): the flat name, else ``code-<code>``,
-      no task prefix (the names stages 15 to 19 always used);
+      no task prefix (the names stages 18 and 21 to 24 always used);
     - per-task blocks, or no catalogue at all: the per-task entry, else the
       flat entry, else the ``TrialType`` of the recording's ``events.json``
       (single-channel coding), else ``code-<code>``; every name not from the
       flat catalogue is prefixed with the task (``twotones_tone_low``), so
-      two tasks that reuse a code never pool in stages 16 to 19.
+      two tasks that reuse a code never pool in stages 21 to 24.
 
     ``true`` always uses the second scheme and prefixes flat names too;
     ``false`` never prefixes. Two different (task, code) pairs that would get
     the same name are told apart with ``_code-<code>``.
 
-    With ``bids_root``, the names stage 15 already wrote
+    With ``bids_root``, the names stage 18 already wrote
     (``inverse_summary.csv``: condition, code, task) are known from the start,
     so condition lists and contrasts in the YAML may use them in any stage.
     """
@@ -380,7 +380,7 @@ class ConditionCatalog:
         return name
 
     def _register_written(self) -> None:
-        """Names stage 15 already wrote (so YAML lists can use them in stages 16 to 19)."""
+        """Names stage 18 already wrote (so YAML lists can use them in stages 21 to 24)."""
         try:
             rows = load_summary_rows(stage_root(self.bids_root, STAGE_INVERSE, create=False) / "inverse_summary.csv")
         except Exception:  # noqa: BLE001
@@ -457,7 +457,7 @@ class ConditionCatalog:
 
     def expand(self, items) -> list[str]:
         """
-        Condition names from a YAML list that may hold names (as stage 15 wrote
+        Condition names from a YAML list that may hold names (as stage 18 wrote
         them, or as written in events.conditions), codes (every condition with
         that code) or factor selectors (``{task: twotones}`` selects every
         condition of that task).
@@ -492,7 +492,7 @@ class ConditionCatalog:
 
 
 # ---------------------------------------------------------------------------
-# Stage 9 outputs (epochs, evoked, provenance)
+# Stage 10 outputs (epochs, evoked, provenance)
 # ---------------------------------------------------------------------------
 def recording_key(entities: Mapping) -> tuple:
     return tuple(str(entities.get(column) or "") for column in RECORDING_KEY)
@@ -521,14 +521,14 @@ def entities_from_row(row: Mapping) -> dict:
 
 def stage6_recordings(bids_root: Path, cfg: Mapping, subject: str) -> list[dict]:
     """
-    The stage-9 outputs of one subject, one entry per recording::
+    The stage-10 outputs of one subject, one entry per recording::
 
         {"entities", "key", "stem", "evoked_fif", "record" (the JSON), "conditions":
             {code: {"n_epochs", "n_events", "epochs_fif", "tmin", "tmax", "baseline"}}}
 
     Only recordings whose rows in ``epochs_evoked_summary.csv`` are ``created``
     (or ``skipped_existing_output``) and whose evoked file and JSON record
-    exist are returned, so a recording stage 9 blocked never reaches the
+    exist are returned, so a recording stage 10 blocked never reaches the
     source stages.
     """
     selection = BidsSelection.from_config(cfg)
@@ -571,14 +571,14 @@ def stage6_recordings(bids_root: Path, cfg: Mapping, subject: str) -> list[dict]
 
 
 def stage6_subjects(bids_root: Path) -> list[str]:
-    """Subjects with stage-9 outputs (the statuses ``stage6_recordings`` accepts)."""
+    """Subjects with stage-10 outputs (the statuses ``stage6_recordings`` accepts)."""
     rows = load_summary_rows(stage_root(bids_root, STAGE_EPOCHS, create=False) / "epochs_evoked_summary.csv")
     return sorted({strip_sub(row.get("subject", "")) for row in rows
                    if row.get("status") in ("created", "skipped_existing_output")}, key=natural_key)
 
 
 def read_evokeds_by_code(evoked_fif: Path) -> dict[str, mne.Evoked]:
-    """Stage 9 writes one Evoked per event code with comment ``code-<code>``."""
+    """Stage 10 writes one Evoked per event code with comment ``code-<code>``."""
     out = {}
     for evoked in mne.read_evokeds(str(evoked_fif), verbose=False):
         comment = str(evoked.comment or "")
@@ -588,7 +588,7 @@ def read_evokeds_by_code(evoked_fif: Path) -> dict[str, mne.Evoked]:
 
 
 # ---------------------------------------------------------------------------
-# Stage 15 outputs: one source estimate per recording and condition
+# Stage 18 outputs: one source estimate per recording and condition
 # ---------------------------------------------------------------------------
 def group_settings(cfg: Mapping) -> dict:
     group = ((cfg.get("source") or {}).get("group") or {})
@@ -679,7 +679,7 @@ def subject_condition_stc(entry: Mapping) -> mne.SourceEstimate:
 
 
 def read_label_tsv(path: str | Path):
-    """``(times, matrix labels x times, label names)`` of a stage-15/16 label time-course TSV."""
+    """``(times, matrix labels x times, label names)`` of a stage-18/21 label time-course TSV."""
     path = Path(path)
     with path.open("r", encoding="utf-8") as handle:
         header = handle.readline().rstrip("\n").split("\t")
@@ -723,7 +723,7 @@ def subject_label_courses(per_subject: Mapping, subjects, names):
 
 
 # ---------------------------------------------------------------------------
-# Coregistration transforms: stage 12 (reviewed) and 13 (automatic)
+# Coregistration transforms: stage 15 (reviewed) and 16 (automatic)
 # ---------------------------------------------------------------------------
 def _trans_readable(path: Path) -> bool:
     try:
@@ -736,7 +736,7 @@ def _trans_readable(path: Path) -> bool:
 
 
 def stage8_coreg(bids_root: Path, cfg: Mapping, subject: str) -> dict | None:
-    """The stage-12 transform of a subject when its summary row is ``complete`` and readable."""
+    """The stage-15 transform of a subject when its summary row is ``complete`` and readable."""
     rows = load_summary_rows(stage_root(bids_root, COREG_STAGE, create=False) / "coreg_summary.csv")
     for row in rows:
         if strip_sub(row.get("subject", "")) != subject:
@@ -765,7 +765,7 @@ def stage8_coreg(bids_root: Path, cfg: Mapping, subject: str) -> dict | None:
 
 
 def auto_coreg(bids_root: Path, subject: str) -> dict | None:
-    """The stage 13 transform of a subject when its row is ``complete`` and readable."""
+    """The stage 16 transform of a subject when its row is ``complete`` and readable."""
     rows = load_summary_rows(stage_root(bids_root, STAGE_AUTO_COREG, create=False) / "auto_coreg_summary.csv")
     for row in rows:
         if strip_sub(row.get("subject", "")) != subject:
@@ -788,14 +788,14 @@ def auto_coreg(bids_root: Path, subject: str) -> dict | None:
 def coreg_for_subject(bids_root: Path, cfg: Mapping, subject: str) -> tuple[dict | None, str]:
     """
     The transform the source stages use for a subject, following
-    ``source.coregistration``: ``manual_then_auto`` (default; the reviewed stage-12
-    transform when complete, otherwise stage 13), ``manual`` or ``auto``. The
+    ``source.coregistration``: ``manual_then_auto`` (default; the reviewed stage-15
+    transform when complete, otherwise stage 16), ``manual`` or ``auto``. The
     pre-renumbering spellings ``stage8_then_auto`` / ``stage8`` (and
     ``stage12_then_auto`` / ``stage12``) are accepted.
     Returns ``(coreg, message)``; ``coreg`` is None when nothing usable exists.
     """
     policy = str(((cfg.get("source") or {}).get("coregistration") or "manual_then_auto")).strip().lower()
-    # "stage8*" are the names from before the 2026-10-20 renumbering (stage 8 is now stage 12).
+    # "stage8*" are the names from before the 2026-10-20 renumbering (stage 3 is now stage 15).
     aliases = {"stage8_then_auto": "manual_then_auto", "stage12_then_auto": "manual_then_auto",
                "stage8": "manual", "stage12": "manual"}
     policy = aliases.get(policy, policy)
@@ -804,14 +804,14 @@ def coreg_for_subject(bids_root: Path, cfg: Mapping, subject: str) -> tuple[dict
     if policy in {"manual_then_auto", "manual"}:
         coreg = stage8_coreg(bids_root, cfg, subject)
         if coreg:
-            return coreg, "reviewed stage-12 transform"
+            return coreg, "reviewed stage-15 transform"
         if policy == "manual":
-            return None, "no complete stage-12 transform (coregistration: manual)"
+            return None, "no complete stage-15 transform (coregistration: manual)"
     coreg = auto_coreg(bids_root, subject)
     if coreg:
-        return coreg, "automatic stage 13 transform (not reviewed)"
-    return None, ("no complete stage-12 transform and no stage 13 transform; run 12-kit_mri_coreg.py "
-                  "or 13-kit_auto_coreg.py")
+        return coreg, "automatic stage 16 transform (not reviewed)"
+    return None, ("no complete stage-15 transform and no stage 16 transform; run 15-kit_mri_coreg.py "
+                  "or 16-kit_auto_coreg.py")
 
 
 def head_to_mri(trans) -> mne.transforms.Transform:
@@ -858,8 +858,8 @@ def template_subjects_dir(cfg: Mapping, bids_root: Path) -> Path:
     """
     A SUBJECTS_DIR that holds a complete fsaverage (morph target, parcellation
     labels, surfaces for the figures). Looked up in order: ``source.template_subjects_dir``,
-    ``coregistration.automatic.subjects_dir``, stage 13's ``subjects`` folder,
-    the FreeSurfer SUBJECTS_DIR of stages 10/12, stage 12's ``subjects`` folder.
+    ``coregistration.automatic.subjects_dir``, stage 16's ``subjects`` folder,
+    the FreeSurfer SUBJECTS_DIR of stages 13/15, stage 15's ``subjects`` folder.
     When none has it, MNE's fsaverage bundle is fetched into the first candidate.
     """
     candidates: list[Path] = []
@@ -885,7 +885,7 @@ def morph_subjects_dir(mri_subject: str, subjects_dir: Path, template: str, temp
     """
     A SUBJECTS_DIR in which ``mne.compute_source_morph`` finds both the subject
     and the template. When the subject's own directory already holds the
-    template (stage 13's folder, or a FreeSurfer directory with fsaverage),
+    template (stage 16's folder, or a FreeSurfer directory with fsaverage),
     it is used as is. Otherwise the spherical registrations of both
     (``surf/{lh,rh}.sphere.reg``, plus the template's ``surf/{lh,rh}.sphere``
     for the ico vertex selection) are copied into ``scratch`` (a few MB), which
@@ -1010,7 +1010,7 @@ def stc_brain_views(stc, subject: str, subjects_dir: Path, *, initial_time: floa
     MNE's own Brain needs an exposed Qt window and returns an empty buffer when
     hidden (tried on 2026-10-12). Without a working PyVista, or with
     ``prefer_3d=False``, MNE's matplotlib backend is used (``backend='matplotlib'``
-    on the ``spacing`` mesh of the estimate: ico4 for the stage-15 morph
+    on the ``spacing`` mesh of the estimate: ico4 for the stage-18 morph
     default, ``f"ico{source.inverse.morph.spacing}"`` otherwise). The colour
     scale is the same in every panel (``clim='auto'``: MNE's percentiles of the
     whole estimate); ``colormap='auto'`` is one-sided for magnitude estimates

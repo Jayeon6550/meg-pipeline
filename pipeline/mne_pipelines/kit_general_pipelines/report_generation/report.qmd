@@ -217,7 +217,7 @@ def _local_artifact_path(path):
 
 
 def _saved_file_identity_matches(record, *, check_hash=False):
-    """Check a saved file identity (stage 11/12 provenance) on the rendering machine."""
+    """Check a saved file identity (stage 14/15 provenance) on the rendering machine."""
     if not isinstance(record, dict) or not record.get("path"):
         return False
     path = _local_artifact_path(record["path"])
@@ -239,7 +239,7 @@ def _saved_file_identity_matches(record, *, check_hash=False):
 
 
 def _coreg_provenance_matches(row):
-    """Recheck the saved input and transform identities from the stage-12 sidecar."""
+    """Recheck the saved input and transform identities from the stage-15 sidecar."""
     try:
         sidecar = _local_artifact_path(row.get("trans_provenance", ""))
         with open(sidecar, "r", encoding="utf-8") as handle:
@@ -316,7 +316,7 @@ def display_processing_mne_version(summary_path, stage_label):
 
 
 def display_plot_mne_versions(plot_paths):
-    """Read stage 3 versions from sidecars for plots shown in this report."""
+    """Read stage 5 versions from sidecars for plots shown in this report."""
     versions = set()
     unrecorded = 0
     for path in plot_paths:
@@ -340,7 +340,7 @@ def display_plot_mne_versions(plot_paths):
     else:
         value = "No saved alignment plots found."
     display(Markdown(
-        f"\n\n**Stage 3 alignment plots MNE-Python version:** {value}\n\n"
+        f"\n\n**Stage 5 alignment plots MNE-Python version:** {value}\n\n"
     ))
 
 
@@ -407,7 +407,7 @@ if _comments:
         f"{_where} Then pick it in the drop-down at the top left of the panel, which shows *Public* "
         "until you change it: notes posted to *Public* are visible to anyone on the internet. To write a note, "
         "select text and click **Annotate** in the small pop-up.\n\n"
-        "Tag notes to keep track of them, for example `open` / `resolved` and the stage (`stage-15`). Notes stay "
+        "Tag notes to keep track of them, for example `open` / `resolved` and the stage (`stage-18`). Notes stay "
         "attached to the quoted text when the report is regenerated; a note whose text changed is listed under "
         "*Orphans* in the panel. Comments are stored on hypothes.is, never in this file.\n\n"
         ":::\n\n"
@@ -967,10 +967,52 @@ def display_config_info(filename, cfg, relevant_keys=None, config_dir=None):
                 f"`{type(exc).__name__}`.\n\n"
             ))
 
+# Derivative folders of the stages renumbered on 2026-11-25 (execution order): current name -> name
+# before. A dataset whose folders were not renamed yet (rename_legacy_derivatives.py) is still shown.
+_NAMES_BEFORE_2026_11 = {
+    "3-kit_compute_events_STI014": "8-kit_compute_events_STI014",
+    "3-kit_compute_events_multi_channel": "8-kit_compute_events_multi_channel",
+    "3-kit_compute_events_single_channel": "8-kit_compute_events_single_channel",
+    "4-kit_photodiode_timing": "23-kit_photodiode_timing",
+    "5-kit_fif_plot_headshape_sensor_alignment": "3-kit_fif_plot_headshape_sensor_alignment",
+    "6-kit_head_movement": "4-kit_head_movement",
+    "7-kit_detect_bad_channels": "5-kit_detect_bad_channels",
+    "8-kit_ica": "6-kit_ica",
+    "9-kit_apply_filters": "7-kit_apply_filters",
+    "10-kit_evoked_response_single_channel": "9-kit_evoked_response_single_channel",
+    "11-kit_time_frequency": "22-kit_time_frequency",
+    "12-kit_sleep_spectra": "21-kit_sleep_spectra",
+    "13-freesurfer_reconstruction": "10-freesurfer_reconstruction",
+    "14-freesurfer_qc": "11-freesurfer_qc",
+    "15-kit_mri_coreg": "12-kit_mri_coreg",
+    "16-kit_auto_coreg": "13-kit_auto_coreg",
+    "17-kit_forward_model": "14-kit_forward_model",
+    "18-kit_inverse_solution": "15-kit_inverse_solution",
+    "19-kit_source_band_power": "24-kit_source_band_power",
+    "21-kit_group_source": "16-kit_group_source",
+    "22-kit_cluster_stats": "17-kit_cluster_stats",
+    "23-kit_rsa_decoding": "18-kit_rsa_decoding",
+    "24-kit_source_movie": "19-kit_source_movie",
+}
+
+
+def _stage_folder(deriv_root, name):
+    """Folder of a stage: its current name, or the name before 2026-11-25 when only that one holds results.
+
+    A folder name was reused by another stage (``4-kit_...`` was head movement, now the photodiode), but
+    never a whole name, so the two cannot be mistaken.
+    """
+    current = os.path.join(deriv_root, name)
+    previous = _NAMES_BEFORE_2026_11.get(name)
+    if previous and not os.path.isdir(current) and os.path.isdir(os.path.join(deriv_root, previous)):
+        return os.path.join(deriv_root, previous)
+    return current
+
+
 def display_summary_stage(deriv_root, script_name, title, csv_name,
                           description, relevant_keys=None):
     """Show an independently saved numbered-script summary, if present."""
-    stage_dir = os.path.join(deriv_root, script_name)
+    stage_dir = _stage_folder(deriv_root, script_name)
     summary_path = os.path.join(stage_dir, csv_name)
     if not os.path.isfile(summary_path):
         return
@@ -1063,10 +1105,10 @@ if bids_root and os.path.exists(bids_root):
         try:
             _example = None
             try:
-                _example = RESULTS.recordings(9)[0]
+                _example = RESULTS.recordings(10)[0]
             except Exception:  # noqa: BLE001
                 try:
-                    _example = RESULTS.recordings(7)[0]
+                    _example = RESULTS.recordings(9)[0]
                 except Exception:  # noqa: BLE001
                     _example = None
             _quick = _results.quick_start(RESULTS)
@@ -1076,10 +1118,10 @@ if bids_root and os.path.exists(bids_root):
                 if _example.entities.get("run"):
                     _quick = _quick.replace("run='01'", f"run={_example.entities['run']!r}")
                 try:
-                    _codes = sorted(RESULTS.rows(9, **{k: v for k, v in _example.entities.items()})["ev_code"].unique())
+                    _codes = sorted(RESULTS.rows(10, **{k: v for k, v in _example.entities.items()})["ev_code"].unique())
                     if _codes and _codes[0]:
                         _quick = _quick.replace("'<code>'", repr(str(_codes[0])))
-                        _cond = RESULTS.rows(15, code=str(_codes[0]))
+                        _cond = RESULTS.rows(18, code=str(_codes[0]))
                         _name = str(_cond.iloc[0]["condition"]) if len(_cond) else str(_codes[0])
                         _quick = _quick.replace("'<code or condition>'", repr(_name)).replace("'<condition>'", repr(_name))
                 except Exception:  # noqa: BLE001
@@ -1097,13 +1139,13 @@ if bids_root and os.path.exists(bids_root):
             "| Call | Returns |\n|---|---|\n"
             "| `res.stages()`, `res.table(n)`, `res.rows(n, subject=..., task=...)` | the summary tables as pandas frames (text columns), filtered by BIDS entities |\n"
             "| `res.recording(subject, task=..., run=...)` | a `Recording`: `raw('converted'/'filtered')`, `events()`, `events_table()`, `epochs(code)`, `evoked(code or condition)`, `evokeds()` |\n"
-            "| `rec.bad_channels()`, `rec.bad_channel_metrics()`, `rec.ica()`, `rec.ica_scores()` | the stage 5 and 6 decisions and metrics |\n"
-            "| `rec.forward()`, `rec.noise_cov()`, `rec.inverse()`, `rec.stc(condition)`, `rec.labels(condition)` | the stage 14 and 15 objects (dSPM on fsaverage, ROI time courses) |\n"
-            "| `rec.psd()`, `rec.psd_sensors()`, `rec.band_powers()`, `rec.band_powers_sensors()`, `rec.spectrogram()` | the stage 21 spectra |\n"
-            "| `rec.tfr(condition, 'power' or 'itc')` | the stage 22 time-frequency results |\n"
+            "| `rec.bad_channels()`, `rec.bad_channel_metrics()`, `rec.ica()`, `rec.ica_scores()` | the stage 7 and 8 decisions and metrics |\n"
+            "| `rec.forward()`, `rec.noise_cov()`, `rec.inverse()`, `rec.stc(condition)`, `rec.labels(condition)` | the stage 17 and 18 objects (dSPM on fsaverage, ROI time courses) |\n"
+            "| `rec.psd()`, `rec.psd_sensors()`, `rec.band_powers()`, `rec.band_powers_sensors()`, `rec.spectrogram()` | the stage 12 spectra |\n"
+            "| `rec.tfr(condition, 'power' or 'itc')` | the stage 11 time-frequency results |\n"
             "| `res.subject(label)` | a `Subject`: `coreg()`, `trans()`, `dipole(fit, hemi)`, `dipole_timecourse()`, `dipole_evoked(fit)`, `recon_qc()`, `head_movement()` |\n"
-            "| `res.group_stc(name, kind)`, `res.group_labels(name, kind)` | stage 16 grand averages and contrasts |\n"
-            "| `res.cluster_test(contrast, level)`, `res.rsa(subject)`, `res.decoding(contrast, subject)` | stages 17 and 18 |\n"
+            "| `res.group_stc(name, kind)`, `res.group_labels(name, kind)` | stage 21 grand averages and contrasts |\n"
+            "| `res.cluster_test(contrast, level)`, `res.rsa(subject)`, `res.decoding(contrast, subject)` | stages 22 and 23 |\n"
             "| `res.template_subjects_dir` | the SUBJECTS_DIR holding fsaverage, for `stc.plot(...)` |\n"
             "| `res.local(path)` | a path from a summary table as a path on this machine (re-anchored on the dataset) |\n\n"
             "Every loader returns the standard MNE object (`mne.io.Raw`, `mne.Epochs`, `mne.Evoked`, "
@@ -1113,12 +1155,115 @@ if bids_root and os.path.exists(bids_root):
 
     def _stage_dir(*names):
         """First existing stage folder among the current name and the names of earlier versions."""
+        names = list(names)
+        if names[0] in _NAMES_BEFORE_2026_11:
+            names.insert(1, _NAMES_BEFORE_2026_11[names[0]])
         for name in names:
             candidate = os.path.join(deriv_root, name)
             if os.path.isdir(candidate):
                 return candidate
         return os.path.join(deriv_root, names[0])
     
+    # ---------------------------------------------------------
+    # Helpers shared by several stage sections
+    # ---------------------------------------------------------
+    _first_stage_dir = _stage_dir
+
+    def _float_or_nan(value):
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return float("nan")
+
+    def _cohort_line(values, label, unit, digits=2):
+        values = pd.to_numeric(pd.Series(values), errors="coerce").dropna()
+        if values.empty:
+            return ""
+        sd = values.std(ddof=1) if len(values) > 1 else 0.0
+        f = f".{digits}f"
+        return (
+            f"| {label} | {len(values)} | {values.mean():{f}} ± {sd:{f}} {unit} | "
+            f"{values.median():{f}} {unit} | {values.min():{f}} to {values.max():{f}} {unit} |"
+        )
+    # ---------------------------------------------------------
+    # Analysis stages (4, 11, 12 and 16 to 24): shared helpers
+    # ---------------------------------------------------------
+    import glob as _glob
+
+    def _analysis_stage(folder, number, title, script, summary_csv, description, relevant_keys, terminology=None):
+        """Opening of an analysis-stage section; returns (summary DataFrame or None, stage dir)."""
+        stage_dir = _stage_folder(deriv_root, folder)
+        csv_path = os.path.join(stage_dir, summary_csv)
+        if not os.path.isfile(csv_path):
+            return None, stage_dir
+        display(Markdown(f"\n\n# {number}. {title} {{#stage-{number}}}\n\n"))
+        display(Markdown(f"*Generated by script: `{script}`*"))
+        display_processing_mne_version(csv_path, f"Stage {number}")
+        display(Markdown("\n\n## What this step does\n\n" + description + "\n\n"))
+        if terminology:
+            display(Markdown("\n\n## Terminology\n\n" + terminology + "\n\n"))
+        fname, saved_cfg = get_latest_config(stage_dir)
+        if saved_cfg:
+            display(Markdown("\n\n## Configuration Used\n\n"))
+            display_config_info(fname, saved_cfg, relevant_keys=relevant_keys, config_dir=stage_dir)
+        try:
+            frame = _read_csv(csv_path, dtype=str, keep_default_na=False)
+        except Exception as exc:
+            display(Markdown(f"\n\nCould not read `{summary_csv}`: `{type(exc).__name__}: {exc}`\n\n"))
+            return None, stage_dir
+        if "status" in frame.columns and len(frame):
+            counts = frame["status"].value_counts().to_dict()
+            display(Markdown("\n\n## Run status\n\n**Status of the rows:** "
+                             + ", ".join(f"`{k}`: {v}" for k, v in sorted(counts.items())) + "\n\n"))
+        return frame, stage_dir
+
+    def _round_columns(frame, columns, digits=3):
+        for col in columns:
+            if col in frame.columns:
+                frame[col] = frame[col].map(lambda v: f"{_float_or_nan(v):.{digits}f}" if str(v).strip() not in ("", "nan") else "")
+        return frame
+
+    def _show_table(frame, columns):
+        columns = [c for c in columns if c in frame.columns]
+        if not columns or frame.empty:
+            display(Markdown("\n\nThe latest run produced no rows.\n\n"))
+        else:
+            display(Markdown(_md_table(frame[columns])))
+
+    def _figure_md(path, caption):
+        return _image_md(path, caption)
+
+    def _figures_md(pairs):
+        return "".join(_figure_md(path, caption) for path, caption in pairs)
+
+    def _subject_gallery(heading, items):
+        """items: [(block title, [(figure path, caption), ...])]; one collapsed callout per item."""
+        blocks = [(title, _figures_md(pairs)) for title, pairs in items]
+        blocks = [(title, body) for title, body in blocks if body]
+        if not blocks:
+            return
+        display(Markdown(f"\n\n## {heading}\n\n"))
+        for title, body in blocks:
+            display(Markdown(_collapsible_block(body, title)))
+
+    def _group_figures(heading, pairs, intro=""):
+        body = _figures_md(pairs)
+        if body:
+            display(Markdown(f"\n\n## {heading}\n\n" + (intro + "\n\n" if intro else "") + body))
+
+    def _stage_records(stage_dir, pattern):
+        records = []
+        for path in sorted(_glob.glob(os.path.join(stage_dir, "sub-*", pattern))):
+            try:
+                with open(path, "r", encoding="utf-8") as handle:
+                    record = json.load(handle)
+                if isinstance(record, dict):
+                    record["_path"] = path
+                    records.append(record)
+            except (OSError, ValueError):
+                continue
+        return records
+
     # ---------------------------------------------------------
     # Stage 1 (both sanity checks): timing constraints between trigger events
     # ---------------------------------------------------------
@@ -1201,7 +1346,7 @@ if bids_root and os.path.exists(bids_root):
             "\n\n## Trigger-encoding conventions\n\n"
             "There are two ways an experiment can encode events on the 8 trigger lines:\n\n"
             "- **Single-channel mode** (this script): each event type uses **one dedicated channel**. A pulse on `MISC 001` means \"event of type 1\", a pulse on `MISC 002` means \"event of type 2\", etc. Up to 8 distinct event types can be encoded.\n"
-            "- **Binary-coded mode** (checked by `1-kit_count_sanity_check_multi_channel.py`, events computed by `8-kit_compute_events_multi_channel.py`): each event is encoded as a *bit pattern* across the 8 channels, so `00000101` is event 5, `00010000` is event 16, etc. Up to 255 event types.\n\n"
+            "- **Binary-coded mode** (checked by `1-kit_count_sanity_check_multi_channel.py`, events computed by `3-kit_compute_events_multi_channel.py`): each event is encoded as a *bit pattern* across the 8 channels, so `00000101` is event 5, `00010000` is event 16, etc. Up to 255 event types.\n\n"
             "Use whichever encoding your experiment was programmed for."
         ))
         display(Markdown(""))
@@ -1350,7 +1495,7 @@ if bids_root and os.path.exists(bids_root):
             "registration error* (FRE), not a measure of source localization "
             "accuracy. A lower RMS can also result from fitting fewer coils.\n\n"
             "Review each value alongside the number of coils used, marker "
-            "file pairing, digitization, the stage 3 sensor and headshape "
+            "file pairing, digitization, the stage 5 sensor and headshape "
             "alignment, and the later MRI coregistration. A recording high "
             "relative to its cohort warrants inspection of its marker "
             "selection and geometry; it is not an automatic failure."
@@ -1571,7 +1716,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             # ---------------------------------------------------------
             # Coregistration Optimization Plots (from 2-kit_con_to_fif)
             # ---------------------------------------------------------
-            # Distinct from the alignment plots in stage 3 (which come from script 3
+            # Distinct from the alignment plots in stage 5 (which come from script 5
             # and show generic sensor-headshape overlap): these PNGs come from
             # coreg_optimization.plot_coregistration and visualize the chosen
             # transform along with kept (green) vs dropped (red) coils.
@@ -1727,11 +1872,236 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             display(Markdown(f"Error reading logs or plots: {e}"))
 
     # ---------------------------------------------------------
-    # Stage 3: sensor and headshape alignment plots (QC of the conversion)
+    # Stage 3: event extraction variants, in script-name order
     # ---------------------------------------------------------
-    plot_dir = _stage_dir("3-kit_fif_plot_headshape_sensor_alignment", "2-a-kit_fif_plot_headshape_sensor_alignment")
+    display_summary_stage(
+        deriv_root,
+        "3-kit_compute_events_STI014",
+        "STI 014 events",
+        "events_summary.csv",
+        "This script finds event onsets on the configured stimulus channel "
+        "using MNE's find_events and saves the resulting event files. "
+        "Check events_found and status for every recording.",
+        relevant_keys=["events"],
+    )
+    display_summary_stage(
+        deriv_root,
+        "3-kit_compute_events_multi_channel",
+        "Multi-channel events",
+        "auto_events_index.csv",
+        "This script derives event onsets from multiple KIT trigger channels. "
+        "Review the saved event counts, output paths, and status for each recording. "
+        "The onset-delay setting can split adjacent events even without an "
+        "all-channel idle gap. Review warnings for held channels, noncoactive "
+        "codes, or late falling-only changes, which can leave the intended "
+        "code uncertain. Rows with these conditions have a review-required "
+        "status; this does not stop stage 10 from reading their event files.",
+        relevant_keys=["events", "plots"],
+    )
+
+    # Folder: 3-kit_compute_events_single_channel (fallback to triggers_to_events)
+    eve_dir = _stage_dir("3-kit_compute_events_single_channel", "5-kit_compute_events_single_channel")
+    if not os.path.exists(eve_dir):
+        eve_dir = os.path.join(deriv_root, "triggers_to_events")
+        
+    events_csv = os.path.join(eve_dir, "auto_events_index.csv")
+    
+    if os.path.exists(events_csv):
+        display(Markdown("\n\n# 3. Single-channel events {#stage-3}\n\n"))
+        display(Markdown("*Generated by script: `3-kit_compute_events_single_channel.py`*"))
+        display_processing_mne_version(events_csv, "Stage 3")
+        display(Markdown(""))
+
+        # ---------- Events background ----------
+        display(Markdown(
+            "\n\n## What this step does\n\n"
+            "After the sanity check has confirmed the trigger pulses look right, this step **extracts the exact onset times** of every event and writes them in two formats:\n\n"
+            "- An **`.eve` file**: the standard MNE events table: `(sample_index, previous_value, current_value)`. Downstream tools (epoching, evoked) consume this.\n"
+            "- A **`_events_detail.tsv` file**: a richer auditable record with sample index, time in seconds, channel name (e.g. `MISC 002`), and the event-type label.\n\n"
+            "The script can also save per-recording **stimulus-channel plots** in the format selected by `plots.format` (`pdf` by default). These show the trigger waveforms for visual inspection."
+        ))
+        display(Markdown(""))
+        display(Markdown(
+            "\n\n## Terminology\n\n"
+            "- **Event**: a discrete time-stamped occurrence during the recording (e.g. \"stimulus onset\", \"button press\", \"trial start\").\n"
+            "- **Trigger**: the *signal* (a voltage pulse) used to mark an event in the recording. Generated by the stimulus computer, recorded on the MISC channels.\n"
+            "- **`.eve` (MNE events file)**: a small text file MNE uses to drive epoching.\n"
+            "- **Sample index**: the position in the continuous recording at which the event occurred. Time in seconds = `sample_index / sfreq`.\n"
+            "- **Event code**: a small integer identifying the event type. In single-channel mode, codes can correspond to KIT trigger-channel indices such as 224 or 225.\n\n"
+        ))
+        display(Markdown(""))
+
+        # Display Config Info
+        fname, cfg = get_latest_config(eve_dir)
+        if cfg:
+            display(Markdown("\n\n## Configuration Used\n\n"))
+            display_config_info(fname, cfg, relevant_keys=['plots', 'events'], config_dir=eve_dir)
+
+        display(Markdown(
+            "\n\n## Event extraction log\n\n"
+            "**How to read the table:** each row is one `.fif` file. `n_events` is the total number of events found; if this disagrees with the sanity-check `csv_events` count for the same recording, investigate. `events_eve` and `detail_tsv` point at the two files written. `stim_plot` is the path to the per-recording trigger plot when plot saving is enabled.\n\n"
+        ))
+        try:
+            df_eve = _read_csv(events_csv, dtype=str)
+            for col in df_eve.columns:
+                if df_eve[col].dtype == object:
+                    try: df_eve[col] = df_eve[col].astype(str).str.replace('\\', '/')
+                    except: pass
+            if df_eve.empty:
+                display(Markdown("\n\nThe latest run selected no recordings.\n\n"))
+            else:
+                display(Markdown(_md_table(df_eve)))
+            
+            if 'stim_plot' in df_eve.columns and not df_eve.empty:
+                display(Markdown("\n\n## Stimulus channel plots\n\n"))
+                for idx, row in df_eve.iterrows():
+                    plot_path = _local_artifact_path(row.get('stim_plot'))
+                    if plot_path and str(plot_path).lower() != 'nan' and str(plot_path).strip() != '':
+                        if os.path.exists(plot_path):
+                            display(Markdown(
+                                f"\n\n### {os.path.basename(row.get('file', 'Unknown File'))}\n\n"
+                            ))
+                            plot_path_fixed = _report_image_path(plot_path)
+                            if str(plot_path).lower().endswith((".png", ".svg")):
+                                display(Markdown(f"![Stim Plot](<{plot_path_fixed}>)\n\n" + _snippet_md(plot_path)))
+                            else:
+                                display(Markdown(
+                                    "Stimulus plot saved at "
+                                    f"`{_portable_report_text(plot_path)}`. "
+                                    "Open it from the dataset derivatives."
+                                ))
+                            display(Markdown("\n---\n"))
+        except Exception as e:
+            display(Markdown(f"Error reading events logs: {e}"))
+
+    # ---------------------------------------------------------
+    # Stage 4: photodiode timing (trigger-to-screen delay, visual events corrected)
+    # ---------------------------------------------------------
+    df_pd, pd_dir = _analysis_stage(
+        "4-kit_photodiode_timing", 4, "Photodiode timing of the visual events", "4-kit_photodiode_timing.py",
+        "photodiode_summary.csv",
+        "A trigger pulse is sent when the stimulus computer swaps the video frame; the participant sees that frame "
+        "a little later, after the video chain (DataPixx, projector). A **photodiode** on a corner of the screen, "
+        "recorded on a MEG channel, measures that delay in every recording: the experiment draws a small patch "
+        "under it that turns white on the frames a trigger line is high. This stage runs on the recordings whose "
+        "`events.json` declares a photodiode (`\"Photodiode\": {\"Used\": true, \"MNEChannel\": ...}`; the "
+        "dataset-level sidecar applies to every run) and comes after stage 3, whose pulses it uses. A "
+        "`single_channel` recording is read from the single-channel stage 3 and its events are told apart by "
+        "their trigger line (`TriggerChannels`); a `binary_coded` recording is read from the multi-channel "
+        "stage 3 and its events are told apart by their code (`TriggerCodes.<code>`, same fields).\n\n"
+        "1. **Which pulses.** The pulses of the trigger lines that flash the patch "
+        "(`TriggerChannels.<line>.PhotodiodePatch: true`), from the stage-3 detail table (the pulse itself, before "
+        "the `trigger_delay` of stage 3).\n"
+        "2. **Onset of each flash.** The photodiode signal is referred to its level before the pulse (the median of "
+        "`photodiode.baseline_ms`). The typical flash amplitude is the median, over the pulses, of the largest "
+        "deviation inside `photodiode.search_window_ms`; the onset of a flash is the first sample at "
+        "`threshold_frac` of that amplitude, searched no further than the next pulse. "
+        "**Delay = photodiode onset - trigger pulse onset** (positive: the light comes after the pulse).\n"
+        "3. **Is there a signal.** A recording whose flash amplitude is below `min_snr` times the noise "
+        "(`no_photodiode_signal`), or where a flash follows fewer than `min_detected_frac` of the pulses "
+        "(`too_few_flashes`), is reported and left uncorrected (unless `fallback_ms` gives a delay to use).\n"
+        "4. **Correction.** Only the events of the lines labelled visual "
+        "(`TriggerChannels.<line>.Modality: visual`) are moved; a response or a sound keeps its stage-3 sample, even "
+        "when its pulse also flashes the patch. `correction: per_event` moves each visual event to its own "
+        "photodiode onset (to the recording's median delay where its flash was not found), `recording_median` moves "
+        "all of them by the median delay of the recording, `constant` by `constant_ms`, `none` only measures.\n\n"
+        "Written per recording under `derivatives/4-kit_photodiode_timing/`: the corrected `.eve` (same name as "
+        "the stage-3 file, which is left untouched), its detail table (the stage-3 columns plus `sample_stage8`, "
+        "`photodiode_sample`, `photodiode_lag_ms`, `photodiode_state`, `shift_samples`, `shift_source`), a `.json` "
+        "record and a figure.",
+        ["photodiode", "events"],
+        "- **Photodiode**: a light sensor on the screen; its voltage follows the luminance under it.\n"
+        "- **Patch**: the small square the experiment draws under the photodiode, white while a trigger line is "
+        "high and black otherwise.\n"
+        "- **Delay (lag)**: photodiode onset minus trigger pulse onset. Both are known to one sample (1 ms at "
+        "1000 Hz), so an SD of 0.3 to 0.5 ms is sampling quantisation, not jitter of the screen.\n"
+        "- **SD, MAD, IQR**: three measures of spread. SD is the usual standard deviation; MAD (median absolute "
+        "deviation, scaled to compare with an SD) and IQR (the range holding the middle half of the delays) are "
+        "not moved by a few outliers.\n"
+        "- **Outlier**: a flash more than `outlier_ms` from the median delay of its recording, for example a frame "
+        "shown one refresh late. It is counted and, with `per_event`, the event is moved to it.\n"
+        "- **SNR**: typical flash amplitude divided by the noise SD of the photodiode channel before the pulses.",
+    )
+    if df_pd is not None:
+        try:
+            _pd_dataset_csv = os.path.join(pd_dir, "photodiode_dataset_summary.csv")
+            display(Markdown("\n\n## Delay over the dataset\n\n"))
+            if os.path.isfile(_pd_dataset_csv):
+                _pd_dataset = _read_csv(_pd_dataset_csv, dtype=str, keep_default_na=False)
+                if len(_pd_dataset):
+                    _top = _pd_dataset.iloc[0]
+                    _between = (f"; SD of the recording means {_top['recording_means_sd_ms']} ms"
+                                if str(_top.get("recording_means_sd_ms", "")).strip() else "")
+                    display(Markdown(
+                        f"**Trigger to photodiode: {_top['lag_mean_ms']} ms on average** (SD {_top['lag_sd_ms']} ms, "
+                        f"median {_top['lag_median_ms']} ms, MAD {_top['lag_mad_ms']} ms, IQR {_top['lag_iqr_ms']} ms, "
+                        f"range {_top['lag_min_ms']} to {_top['lag_max_ms']} ms) over {_top['n_flashes']} flashes of "
+                        f"{_top['n_recordings']} recording(s){_between}.\n\n"
+                        "**How to read the table:** the first row pools every flash of every measured recording, "
+                        "the next rows are the same per trigger line (per event name in a binary-coded dataset). "
+                        "`lag_sd_ms` is the SD over all flashes, "
+                        "`lag_sem_ms` the standard error of the mean, `recording_means_sd_ms` the SD of the "
+                        "per-recording means (how much the delay changes from one recording to the next), with the "
+                        "smallest and largest recording mean next to it.\n\n"
+                    ))
+                    display(Markdown(_md_table(_pd_dataset, collapse=False)))
+                _group_figures("Delay per recording", [(
+                    os.path.join(pd_dir, "figures", "dataset_desc-photodiodelag.png"),
+                    "Left: mean delay of every recording (bar: its SD), dashed line: dataset mean. "
+                    "Right: all flashes of the dataset.")])
+            else:
+                display(Markdown("No recording has a measured photodiode delay yet (see the statuses below).\n\n"))
+
+            display(Markdown(
+                "\n\n## Recordings\n\n"
+                "**How to read the table:** one row per recording. `n_patch_pulses` is the number of pulses that "
+                "flash the patch, `n_flashes` how many flashes were found and `n_outliers` how many of them are "
+                "more than `outlier_ms` from the recording's median. `lag_*` describe the delay of the recording "
+                "(ms). `snr` is the flash amplitude over the noise. `n_visual_events` of the `n_events` events "
+                "belong to the lines in `visual_lines` (binary-coded recording: to the codes in `visual_codes`, "
+                "listed by event name); `n_corrected` were moved, by `shift_mean_ms` on average "
+                "(`shift_min_ms` to `shift_max_ms`). `status`: `created` (measured, event file written), "
+                "`computed` (measured only, `correction: none`), `created_fallback` / "
+                "`created_constant_no_signal` (moved by a fixed delay, the photodiode was not usable), "
+                "`no_photodiode_signal`, `too_few_flashes`, `missing_events` (run stage 3 first), "
+                "`missing_photodiode_channel`, `not_required` (no photodiode declared).\n\n"
+            ))
+            _show_table(df_pd, ["subject", "session", "task", "run", "status", "photodiode_channel", "polarity",
+                                "n_patch_pulses", "n_flashes", "n_outliers", "lag_mean_ms", "lag_sd_ms",
+                                "lag_median_ms", "lag_mad_ms", "lag_iqr_ms", "lag_min_ms", "lag_max_ms", "snr",
+                                "correction", "visual_lines", "visual_codes", "n_events", "n_visual_events", "n_corrected",
+                                "shift_mean_ms", "shift_min_ms", "shift_max_ms", "comments"])
+            items = []
+            for path in sorted(_glob.glob(os.path.join(pd_dir, "sub-*", "**", "*_desc-photodiodetiming.json"), recursive=True)):
+                try:
+                    with open(path, "r", encoding="utf-8") as handle:
+                        record = json.load(handle)
+                except (OSError, ValueError):
+                    continue
+                label = os.path.basename(path).replace("_desc-photodiodetiming.json", "")
+                per_line = []
+                # single-channel: per trigger line; binary-coded: per event name (its codes together)
+                for line, st in (record.get("lag_ms_per_line") or record.get("lag_ms_per_event") or {}).items():
+                    if st.get("n"):
+                        per_line.append(f"{line} {st.get('name', '')}".strip() + f": {st['mean']:.2f} ms (SD {st['sd'] or 0:.2f}, "
+                                        f"n={st['n']} of {st.get('n_pulses', '?')})")
+                    else:
+                        per_line.append(f"{line} {st.get('name', '')}".strip() + f": no flash ({st.get('n_pulses', '?')} pulses)")
+                caption = (f"{label} ({record.get('photodiode_channel', '')}, {record.get('status', '')}). "
+                           "Top left: mean photodiode signal around the pulses of each line. Top right: every pulse, "
+                           "in order of time. Bottom: the delays and the delay over the recording. "
+                           + "; ".join(per_line))
+                items.append((label, [((record.get("figures") or {}).get("photodiodelag", ""), caption)]))
+            _subject_gallery("Figures per recording", items)
+        except Exception as exc:
+            display(Markdown(f"\n\nCould not display the stage 4 results: `{type(exc).__name__}: {exc}`\n\n"))
+
+    # ---------------------------------------------------------
+    # Stage 5: sensor and headshape alignment plots (QC of the conversion)
+    # ---------------------------------------------------------
+    plot_dir = _stage_dir("5-kit_fif_plot_headshape_sensor_alignment", "2-a-kit_fif_plot_headshape_sensor_alignment")
     if not os.path.isdir(plot_dir):  # stage name before 2026-10-07
-        plot_dir = _stage_dir("3-kit_fif_plot_headshape_sensor_alignment", "2-a-kit_fif_plot_headshape_sensor_alignment")
+        plot_dir = _stage_dir("5-kit_fif_plot_headshape_sensor_alignment", "2-a-kit_fif_plot_headshape_sensor_alignment")
     if not os.path.isdir(plot_dir):
         plot_dir = os.path.join(deriv_root, "sensor_digitization_coregistration")
     alignment_summary = os.path.join(plot_dir, "alignment_summary.csv")
@@ -1766,7 +2136,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
         except Exception as exc:
             plot_summary_error = f"{type(exc).__name__}: {exc}"
     elif os.path.isdir(plot_dir):
-        # Existing reports made before stage 3 wrote an alignment audit retain
+        # Existing reports made before stage 5 wrote an alignment audit retain
         # their images. The note below makes their unverified status explicit.
         for directory, _, names in os.walk(plot_dir):
             plot_files.extend(
@@ -1774,12 +2144,12 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 for name in names if name.lower().endswith(".png")
             )
     if os.path.isfile(alignment_summary) or plot_files:
-        display(Markdown("\n\n# 3. Sensor and headshape alignment {#stage-3}\n\n"))
+        display(Markdown("\n\n# 5. Sensor and headshape alignment {#stage-5}\n\n"))
         display(Markdown(
-            "*Generated by script: `3-kit_fif_plot_headshape_sensor_alignment.py`*"
+            "*Generated by script: `5-kit_fif_plot_headshape_sensor_alignment.py`*"
         ))
         if os.path.isfile(alignment_summary):
-            display_processing_mne_version(alignment_summary, "Stage 3")
+            display_processing_mne_version(alignment_summary, "Stage 5")
         else:
             display_plot_mne_versions(plot_files)
         display(Markdown(
@@ -1801,7 +2171,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
                 display(Markdown(_md_table(plot_summary)))
             display(Markdown(
                 "\n\nImages are shown only when their source FIF still matches "
-                "the size and modification time recorded by stage 3.\n\n"
+                "the size and modification time recorded by stage 5.\n\n"
             ))
         elif plot_summary_error:
             display(Markdown(
@@ -1810,7 +2180,7 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             ))
         else:
             display(Markdown(
-                "\n\nThese are legacy alignment images without a saved stage-3 "
+                "\n\nThese are legacy alignment images without a saved stage-5 "
                 "audit. Their source FIF files have not been checked.\n\n"
             ))
         display(Markdown("\n\n## Alignment plots\n\n"))
@@ -1826,15 +2196,15 @@ If $K_s$ is empty, the point appears at the baseline with a distinct marker for 
             ))
 
     # ---------------------------------------------------------
-    # Stage 4: head movement between the HPI marker measurements
+    # Stage 6: head movement between the HPI marker measurements
     # ---------------------------------------------------------
-    hm_dir = _stage_dir("4-kit_head_movement", "2-b-kit_head_movement")
+    hm_dir = _stage_dir("6-kit_head_movement", "2-b-kit_head_movement")
     hm_summary = os.path.join(hm_dir, "head_movement_summary.csv")
     hm_markers = os.path.join(hm_dir, "head_movement_markers.csv")
     if os.path.isfile(hm_summary):
-        display(Markdown("\n\n# 4. Head movement between marker measurements {#stage-4}\n\n"))
-        display(Markdown("*Generated by script: `4-kit_head_movement.py`*"))
-        display_processing_mne_version(hm_summary, "Stage 4")
+        display(Markdown("\n\n# 6. Head movement between marker measurements {#stage-6}\n\n"))
+        display(Markdown("*Generated by script: `6-kit_head_movement.py`*"))
+        display_processing_mne_version(hm_summary, "Stage 6")
         _fname_hm, _cfg_hm = get_latest_config(hm_dir)
         _hm = ((_cfg_hm or {}).get("head_movement") or {}) if isinstance(_cfg_hm, dict) else {}
         try:
@@ -1982,14 +2352,14 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
 """))
 
     # ---------------------------------------------------------
-    # Stage 5: bad channel detection
+    # Stage 7: bad channel detection
     # ---------------------------------------------------------
-    badch_dir = _stage_dir("5-kit_detect_bad_channels", "3-a-kit_detect_bad_channels")
+    badch_dir = _stage_dir("7-kit_detect_bad_channels", "3-a-kit_detect_bad_channels")
     badch_summary = os.path.join(badch_dir, "bad_channels_summary.csv")
     if os.path.isfile(badch_summary):
-        display(Markdown("\n\n# 5. Bad channel detection {#stage-5}\n\n"))
-        display(Markdown("*Generated by script: `5-kit_detect_bad_channels.py`*"))
-        display_processing_mne_version(badch_summary, "Stage 5")
+        display(Markdown("\n\n# 7. Bad channel detection {#stage-7}\n\n"))
+        display(Markdown("*Generated by script: `7-kit_detect_bad_channels.py`*"))
+        display_processing_mne_version(badch_summary, "Stage 7")
         # Parameters actually used (from the stage's latest saved config copy)
         _fname_bc, _cfg_bc = get_latest_config(badch_dir)
         _bc = ((_cfg_bc or {}).get("bad_channels") or {}) if isinstance(_cfg_bc, dict) else {}
@@ -2035,7 +2405,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
 
         display(Markdown(
             "\n\n## What this step does\n\n"
-            "`5-kit_detect_bad_channels.py` establishes, for every recording, which MEG "
+            "`7-kit_detect_bad_channels.py` establishes, for every recording, which MEG "
             "sensors must not be used by the later stages (filtering, ICA, epoching, "
             "source analysis). **No channel is labelled bad by an algorithm.** For each "
             "recording the stage runs three passes in a fixed order: (1) a reviewer inspects "
@@ -2043,9 +2413,9 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "what they see; (2) the automatic checks described below compute *candidates* "
             "with the evidence behind each one; (3) the reviewer sees that evidence and "
             "confirms or rejects every candidate in the browser. The decision is recorded "
-            "next to the data so that stage 7 writes it into `info['bads']` of the filtered "
+            "next to the data so that stage 9 writes it into `info['bads']` of the filtered "
             "FIF and every later stage inherits the same list. A recording whose candidates "
-            "have not been reviewed stays `pending`: stage 7 then applies only "
+            "have not been reviewed stays `pending`: stage 9 then applies only "
             "human-provided channels and warns.\n\n"
             "### Which channels are examined\n\n"
             "On the NYUAD KIT system MNE types the 207 head sensors (KIT axial gradiometers, "
@@ -2259,7 +2629,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "identity (size, modification time) of the input FIF; "
             "`<entities>_desc-badchannels_metrics.tsv` holds every metric for every channel; "
             "`figures/` holds the PSD, the metric scatter, the sensor map and example traces. "
-            "`bad_channels_summary.csv` has one row per recording. Stage 7 reads the JSON "
+            "`bad_channels_summary.csv` has one row per recording. Stage 9 reads the JSON "
             "(`utilities.final_bad_channels_for_recording`), writes the list into "
             "`info['bads']` of the filtered FIF, stores it in its provenance sidecar and "
             "summary, and refuses to reuse a filtered FIF whose bad-channel list has changed. "
@@ -2430,14 +2800,14 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                     )))
 
     # ---------------------------------------------------------
-    # Stage 6: ICA (COGNESTIC recipe, human review)
+    # Stage 8: ICA (COGNESTIC recipe, human review)
     # ---------------------------------------------------------
-    ica_dir = _stage_dir("6-kit_ica", "3-b-kit_ica")
+    ica_dir = _stage_dir("8-kit_ica", "3-b-kit_ica")
     ica_summary = os.path.join(ica_dir, "ica_summary.csv")
     if os.path.isfile(ica_summary):
-        display(Markdown("\n\n# 6. ICA artefact decomposition {#stage-6}\n\n"))
-        display(Markdown("*Generated by script: `6-kit_ica.py`*"))
-        display_processing_mne_version(ica_summary, "Stage 6")
+        display(Markdown("\n\n# 8. ICA artefact decomposition {#stage-8}\n\n"))
+        display(Markdown("*Generated by script: `8-kit_ica.py`*"))
+        display_processing_mne_version(ica_summary, "Stage 8")
         _fname_ica, _cfg_ica = get_latest_config(ica_dir)
         _ic = ((_cfg_ica or {}).get("ica") or {}) if isinstance(_cfg_ica, dict) else {}
         def _icv(*keys, default=""):
@@ -2471,7 +2841,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "course (`08_EEG_MEG/A_1_Artifact_Correction.ipynb`, itself based on the "
             "MNE-Python ICA tutorial). **No component is removed without a human**: the "
             "automatic matches are proposals that a reviewer confirms, rejects or extends "
-            "in MNE's source browser; stage 7 then applies the reviewed solution to the "
+            "in MNE's source browser; stage 9 then applies the reviewed solution to the "
             "unfiltered recording before filtering, so no second copy of the data is kept.\n\n"
             "### What the ICA computes\n\n"
             "In words: the recording is modelled as a fixed linear mixture of a few sources. "
@@ -2479,7 +2849,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "rotates those directions until the resulting time courses are as independent "
             "(as non-Gaussian) as possible. Each component is a sensor map (its *topography*) "
             "plus a time course; the reviewer marks the components that are artefacts, and "
-            "stage 7 subtracts exactly their contribution from the unfiltered data, leaving "
+            "stage 9 subtracts exactly their contribution from the unfiltered data, leaving "
             "everything else untouched.\n\n"
             "::: {.callout-note collapse=\"true\" appearance=\"minimal\" title=\"The mathematics, step by step (click to expand)\"}\n\n"
             "Notation: the fit copy is $X \\in \\mathbb{R}^{n \\times T}$, $n$ channels (207 gradiometers minus "
@@ -2519,7 +2889,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "is fixed by the whitening), which is what the seed pins down. Assumptions: mutually independent "
             "sources, at most one Gaussian, a mixing that does not change during the recording (sensor and "
             "source geometry), $n \\ge k$.\n"
-            "5. **Cleaning** (stage 7, `ica.apply`, all $n$ PCA components kept). For the unfiltered recording "
+            "5. **Cleaning** (stage 9, `ica.apply`, all $n$ PCA components kept). For the unfiltered recording "
             "$X' \\in \\mathbb{R}^{n \\times T'}$ (same channels), $S' = W P_k (X'/\\sigma - m\\,\\mathbf{1}^{\\top})$ "
             "with the *same* $\\sigma, m, P_k, W$, nothing is refitted. With $E$ the excluded set,\n\n"
             "   $$\\tilde X' = X' - \\sum_{i \\in E} a_i\\, s_i'^{\\top} "
@@ -2532,7 +2902,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "unfiltered data.\n\n"
             ":::\n\n"
             "### Step 1: fit the ICA on a filtered copy\n\n"
-            "The 207 KIT head gradiometers minus the stage 5 bad channels "
+            "The 207 KIT head gradiometers minus the stage 7 bad channels "
             f"(the reference magnetometers never take part) are copied and "
             + (f"band-pass filtered between `ica.fit.l_freq` = {_i_l} Hz and `ica.fit.h_freq` = {_i_h} Hz "
                "in one zero-phase FIR pass (`raw.filter(l_freq, h_freq)`, equivalent to a "
@@ -2632,17 +3002,17 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "plus `manual_exclude`, are the decision (`review_status: reviewed`); the stage prints "
             "`Decision: excluded [...]`, saves the solution with `ica.save` including `exclude`, "
             "draws a final before/after overlay, closes the figures and opens the next recording. "
-            "With `--no-gui` the stage only fits and proposes (`review_status: pending`): stage 7 "
+            "With `--no-gui` the stage only fits and proposes (`review_status: pending`): stage 9 "
             "then removes only the manual components and warns. Reviews are kept across reruns; "
             "`--review-all` redoes them from the previous decision, `--reset-review` discards them, "
             "`--overwrite` refits. Proposals that appear after a review (changed proposer settings) "
             "are put to the reviewer on the next interactive run.\n\n"
             "### Outputs and how they are used\n\n"
-            "`derivatives/6-kit_ica/sub-*/` holds `<entities>_desc-ica_ica.fif` (the solution, "
+            "`derivatives/8-kit_ica/sub-*/` holds `<entities>_desc-ica_ica.fif` (the solution, "
             "`mne.preprocessing.read_ica`), `<entities>_desc-ica.json` (proposals, scores, review, "
             "settings, input identity), `<entities>_desc-ica_scores.tsv` (one row per component) and "
             "`figures/`. `ica_summary.csv` has one row per recording, rewritten after every recording. "
-            "Stage 7 reads the record through `utilities.final_ica_for_recording`, applies "
+            "Stage 9 reads the record through `utilities.final_ica_for_recording`, applies "
             "`ica.apply` with the reviewed exclusions after marking the bad channels and before "
             "filtering, and records the exclusions in its provenance and `filter_summary.csv`.\n\n"
         ))
@@ -2753,17 +3123,19 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             display(Markdown(f"Error reading the ICA summary: {e}"))
 
     # ---------------------------------------------------------
-    # Folder: 7-kit_apply_filters (fallback to filtered_data)
-    filt_dir = _stage_dir("7-kit_apply_filters", "4-kit_apply_filters")
+    # Stage 9: filtering
+    # ---------------------------------------------------------
+    # Folder: 9-kit_apply_filters (fallback to filtered_data)
+    filt_dir = _stage_dir("9-kit_apply_filters", "4-kit_apply_filters")
     if not os.path.exists(filt_dir):
         filt_dir = os.path.join(deriv_root, "filtered_data")
         
     filter_summary_csv = os.path.join(filt_dir, "filter_summary.csv")
     
     if os.path.exists(filter_summary_csv):
-        display(Markdown("\n\n# 7. Filtering {#stage-7}\n\n"))
-        display(Markdown("*Generated by script: `7-kit_apply_filters.py`*"))
-        display_processing_mne_version(filter_summary_csv, "Stage 7")
+        display(Markdown("\n\n# 9. Filtering {#stage-9}\n\n"))
+        display(Markdown("*Generated by script: `9-kit_apply_filters.py`*"))
+        display_processing_mne_version(filter_summary_csv, "Stage 9")
         display(Markdown(""))
 
         # ---------- Filtering background ----------
@@ -2772,10 +3144,10 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "MEG recordings always contain unwanted signals on top of the brain activity we care about. The two big nuisance sources are:\n\n"
             "1. **Powerline interference**: the building's electrical system radiates a strong magnetic field at the mains frequency (50 Hz in the UAE/Europe, 60 Hz in the US). It also leaks at harmonics (100 Hz, 150 Hz, …) because the waveform isn't a perfect sinusoid. We remove this with a **notch filter** that surgically zeroes out narrow bands around each line-frequency harmonic.\n"
             "2. **Out-of-band noise**: slow drifts below ~0.5 Hz (sweat, head movement, sensor instability) and high-frequency noise above the band where brain activity lives. We remove these with a **band-pass filter** that keeps only the frequencies of interest.\n\n"
-            "Together: each selected `.fif` produced in step 2 is read, the reviewed decisions of the two human-first stages are applied first, then the optional notch and the configured band-pass, and the cleaned `.fif` is written to `derivatives/7-kit_apply_filters/`:\n\n"
-            "- **Bad channels (stage 5)**: the final list of the reviewed record is written into `info['bads']` of the output. The channels stay in the file, marked bad, so later steps (epoch rejection, averaging, source analysis) know to ignore or interpolate them. While a recording is still *pending review*, only the human-provided channels are applied.\n"
-            "- **ICA (stage 6)**: the components the reviewer excluded are removed from the **unfiltered** data before the filters, as the COGNESTIC recipe prescribes (fit on a filtered copy, apply to the original). A pending review applies nothing automatic.\n\n"
-            "Each output has a `.json` sidecar with the input identity, the filter settings, the bad channels and the ICA components applied. Stage 7 reuses an existing filtered FIF only while that sidecar still matches; when the bad-channel list or the exclusions change after a new review, the row is reported as `existing_output_unverified` and stage 9 refuses that FIF until stage 7 is rerun with `--overwrite`. Stage 9 only epochs filtered files listed here."
+            "Together: each selected `.fif` produced in step 2 is read, the reviewed decisions of the two human-first stages are applied first, then the optional notch and the configured band-pass, and the cleaned `.fif` is written to `derivatives/9-kit_apply_filters/`:\n\n"
+            "- **Bad channels (stage 7)**: the final list of the reviewed record is written into `info['bads']` of the output. The channels stay in the file, marked bad, so later steps (epoch rejection, averaging, source analysis) know to ignore or interpolate them. While a recording is still *pending review*, only the human-provided channels are applied.\n"
+            "- **ICA (stage 8)**: the components the reviewer excluded are removed from the **unfiltered** data before the filters, as the COGNESTIC recipe prescribes (fit on a filtered copy, apply to the original). A pending review applies nothing automatic.\n\n"
+            "Each output has a `.json` sidecar with the input identity, the filter settings, the bad channels and the ICA components applied. Stage 9 reuses an existing filtered FIF only while that sidecar still matches; when the bad-channel list or the exclusions change after a new review, the row is reported as `existing_output_unverified` and stage 10 refuses that FIF until stage 9 is rerun with `--overwrite`. Stage 10 only epochs filtered files listed here."
         ))
         display(Markdown(""))
         display(Markdown(
@@ -2795,7 +3167,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
 
         display(Markdown(
             "\n\n## Filtering log\n\n"
-            "**How to read the table:** each row is one `.fif` file (the table keeps every recording filtered so far, a subject-by-subject run replaces only its own rows). `notch_enabled` states whether a notch was applied and `line_freq` records the nominal mains frequency. `bandpass_l_freq` / `bandpass_h_freq` give the band-pass cutoffs. `bad_channels` and `bad_channel_source` (`ok`, `pending_review`, `stale_input`, `no_record`) show what stage 5 contributed, `ica_excluded` and `ica_source` what stage 6 contributed. `status` should be `success` (or `skipped`: an earlier output still valid) for every row; `error` with `existing_output_unverified` means the reviewed decisions changed after the FIF was made.\n\n"
+            "**How to read the table:** each row is one `.fif` file (the table keeps every recording filtered so far, a subject-by-subject run replaces only its own rows). `notch_enabled` states whether a notch was applied and `line_freq` records the nominal mains frequency. `bandpass_l_freq` / `bandpass_h_freq` give the band-pass cutoffs. `bad_channels` and `bad_channel_source` (`ok`, `pending_review`, `stale_input`, `no_record`) show what stage 7 contributed, `ica_excluded` and `ica_source` what stage 8 contributed. `status` should be `success` (or `skipped`: an earlier output still valid) for every row; `error` with `existing_output_unverified` means the reviewed decisions changed after the FIF was made.\n\n"
         ))
         try:
             df_filt = _read_csv(filter_summary_csv, dtype=str)
@@ -2815,14 +3187,14 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             try:
                 _browse = _results.browse_filtered_snippet(RESULTS)
                 display(Markdown(
-                    "\n\n## Browse the filtered data in MNE {#stage-7-browse}\n\n"
+                    "\n\n## Browse the filtered data in MNE {#stage-9-browse}\n\n"
                     "The filtered recordings are the input of every later stage, so it is worth scrolling through "
-                    "them: the code below opens one in MNE's interactive browser (`raw.plot`), with the stage-8 "
-                    "events drawn as markers named after their conditions and the bad channels of stage 5 in grey. "
+                    "them: the code below opens one in MNE's interactive browser (`raw.plot`), with the stage-3 "
+                    "events drawn as markers named after their conditions and the bad channels of stage 7 in grey. "
                     "The loop prints every filtered recording; change the `res.recording(...)` line to open "
                     "another. Run it in a Python with MNE and a display (not inside this report); `block=True` "
                     "keeps the window open until it is closed. The commented lines show the same recording before "
-                    "stage 7 and its spectrum after filtering.\n\n"
+                    "stage 9 and its spectrum after filtering.\n\n"
                     "```python\n" + _browse.code.rstrip("\n") + "\n```\n\n"
                     + ("**Files:** " + ", ".join(f"`{_portable_report_text(f)}`" for f in _browse.files) + "\n\n"
                        if _browse.files else "")
@@ -2831,134 +3203,31 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 display(Markdown(f"\n\n*Browse code unavailable: `{type(exc).__name__}: {exc}`*\n\n"))
 
     # ---------------------------------------------------------
-    # Stage 8: event extraction variants, in script-name order
+    # Stage 10: epochs and evoked responses
     # ---------------------------------------------------------
-    display_summary_stage(
-        deriv_root,
-        "8-kit_compute_events_STI014",
-        "STI 014 events",
-        "events_summary.csv",
-        "This script finds event onsets on the configured stimulus channel "
-        "using MNE's find_events and saves the resulting event files. "
-        "Check events_found and status for every recording.",
-        relevant_keys=["events"],
-    )
-    display_summary_stage(
-        deriv_root,
-        "8-kit_compute_events_multi_channel",
-        "Multi-channel events",
-        "auto_events_index.csv",
-        "This script derives event onsets from multiple KIT trigger channels. "
-        "Review the saved event counts, output paths, and status for each recording. "
-        "The onset-delay setting can split adjacent events even without an "
-        "all-channel idle gap. Review warnings for held channels, noncoactive "
-        "codes, or late falling-only changes, which can leave the intended "
-        "code uncertain. Rows with these conditions have a review-required "
-        "status; this does not stop stage 9 from reading their event files.",
-        relevant_keys=["events", "plots"],
-    )
-
-    # Folder: 8-kit_compute_events_single_channel (fallback to triggers_to_events)
-    eve_dir = _stage_dir("8-kit_compute_events_single_channel", "5-kit_compute_events_single_channel")
-    if not os.path.exists(eve_dir):
-        eve_dir = os.path.join(deriv_root, "triggers_to_events")
-        
-    events_csv = os.path.join(eve_dir, "auto_events_index.csv")
-    
-    if os.path.exists(events_csv):
-        display(Markdown("\n\n# 8. Single-channel events {#stage-8}\n\n"))
-        display(Markdown("*Generated by script: `8-kit_compute_events_single_channel.py`*"))
-        display_processing_mne_version(events_csv, "Stage 8")
-        display(Markdown(""))
-
-        # ---------- Events background ----------
-        display(Markdown(
-            "\n\n## What this step does\n\n"
-            "After the sanity check has confirmed the trigger pulses look right, this step **extracts the exact onset times** of every event and writes them in two formats:\n\n"
-            "- An **`.eve` file**: the standard MNE events table: `(sample_index, previous_value, current_value)`. Downstream tools (epoching, evoked) consume this.\n"
-            "- A **`_events_detail.tsv` file**: a richer auditable record with sample index, time in seconds, channel name (e.g. `MISC 002`), and the event-type label.\n\n"
-            "The script can also save per-recording **stimulus-channel plots** in the format selected by `plots.format` (`pdf` by default). These show the trigger waveforms for visual inspection."
-        ))
-        display(Markdown(""))
-        display(Markdown(
-            "\n\n## Terminology\n\n"
-            "- **Event**: a discrete time-stamped occurrence during the recording (e.g. \"stimulus onset\", \"button press\", \"trial start\").\n"
-            "- **Trigger**: the *signal* (a voltage pulse) used to mark an event in the recording. Generated by the stimulus computer, recorded on the MISC channels.\n"
-            "- **`.eve` (MNE events file)**: a small text file MNE uses to drive epoching.\n"
-            "- **Sample index**: the position in the continuous recording at which the event occurred. Time in seconds = `sample_index / sfreq`.\n"
-            "- **Event code**: a small integer identifying the event type. In single-channel mode, codes can correspond to KIT trigger-channel indices such as 224 or 225.\n\n"
-        ))
-        display(Markdown(""))
-
-        # Display Config Info
-        fname, cfg = get_latest_config(eve_dir)
-        if cfg:
-            display(Markdown("\n\n## Configuration Used\n\n"))
-            display_config_info(fname, cfg, relevant_keys=['plots', 'events'], config_dir=eve_dir)
-
-        display(Markdown(
-            "\n\n## Event extraction log\n\n"
-            "**How to read the table:** each row is one `.fif` file. `n_events` is the total number of events found; if this disagrees with the sanity-check `csv_events` count for the same recording, investigate. `events_eve` and `detail_tsv` point at the two files written. `stim_plot` is the path to the per-recording trigger plot when plot saving is enabled.\n\n"
-        ))
-        try:
-            df_eve = _read_csv(events_csv, dtype=str)
-            for col in df_eve.columns:
-                if df_eve[col].dtype == object:
-                    try: df_eve[col] = df_eve[col].astype(str).str.replace('\\', '/')
-                    except: pass
-            if df_eve.empty:
-                display(Markdown("\n\nThe latest run selected no recordings.\n\n"))
-            else:
-                display(Markdown(_md_table(df_eve)))
-            
-            if 'stim_plot' in df_eve.columns and not df_eve.empty:
-                display(Markdown("\n\n## Stimulus channel plots\n\n"))
-                for idx, row in df_eve.iterrows():
-                    plot_path = _local_artifact_path(row.get('stim_plot'))
-                    if plot_path and str(plot_path).lower() != 'nan' and str(plot_path).strip() != '':
-                        if os.path.exists(plot_path):
-                            display(Markdown(
-                                f"\n\n### {os.path.basename(row.get('file', 'Unknown File'))}\n\n"
-                            ))
-                            plot_path_fixed = _report_image_path(plot_path)
-                            if str(plot_path).lower().endswith((".png", ".svg")):
-                                display(Markdown(f"![Stim Plot](<{plot_path_fixed}>)\n\n" + _snippet_md(plot_path)))
-                            else:
-                                display(Markdown(
-                                    "Stimulus plot saved at "
-                                    f"`{_portable_report_text(plot_path)}`. "
-                                    "Open it from the dataset derivatives."
-                                ))
-                            display(Markdown("\n---\n"))
-        except Exception as e:
-            display(Markdown(f"Error reading events logs: {e}"))
-
-    # ---------------------------------------------------------
-    # Epochs & Evoked Section
-    # ---------------------------------------------------------
-    # Folder: 9-kit_evoked_response_single_channel (fallback to epochs_evoked)
-    epo_dir = _stage_dir("9-kit_evoked_response_single_channel", "6-kit_evoked_response_single_channel")
+    # Folder: 10-kit_evoked_response_single_channel (fallback to epochs_evoked)
+    epo_dir = _stage_dir("10-kit_evoked_response_single_channel", "6-kit_evoked_response_single_channel")
     if not os.path.exists(epo_dir):
         epo_dir = os.path.join(deriv_root, "epochs_evoked")
         
     epo_csv = os.path.join(epo_dir, "epochs_evoked_summary.csv")
     
     if os.path.exists(epo_csv):
-        display(Markdown("\n\n# 9. Epochs and evoked responses (single channel) {#stage-9}\n\n"))
-        display(Markdown("*Generated by script: `9-kit_evoked_response_single_channel.py`*"))
-        display_processing_mne_version(epo_csv, "Stage 9")
+        display(Markdown("\n\n# 10. Epochs and evoked responses (single channel) {#stage-10}\n\n"))
+        display(Markdown("*Generated by script: `10-kit_evoked_response_single_channel.py`*"))
+        display_processing_mne_version(epo_csv, "Stage 10")
         display(Markdown(""))
 
         # ---------- Epoching / evoked background ----------
         display(Markdown(
             "\n\n## What this step does\n\n"
             "Up to this point the data has been continuous: one long time series per channel, covering minutes of recording. To analyze responses to a *particular* event type, we need to slice the continuous recording into short fixed-length windows time-locked to each event. Those windows are called **epochs**. Averaging epochs of the same condition cancels out random brain background activity and reveals the **evoked response**: the consistent neural reaction to that stimulus.\n\n"
-            "The input is the **stage-7 filtered FIF** of each recording and its `.eve` file from step 8. That FIF already carries the reviewed decisions of the pipeline: the stage 5 bad channels in `info['bads']`, the stage 6 ICA components removed, the notch and band-pass applied. This stage never recomputes any of it; it records what the input carried (`bad_channels`, `ica_excluded` in the table) and refuses a filtered FIF that stage 7 flags as outdated (`blocked_unverified_filter`: rerun stage 7 with `--overwrite`) or that does not exist yet (`missing_filtered_input`: run stage 7). `epoching.input: raw` is the explicit way to epoch the unfiltered step-2 file instead (bad channels still applied, no ICA, no filter). It then:\n\n"
+            "The input is the **stage-9 filtered FIF** of each recording and its `.eve` file from stage 3. That FIF already carries the reviewed decisions of the pipeline: the stage 7 bad channels in `info['bads']`, the stage 8 ICA components removed, the notch and band-pass applied. This stage never recomputes any of it; it records what the input carried (`bad_channels`, `ica_excluded` in the table) and refuses a filtered FIF that stage 9 flags as outdated (`blocked_unverified_filter`: rerun stage 9 with `--overwrite`) or that does not exist yet (`missing_filtered_input`: run stage 9). `epoching.input: raw` is the explicit way to epoch the unfiltered step-2 file instead (bad channels still applied, no ICA, no filter). It then:\n\n"
             "1. **Epochs the data**: cuts a window from `tmin` seconds before each event to `tmax` seconds after.\n"
             "2. **Applies baseline correction**: subtracts the mean of the data in the baseline period (typically `[-0.2, 0]` s) from every sample in each epoch. This removes any slow drift that survived filtering and gives all epochs a common zero.\n"
             "3. **Rejects bad epochs**: any epoch where the signal exceeds the `reject` thresholds (e.g. > 4 pT for magnetometers, typically indicating an eyeblink or muscle artifact) is dropped. Channels marked bad are kept in the epochs but ignored by this test, so one dead sensor cannot reject every epoch.\n"
             "4. **Averages**: the remaining epochs of each condition are averaged together to produce the **evoked response** (one waveform per channel per condition).\n\n"
-            "Outputs: an `.fif` file containing the epochs (saved per recording, per event type), an `.fif` containing the evoked and a `.json` record next to it (input identity, bad channels, ICA, filter settings, windows, and per condition the number of events, kept epochs and dropped epochs with their reasons). All are written under `derivatives/9-kit_evoked_response_single_channel/`."
+            "Outputs: an `.fif` file containing the epochs (saved per recording, per event type), an `.fif` containing the evoked and a `.json` record next to it (input identity, bad channels, ICA, filter settings, windows, and per condition the number of events, kept epochs and dropped epochs with their reasons). All are written under `derivatives/10-kit_evoked_response_single_channel/`."
         ))
         display(Markdown(""))
         display(Markdown(
@@ -3055,46 +3324,154 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             display(Markdown(f"\n\nCould not display the evoked figures: `{type(e).__name__}: {e}`\n\n"))
 
     # ---------------------------------------------------------
-    # Stage 10: FreeSurfer reconstruction and scalp surface
+    # Stage 11: time-frequency power and inter-trial coherence
     # ---------------------------------------------------------
-    def _first_stage_dir(*names):
-        """Current derivative folder, or the pre-renumbering one if only it exists."""
-        for name in names:
-            path = os.path.join(deriv_root, name)
-            if os.path.isdir(path):
-                return path
-        return os.path.join(deriv_root, names[0])
-
-    def _float_or_nan(value):
+    df_tf, tf_dir = _analysis_stage(
+        "11-kit_time_frequency", 11, "Time-frequency power and inter-trial coherence", "11-kit_time_frequency.py",
+        "time_frequency_summary.csv",
+        "The evoked response (stage 10) keeps only what is phase-locked to the event: oscillatory activity whose phase "
+        "varies from trial to trial (the alpha suppression over visual cortex when a stimulus appears, the beta "
+        "rebound after a movement, gamma bursts) averages out in the time domain. This stage decomposes every trial "
+        "of the stage-10 epochs into time and frequency with **Morlet wavelets** (`mne.Epochs.compute_tfr`), averages "
+        "the **power** over trials (so induced activity survives) and computes the **inter-trial coherence** (ITC: "
+        "how consistent the phase is across trials at each time and frequency; 1 = identical phase in every trial, "
+        "0 = random; high where the response is evoked).\n\n"
+        "1. Wavelets at `time_frequency.freqs` (log-spaced between `fmin` and `fmax` by default) with `n_cycles` "
+        "cycles (`cycles_per_hz` x frequency, at least `min_cycles`): more cycles sharpen the frequency resolution "
+        "and blur the time resolution. A wavelet's Gaussian envelope has the width sigma_t = n_cycles / (2 pi f); a "
+        "frequency is kept when 6 sigma_t fits in the epoch (`freqs_dropped` lists the others), and the first and "
+        "last 3 sigma_t of the epoch (`edge_s`, hatched in the figures) mix with what lies beyond the epoch: peaks "
+        "are not searched there, and a response in that stretch needs longer epochs (`epoching.tasks`). An epoch "
+        "shorter than MNE's wavelet (10 sigma_t) is mirrored at both ends for the convolution and cropped back "
+        "(`pad_s`). Conditions with fewer than `min_epochs` trials are skipped.\n"
+        "2. The power is saved as it is; for the figures and the band time courses it is **baseline-corrected** "
+        "(`baseline.mode`, `logratio` by default: log10 of power over the mean power in the baseline, 0 = no change, "
+        "+0.3 = twice the baseline) over the epoch's baseline window.\n"
+        "3. **Band time courses**: the corrected power averaged over sensors and over the frequencies of every band of "
+        "`time_frequency.bands`, with the peak of each band after the event.\n\n"
+        "**How to read the table:** one row per recording and condition; `peak_band`, `peak_time_s`, `peak_value` "
+        "give the band with the largest change (in the baseline-corrected unit) and when; `itc_peak` with its time and "
+        "frequency says where the response is most phase-locked. The figures per recording show the power (mean over "
+        "sensors), the ITC, the band time courses and, per band, where on the helmet the change is strongest at the "
+        "band's peak.",
+        ["time_frequency", "epoching"],
+        "- **Morlet wavelet**: a sinusoid at one frequency windowed by a Gaussian; convolving the signal with it gives "
+        "the amplitude and phase at that frequency around every instant.\n"
+        "- **Induced vs evoked power**: evoked = phase-locked to the event (also visible in the average); induced = "
+        "power that rises or falls after the event without a fixed phase (only visible in the trial-wise power).\n"
+        "- **ITC (inter-trial coherence)**: the length of the mean of the unit phase vectors over trials, between 0 "
+        "and 1.\n"
+        "- **logratio**: log10(power / baseline power); 0.3 = a doubling, -0.3 = a halving.",
+    )
+    if df_tf is not None:
         try:
-            return float(value)
-        except (TypeError, ValueError):
-            return float("nan")
+            table = _round_columns(df_tf.copy(), ["peak_value", "itc_peak"], 3)
+            table = _round_columns(table, ["peak_time_s", "itc_peak_time_s"], 3)
+            display(Markdown("\n\n## Per-recording and per-condition results\n\n"))
+            _show_table(table, ["subject", "session", "task", "run", "split", "condition", "code", "status", "n_epochs",
+                                "fmin", "fmax", "n_freqs", "baseline_mode", "freqs_dropped", "edge_s", "pad_s", "peak_band", "peak_time_s",
+                                "peak_value", "itc_peak", "itc_peak_time_s", "itc_peak_freq_hz", "message"])
+            items = []
+            for record in _stage_records(tf_dir, "*_desc-timefrequency.json"):
+                ent = record.get("entities", {})
+                label = " ".join(f"{k}-{ent[k]}" for k in ("subject", "session", "task", "run", "split", "proc") if ent.get(k))
+                pairs = []
+                for cond in record.get("conditions", []):
+                    figs = cond.get("figures") or {}
+                    unit = cond.get("unit", "")
+                    pairs.append((figs.get("tfr", ""), f"{cond.get('condition')}: power over time and frequency, mean over sensors, "
+                                                       f"{cond.get('baseline_mode')} baseline ({unit}; {cond.get('n_epochs')} epochs)"))
+                    pairs.append((figs.get("itc", ""), f"{cond.get('condition')}: inter-trial coherence, mean over sensors"))
+                    pairs.append((figs.get("bands", ""), f"{cond.get('condition')}: band power over time ({unit})"))
+                    pairs.append((figs.get("topomaps", ""), f"{cond.get('condition')}: band power on the helmet at each band's peak"))
+                items.append((f"{label}: time-frequency", pairs))
+            _subject_gallery("Figures per recording", items)
+        except Exception as exc:
+            display(Markdown(f"\n\nCould not display the stage 11 results: `{type(exc).__name__}: {exc}`\n\n"))
 
-    def _cohort_line(values, label, unit, digits=2):
-        values = pd.to_numeric(pd.Series(values), errors="coerce").dropna()
-        if values.empty:
-            return ""
-        sd = values.std(ddof=1) if len(values) > 1 else 0.0
-        f = f".{digits}f"
-        return (
-            f"| {label} | {len(values)} | {values.mean():{f}} ± {sd:{f}} {unit} | "
-            f"{values.median():{f}} {unit} | {values.min():{f}} to {values.max():{f}} {unit} |"
-        )
+    # ---------------------------------------------------------
+    # Stage 12: spectra of long recordings
+    # ---------------------------------------------------------
+    df_sp, sp_dir = _analysis_stage(
+        "12-kit_sleep_spectra", 12, "Spectra and band powers of the long recordings", "12-kit_sleep_spectra.py",
+        "spectra_summary.csv",
+        "Sleep and rest recordings have no events to average; their content is described by the **power spectrum** "
+        "(how much signal there is at each frequency) and by the **band powers**: delta (1 to 4 Hz, deep sleep), theta "
+        "(4 to 8 Hz, drowsiness and light sleep), alpha (8 to 12 Hz, relaxed wakefulness with the eyes closed), sigma "
+        "(12 to 16 Hz, sleep spindles) and beta (16 to 30 Hz, active wakefulness).\n\n"
+        "Per recording the stage computes the Welch spectrum of every sensor over the **whole recording** (mean "
+        "spectrum, band powers per sensor, the frequency of the alpha peak), and **over time**: the recording is cut "
+        "into windows (`spectra.window_s`, every `spectra.step_s`), each window gets its own spectrum, and the "
+        "absolute and the relative power of every band (fraction of the power between `fmin` and `fmax`) is followed "
+        "across the windows, together with the ratio of two bands (`spectra.ratio`, alpha over delta by default, which "
+        "falls as the subject falls asleep and rises on arousal). When a task spans several runs (e.g. a sleep block "
+        "recorded as run-01 to run-04) the windows of all runs are placed on one "
+        "**session clock** from `scans.tsv`, so the whole sleep block reads as one curve.\n\n"
+        "**Reading the figures:** in the spectrum, a bump around 10 Hz is the alpha rhythm, a steep rise towards 1 Hz "
+        "is slow-wave activity; the spectrogram shows the same over time; the band-power plot is the summary. Units "
+        "are fT$^2$/Hz (KIT gradiometers typed as magnetometers).",
+        ["spectra", "filters"],
+        "- **Welch PSD**: the spectrum averaged over overlapping segments of `welch_segment_s` seconds "
+        "(frequency resolution 1 / segment length).\n"
+        "- **Relative band power**: the band's share of the total power between `fmin` and `fmax`, which removes "
+        "differences of overall signal amplitude between windows and subjects.",
+    )
+    if df_sp is not None:
+        try:
+            table = _round_columns(df_sp.copy(), ["duration_s", "peak_alpha_hz"], 1)
+            display(Markdown("\n\n## Recordings\n\n"))
+            _ratio_name = "/".join(str(v) for v in (((config if isinstance(config, dict) else {}).get("spectra") or {}).get("ratio") or ["alpha", "delta"]))
+            _show_table(table, ["subject", "session", "task", "acq", "run", "input", "n_channels", "duration_s", "n_windows",
+                                "window_s", "step_s", "peak_alpha_hz", "bands", "status", "warning", "message"])
+            session_pairs = []
+            for path in sorted(_glob.glob(os.path.join(sp_dir, "sub-*", "**", "figures", "*_desc-session_bandtime.png"), recursive=True)):
+                session_pairs.append((path, f"{os.path.basename(path).replace('_desc-session_bandtime.png', '')}: relative band "
+                                            f"power and {_ratio_name} ratio over the whole session (dotted lines: run starts)"))
+            _group_figures("Band power over the session", session_pairs)
+            items = []
+            records = []
+            for path in sorted(_glob.glob(os.path.join(sp_dir, "sub-*", "**", "*_desc-spectra.json"), recursive=True)):
+                try:
+                    with open(path, "r", encoding="utf-8") as handle:
+                        records.append(json.load(handle))
+                except (OSError, ValueError):
+                    continue
+            for record in records:
+                figs = record.get("figures") or {}
+                ent = record.get("entities") or {}
+                label = os.path.basename(record.get("input_fif", "")).split("_desc-")[0]
+                bands = record.get("bands") or {}
+                pairs = [
+                    (figs.get("spectrum", ""), f"{label}: mean spectrum over the whole recording (shade: 10th to 90th percentile "
+                                               f"over sensors); alpha peak {record.get('peak_alpha_hz')} Hz"),
+                    (figs.get("bandtopo", ""), f"{label}: relative band power per sensor"),
+                    (figs.get("spectrogram", ""), f"{label}: mean spectrum over time"),
+                    (figs.get("bandtime", ""), f"{label}: relative band power and {_ratio_name} ratio over time; mean relative "
+                                               "power over the recording: "
+                                               + ", ".join(f"{b} {v.get('rel_mean', 0) * 100:.0f} %" for b, v in bands.items())),
+                ]
+                items.append((label, [(p_, c_) for p_, c_ in pairs if p_]))
+            _subject_gallery("Figures per recording", items)
+        except Exception as exc:
+            display(Markdown(f"\n\nCould not display the stage 12 results: `{type(exc).__name__}: {exc}`\n\n"))
 
-    fs_stage_dir = _first_stage_dir("10-freesurfer_reconstruction", "7-freesurfer_reconstruction", "8-freesurfer_reconstruction_script")
+    # ---------------------------------------------------------
+    # Stage 13: FreeSurfer reconstruction and scalp surface
+    # ---------------------------------------------------------
+
+    fs_stage_dir = _first_stage_dir("13-freesurfer_reconstruction", "7-freesurfer_reconstruction", "8-freesurfer_reconstruction_script")
     fs_summary_csv = os.path.join(fs_stage_dir, "freesurfer_summary.csv")
 
     if os.path.exists(fs_summary_csv):
         fs_script = (
-            "10-freesurfer_reconstruction.py"
-            if os.path.basename(fs_stage_dir).startswith("7-")
+            "13-freesurfer_reconstruction.py"
+            if os.path.basename(fs_stage_dir) != "8-freesurfer_reconstruction_script"
             else "8-freesurfer_reconstruction_script.py (before the stage renumbering)"
         )
-        display(Markdown("\n\n# 10. FreeSurfer anatomical reconstruction {#stage-10}\n\n"))
+        display(Markdown("\n\n# 13. FreeSurfer anatomical reconstruction {#stage-13}\n\n"))
         display(Markdown(f"*Generated by script: `{fs_script}`*"))
         display(Markdown(
-            "\n\n**Stage 10 MNE-Python version:** Not used by this FreeSurfer "
+            "\n\n**Stage 13 MNE-Python version:** Not used by this FreeSurfer "
             "reconstruction stage.\n\n"
         ))
         display(Markdown(
@@ -3109,7 +3486,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "individual reconstruction. When FreeSurfer stops because the image "
             "field of view exceeds 256 mm and `freesurfer.auto_cw256` is true, "
             "the subject is resumed once with `-cw256`, which crops the conformed "
-            "volume to 256 mm; stage 11 checks that the crop kept the whole head.\n\n"
+            "volume to 256 mm; stage 14 checks that the crop kept the whole head.\n\n"
             "Completed subjects are skipped only after checking the done marker, "
             "the final recon-all success line, absence of an error marker, and "
             "the required MRI, surface, annotation, and statistics outputs. "
@@ -3120,13 +3497,13 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "`surf/lh.seghead` with FreeSurfer `mkheadsurf -subjid <subject> -srcvol T1.mgz "
             "-thresh1 <t> -thresh2 <t>` (`freesurfer.scalp_threshold`, default 20), the "
             "same call MNE's `make_scalp_surfaces` makes. It is rebuilt when it is "
-            "missing or older than `mri/T1.mgz`. The MNE coregistration GUI in stage 12 "
+            "missing or older than `mri/T1.mgz`. The MNE coregistration GUI in stage 15 "
             "fits the digitised head shape to this surface.\n\n"
             "With `freesurfer.missing_anat: fsaverage`, "
             "subjects with neither a T1w image nor a completed individual "
             "reconstruction are marked as template users without "
             "running `recon-all`; each still needs its own manual MEG-to-template "
-            "coregistration transform in stage 12. A present T1w with a failed "
+            "coregistration transform in stage 15. A present T1w with a failed "
             "reconstruction is never replaced by the template automatically."
         ))
         display(Markdown(""))
@@ -3209,7 +3586,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                     "more than one build; `unknown` means no build stamp was found. "
                     "`action` is what the latest run did (`skip` for a verified "
                     "reconstruction); whether a subject was ever cropped with `-cw256` "
-                    "is shown in stage 11.\n\n"
+                    "is shown in stage 14.\n\n"
                 ))
             audit_table = df_fs[report_columns].rename(columns={
                 "freesurfer_version": "run_freesurfer_version",
@@ -3228,24 +3605,24 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             ))
 
     # ---------------------------------------------------------
-    # Stage 11: reconstruction quality control
+    # Stage 14: reconstruction quality control
     # ---------------------------------------------------------
-    qc_dir = _stage_dir("11-freesurfer_qc", "7-a-freesurfer_qc")
+    qc_dir = _stage_dir("14-freesurfer_qc", "7-a-freesurfer_qc")
     qc_summary_csv = os.path.join(qc_dir, "freesurfer_qc_summary.csv")
     if os.path.isfile(qc_summary_csv):
-        display(Markdown("\n\n# 11. Reconstruction quality control {#stage-11}\n\n"))
-        display(Markdown("*Generated by script: `11-freesurfer_qc.py`*"))
-        display_processing_mne_version(qc_summary_csv, "Stage 11")
+        display(Markdown("\n\n# 14. Reconstruction quality control {#stage-14}\n\n"))
+        display(Markdown("*Generated by script: `14-freesurfer_qc.py`*"))
+        display_processing_mne_version(qc_summary_csv, "Stage 14")
         display(Markdown(
             "\n\n## What this step does\n\n"
             "Every FreeSurfer reconstruction is put in front of a reviewer before "
-            "stage 12 may use it. No algorithm accepts or rejects a reconstruction: "
+            "stage 15 may use it. No algorithm accepts or rejects a reconstruction: "
             "the automatic checks only flag *candidates* for a closer look, and the "
             "verdict is the reviewer's.\n\n"
             "**Steps per subject.**\n\n"
-            "1. Completion: the same recon-all evidence as stage 10 (done marker, "
+            "1. Completion: the same recon-all evidence as stage 13 (done marker, "
             "successful last log line, no error marker, required outputs).\n"
-            "2. Scalp: `surf/lh.seghead` from stage 10 must exist and be newer than "
+            "2. Scalp: `surf/lh.seghead` from stage 13 must exist and be newer than "
             "`mri/T1.mgz`. `mne.bem.make_scalp_surfaces(force=True)` then writes "
             "`bem/<subject>-head-dense.fif` and the decimated `-head-medium.fif` "
             "(30 000 triangles) and `-head-sparse.fif` (2 500 triangles); MNE reuses "
@@ -3270,7 +3647,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "    - head coverage: the fraction of `lh.seghead` vertices lying within "
             "`fov_clip_tolerance_mm` of each face of the conformed volume. A clipped "
             "nose, vertex or side flattens the scalp and biases the head-shape fit "
-            "in stage 12; the inferior face (neck) is reported but not flagged. "
+            "in stage 15; the inferior face (neck) is reported but not flagged. "
             "Subjects cropped with `recon-all -cw256` are marked;\n"
             "    - minimum and 1st-percentile distance from the pial surface to the "
             "scalp; scalp mesh open edges (flagged) and Euler characteristic (reported: "
@@ -3293,7 +3670,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "also be given in `freesurfer_qc.override` (a human decision in the YAML).\n\n"
             "A verdict is tied to `recon-all.done`, `T1.mgz`, `lh.seghead` and the "
             "dense head surface; if any changes, the subject is reviewed again. "
-            "Stage 12 coregisters a subject to its own MRI only after `pass` or "
+            "Stage 15 coregisters a subject to its own MRI only after `pass` or "
             "`pass_with_note`; `use_fsaverage` sends it to the template.\n\n"
         ))
         qc_config_name, qc_config = get_latest_config(qc_dir)
@@ -3372,7 +3749,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 display(Markdown("\n\n## Evidence per subject\n\n"))
                 # Three key figures are embedded (the HTML embeds images, so all
                 # seven per subject would make the report very large); the others
-                # are listed and are shown in the stage 11 review window.
+                # are listed and are shown in the stage 14 review window.
                 captions = {
                     "coverage": "Head coverage over the full field of view (red edge = scalp clipped)",
                     "surfaces_coronal": "White (blue), pial (red) and scalp (yellow) on T1, coronal",
@@ -3403,7 +3780,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                         if checks:
                             body.append("Review steps confirmed: " + ", ".join(f"{k} ({v})" for k, v in checks.items()) + ".")
                     elif record.get("status") == "ok":
-                        body.append("**Pending review**: stage 12 will not use this reconstruction yet.")
+                        body.append("**Pending review**: stage 15 will not use this reconstruction yet.")
                     for note in record.get("scalp_notes") or []:
                         body.append(f"Decimated scalp note: {note}")
                     flags = record.get("flags") or []
@@ -3435,25 +3812,25 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             ))
 
     # ---------------------------------------------------------
-    # Stage 12: manual MRI-to-head coregistration
+    # Stage 15: manual MRI-to-head coregistration
     # ---------------------------------------------------------
-    mri_coreg_dir = _first_stage_dir("12-kit_mri_coreg", "8-kit_mri_coreg", "7-kit_mri_coreg")
+    mri_coreg_dir = _first_stage_dir("15-kit_mri_coreg", "8-kit_mri_coreg", "7-kit_mri_coreg")
     mri_coreg_summary = os.path.join(mri_coreg_dir, "coreg_summary.csv")
     if os.path.isfile(mri_coreg_summary):
-        display(Markdown("\n\n# 12. MRI and MEG coregistration {#stage-12}\n\n"))
+        display(Markdown("\n\n# 15. MRI and MEG coregistration {#stage-15}\n\n"))
         display(Markdown(
-            f"\n\n*Generated by script: `{'12-kit_mri_coreg.py' if os.path.basename(mri_coreg_dir).startswith('8-') else '7-kit_mri_coreg.py (before the stage renumbering)'}`*\n\n"
+            f"\n\n*Generated by script: `{'15-kit_mri_coreg.py' if os.path.basename(mri_coreg_dir) != '7-kit_mri_coreg' else '7-kit_mri_coreg.py (before the stage renumbering)'}`*\n\n"
         ))
-        display_processing_mne_version(mri_coreg_summary, "Stage 12")
+        display_processing_mne_version(mri_coreg_summary, "Stage 15")
         display(Markdown(
             "\n\n## What this step does\n\n"
             "An operator aligns one selected coregistration instance per subject "
             "(its digitised head shape and fiducials) to the subject's MRI in the "
             "MNE coregistration GUI and saves the head-to-MRI transform. The MRI is "
-            "the individual stage 10 reconstruction when stage 11 recorded `pass` "
+            "the individual stage 13 reconstruction when stage 14 recorded `pass` "
             "or `pass_with_note` for the current files "
             "(`coregistration.require_mri_qc`), or `fsaverage` when the subject has "
-            "no T1w (`freesurfer.missing_anat: fsaverage`) or the 11 verdict is "
+            "no T1w (`freesurfer.missing_anat: fsaverage`) or the stage 14 verdict is "
             "`use_fsaverage`. Other subjects are skipped with the reason.\n\n"
             "In the GUI the operator checks or places LPA, nasion and RPA on the MRI "
             "and saves them (`bem/<subject>-fiducials.fif`; without them MNE "
@@ -3461,7 +3838,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             "fiducials and then the head shape (ICP), inspects the fit and saves "
             "the transform. A saved transform is reused without the GUI while its "
             "provenance matches: the instance FIF, `T1.mgz`, `recon-all.done`, the "
-            "dense scalp surface and the 11 verdict; `--redo` reopens the GUI.\n\n"
+            "dense scalp surface and the stage 14 verdict; `--redo` reopens the GUI.\n\n"
             "**Quality assurance** (information only, no decision): "
             "`mne.dig_mri_distances` gives the distance from every digitised "
             "head-shape point to the scalp surface (MNE notes about 2-3 mm on "
@@ -3567,95 +3944,16 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
             ))
 
     # ---------------------------------------------------------
-    # Stages 13 to 18: source analysis (shared helpers)
-    # ---------------------------------------------------------
-    import glob as _glob
-
-    def _analysis_stage(folder, number, title, script, summary_csv, description, relevant_keys, terminology=None):
-        """Opening of an analysis-stage section; returns (summary DataFrame or None, stage dir)."""
-        stage_dir = os.path.join(deriv_root, folder)
-        csv_path = os.path.join(stage_dir, summary_csv)
-        if not os.path.isfile(csv_path):
-            return None, stage_dir
-        display(Markdown(f"\n\n# {number}. {title} {{#stage-{number}}}\n\n"))
-        display(Markdown(f"*Generated by script: `{script}`*"))
-        display_processing_mne_version(csv_path, f"Stage {number}")
-        display(Markdown("\n\n## What this step does\n\n" + description + "\n\n"))
-        if terminology:
-            display(Markdown("\n\n## Terminology\n\n" + terminology + "\n\n"))
-        fname, saved_cfg = get_latest_config(stage_dir)
-        if saved_cfg:
-            display(Markdown("\n\n## Configuration Used\n\n"))
-            display_config_info(fname, saved_cfg, relevant_keys=relevant_keys, config_dir=stage_dir)
-        try:
-            frame = _read_csv(csv_path, dtype=str, keep_default_na=False)
-        except Exception as exc:
-            display(Markdown(f"\n\nCould not read `{summary_csv}`: `{type(exc).__name__}: {exc}`\n\n"))
-            return None, stage_dir
-        if "status" in frame.columns and len(frame):
-            counts = frame["status"].value_counts().to_dict()
-            display(Markdown("\n\n## Run status\n\n**Status of the rows:** "
-                             + ", ".join(f"`{k}`: {v}" for k, v in sorted(counts.items())) + "\n\n"))
-        return frame, stage_dir
-
-    def _round_columns(frame, columns, digits=3):
-        for col in columns:
-            if col in frame.columns:
-                frame[col] = frame[col].map(lambda v: f"{_float_or_nan(v):.{digits}f}" if str(v).strip() not in ("", "nan") else "")
-        return frame
-
-    def _show_table(frame, columns):
-        columns = [c for c in columns if c in frame.columns]
-        if not columns or frame.empty:
-            display(Markdown("\n\nThe latest run produced no rows.\n\n"))
-        else:
-            display(Markdown(_md_table(frame[columns])))
-
-    def _figure_md(path, caption):
-        return _image_md(path, caption)
-
-    def _figures_md(pairs):
-        return "".join(_figure_md(path, caption) for path, caption in pairs)
-
-    def _subject_gallery(heading, items):
-        """items: [(block title, [(figure path, caption), ...])]; one collapsed callout per item."""
-        blocks = [(title, _figures_md(pairs)) for title, pairs in items]
-        blocks = [(title, body) for title, body in blocks if body]
-        if not blocks:
-            return
-        display(Markdown(f"\n\n## {heading}\n\n"))
-        for title, body in blocks:
-            display(Markdown(_collapsible_block(body, title)))
-
-    def _group_figures(heading, pairs, intro=""):
-        body = _figures_md(pairs)
-        if body:
-            display(Markdown(f"\n\n## {heading}\n\n" + (intro + "\n\n" if intro else "") + body))
-
-    def _stage_records(stage_dir, pattern):
-        records = []
-        for path in sorted(_glob.glob(os.path.join(stage_dir, "sub-*", pattern))):
-            try:
-                with open(path, "r", encoding="utf-8") as handle:
-                    record = json.load(handle)
-                if isinstance(record, dict):
-                    record["_path"] = path
-                    records.append(record)
-            except (OSError, ValueError):
-                continue
-        return records
-
-    # ---------------------------------------------------------
-    # Stage 13: automatic template coregistration
+    # Stage 16: automatic template coregistration
     # ---------------------------------------------------------
     df_auto, auto_dir = _analysis_stage(
-        "13-kit_auto_coreg", "13", "Automatic template coregistration", "13-kit_auto_coreg.py",
+        "16-kit_auto_coreg", "16", "Automatic template coregistration", "16-kit_auto_coreg.py",
         "auto_coreg_summary.csv",
-        "Stage 12 is the reviewed coregistration: a person fits the digitised head shape to the subject's MRI (or to "
-        "fsaverage) in the MNE GUI. This stage produces a transform **without a reviewer**, for the subjects stage 12 has "
-        "not coregistered yet: participants without an MRI, reconstructions whose stage 11 verdict is still pending, or a "
+        "Stage 15 is the reviewed coregistration: a person fits the digitised head shape to the subject's MRI (or to "
+        "fsaverage) in the MNE GUI. This stage produces a transform **without a reviewer**, for the subjects stage 15 has "
+        "not coregistered yet: participants without an MRI, reconstructions whose stage 14 verdict is still pending, or a "
         "first pass of the source analysis before the GUI session. Every transform made here is labelled *automatic* in "
-        "the stages that use it, and a complete stage-12 transform replaces it as soon as it exists "
+        "the stages that use it, and a complete stage-15 transform replaces it as soon as it exists "
         "(`source.coregistration: manual_then_auto`).\n\n"
         "What MNE's `Coregistration` does per subject:\n\n"
         "1. **Fiducial fit**: the three digitised landmarks (nasion, LPA, RPA) are matched to the template's landmarks "
@@ -3666,12 +3964,12 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
         "3. **Outlier removal**: points farther than `omit_distance_mm` from the scalp after that fit (hair, cap edge, "
         "digitiser slips) are dropped and the ICP repeated.\n"
         "4. **Scaled template**: with scaling, `mne.scale_mri` writes a copy of fsaverage named `sub-<label>` (surfaces, "
-        "BEM surfaces, fiducials, source spaces, T1) in the stage's `subjects` folder, so stage 14 builds the forward "
+        "BEM surfaces, fiducials, source spaces, T1) in the stage's `subjects` folder, so stage 17 builds the forward "
         "model on anatomy of the right size and the morph back to fsaverage is exact (same vertices).\n\n"
         "**How to read the table:** `scale_x/y/z` are the template scaling factors (1 = unscaled); the distances are from "
         "every digitised head-shape point to the (scaled) scalp after the fit (MNE quotes 2-3 mm as a good median); "
         "`n_points_omitted` counts the outliers excluded from the fit. A large 95th percentile or a scale far from 1 is a "
-        "reason to coregister that subject in stage 12.",
+        "reason to coregister that subject in stage 15.",
         ["coregistration"],
         "- **ICP (iterative closest point)**: alternately pair each point with its nearest surface point and refit the "
         "rigid (or scaled) transform until it stops changing.\n"
@@ -3710,25 +4008,25 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 for _, row in df_auto.iterrows()
             ])
         except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 13 results: `{type(exc).__name__}: {exc}`\n\n"))
+            display(Markdown(f"\n\nCould not display the stage 16 results: `{type(exc).__name__}: {exc}`\n\n"))
 
     # ---------------------------------------------------------
-    # Stage 14: forward model
+    # Stage 17: forward model
     # ---------------------------------------------------------
     df_fwd, fwd_dir = _analysis_stage(
-        "14-kit_forward_model", 14, "Forward model (source space, BEM, lead field)", "14-kit_forward_model.py",
+        "17-kit_forward_model", 17, "Forward model (source space, BEM, lead field)", "17-kit_forward_model.py",
         "forward_summary.csv",
         "The forward model answers: *if a small patch of cortex were active, what would each sensor measure?* It is "
         "built once per recording, because the device-to-head transform (the position of the head in the helmet, from "
         "the marker coils) belongs to the recording while the head-to-MRI transform belongs to the subject.\n\n"
         "1. **Source space** (`mne.setup_source_space`): candidate dipole positions on the white-matter surface of the "
-        "subject's anatomy (the FreeSurfer reconstruction, fsaverage, or the scaled fsaverage copy of stage 13), "
+        "subject's anatomy (the FreeSurfer reconstruction, fsaverage, or the scaled fsaverage copy of stage 16), "
         "`spacing` ico4 = 2562 positions per hemisphere, each with a patch of surrounding cortex.\n"
         "2. **BEM** (`mne.make_bem_model` + `make_bem_solution`): a one-layer boundary element model on the inner skull "
         "surface. One layer is enough for MEG because the skull and scalp barely affect magnetic fields.\n"
         "3. **Lead field** (`mne.make_forward_solution`): for every source and every sensor, the field produced by a unit "
         "current in each of three orientations. `ignore_ref=True` keeps the KIT reference magnetometers out of the model.\n\n"
-        "**How to read the table:** `coreg_source` says which transform was used (`manual` = reviewed stage 12, `stage8` in older runs, `auto` = stage 13, "
+        "**How to read the table:** `coreg_source` says which transform was used (`manual` = reviewed stage 15, `stage8` in older runs, `auto` = stage 16, "
         "not reviewed) and `mri_subject` which anatomy; `n_sources` is after the `mindist` exclusion of sources too close "
         "to the inner skull; `bad_channels` are kept in the model but excluded by the inverse; `sensitivity_median` is "
         "the median over sources of MNE's normalised sensitivity map (how well the sensors see each source; deep and "
@@ -3756,25 +4054,25 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 items.append((f"sub-{subject}: forward model geometry", pairs))
             _subject_gallery("Geometry figures per subject", items)
         except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 14 results: `{type(exc).__name__}: {exc}`\n\n"))
+            display(Markdown(f"\n\nCould not display the stage 17 results: `{type(exc).__name__}: {exc}`\n\n"))
 
     # ---------------------------------------------------------
-    # Stage 15: inverse solution
+    # Stage 18: inverse solution
     # ---------------------------------------------------------
     df_inv, inv_dir = _analysis_stage(
-        "15-kit_inverse_solution", 15, "Source estimates (noise covariance, inverse operator, STCs)",
-        "15-kit_inverse_solution.py", "inverse_summary.csv",
+        "18-kit_inverse_solution", 18, "Source estimates (noise covariance, inverse operator, STCs)",
+        "18-kit_inverse_solution.py", "inverse_summary.csv",
         "The inverse problem (*which cortical activity produced these fields?*) has no unique solution; minimum-norm "
         "estimation picks, among all source patterns that reproduce the measured fields, the one with the smallest "
         "overall current, after accounting for the sensor noise. Per recording:\n\n"
         "1. **Noise covariance** (`mne.compute_covariance`): how the sensors co-vary when nothing is evoked, estimated "
-        "from the baseline period of every stage-9 epoch (all conditions pooled). Several estimators are fitted "
+        "from the baseline period of every stage-10 epoch (all conditions pooled). Several estimators are fitted "
         "(`shrunk`, `diagonal_fixed`, `empirical`) and the one with the best cross-validated log-likelihood is kept "
-        "(`cov_method`); its rank (`cov_rank`) is reduced by the ICA components removed in stage 6.\n"
-        "2. **Inverse operator** (`mne.minimum_norm.make_inverse_operator`): the stage-14 lead field, the covariance, the "
+        "(`cov_method`); its rank (`cov_rank`) is reduced by the ICA components removed in stage 8.\n"
+        "2. **Inverse operator** (`mne.minimum_norm.make_inverse_operator`): the stage-17 lead field, the covariance, the "
         "orientation constraint `loose` (0.2 = currents mostly normal to the cortex) and the depth weighting `depth` "
         "(0.8 = counters the bias towards superficial sources).\n"
-        "3. **Source estimate per condition** (`apply_inverse` on the stage-9 evoked response, regularised with "
+        "3. **Source estimate per condition** (`apply_inverse` on the stage-10 evoked response, regularised with "
         "`lambda2 = 1 / snr²`). `dSPM` and `sLORETA` divide each source by its noise level, giving unitless "
         "statistical maps; `MNE` gives current in Am.\n"
         "4. **Morph to fsaverage** (`mne.compute_source_morph`), so every subject's estimate lives on the same 2 x 2562 "
@@ -3832,13 +4130,91 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 items.append((f"{label}: covariance, estimates and ROI time courses", pairs))
             _subject_gallery("Figures per recording", items)
         except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 15 results: `{type(exc).__name__}: {exc}`\n\n"))
+            display(Markdown(f"\n\nCould not display the stage 18 results: `{type(exc).__name__}: {exc}`\n\n"))
 
     # ---------------------------------------------------------
-    # Stage 16: group source averages
+    # Stage 20: dipole fits
+    # ---------------------------------------------------------
+    df_dip, dip_dir = _analysis_stage(
+        "20-kit_dipole_fit", 20, "Equivalent current dipole fits", "20-kit_dipole_fit.py",
+        "dipole_fit_summary.csv",
+        "An equivalent current dipole (ECD) is the simplest source model: one point current (position, orientation, "
+        "strength) whose magnetic field is compared with the measured field. For a well-defined evoked component "
+        "(the primary visual, auditory or motor response) it answers *where* the generator is, *how strong* it is "
+        "and *how much of the field one source explains*. It complements the distributed estimates of stage 18, "
+        "which spread the activity over the cortex.\n\n"
+        "Per fit of `dipoles.fits` (a task, the pooled event codes, a time window): the stage-10 evoked responses of "
+        "the task are pooled (nave weights), MEG channels only; the noise covariance is the stage-18 one (or computed "
+        "from the epoch baselines); the head model is the coregistration of stage 15 or 16 and the stage-17 BEM. "
+        "`mne.fit_dipole` then fits a free dipole at **every sample of the window**; the instant with the best "
+        "goodness of fit (GOF) is reported. `n_dipoles: 2` fits the left and the right half of the sensor array "
+        "separately, one dipole per hemisphere (bilateral responses such as the auditory N100m or the motor field).\n\n"
+        "**How much the dipole explains.** `gof_percent` is the goodness of fit `mne.fit_dipole` reports at the best "
+        "instant over the sensors that were fitted: the explained variance of the **noise-whitened** field (every "
+        "sensor weighted by the noise covariance, so noisy sensors count less; 100 % = the dipole reproduces the "
+        "whitened field exactly), `gof_window_mean_percent` its mean over the window. The field of each reported "
+        "dipole is then recomputed on **all** sensors (`mne.make_forward_dipole`) and compared with the measured "
+        "field **in raw units** (fT, no whitening): `explained_all_sensors_percent` per dipole at its own best instant "
+        "and `explained_all_dipoles_percent` for the sum of the dipoles at the common instant. The raw-field number "
+        "is usually the higher of the two (the whitening emphasises the sensors where the residual is largest "
+        "relative to the noise); the GOF is the one to compare with the literature and with `dipoles.min_gof`. "
+        "The *field* figure shows the measured topography, the field of each dipole, their sum and the "
+        "residual on one colour scale; the *topomaps* figure the measured field across the window; the *location* "
+        "figure the dipole on the subject's MRI (the scaled template when the automatic coregistration is used).\n\n"
+        "**Reading the table:** `pos_head_mm` is in the MEG head frame (x right, y anterior, z superior), `pos_mni_mm` "
+        "in MNI space, `amplitude_nam` the dipole moment in nAm, `conf_vol_mm3` MNE's confidence volume. A fit flagged "
+        "`gof_below_<x>` explains less than `dipoles.min_gof` of the field: either the component is not focal, the "
+        "window is wrong, or the head model is poor (template anatomy, head movement).",
+        ["dipoles", "source"],
+        "- **GOF**: goodness of fit, 1 - (residual power / measured power), in percent.\n"
+        "- **fit_at**: `best_gof` reports the instant of the window where the dipole fits best; `field_peak` the "
+        "instant where the field over the fitted sensors is strongest (the component's peak, e.g. the motor field "
+        "just before a button press), whatever the GOF there. **sensors**: `left`/`right` fits one dipole on that "
+        "half of the array only (the hemisphere opposite the moving hand).\n"
+        "- **Residual**: the measured field minus the field of the fitted dipole(s).\n"
+        "- **nAm**: nano-ampere-metre, the unit of the dipole moment (typical evoked components: 10 to 100 nAm).",
+    )
+    if df_dip is not None:
+        try:
+            table = _round_columns(df_dip.copy(), ["best_time_s"], 3)
+            table = _round_columns(table, ["gof_percent", "gof_window_mean_percent", "explained_all_sensors_percent",
+                                           "explained_all_dipoles_percent", "amplitude_nam"], 1)
+            display(Markdown("\n\n## Fitted dipoles\n\n"))
+            _show_table(table, ["subject", "fit", "task", "codes", "hemi", "nave", "n_channels", "window_tmin", "window_tmax",
+                                "sensors", "fit_at", "best_time_s", "field_rms_ft", "gof_percent", "gof_window_mean_percent", "explained_all_sensors_percent",
+                                "explained_all_dipoles_percent", "amplitude_nam", "pos_head_mm", "pos_mni_mm",
+                                "conf_vol_mm3", "cov_source", "coreg_source", "status", "warning", "message"])
+            items = []
+            for record in _stage_records(dip_dir, "*_desc-dipole.json"):
+                fit = record.get("fit") or {}
+                figs = record.get("figures") or {}
+                explained = record.get("explained_variance_percent") or {}
+                label = f"sub-{record.get('subject')} {fit.get('name')} ({fit.get('task')}, codes {', '.join(fit.get('codes') or [])})"
+                pairs = []
+                if figs.get("topomaps"):
+                    pairs.append((figs["topomaps"], f"{label}: measured field across the fit window {fit.get('window')} s"))
+                if figs.get("field"):
+                    pairs.append((figs["field"], f"{label}: measured field, fitted dipole field(s) and residual at the best "
+                                                 f"instant; explained variance over all sensors: "
+                                                 + ", ".join(f"{k} {v:.0f} %" for k, v in explained.items() if k != "time_s")))
+                if figs.get("gof"):
+                    pairs.append((figs["gof"], f"{label}: goodness of fit and dipole amplitude at every sample of the window"))
+                for hemi, dip in (record.get("dipoles") or {}).items():
+                    key = f"location_{hemi}"
+                    if figs.get(key):
+                        pairs.append((figs[key], f"{label}, {hemi}: dipole at {dip.get('time_s', 0) * 1000:.0f} ms on the MRI; "
+                                                 f"GOF {dip.get('gof_percent', 0):.0f} %, {dip.get('amplitude_nam', 0):.0f} nAm, "
+                                                 f"MNI {dip.get('pos_mni_mm')}"))
+                items.append((label, pairs))
+            _subject_gallery("Figures per fit", items)
+        except Exception as exc:
+            display(Markdown(f"\n\nCould not display the stage 20 results: `{type(exc).__name__}: {exc}`\n\n"))
+
+    # ---------------------------------------------------------
+    # Stage 21: group source averages
     # ---------------------------------------------------------
     df_grp, grp_dir = _analysis_stage(
-        "16-kit_group_source", 16, "Group source averages and contrasts", "16-kit_group_source.py",
+        "21-kit_group_source", 21, "Group source averages and contrasts", "21-kit_group_source.py",
         "group_source_summary.csv",
         "Every subject contributes one estimate per condition (the nave-weighted average of its recordings, so a "
         "subject with two splits of the same task still counts once). Across subjects the stage computes:\n\n"
@@ -3847,14 +4223,14 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
         "`b` conditions, then the mean over subjects (a positive value = stronger in `a`);\n"
         "- the **ROI time courses**: per label the mean over subjects and the standard error of the mean (SEM), for "
         "conditions and contrasts.\n\n"
-        "These are descriptive; stage 17 tests where the contrasts are reliable across subjects. **How to read the "
+        "These are descriptive; stage 22 tests where the contrasts are reliable across subjects. **How to read the "
         "table:** `n_subjects` lists who contributed (a condition needs `min_subjects`), `peak_*` locate the largest "
         "absolute value of the group map in the peak window.\n\n"
         "**Individual level.** Every group figure is backed by the individual values it summarises: the per-subject "
         "peaks table lists each subject's own peak (time, hemisphere, value) for every condition and contrast, and for "
         "each contrast a figure shows every subject's ROI time course (thin coloured lines) under the group mean (black) "
         "in the labels where the group effect is largest. A group peak that only one subject shares is visible there. "
-        "The full per-recording estimates are in stage 15.",
+        "The full per-recording estimates are in stage 18.",
         ["source"],
         "- **Grand average**: the mean over subjects of their (already averaged) estimates; every subject has the same "
         "weight.\n"
@@ -3902,13 +4278,13 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                                           "the shaded span is the peak window"))
             _group_figures("Per-subject ROI time courses of the contrasts", subject_pairs)
         except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 16 results: `{type(exc).__name__}: {exc}`\n\n"))
+            display(Markdown(f"\n\nCould not display the stage 21 results: `{type(exc).__name__}: {exc}`\n\n"))
 
     # ---------------------------------------------------------
-    # Stage 17: cluster statistics
+    # Stage 22: cluster statistics
     # ---------------------------------------------------------
     df_cl, cl_dir = _analysis_stage(
-        "17-kit_cluster_stats", 17, "Spatio-temporal cluster permutation tests", "17-kit_cluster_stats.py",
+        "22-kit_cluster_stats", 22, "Spatio-temporal cluster permutation tests", "22-kit_cluster_stats.py",
         "cluster_stats_summary.csv",
         "For each contrast and level (sensor: evoked fields with bad channels interpolated; source: the fsaverage "
         "estimates) the subjects' differences `a - b` form an array subjects x times x locations, tested with "
@@ -3993,13 +4369,13 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                         body += f"\n\nCould not read `cluster_subjects.tsv`: `{type(exc).__name__}: {exc}`\n\n"
                 display(Markdown(f"\n\n## {row['level']} level: {row['contrast']}\n\n" + body))
         except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 17 results: `{type(exc).__name__}: {exc}`\n\n"))
+            display(Markdown(f"\n\nCould not display the stage 22 results: `{type(exc).__name__}: {exc}`\n\n"))
 
     # ---------------------------------------------------------
-    # Stage 18: RSA and decoding
+    # Stage 23: RSA and decoding
     # ---------------------------------------------------------
     df_rsa, rsa_dir = _analysis_stage(
-        "18-kit_rsa_decoding", 18, "Representational similarity and time-resolved decoding", "18-kit_rsa_decoding.py",
+        "23-kit_rsa_decoding", 23, "Representational similarity and time-resolved decoding", "23-kit_rsa_decoding.py",
         "rsa_decoding_summary.csv",
         "Two multivariate views of the conditions, complementary to the averages and contrasts above.\n\n"
         "**Representational dissimilarity matrices and RSA** (mne-rsa). For each subject the condition patterns "
@@ -4069,13 +4445,13 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 items.append((f"{subject}: RDM, RSA and decoding", pairs))
             _subject_gallery("Figures per subject", items)
         except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 18 results: `{type(exc).__name__}: {exc}`\n\n"))
+            display(Markdown(f"\n\nCould not display the stage 23 results: `{type(exc).__name__}: {exc}`\n\n"))
 
     # ---------------------------------------------------------
-    # Stage 19: source movies
+    # Stage 24: source movies
     # ---------------------------------------------------------
     df_mov, mov_dir = _analysis_stage(
-        "19-kit_source_movie", 19, "Source estimates over time", "19-kit_source_movie.py",
+        "24-kit_source_movie", 24, "Source estimates over time", "24-kit_source_movie.py",
         "source_movie_summary.csv",
         "Each estimate is shown as in the MNE-BIDS-Pipeline report (`mne.Report.add_stc`): a series of frames, "
         "one per time point, browsed with a **slider**. Move the slider, or click on the image and use the "
@@ -4088,7 +4464,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
         "stronger instant and not a rescaled one; values below the lowest limit are transparent. The colour bar "
         "and the time of the frame are under the brains.\n\n"
         "**Individual level**: one estimate per subject and condition, the subject's recordings averaged with nave "
-        "weights as in stage 16, on fsaverage. **Group level**: the grand averages and the contrasts of stage 16 (for "
+        "weights as in stage 21, on fsaverage. **Group level**: the grand averages and the contrasts of stage 21 (for "
         "a contrast, red = `a` larger, blue = `b` larger).\n\n"
         "**How to read the table:** `n_frames`, `tmin`, `tmax` and `step_ms` describe the frames (51 equidistant "
         "time points over the estimate by default, as `mne.Report`), `clim` the colour scale, `peak_time_s` the "
@@ -4190,339 +4566,7 @@ The translation is the displacement of the coil centroid, $1000\,\|\bar{\mathbf{
                 for title, body in items:
                     display(Markdown(_collapsible_block(body, title)))
         except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 19 results: `{type(exc).__name__}: {exc}`\n\n"))
-
-    # ---------------------------------------------------------
-    # Stage 20: dipole fits
-    # ---------------------------------------------------------
-    df_dip, dip_dir = _analysis_stage(
-        "20-kit_dipole_fit", 20, "Equivalent current dipole fits", "20-kit_dipole_fit.py",
-        "dipole_fit_summary.csv",
-        "An equivalent current dipole (ECD) is the simplest source model: one point current (position, orientation, "
-        "strength) whose magnetic field is compared with the measured field. For a well-defined evoked component "
-        "(the primary visual, auditory or motor response) it answers *where* the generator is, *how strong* it is "
-        "and *how much of the field one source explains*. It complements the distributed estimates of stage 15, "
-        "which spread the activity over the cortex.\n\n"
-        "Per fit of `dipoles.fits` (a task, the pooled event codes, a time window): the stage-9 evoked responses of "
-        "the task are pooled (nave weights), MEG channels only; the noise covariance is the stage-15 one (or computed "
-        "from the epoch baselines); the head model is the coregistration of stage 12 or 13 and the stage-14 BEM. "
-        "`mne.fit_dipole` then fits a free dipole at **every sample of the window**; the instant with the best "
-        "goodness of fit (GOF) is reported. `n_dipoles: 2` fits the left and the right half of the sensor array "
-        "separately, one dipole per hemisphere (bilateral responses such as the auditory N100m or the motor field).\n\n"
-        "**How much the dipole explains.** `gof_percent` is the goodness of fit `mne.fit_dipole` reports at the best "
-        "instant over the sensors that were fitted: the explained variance of the **noise-whitened** field (every "
-        "sensor weighted by the noise covariance, so noisy sensors count less; 100 % = the dipole reproduces the "
-        "whitened field exactly), `gof_window_mean_percent` its mean over the window. The field of each reported "
-        "dipole is then recomputed on **all** sensors (`mne.make_forward_dipole`) and compared with the measured "
-        "field **in raw units** (fT, no whitening): `explained_all_sensors_percent` per dipole at its own best instant "
-        "and `explained_all_dipoles_percent` for the sum of the dipoles at the common instant. The raw-field number "
-        "is usually the higher of the two (the whitening emphasises the sensors where the residual is largest "
-        "relative to the noise); the GOF is the one to compare with the literature and with `dipoles.min_gof`. "
-        "The *field* figure shows the measured topography, the field of each dipole, their sum and the "
-        "residual on one colour scale; the *topomaps* figure the measured field across the window; the *location* "
-        "figure the dipole on the subject's MRI (the scaled template when the automatic coregistration is used).\n\n"
-        "**Reading the table:** `pos_head_mm` is in the MEG head frame (x right, y anterior, z superior), `pos_mni_mm` "
-        "in MNI space, `amplitude_nam` the dipole moment in nAm, `conf_vol_mm3` MNE's confidence volume. A fit flagged "
-        "`gof_below_<x>` explains less than `dipoles.min_gof` of the field: either the component is not focal, the "
-        "window is wrong, or the head model is poor (template anatomy, head movement).",
-        ["dipoles", "source"],
-        "- **GOF**: goodness of fit, 1 - (residual power / measured power), in percent.\n"
-        "- **fit_at**: `best_gof` reports the instant of the window where the dipole fits best; `field_peak` the "
-        "instant where the field over the fitted sensors is strongest (the component's peak, e.g. the motor field "
-        "just before a button press), whatever the GOF there. **sensors**: `left`/`right` fits one dipole on that "
-        "half of the array only (the hemisphere opposite the moving hand).\n"
-        "- **Residual**: the measured field minus the field of the fitted dipole(s).\n"
-        "- **nAm**: nano-ampere-metre, the unit of the dipole moment (typical evoked components: 10 to 100 nAm).",
-    )
-    if df_dip is not None:
-        try:
-            table = _round_columns(df_dip.copy(), ["best_time_s"], 3)
-            table = _round_columns(table, ["gof_percent", "gof_window_mean_percent", "explained_all_sensors_percent",
-                                           "explained_all_dipoles_percent", "amplitude_nam"], 1)
-            display(Markdown("\n\n## Fitted dipoles\n\n"))
-            _show_table(table, ["subject", "fit", "task", "codes", "hemi", "nave", "n_channels", "window_tmin", "window_tmax",
-                                "sensors", "fit_at", "best_time_s", "field_rms_ft", "gof_percent", "gof_window_mean_percent", "explained_all_sensors_percent",
-                                "explained_all_dipoles_percent", "amplitude_nam", "pos_head_mm", "pos_mni_mm",
-                                "conf_vol_mm3", "cov_source", "coreg_source", "status", "warning", "message"])
-            items = []
-            for record in _stage_records(dip_dir, "*_desc-dipole.json"):
-                fit = record.get("fit") or {}
-                figs = record.get("figures") or {}
-                explained = record.get("explained_variance_percent") or {}
-                label = f"sub-{record.get('subject')} {fit.get('name')} ({fit.get('task')}, codes {', '.join(fit.get('codes') or [])})"
-                pairs = []
-                if figs.get("topomaps"):
-                    pairs.append((figs["topomaps"], f"{label}: measured field across the fit window {fit.get('window')} s"))
-                if figs.get("field"):
-                    pairs.append((figs["field"], f"{label}: measured field, fitted dipole field(s) and residual at the best "
-                                                 f"instant; explained variance over all sensors: "
-                                                 + ", ".join(f"{k} {v:.0f} %" for k, v in explained.items() if k != "time_s")))
-                if figs.get("gof"):
-                    pairs.append((figs["gof"], f"{label}: goodness of fit and dipole amplitude at every sample of the window"))
-                for hemi, dip in (record.get("dipoles") or {}).items():
-                    key = f"location_{hemi}"
-                    if figs.get(key):
-                        pairs.append((figs[key], f"{label}, {hemi}: dipole at {dip.get('time_s', 0) * 1000:.0f} ms on the MRI; "
-                                                 f"GOF {dip.get('gof_percent', 0):.0f} %, {dip.get('amplitude_nam', 0):.0f} nAm, "
-                                                 f"MNI {dip.get('pos_mni_mm')}"))
-                items.append((label, pairs))
-            _subject_gallery("Figures per fit", items)
-        except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 20 results: `{type(exc).__name__}: {exc}`\n\n"))
-
-    # ---------------------------------------------------------
-    # Stage 21: spectra of long recordings
-    # ---------------------------------------------------------
-    df_sp, sp_dir = _analysis_stage(
-        "21-kit_sleep_spectra", 21, "Spectra and band powers of the long recordings", "21-kit_sleep_spectra.py",
-        "spectra_summary.csv",
-        "Sleep and rest recordings have no events to average; their content is described by the **power spectrum** "
-        "(how much signal there is at each frequency) and by the **band powers**: delta (1 to 4 Hz, deep sleep), theta "
-        "(4 to 8 Hz, drowsiness and light sleep), alpha (8 to 12 Hz, relaxed wakefulness with the eyes closed), sigma "
-        "(12 to 16 Hz, sleep spindles) and beta (16 to 30 Hz, active wakefulness).\n\n"
-        "Per recording the stage computes the Welch spectrum of every sensor over the **whole recording** (mean "
-        "spectrum, band powers per sensor, the frequency of the alpha peak), and **over time**: the recording is cut "
-        "into windows (`spectra.window_s`, every `spectra.step_s`), each window gets its own spectrum, and the "
-        "absolute and the relative power of every band (fraction of the power between `fmin` and `fmax`) is followed "
-        "across the windows, together with the ratio of two bands (`spectra.ratio`, alpha over delta by default, which "
-        "falls as the subject falls asleep and rises on arousal). When a task spans several runs (e.g. a sleep block "
-        "recorded as run-01 to run-04) the windows of all runs are placed on one "
-        "**session clock** from `scans.tsv`, so the whole sleep block reads as one curve.\n\n"
-        "**Reading the figures:** in the spectrum, a bump around 10 Hz is the alpha rhythm, a steep rise towards 1 Hz "
-        "is slow-wave activity; the spectrogram shows the same over time; the band-power plot is the summary. Units "
-        "are fT$^2$/Hz (KIT gradiometers typed as magnetometers).",
-        ["spectra", "filters"],
-        "- **Welch PSD**: the spectrum averaged over overlapping segments of `welch_segment_s` seconds "
-        "(frequency resolution 1 / segment length).\n"
-        "- **Relative band power**: the band's share of the total power between `fmin` and `fmax`, which removes "
-        "differences of overall signal amplitude between windows and subjects.",
-    )
-    if df_sp is not None:
-        try:
-            table = _round_columns(df_sp.copy(), ["duration_s", "peak_alpha_hz"], 1)
-            display(Markdown("\n\n## Recordings\n\n"))
-            _ratio_name = "/".join(str(v) for v in (((config if isinstance(config, dict) else {}).get("spectra") or {}).get("ratio") or ["alpha", "delta"]))
-            _show_table(table, ["subject", "session", "task", "acq", "run", "input", "n_channels", "duration_s", "n_windows",
-                                "window_s", "step_s", "peak_alpha_hz", "bands", "status", "warning", "message"])
-            session_pairs = []
-            for path in sorted(_glob.glob(os.path.join(sp_dir, "sub-*", "**", "figures", "*_desc-session_bandtime.png"), recursive=True)):
-                session_pairs.append((path, f"{os.path.basename(path).replace('_desc-session_bandtime.png', '')}: relative band "
-                                            f"power and {_ratio_name} ratio over the whole session (dotted lines: run starts)"))
-            _group_figures("Band power over the session", session_pairs)
-            items = []
-            records = []
-            for path in sorted(_glob.glob(os.path.join(sp_dir, "sub-*", "**", "*_desc-spectra.json"), recursive=True)):
-                try:
-                    with open(path, "r", encoding="utf-8") as handle:
-                        records.append(json.load(handle))
-                except (OSError, ValueError):
-                    continue
-            for record in records:
-                figs = record.get("figures") or {}
-                ent = record.get("entities") or {}
-                label = os.path.basename(record.get("input_fif", "")).split("_desc-")[0]
-                bands = record.get("bands") or {}
-                pairs = [
-                    (figs.get("spectrum", ""), f"{label}: mean spectrum over the whole recording (shade: 10th to 90th percentile "
-                                               f"over sensors); alpha peak {record.get('peak_alpha_hz')} Hz"),
-                    (figs.get("bandtopo", ""), f"{label}: relative band power per sensor"),
-                    (figs.get("spectrogram", ""), f"{label}: mean spectrum over time"),
-                    (figs.get("bandtime", ""), f"{label}: relative band power and {_ratio_name} ratio over time; mean relative "
-                                               "power over the recording: "
-                                               + ", ".join(f"{b} {v.get('rel_mean', 0) * 100:.0f} %" for b, v in bands.items())),
-                ]
-                items.append((label, [(p_, c_) for p_, c_ in pairs if p_]))
-            _subject_gallery("Figures per recording", items)
-        except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 21 results: `{type(exc).__name__}: {exc}`\n\n"))
-
-    # ---------------------------------------------------------
-    # Stage 22: time-frequency power and inter-trial coherence
-    # ---------------------------------------------------------
-    df_tf, tf_dir = _analysis_stage(
-        "22-kit_time_frequency", 22, "Time-frequency power and inter-trial coherence", "22-kit_time_frequency.py",
-        "time_frequency_summary.csv",
-        "The evoked response (stage 9) keeps only what is phase-locked to the event: oscillatory activity whose phase "
-        "varies from trial to trial (the alpha suppression over visual cortex when a stimulus appears, the beta "
-        "rebound after a movement, gamma bursts) averages out in the time domain. This stage decomposes every trial "
-        "of the stage-9 epochs into time and frequency with **Morlet wavelets** (`mne.Epochs.compute_tfr`), averages "
-        "the **power** over trials (so induced activity survives) and computes the **inter-trial coherence** (ITC: "
-        "how consistent the phase is across trials at each time and frequency; 1 = identical phase in every trial, "
-        "0 = random; high where the response is evoked).\n\n"
-        "1. Wavelets at `time_frequency.freqs` (log-spaced between `fmin` and `fmax` by default) with `n_cycles` "
-        "cycles (`cycles_per_hz` x frequency, at least `min_cycles`): more cycles sharpen the frequency resolution "
-        "and blur the time resolution. A wavelet's Gaussian envelope has the width sigma_t = n_cycles / (2 pi f); a "
-        "frequency is kept when 6 sigma_t fits in the epoch (`freqs_dropped` lists the others), and the first and "
-        "last 3 sigma_t of the epoch (`edge_s`, hatched in the figures) mix with what lies beyond the epoch: peaks "
-        "are not searched there, and a response in that stretch needs longer epochs (`epoching.tasks`). An epoch "
-        "shorter than MNE's wavelet (10 sigma_t) is mirrored at both ends for the convolution and cropped back "
-        "(`pad_s`). Conditions with fewer than `min_epochs` trials are skipped.\n"
-        "2. The power is saved as it is; for the figures and the band time courses it is **baseline-corrected** "
-        "(`baseline.mode`, `logratio` by default: log10 of power over the mean power in the baseline, 0 = no change, "
-        "+0.3 = twice the baseline) over the epoch's baseline window.\n"
-        "3. **Band time courses**: the corrected power averaged over sensors and over the frequencies of every band of "
-        "`time_frequency.bands`, with the peak of each band after the event.\n\n"
-        "**How to read the table:** one row per recording and condition; `peak_band`, `peak_time_s`, `peak_value` "
-        "give the band with the largest change (in the baseline-corrected unit) and when; `itc_peak` with its time and "
-        "frequency says where the response is most phase-locked. The figures per recording show the power (mean over "
-        "sensors), the ITC, the band time courses and, per band, where on the helmet the change is strongest at the "
-        "band's peak.",
-        ["time_frequency", "epoching"],
-        "- **Morlet wavelet**: a sinusoid at one frequency windowed by a Gaussian; convolving the signal with it gives "
-        "the amplitude and phase at that frequency around every instant.\n"
-        "- **Induced vs evoked power**: evoked = phase-locked to the event (also visible in the average); induced = "
-        "power that rises or falls after the event without a fixed phase (only visible in the trial-wise power).\n"
-        "- **ITC (inter-trial coherence)**: the length of the mean of the unit phase vectors over trials, between 0 "
-        "and 1.\n"
-        "- **logratio**: log10(power / baseline power); 0.3 = a doubling, -0.3 = a halving.",
-    )
-    if df_tf is not None:
-        try:
-            table = _round_columns(df_tf.copy(), ["peak_value", "itc_peak"], 3)
-            table = _round_columns(table, ["peak_time_s", "itc_peak_time_s"], 3)
-            display(Markdown("\n\n## Per-recording and per-condition results\n\n"))
-            _show_table(table, ["subject", "session", "task", "run", "split", "condition", "code", "status", "n_epochs",
-                                "fmin", "fmax", "n_freqs", "baseline_mode", "freqs_dropped", "edge_s", "pad_s", "peak_band", "peak_time_s",
-                                "peak_value", "itc_peak", "itc_peak_time_s", "itc_peak_freq_hz", "message"])
-            items = []
-            for record in _stage_records(tf_dir, "*_desc-timefrequency.json"):
-                ent = record.get("entities", {})
-                label = " ".join(f"{k}-{ent[k]}" for k in ("subject", "session", "task", "run", "split", "proc") if ent.get(k))
-                pairs = []
-                for cond in record.get("conditions", []):
-                    figs = cond.get("figures") or {}
-                    unit = cond.get("unit", "")
-                    pairs.append((figs.get("tfr", ""), f"{cond.get('condition')}: power over time and frequency, mean over sensors, "
-                                                       f"{cond.get('baseline_mode')} baseline ({unit}; {cond.get('n_epochs')} epochs)"))
-                    pairs.append((figs.get("itc", ""), f"{cond.get('condition')}: inter-trial coherence, mean over sensors"))
-                    pairs.append((figs.get("bands", ""), f"{cond.get('condition')}: band power over time ({unit})"))
-                    pairs.append((figs.get("topomaps", ""), f"{cond.get('condition')}: band power on the helmet at each band's peak"))
-                items.append((f"{label}: time-frequency", pairs))
-            _subject_gallery("Figures per recording", items)
-        except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 22 results: `{type(exc).__name__}: {exc}`\n\n"))
-
-    # ---------------------------------------------------------
-    # Stage 23: photodiode timing (trigger-to-screen delay, visual events corrected)
-    # ---------------------------------------------------------
-    df_pd, pd_dir = _analysis_stage(
-        "23-kit_photodiode_timing", 23, "Photodiode timing of the visual events", "23-kit_photodiode_timing.py",
-        "photodiode_summary.csv",
-        "A trigger pulse is sent when the stimulus computer swaps the video frame; the participant sees that frame "
-        "a little later, after the video chain (DataPixx, projector). A **photodiode** on a corner of the screen, "
-        "recorded on a MEG channel, measures that delay in every recording: the experiment draws a small patch "
-        "under it that turns white on the frames a trigger line is high. This stage runs on the recordings whose "
-        "`events.json` declares a photodiode (`\"Photodiode\": {\"Used\": true, \"MNEChannel\": ...}`; the "
-        "dataset-level sidecar applies to every run) and comes after stage 8, whose pulses it uses. A "
-        "`single_channel` recording is read from the single-channel stage 8 and its events are told apart by "
-        "their trigger line (`TriggerChannels`); a `binary_coded` recording is read from the multi-channel "
-        "stage 8 and its events are told apart by their code (`TriggerCodes.<code>`, same fields).\n\n"
-        "1. **Which pulses.** The pulses of the trigger lines that flash the patch "
-        "(`TriggerChannels.<line>.PhotodiodePatch: true`), from the stage-8 detail table (the pulse itself, before "
-        "the `trigger_delay` of stage 8).\n"
-        "2. **Onset of each flash.** The photodiode signal is referred to its level before the pulse (the median of "
-        "`photodiode.baseline_ms`). The typical flash amplitude is the median, over the pulses, of the largest "
-        "deviation inside `photodiode.search_window_ms`; the onset of a flash is the first sample at "
-        "`threshold_frac` of that amplitude, searched no further than the next pulse. "
-        "**Delay = photodiode onset - trigger pulse onset** (positive: the light comes after the pulse).\n"
-        "3. **Is there a signal.** A recording whose flash amplitude is below `min_snr` times the noise "
-        "(`no_photodiode_signal`), or where a flash follows fewer than `min_detected_frac` of the pulses "
-        "(`too_few_flashes`), is reported and left uncorrected (unless `fallback_ms` gives a delay to use).\n"
-        "4. **Correction.** Only the events of the lines labelled visual "
-        "(`TriggerChannels.<line>.Modality: visual`) are moved; a response or a sound keeps its stage-8 sample, even "
-        "when its pulse also flashes the patch. `correction: per_event` moves each visual event to its own "
-        "photodiode onset (to the recording's median delay where its flash was not found), `recording_median` moves "
-        "all of them by the median delay of the recording, `constant` by `constant_ms`, `none` only measures.\n\n"
-        "Written per recording under `derivatives/23-kit_photodiode_timing/`: the corrected `.eve` (same name as "
-        "the stage-8 file, which is left untouched), its detail table (the stage-8 columns plus `sample_stage8`, "
-        "`photodiode_sample`, `photodiode_lag_ms`, `photodiode_state`, `shift_samples`, `shift_source`), a `.json` "
-        "record and a figure.",
-        ["photodiode", "events"],
-        "- **Photodiode**: a light sensor on the screen; its voltage follows the luminance under it.\n"
-        "- **Patch**: the small square the experiment draws under the photodiode, white while a trigger line is "
-        "high and black otherwise.\n"
-        "- **Delay (lag)**: photodiode onset minus trigger pulse onset. Both are known to one sample (1 ms at "
-        "1000 Hz), so an SD of 0.3 to 0.5 ms is sampling quantisation, not jitter of the screen.\n"
-        "- **SD, MAD, IQR**: three measures of spread. SD is the usual standard deviation; MAD (median absolute "
-        "deviation, scaled to compare with an SD) and IQR (the range holding the middle half of the delays) are "
-        "not moved by a few outliers.\n"
-        "- **Outlier**: a flash more than `outlier_ms` from the median delay of its recording, for example a frame "
-        "shown one refresh late. It is counted and, with `per_event`, the event is moved to it.\n"
-        "- **SNR**: typical flash amplitude divided by the noise SD of the photodiode channel before the pulses.",
-    )
-    if df_pd is not None:
-        try:
-            _pd_dataset_csv = os.path.join(pd_dir, "photodiode_dataset_summary.csv")
-            display(Markdown("\n\n## Delay over the dataset\n\n"))
-            if os.path.isfile(_pd_dataset_csv):
-                _pd_dataset = _read_csv(_pd_dataset_csv, dtype=str, keep_default_na=False)
-                if len(_pd_dataset):
-                    _top = _pd_dataset.iloc[0]
-                    _between = (f"; SD of the recording means {_top['recording_means_sd_ms']} ms"
-                                if str(_top.get("recording_means_sd_ms", "")).strip() else "")
-                    display(Markdown(
-                        f"**Trigger to photodiode: {_top['lag_mean_ms']} ms on average** (SD {_top['lag_sd_ms']} ms, "
-                        f"median {_top['lag_median_ms']} ms, MAD {_top['lag_mad_ms']} ms, IQR {_top['lag_iqr_ms']} ms, "
-                        f"range {_top['lag_min_ms']} to {_top['lag_max_ms']} ms) over {_top['n_flashes']} flashes of "
-                        f"{_top['n_recordings']} recording(s){_between}.\n\n"
-                        "**How to read the table:** the first row pools every flash of every measured recording, "
-                        "the next rows are the same per trigger line (per event name in a binary-coded dataset). "
-                        "`lag_sd_ms` is the SD over all flashes, "
-                        "`lag_sem_ms` the standard error of the mean, `recording_means_sd_ms` the SD of the "
-                        "per-recording means (how much the delay changes from one recording to the next), with the "
-                        "smallest and largest recording mean next to it.\n\n"
-                    ))
-                    display(Markdown(_md_table(_pd_dataset, collapse=False)))
-                _group_figures("Delay per recording", [(
-                    os.path.join(pd_dir, "figures", "dataset_desc-photodiodelag.png"),
-                    "Left: mean delay of every recording (bar: its SD), dashed line: dataset mean. "
-                    "Right: all flashes of the dataset.")])
-            else:
-                display(Markdown("No recording has a measured photodiode delay yet (see the statuses below).\n\n"))
-
-            display(Markdown(
-                "\n\n## Recordings\n\n"
-                "**How to read the table:** one row per recording. `n_patch_pulses` is the number of pulses that "
-                "flash the patch, `n_flashes` how many flashes were found and `n_outliers` how many of them are "
-                "more than `outlier_ms` from the recording's median. `lag_*` describe the delay of the recording "
-                "(ms). `snr` is the flash amplitude over the noise. `n_visual_events` of the `n_events` events "
-                "belong to the lines in `visual_lines` (binary-coded recording: to the codes in `visual_codes`, "
-                "listed by event name); `n_corrected` were moved, by `shift_mean_ms` on average "
-                "(`shift_min_ms` to `shift_max_ms`). `status`: `created` (measured, event file written), "
-                "`computed` (measured only, `correction: none`), `created_fallback` / "
-                "`created_constant_no_signal` (moved by a fixed delay, the photodiode was not usable), "
-                "`no_photodiode_signal`, `too_few_flashes`, `missing_events` (run stage 8 first), "
-                "`missing_photodiode_channel`, `not_required` (no photodiode declared).\n\n"
-            ))
-            _show_table(df_pd, ["subject", "session", "task", "run", "status", "photodiode_channel", "polarity",
-                                "n_patch_pulses", "n_flashes", "n_outliers", "lag_mean_ms", "lag_sd_ms",
-                                "lag_median_ms", "lag_mad_ms", "lag_iqr_ms", "lag_min_ms", "lag_max_ms", "snr",
-                                "correction", "visual_lines", "visual_codes", "n_events", "n_visual_events", "n_corrected",
-                                "shift_mean_ms", "shift_min_ms", "shift_max_ms", "comments"])
-            items = []
-            for path in sorted(_glob.glob(os.path.join(pd_dir, "sub-*", "**", "*_desc-photodiodetiming.json"), recursive=True)):
-                try:
-                    with open(path, "r", encoding="utf-8") as handle:
-                        record = json.load(handle)
-                except (OSError, ValueError):
-                    continue
-                label = os.path.basename(path).replace("_desc-photodiodetiming.json", "")
-                per_line = []
-                # single-channel: per trigger line; binary-coded: per event name (its codes together)
-                for line, st in (record.get("lag_ms_per_line") or record.get("lag_ms_per_event") or {}).items():
-                    if st.get("n"):
-                        per_line.append(f"{line} {st.get('name', '')}".strip() + f": {st['mean']:.2f} ms (SD {st['sd'] or 0:.2f}, "
-                                        f"n={st['n']} of {st.get('n_pulses', '?')})")
-                    else:
-                        per_line.append(f"{line} {st.get('name', '')}".strip() + f": no flash ({st.get('n_pulses', '?')} pulses)")
-                caption = (f"{label} ({record.get('photodiode_channel', '')}, {record.get('status', '')}). "
-                           "Top left: mean photodiode signal around the pulses of each line. Top right: every pulse, "
-                           "in order of time. Bottom: the delays and the delay over the recording. "
-                           + "; ".join(per_line))
-                items.append((label, [((record.get("figures") or {}).get("photodiodelag", ""), caption)]))
-            _subject_gallery("Figures per recording", items)
-        except Exception as exc:
-            display(Markdown(f"\n\nCould not display the stage 23 results: `{type(exc).__name__}: {exc}`\n\n"))
+            display(Markdown(f"\n\nCould not display the stage 24 results: `{type(exc).__name__}: {exc}`\n\n"))
 
 else:
     display(Markdown("**BIDS Root not found, cannot display logs or plots.**"))
@@ -4536,17 +4580,19 @@ else:
 
 This pipeline takes the raw recordings from the **KIT** (Kanazawa Institute of Technology) MEG system at NYUAD and prepares them for source localization and statistical analysis. The major stages are:
 
-1. **Sanity check**: verify that the number of triggers detected in the raw data matches what the experiment was supposed to deliver.
+1. **Sanity check**: verify that the number of triggers detected in the raw data matches what the experiment was supposed to deliver, and that the delays between them are the ones the experiment declares.
 2. **KIT to FIF conversion**: translate the KIT-native file format into the MNE-Python-compatible **FIF** format in the KIT-to-FIFF GUI, where a person checks the **coregistration** (alignment of MEG sensors to the subject's head).
-3. **Headshape/sensor alignment** (QC of the conversion): a picture of the accepted alignment for every recording.
-4. **Head movement**: how much the head moved between the marker measurements of a session.
-5. **Bad channels** and 6. **ICA**: a reviewer decides which sensors and which artefact components are excluded.
-7. **Filtering**: apply those decisions, remove powerline noise and limit the data to the frequency band of interest.
-8. **Events**: extract the event timing markers from the trigger channels.
-9. **Epochs and evoked**: cut the continuous data into time windows around each event, average across trials.
-10. **Anatomy**: reconstruct each subject's structural MRI with FreeSurfer and build the scalp surface; 11. a reviewer checks every reconstruction.
-12. **MRI coregistration**: align the subject's structural MRI to the MEG head frame in the MNE GUI (manual), with distance-based quality checks; 13. an automatic coregistration to the template for the others.
-14. **Forward model**, 15. **inverse solution** and source estimates, 16. **group averages and contrasts**, 17. **cluster statistics**, 18. **RSA and decoding**, 19. **movies** of the source estimates, 20. **dipole fits** of the evoked components, 21. **spectra and band powers** of the long recordings, 22. **time-frequency power and inter-trial coherence** of the epochs.
+3. **Events**: extract the event timing markers from the trigger channels.
+4. **Photodiode timing** (experiments with a photodiode): measure the delay between each trigger and the light of the screen, and move the visual events to the time the participant saw them.
+5. **Headshape/sensor alignment** (QC of the conversion): a picture of the accepted alignment for every recording.
+6. **Head movement**: how much the head moved between the marker measurements of a session.
+7. **Bad channels** and 8. **ICA**: a reviewer decides which sensors and which artefact components are excluded.
+9. **Filtering**: apply those decisions, remove powerline noise and limit the data to the frequency band of interest.
+10. **Epochs and evoked**: cut the continuous data into time windows around each event, average across trials.
+11. **Time-frequency power and inter-trial coherence** of the epochs; 12. **spectra and band powers** of the long recordings.
+13. **Anatomy**: reconstruct each subject's structural MRI with FreeSurfer and build the scalp surface; 14. a reviewer checks every reconstruction.
+15. **MRI coregistration**: align the subject's structural MRI to the MEG head frame in the MNE GUI (manual), with distance-based quality checks; 16. an automatic coregistration to the template for the others.
+17. **Forward model**, 18. **inverse solution** and source estimates, 19. **band power in source space**, 20. **dipole fits** of the evoked components, 21. **group averages and contrasts**, 22. **cluster statistics**, 23. **RSA and decoding**, 24. **movies** of the source estimates.
 
 # Glossary of terms and abbreviations {#glossary}
 
@@ -4623,7 +4669,7 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 
 ## BIDS file selection
 
-`bids_selection` filters MEG recordings and derivatives within the selected subjects. It applies to the MEG stages, including MRI coregistration, while the FreeSurfer stages 10 and 11 use the top-level `subjects.include` and `subjects.exclude` fields. Each entity list accepts exact BIDS labels without the entity prefix. An empty or omitted list means any value. `[null]` selects files without that entity. For example, `processings: [null]` selects files without `proc-`, and `processings: [null, CALMnoisereduction]` selects those files plus the named processing variant. Entries under `bids_selection.exclude` remove matching files after the inclusion rules; `[null]` there excludes files without that entity. The `descriptions` filter applies to each stage's input filenames. Stage 2, filtering, and event extraction write new `desc-` labels, so one description value does not necessarily select the same recording throughout the pipeline.
+`bids_selection` filters MEG recordings and derivatives within the selected subjects. It applies to the MEG stages, including MRI coregistration, while the FreeSurfer stages 13 and 14 use the top-level `subjects.include` and `subjects.exclude` fields. Each entity list accepts exact BIDS labels without the entity prefix. An empty or omitted list means any value. `[null]` selects files without that entity. For example, `processings: [null]` selects files without `proc-`, and `processings: [null, CALMnoisereduction]` selects those files plus the named processing variant. Entries under `bids_selection.exclude` remove matching files after the inclusion rules; `[null]` there excludes files without that entity. The `descriptions` filter applies to each stage's input filenames. Stage 2, filtering, and event extraction write new `desc-` labels, so one description value does not necessarily select the same recording throughout the pipeline.
 
 | Field | BIDS entity selected |
 |:--|:--|
@@ -4652,20 +4698,20 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 
 | Field | Meaning |
 |:--|:--|
-| `freesurfer.enabled` | Whether stage 10 reconstructs subjects with a T1w MRI. |
-| `freesurfer.missing_anat` | `fsaverage` allows manual MRI coregistration (stage 12) to use the template when a subject has no T1w MRI and no completed reconstruction. `error` records the missing T1w instead. A subject with a T1w whose reconstruction failed does not switch to `fsaverage` automatically. |
-| `freesurfer.subjects_dir` | Optional FreeSurfer subjects folder. `null` uses `FREESURFER_SUBJECTS_DIR` if set, otherwise `<bids_root>/derivatives/10-freesurfer_reconstruction/subjects` (or the pre-renumbering `8-freesurfer_reconstruction_script/subjects` if only that exists). A relative configured path is resolved from the BIDS root. |
+| `freesurfer.enabled` | Whether stage 13 reconstructs subjects with a T1w MRI. |
+| `freesurfer.missing_anat` | `fsaverage` allows manual MRI coregistration (stage 15) to use the template when a subject has no T1w MRI and no completed reconstruction. `error` records the missing T1w instead. A subject with a T1w whose reconstruction failed does not switch to `fsaverage` automatically. |
+| `freesurfer.subjects_dir` | Optional FreeSurfer subjects folder. `null` uses `FREESURFER_SUBJECTS_DIR` if set, otherwise `<bids_root>/derivatives/13-freesurfer_reconstruction/subjects` (or the pre-renumbering `8-freesurfer_reconstruction_script/subjects` if only that exists). A relative configured path is resolved from the BIDS root. |
 | `freesurfer.freesurfer_home` | Optional FreeSurfer installation folder. `null` uses the FreeSurfer environment or an installation found on the system. |
 | `freesurfer.license_file` | Optional path to the FreeSurfer license file. `null` checks `FS_LICENSE` and standard locations. |
 | `freesurfer.jobs` | Number of subjects to reconstruct concurrently. `null` lets the script plan from the machine's available CPU and RAM. |
 | `freesurfer.threads_per_subject` | OpenMP threads per reconstruction. `null` lets the script plan automatically; `1` disables multithreaded OpenMP work for each subject. |
 | `freesurfer.force` | If true, explicitly rerun subjects already marked complete. Otherwise complete subjects are skipped and incomplete ones can resume. |
 | `freesurfer.dry_run` | Check inputs and write an audit without starting `recon-all` or `mkheadsurf`. |
-| `freesurfer.auto_cw256` | When true, retry a field-of-view failure over 256 with FreeSurfer's `-cw256` option. Stage 11 checks that the crop retains the full head. |
-| `freesurfer.scalp_surface` | Create the scalp surface `surf/lh.seghead` with `mkheadsurf` after a verified reconstruction (needed by stage 12). |
+| `freesurfer.auto_cw256` | When true, retry a field-of-view failure over 256 with FreeSurfer's `-cw256` option. Stage 14 checks that the crop retains the full head. |
+| `freesurfer.scalp_surface` | Create the scalp surface `surf/lh.seghead` with `mkheadsurf` after a verified reconstruction (needed by stage 15). |
 | `freesurfer.scalp_threshold` | `mkheadsurf -thresh1/-thresh2` intensity threshold (MNE's default 20). Lower it if the scalp surface misses skin; raise it if it includes noise outside the head. |
 
-## Reconstruction quality control (stage 11)
+## Reconstruction quality control (stage 14)
 
 | Field | Meaning |
 |---|---|
@@ -4682,11 +4728,11 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `freesurfer_qc.wsl_distro` | WSL distribution for freeview; `null` uses `FREESURFER_WSL_DISTRO` or `Ubuntu-22.04`. |
 | `freesurfer_qc.override` | Per-subject verdicts given in the YAML (`verdict` and `note`); they count as human decisions. |
 
-## MRI coregistration (stage 12)
+## MRI coregistration (stage 15)
 
 | Field | Meaning |
 |---|---|
-| `coregistration.require_mri_qc` | An individual MRI is used only after a stage 11 verdict of `pass` or `pass_with_note` for its current files. |
+| `coregistration.require_mri_qc` | An individual MRI is used only after a stage 14 verdict of `pass` or `pass_with_note` for its current files. |
 | `coregistration.save_plots` | Save the 3-D QA figure per subject. |
 
 ## Filtering, events, epochs, and plots
@@ -4699,9 +4745,9 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `filters.bandpass.l_freq` | Lower bandpass cutoff in hertz. |
 | `filters.bandpass.h_freq` | Upper bandpass cutoff in hertz. |
 | `filters.bandpass.kwargs` | Optional keyword arguments passed to MNE's `raw.filter`. |
-| `events.desc` | `desc-` label written by stage 8 and expected by stage 9. All stage-8 variants use this YAML value unless their `--desc` CLI option overrides it. Without a YAML value, the STI 014 variant defaults to `sti014` and the others to `autopulses`. Set this field to match a CLI override before running stage 9. |
-| `events.source` | Stage 9 event branch: `single_channel`, `multi_channel`, `sti014`, or `legacy`. `null` searches them all and skips a recording when more than one branch matches. |
-| `events.multi_channel.max_onset_skew_ms` | Maximum delay in milliseconds from the first channel rising edge to later rising edges grouped into the same binary-coded event. Default `2.0`; `0` groups only edges in the same sample. Used by stages 1 and 8. A later rise starts a new event even if another channel remains high. Review overlap warnings and rerun stage 8 with `--overwrite` after changing this value. |
+| `events.desc` | `desc-` label written by stage 3 and expected by stage 10. All stage-3 variants use this YAML value unless their `--desc` CLI option overrides it. Without a YAML value, the STI 014 variant defaults to `sti014` and the others to `autopulses`. Set this field to match a CLI override before running stage 10. |
+| `events.source` | Stage 10 event branch: `single_channel`, `multi_channel`, `sti014`, or `legacy`. `null` searches them all and skips a recording when more than one branch matches. |
+| `events.multi_channel.max_onset_skew_ms` | Maximum delay in milliseconds from the first channel rising edge to later rising edges grouped into the same binary-coded event. Default `2.0`; `0` groups only edges in the same sample. Used by stages 1 and 3. A later rise starts a new event even if another channel remains high. Review overlap warnings and rerun stage 3 with `--overwrite` after changing this value. |
 | `events.find_events.stim_channel` | Channel used for detection by the STI 014 event script, for example `STI 014`. |
 | `events.find_events.shortest_event` | Minimum event length in samples passed to `mne.find_events` by the STI 014 event script. |
 | `events.find_events.min_duration` | Minimum event duration in seconds passed to `mne.find_events` by the STI 014 event script. |
@@ -4720,24 +4766,24 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `plots.channels_mne` | MNE channel names to display. If omitted, the pipeline's configured trigger channels are used. |
 | `plots.subdir` | Subfolder under the event derivative where plots are written, normally `figures`. |
 
-## Automatic coregistration (stage 13)
+## Automatic coregistration (stage 16)
 
 | Field | Meaning |
 |---|---|
 | `coregistration.automatic.enabled` | Run the automatic template coregistration. |
-| `coregistration.automatic.apply_to` | `missing` fits only subjects without a complete stage-12 transform; `all` fits every selected subject (stage 12 still wins downstream). |
+| `coregistration.automatic.apply_to` | `missing` fits only subjects without a complete stage-15 transform; `all` fits every selected subject (stage 15 still wins downstream). |
 | `coregistration.automatic.scale_mode` | `none`, `uniform` (one factor) or `3-axis` (one factor per axis) scaling of fsaverage during the ICP fit; a scaled copy named `sub-<label>` is written next to fsaverage. |
 | `coregistration.automatic.icp_iterations` | ICP iterations of each fit. |
 | `coregistration.automatic.omit_distance_mm` | After the first fit, head-shape points farther than this from the scalp are dropped and the fit repeated; `0` keeps all points. |
-| `coregistration.automatic.subjects_dir` | Folder holding fsaverage and the scaled copies; `null` uses `derivatives/13-kit_auto_coreg/subjects` and fetches fsaverage there when missing. |
+| `coregistration.automatic.subjects_dir` | Folder holding fsaverage and the scaled copies; `null` uses `derivatives/16-kit_auto_coreg/subjects` and fetches fsaverage there when missing. |
 | `coregistration.automatic.save_plots` | Save the fit figure per subject. |
 
-## Source analysis (stages 14 to 16)
+## Source analysis (stages 17, 18 and 21)
 
 | Field | Meaning |
 |---|---|
-| `source.coregistration` | Transform used by stage 14: `manual_then_auto` (reviewed stage-12 transform when complete, else stage 13), `manual` or `auto`; the older spellings `stage8_then_auto` / `stage8` still work. |
-| `source.template_subjects_dir` | SUBJECTS_DIR with a complete fsaverage for morphing and labels; `null` looks in stage 13, the FreeSurfer directory and stage 12, then fetches it. |
+| `source.coregistration` | Transform used by stage 17: `manual_then_auto` (reviewed stage-15 transform when complete, else stage 16), `manual` or `auto`; the older spellings `stage8_then_auto` / `stage8` still work. |
+| `source.template_subjects_dir` | SUBJECTS_DIR with a complete fsaverage for morphing and labels; `null` looks in stage 16, the FreeSurfer directory and stage 15, then fetches it. |
 | `source.forward.spacing` | `mne.setup_source_space` spacing (`ico4`: 2562 sources per hemisphere, `oct6`: 4098). |
 | `source.forward.bem_ico` | Triangle downsampling of the BEM surface (`4` = 5120 triangles). |
 | `source.forward.conductivity` | BEM layer conductivities; one value (inner skull) suffices for MEG. |
@@ -4753,12 +4799,12 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `source.inverse.noise_cov.rank` | `null` estimates the rank from the data; or a mapping such as `{mag: 190}`. |
 | `source.inverse.morph.subject_to`, `source.inverse.morph.spacing` | Morph target (fsaverage) and its ico grade (4 = 2562 vertices per hemisphere). |
 | `source.inverse.labels.parc`, `.names`, `.mode` | Parcellation of the morph target for the ROI time courses, the labels kept (`[]` = all) and the `extract_label_time_course` mode. |
-| `source.group.conditions` | Conditions averaged in stage 16 (names, codes or factor selectors); `[]` = every condition. |
-| `source.group.contrasts` | `{name, a, b}` entries; `a` and `b` list condition names, codes or factor selectors such as `{condition: phrase}`. Stages 17 and 18 test these unless they list their own. |
+| `source.group.conditions` | Conditions averaged in stage 21 (names, codes or factor selectors); `[]` = every condition. |
+| `source.group.contrasts` | `{name, a, b}` entries; `a` and `b` list condition names, codes or factor selectors such as `{condition: phrase}`. Stages 22 and 23 test these unless they list their own. |
 | `source.group.min_subjects` | Subjects needed before a condition or contrast is averaged or tested. |
 | `source.group.peak_window` | Window (s) in which the peaks reported in the tables are searched. |
 
-## Cluster statistics (stage 17)
+## Cluster statistics (stage 22)
 
 | Field | Meaning |
 |---|---|
@@ -4771,7 +4817,7 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `stats.cluster.sensor.interpolate_bads` | Sensor level: interpolate bad channels so every subject has the same channels. |
 | `stats.cluster.n_jobs`, `stats.cluster.seed` | Parallel jobs and the random seed of the permutations. |
 
-## RSA and decoding (stage 18)
+## RSA and decoding (stage 23)
 
 | Field | Meaning |
 |---|---|
@@ -4789,13 +4835,13 @@ The pipeline reads a YAML configuration file for the dataset and processing choi
 | `decoding.max_trials_per_class` | Random subsample per class (`0` = all trials). |
 | `decoding.cluster` | `p_threshold` and `n_permutations` of the cluster test of the group score against chance. |
 
-## Evoked figures (stage 9) and time-frequency (stage 22)
+## Evoked figures (stage 10) and time-frequency (stage 11)
 
 | Field | Meaning |
 |---|---|
 | `epoching.plots.enabled`, `joint`, `image`, `drop_log` | The sensor-level figures of every evoked response: joint plot (butterfly, GFP, topographies at the peaks), single epochs as an image, drop log. |
 | `epoching.plots.topomap_times` | `peaks` (automatic), `auto`, or a list of times in seconds for the joint plot's topographies. |
-| `time_frequency.enabled`, `tasks`, `conditions` | Run stage 22; restrict it to some tasks or conditions (`[]` = all). |
+| `time_frequency.enabled`, `tasks`, `conditions` | Run stage 11; restrict it to some tasks or conditions (`[]` = all). |
 | `time_frequency.freqs` | `fmin`, `fmax`, `n_freqs`, `spacing` (`log` or `linear`) of the Morlet centre frequencies. |
 | `time_frequency.n_cycles`, `cycles_per_hz`, `min_cycles` | Wavelet length: a fixed number of cycles, or `cycles_per_hz` x frequency with a floor of `min_cycles`. |
 | `time_frequency.decim` | Keep every n-th sample of the result (files and figures shrink accordingly). |

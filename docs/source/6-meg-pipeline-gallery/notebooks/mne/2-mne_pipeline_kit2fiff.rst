@@ -21,8 +21,8 @@ conversion was removed on 2026-10-20). Recordings are processed one after the
 other.
 
 Run this stage after BIDS-structuring the dataset (see :ref:`data_naming`) and
-before every other MEG stage: stages 3 to 7 and the STI 014 variant of stage
-8 read the FIFs it produces, stages 12 and 13 their digitisation, and every
+before every other MEG stage: stages 5 to 9 and the STI 014 variant of stage
+3 read the FIFs it produces, stages 15 and 16 their digitisation, and every
 later stage inherits from those.
 
 What you need to provide
@@ -125,7 +125,7 @@ pulses sent by the experiment-control software (``"+"`` for 0 to 5 V peaks,
 ``"-"`` for 5 to 0 V troughs; the KidLang and epilepsy configs use ``"+"``).
 With the wrong slope ``STI 014`` holds the inverted code and
 ``mne.find_events`` places events at the pulse offsets with the wrong value
-(``events.source: sti014`` projects). Check the stim plots of stage 8 or the
+(``events.source: sti014`` projects). Check the stim plots of stage 3 or the
 GUI's "Find Events" if unsure.
 
 How to run
@@ -280,12 +280,12 @@ Troubleshooting
 Next stages
 -----------
 
-- :doc:`3-mne_pipeline_kit_sensor_alignment` saves a picture of the accepted
+- :doc:`5-mne_pipeline_kit_sensor_alignment` saves a picture of the accepted
   head-shape and sensor alignment of every FIF (the QC of this stage).
-- :doc:`4-mne_pipeline_kit_head_movement` turns the marker pairing recorded
+- :doc:`6-mne_pipeline_kit_head_movement` turns the marker pairing recorded
   in ``kit2fiff_summary.csv`` into a head movement timeline per session.
-- Stages 5 (bad channels), 6 (ICA) and 7 (filters) read the FIFs listed in
-  ``kit2fiff_summary.csv``; stage 12 takes the digitisation of the first FIF
+- Stages 7 (bad channels), 8 (ICA) and 9 (filters) read the FIFs listed in
+  ``kit2fiff_summary.csv``; stage 15 takes the digitisation of the first FIF
   of each subject for the MEG-MRI coregistration.
 
 Testing

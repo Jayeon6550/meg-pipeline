@@ -1,14 +1,14 @@
 # tests/test_photodiode_timing.py
 """Unit tests of the photodiode stage (23) that need no recording: how the trigger
 codes of a binary-coded experiment are read from the events.json sidecars and from
-the configuration, and which stage-8 detail table a recording is paired with."""
+the configuration, and which stage-3 detail table a recording is paired with."""
 import importlib.util
 from pathlib import Path
 
 import pytest
 
 _SCRIPT = (Path(__file__).resolve().parents[1] / "pipeline" / "mne_pipelines" / "kit_general_pipelines"
-           / "23-kit_photodiode_timing.py")
+           / "4-kit_photodiode_timing.py")
 _spec = importlib.util.spec_from_file_location("kit_photodiode_timing", _SCRIPT)
 pd23 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pd23)

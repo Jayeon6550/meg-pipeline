@@ -476,12 +476,12 @@ timing and the trigger duration are reported next to it (``timing_status``,
 ESC is checked on the triggers it sent; its unfinished trial appears as one
 timing violation ("no To event").
 
-After stage 8 (``8-kit_compute_events_multi_channel.py``), the photodiode
-stage (``23-kit_photodiode_timing.py``) reads ``Photodiode`` and
+After stage 3 (``3-kit_compute_events_multi_channel.py``), the photodiode
+stage (``4-kit_photodiode_timing.py``) reads ``Photodiode`` and
 ``TriggerCodes``: it measures, on the photodiode channel, the delay between
 every trial trigger and the light of the patch, reports it per event, and
 writes event files in which the events are moved to the photodiode onset
-(``MSWM/derivatives/23-kit_photodiode_timing/``).
+(``MSWM/derivatives/4-kit_photodiode_timing/``).
 
 Files
 =====

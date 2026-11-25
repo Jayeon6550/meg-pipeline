@@ -25,8 +25,8 @@ Opening a dataset
    # or: Results("pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/epilepsy_project_config.yml")
 
    res.stages()                 # which stages have outputs: number, name, folder, rows, last run
-   res.table(15)                # any stage's summary table as a pandas frame (text columns)
-   res.rows(15, subject="0989", task="flippedsquares")   # filtered by BIDS entities
+   res.table(18)                # any stage's summary table as a pandas frame (text columns)
+   res.rows(18, subject="0989", task="flippedsquares")   # filtered by BIDS entities
    res.subjects(); res.conditions()
 
 ``Results(bids_root=...)`` opens a dataset directly and reads the settings it
@@ -37,7 +37,7 @@ newest configuration snapshot the stages saved under ``derivatives``.
 Everything is located through the stages' own summary tables (the CSV every
 stage writes), never by guessing file names, so the module follows any
 dataset, any subject and any renaming of the derivative folders the stages
-themselves understand. Tables with no entity columns (stages 1, 3, 8) are
+themselves understand. Tables with no entity columns (stages 1, 5, 3) are
 filtered through the entities of the file names they list. The module never
 writes to the dataset.
 
@@ -58,22 +58,22 @@ Recordings
 .. code-block:: python
 
    rec = res.recording("0989", task="flippedsquares", run="01")   # session may be left out when unambiguous
-   raw = rec.raw("filtered")        # mne.io.Raw of stage 7 (bad channels marked, ICA applied, filtered)
+   raw = rec.raw("filtered")        # mne.io.Raw of stage 9 (bad channels marked, ICA applied, filtered)
    raw = rec.raw("converted")       # the stage-2 FIF
-   events, event_id = rec.events()  # stage-8 events (sample, 0, code) and the condition names
-   rec.raw("filtered").plot(events=events, event_id=event_id, block=True)   # MNE's browser (full block: report, stage 7)
-   rec.events_table()               # the per-event detail table of stage 8
+   events, event_id = rec.events()  # stage-3 events (sample, 0, code) and the condition names
+   rec.raw("filtered").plot(events=events, event_id=event_id, block=True)   # MNE's browser (full block: report, stage 9)
+   rec.events_table()               # the per-event detail table of stage 3
    epochs = rec.epochs("224")       # mne.Epochs of one code
    evoked = rec.evoked("224")       # mne.Evoked of a code or of a condition name
    rec.evokeds()                    # every code, keyed by code
 
-   rec.bad_channels(); rec.bad_channel_metrics()     # stage 5: decision and per-sensor metrics
-   ica, record = rec.ica(); rec.ica_scores()         # stage 6: solution with ica.exclude set, scores per component
-   rec.forward(); rec.noise_cov(); rec.inverse()     # stages 14 and 15
-   stc = rec.stc("flippedsquares_reversal_to_a")     # mne.SourceEstimate on fsaverage (stage 15)
+   rec.bad_channels(); rec.bad_channel_metrics()     # stage 7: decision and per-sensor metrics
+   ica, record = rec.ica(); rec.ica_scores()         # stage 8: solution with ica.exclude set, scores per component
+   rec.forward(); rec.noise_cov(); rec.inverse()     # stages 17 and 18
+   stc = rec.stc("flippedsquares_reversal_to_a")     # mne.SourceEstimate on fsaverage (stage 18)
    rec.labels("flippedsquares_reversal_to_a")        # ROI time courses (pandas)
-   rec.psd(); rec.psd_sensors(); rec.band_powers(); rec.band_powers_sensors(); rec.spectrogram()   # stage 21
-   rec.tfr("flippedsquares_reversal_to_a"); rec.tfr_bands("flippedsquares_reversal_to_a")          # stage 22
+   rec.psd(); rec.psd_sensors(); rec.band_powers(); rec.band_powers_sensors(); rec.spectrogram()   # stage 12
+   rec.tfr("flippedsquares_reversal_to_a"); rec.tfr_bands("flippedsquares_reversal_to_a")          # stage 11
 
 Subjects and group results
 --------------------------
@@ -89,12 +89,12 @@ Subjects and group results
    sub.dipole_evoked("visual_reversal_bilateral")                  # the pooled evoked the fit was made from
    sub.recon_qc(); sub.head_movement()
 
-   res.group_stc("flippedsquares_reversal_to_a", kind="condition")  # stage 16 grand average (kind="contrast" for contrasts)
+   res.group_stc("flippedsquares_reversal_to_a", kind="condition")  # stage 21 grand average (kind="contrast" for contrasts)
    res.group_labels(...)                                           # group ROI time courses
-   res.cluster_test("a_vs_b", level="source")                      # stage 17: row, T_obs, times, locations, clusters
-   res.rsa(); res.rsa("0989"); res.decoding("a_vs_b", "0989")      # stage 18
+   res.cluster_test("a_vs_b", level="source")                      # stage 22: row, T_obs, times, locations, clusters
+   res.rsa(); res.rsa("0989"); res.decoding("a_vs_b", "0989")      # stage 23
    res.template_subjects_dir                                       # the SUBJECTS_DIR holding fsaverage
-   res.local(res.table(15).loc[0, "stc"])                          # a summary path as a path on this machine
+   res.local(res.table(18).loc[0, "stc"])                          # a summary path as a path on this machine
 
 Every loader returns the standard MNE object (``mne.io.Raw``, ``mne.Epochs``,
 ``mne.Evoked``, ``mne.SourceEstimate``, ``mne.Dipole``,
@@ -109,5 +109,5 @@ the pipeline from its path (stage and entities are read from the file name),
 and ``results.snippet_for_table(csv, res)`` the code that loads a table.
 ``report.qmd`` calls them for every figure and table it shows. A snippet lists
 the data files it reads (**Files:** under the code). The off-screen brain
-views use ``brain_render.BrainFrames`` (the renderer of stages 15 and 19);
+views use ``brain_render.BrainFrames`` (the renderer of stages 18 and 24);
 MNE's interactive ``stc.plot`` is given next to it for a window with a mouse.

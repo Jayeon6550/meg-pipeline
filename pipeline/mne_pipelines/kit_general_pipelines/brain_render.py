@@ -10,14 +10,14 @@
 # Why not ``stc.plot`` itself: MNE's Brain needs a visible Qt window; hidden or
 # off-screen it returns an empty (black) buffer on the lab workstation
 # (checked 2026-10-12 and 2026-10-21). Plain PyVista plotters render
-# off-screen correctly there (the stage-12 QA figure uses them), so the
+# off-screen correctly there (the stage-15 QA figure uses them), so the
 # surfaces are drawn with PyVista directly and the MNE colour logic is reused.
 #
 # Usage:
 #   with BrainFrames(stc, "fsaverage", subjects_dir, clim=clim) as brain:
 #       image = brain.frame(0.100)        # RGB uint8 array, one grid of views
 #
-# ``annotate=True`` (stage 19: ``source.movies.annotate``) writes on every panel
+# ``annotate=True`` (stage 24: ``source.movies.annotate``) writes on every panel
 # which hemisphere and view it shows and the anatomical directions at its edges
 # (A anterior, P posterior, S superior, I inferior, L left, R right), and adds a
 # header with ``title`` and a line saying what the surface and the colours are.

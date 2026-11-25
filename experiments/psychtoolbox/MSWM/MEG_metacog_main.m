@@ -267,7 +267,7 @@ try
     sidecar.Photodiode = struct('Used', true, 'Channel', 'KIT232', 'MNEChannel', 'MISC 009', ...
         'Patch', '100 x 100 px white square, top right corner, on the frames a trial trigger is on');
 
-    % (read by the photodiode stage of the pipeline, 23-kit_photodiode_timing.py)
+    % (read by the photodiode stage of the pipeline, 4-kit_photodiode_timing.py)
     evNames = {'exp_start', 'run_end', 'fixation', 'stimuli', 'mask', 'ISI', 'cue', 'delay', 'select', 'report', 'feedback', 'ITI'};
     evCodes = {{trg.exp_start}, {trg.run_end}, trg.fix_ons, trg.stim_ons, trg.mask_ons, trg.ISI_ons, trg.cue_ons, ...
         trg.delay_ons, trg.select_ons, trg.report_ons, trg.feedback_ons, trg.ITI_ons};
