@@ -612,6 +612,674 @@
                 "MPLBACKEND": "Agg"
             }
         },
+        // MSWM (binary-coded triggers). Config: pipeline_config_files/mswm_config.yml, dataset: MEG/Data/MSWM.
+        {
+            "name": "(MSWM) Pipeline console (GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_console.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(MSWM) 0 CALM noise reduction in MEG160 (Windows)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/0-kit_meg160_calm_noise_reduction.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 0 CALM noise reduction: dry run (list files only)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/0-kit_meg160_calm_noise_reduction.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml",
+                "--dry-run"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        // Counts, codes, order, timing constraints and trigger duration of every recording against its events.tsv / events.json.
+        {
+            "name": "(MSWM) 1 Trigger sanity check (multi channel, binary coded)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/1-kit_count_sanity_check_multi_channel.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 2 CON to FIF",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(MSWM) 2 CON to FIF (overwrite existing FIFs)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml",
+                "--overwrite"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(MSWM) 3 Plot headshape / sensor alignment",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-kit_fif_plot_headshape_sensor_alignment.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 4 Head movement between marker measurements",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/4-kit_head_movement.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 5 Bad channels: inspect + confirm (GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-kit_detect_bad_channels.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(MSWM) 5 Bad channels: candidates only (no GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-kit_detect_bad_channels.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml",
+                "--no-gui"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 5 Bad channels: redo all reviews (GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-kit_detect_bad_channels.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml",
+                "--review-all"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(MSWM) 6 ICA: fit + review (GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/6-kit_ica.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(MSWM) 6 ICA: fit only (no GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/6-kit_ica.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml",
+                "--no-gui"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 6 ICA: redo all reviews (GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/6-kit_ica.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml",
+                "--review-all"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(MSWM) 7 Apply filters",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/7-kit_apply_filters.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 8 Compute events (multi channel, binary coded)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-kit_compute_events_multi_channel.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 23 Photodiode timing (after 8, binary coded)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/23-kit_photodiode_timing.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 23 Photodiode timing (overwrite)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/23-kit_photodiode_timing.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml",
+                "--overwrite"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        // The script name says single_channel, but it reads the stage-8 multi-channel events too (events.source in the config).
+        {
+            "name": "(MSWM) 9 Epochs + evoked",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/9-kit_evoked_response_single_channel.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 10 FreeSurfer reconstruction (T1w, runs in WSL)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/10-freesurfer_reconstruction.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg",
+                "MEG_DATA": "${env:MEG_DATA}"
+            }
+        },
+        {
+            "name": "(MSWM) 10 FreeSurfer reconstruction - dry run (check inputs only)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/10-freesurfer_reconstruction.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml",
+                "--dry-run"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg",
+                "MEG_DATA": "${env:MEG_DATA}"
+            }
+        },
+        {
+            "name": "(MSWM) 10 FreeSurfer reconstruction - FORCE rerun",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/10-freesurfer_reconstruction.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml",
+                "--force"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg",
+                "MEG_DATA": "${env:MEG_DATA}"
+            }
+        },
+        {
+            "name": "(MSWM) 11 FreeSurfer QC (review GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/11-freesurfer_qc.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(MSWM) 11 FreeSurfer QC: redo from scratch (discard verdicts, recompute)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/11-freesurfer_qc.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml",
+                "--reset-review",
+                "--overwrite"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(MSWM) 11 FreeSurfer QC: metrics only (no GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/11-freesurfer_qc.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml",
+                "--no-gui"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 12 MRI coregistration (MNE GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/12-kit_mri_coreg.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(MSWM) 12 MRI coregistration: QA figures only",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/12-kit_mri_coreg.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml",
+                "--qa-only"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 13 Automatic coregistration (no GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/13-kit_auto_coreg.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 14 Forward model (BEM + source space)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/14-kit_forward_model.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 15 Inverse solution + source estimates",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/15-kit_inverse_solution.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 16 Group source averages + contrasts",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/16-kit_group_source.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 17 Cluster permutation tests (sensor + source)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/17-kit_cluster_stats.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 18 RSA + decoding",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/18-kit_rsa_decoding.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 19 Source movies (individual + group)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/19-kit_source_movie.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 20 Dipole fits",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/20-kit_dipole_fit.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) 22 Time-frequency (power + inter-trial coherence)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/22-kit_time_frequency.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) Report: refresh Quarto report now",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "module": "pipeline.mne_pipelines.kit_general_pipelines.report_generation.refresh",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "--config",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MSWM) Report: watch and refresh automatically",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "module": "pipeline.mne_pipelines.kit_general_pipelines.report_generation.refresh",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "--config",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mswm_config.yml",
+                "--watch"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
         // Attention task of Worden et al. (2000): <MEG_DATA>/attention-task-worden, config attentionworden_config.yml. Status board of every recording and launcher for all stages (Markers tab previews the scans.tsv pairing).
         {
             "name": "(Attention Worden) Pipeline console (GUI)",

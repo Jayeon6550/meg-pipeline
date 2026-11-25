@@ -175,6 +175,14 @@ try
     diary off;   % in case a previous crash left one open
     diary([srcPath 'beh' filesep bidsBase '_desc-console_log.txt']);
 
+    % copy of the code that runs this run: every .m file of the experiment folder
+    try
+        codeFiles = dir([mainPath '*.m']);
+        zip([srcPath 'beh' filesep bidsBase '_desc-code_beh.zip'], {codeFiles.name}, mainPath);
+    catch err
+        warning('The copy of the code was not saved (%s).', err.message);
+    end
+
     % fid = fopen([dataPath sprintf('%s_%s_%s_%02d_%s.csv', expt, subject, session, runNum, timeStamp)], 'w');
 
     fid = fopen(behFile, 'w');
@@ -246,12 +254,30 @@ try
 
 
     % Save sidecar
-    half  = avgFrame / 2;                                   % tolerance: half a frame, in ms
+    half  = round(avgFrame / 2, 3);                         % tolerance: half a frame, in ms
     fixed = @(name, a, b, frames) struct('Name', name, 'From', struct('Event', a), ...
-        'To', struct('Event', b), 'GroupBy', 'Trial', 'ExpectedMs', frames * avgFrame, 'ToleranceMs', half);
+        'To', struct('Event', b), 'GroupBy', 'Trial', 'ExpectedMs', round(frames * avgFrame, 3), 'ToleranceMs', half);
     sidecar.TriggerMode = 'binary_coded';
     sidecar.TriggerDuration = struct('Frames', fTrigger, 'FrameMs', round(avgFrame, 4));
     sidecar.RunStarted = datestr(now, 'yyyy-mm-ddTHH:MM:SS');
+    % what was ticked in the start-up window for this run
+    sidecar.Devices = struct('DataPixx', logical(useDatapixx), 'EyeTracker', logical(eyeTracker), ...
+        'Dial', logical(useDial), 'Simulated', logical(simulate), 'OwnComputer', logical(ownComputer));
+    % photodiode on KIT 232: the patch flashes with every trial trigger (not with exp_start / run_end)
+    sidecar.Photodiode = struct('Used', true, 'Channel', 'KIT232', 'MNEChannel', 'MISC 009', ...
+        'Patch', '100 x 100 px white square, top right corner, on the frames a trial trigger is on');
+
+    % (read by the photodiode stage of the pipeline, 23-kit_photodiode_timing.py)
+    evNames = {'exp_start', 'run_end', 'fixation', 'stimuli', 'mask', 'ISI', 'cue', 'delay', 'select', 'report', 'feedback', 'ITI'};
+    evCodes = {{trg.exp_start}, {trg.run_end}, trg.fix_ons, trg.stim_ons, trg.mask_ons, trg.ISI_ons, trg.cue_ons, ...
+        trg.delay_ons, trg.select_ons, trg.report_ons, trg.feedback_ons, trg.ITI_ons};
+    sidecar.TriggerCodes = containers.Map('KeyType', 'char', 'ValueType', 'any');
+    for k = 1:numel(evNames)
+        for c = 1:numel(evCodes{k})
+            sidecar.TriggerCodes(sprintf('%d', trgValue(evCodes{k}{c}))) = struct('TrialType', evNames{k}, ...
+                'Modality', 'visual', 'PhotodiodePatch', ~ismember(evNames{k}, {'exp_start', 'run_end'}));
+        end
+    end
     sidecar.TimingConstraints = { ...
         fixed('fixation duration', 'fixation', 'stimuli', f.fix), ...
         fixed('stimulus duration', 'stimuli',  'mask',    f.stim), ...
@@ -336,8 +362,11 @@ try
             mkdir(eyeDir);
         end
         initEyeTracker(window, col.black);
-        edfHost = sprintf('M%s%s%02d.edf', subject, session, runNum);
-        Eyelink('openfile', edfHost);
+        edfHost = sprintf('%s%s%02d', subLabel, sessLabel, runNum);
+        edfHost = ['M' edfHost(max(1, end-6):end) '.edf'];   % 8 characters at most
+        if Eyelink('OpenFile', edfHost) ~= 0
+            error('EyeLink could not open %s. Run not started.', edfHost);
+        end
         %Eyelink('openfile', sprintf('M%s%s%02d.edf', subject, session, runNum));   % host needs <= 8 chars
     end
 
@@ -910,7 +939,8 @@ end
 function avgFrame = measureFrameDuration(window)
 % Measure the real flip interval by flipping repeatedly (same Screen('Flip')
 % the task uses) and compare it with PTB's calibration and nominal rate.
-% Returns the median measured frame duration in ms.
+% Returns the frame duration in ms: PTB's calibrated interval when the
+% measurement agrees with it (within 2 %), else the median measured one.
 nFlips   = 120;
 nominalHz = Screen('FrameRate', window);            % what the OS reports (0 = unknown)
 ifiPTB    = Screen('GetFlipInterval', window) * 1000; % PTB calibration (ms)
@@ -937,6 +967,9 @@ end
 if jitter > 0.1 * avgFrame || avgFrame < 4
     warning(['Flip timing is irregular or too fast (median %.2f ms, SD %.2f ms): flips may not be ' ...
         'synchronised to the display refresh. Epoch durations will be unreliable on this setup.'], avgFrame, jitter);
+end
+if abs(ifiPTB - avgFrame) / avgFrame < 0.02
+    avgFrame = ifiPTB;   % same display mode: PTB's calibrated interval is more precise than the median of 120 flips
 end
 fprintf('  Using %.3f ms per frame\n\n', avgFrame);
 end
@@ -1011,6 +1044,17 @@ bits = [ ...   % [RGB index, bit value, channel]
     3  1 231];
 on = arrayfun(@(k) bitand(rgb(bits(k,1)), bits(k,2)) > 0, 1:size(bits,1));
 ch = strjoin(arrayfun(@num2str, bits(on,3)', 'UniformOutput', false), '+');
+end
+
+function v = trgValue(code)
+% the number (1-255) that the MEG trigger lines 224-231 show for an RGB trigger
+% code of SetupTriggers.m (the "value" column of the events file)
+rgb  = round(code(:)' * 255);
+bits = [1 4; 1 16; 1 64; 2 1; 2 4; 2 16; 2 64; 3 1];   % [RGB index, bit value] of lines 224 ... 231
+v = 0;
+for k = 1:size(bits, 1)
+    v = v + 2^(k-1) * (bitand(rgb(bits(k,1)), bits(k,2)) > 0);
+end
 end
 
 function eyeStatus(eyeTracker, trial, nTrials, label)
@@ -1128,8 +1172,10 @@ for ii = 1:size(boxes, 1)
         'Value', boxes{ii,3}, 'Position', [30 y W-60 22], 'BackgroundColor', bg, 'FontSize', 10);
     y = y - 28;
 end
-% simulation never uses the dial, so grey it out while Simulate is ticked
-set(h.simulate, 'Callback', @(src, ~) set(h.dial, 'Enable', ifelse(get(src, 'Value'), 'off', 'on')));
+set(h.simulate, 'Callback', @(~, ~) simulateChanged(h));
+% the Run field shows the next free run of the subject and session typed (now, and when they change)
+set([h.subject h.session], 'Callback', @(~, ~) showNextRun(h));
+showNextRun(h);
 
 % --- buttons ---
 uicontrol(fig, 'Style', 'pushbutton', 'String', 'Cancel', 'Position', [W-220 20 90 32], ...
@@ -1168,15 +1214,7 @@ if isempty(subj) || isempty(sess) || isnan(runN) || isnan(ageN) || runN < 1 || r
 end
 
 % a run that already has a behaviour file cannot be used again: put the next free number in the Run field
-subLabel  = subj;
-sessLabel = sess;
-if ~isnan(str2double(subj)), subLabel  = sprintf('%03d', str2double(subj)); end
-if ~isnan(str2double(sess)), sessLabel = sprintf('%02d', str2double(sess)); end
-if get(h.simulate, 'Value'), dataRoot = 'data_test'; else, dataRoot = 'Data'; end
-behDir   = [fileparts(mfilename('fullpath')) filesep dataRoot filesep 'sub-' subLabel filesep 'ses-' sessLabel filesep 'beh' filesep];
-prefix   = sprintf('sub-%s_ses-%s_task-mswm_run-', subLabel, sessLabel);
-saved    = dir([behDir prefix '*_beh.tsv']);
-runsDone = cellfun(@(name) sscanf(name, [prefix '%d']), {saved.name});
+[runsDone, subLabel, sessLabel] = savedRuns(subj, sess, get(h.simulate, 'Value'));
 if ismember(runN, runsDone)
     nextRun = max(runsDone) + 1;
     set(h.run, 'String', num2str(nextRun));
@@ -1187,6 +1225,36 @@ if ismember(runN, runsDone)
 end
 set(fig, 'UserData', 'ok');
 uiresume(fig);
+end
+
+function [runsDone, subLabel, sessLabel] = savedRuns(subj, sess, simulate)
+% run numbers of this subject and session that already have a behaviour file
+% (Data/, or data_test/ for a simulated run), and the labels used in the file names
+subLabel  = subj;
+sessLabel = sess;
+if ~isnan(str2double(subj)), subLabel  = sprintf('%03d', str2double(subj)); end
+if ~isnan(str2double(sess)), sessLabel = sprintf('%02d', str2double(sess)); end
+if simulate, dataRoot = 'data_test'; else, dataRoot = 'Data'; end
+behDir   = [fileparts(mfilename('fullpath')) filesep dataRoot filesep 'sub-' subLabel filesep 'ses-' sessLabel filesep 'beh' filesep];
+prefix   = sprintf('sub-%s_ses-%s_task-mswm_run-', subLabel, sessLabel);
+saved    = dir([behDir prefix '*_beh.tsv']);
+runsDone = cellfun(@(name) sscanf(name, [prefix '%d']), {saved.name});
+end
+
+function showNextRun(h)
+% put the next free run number of the subject and session typed in the Run field
+subj = strtrim(get(h.subject, 'String'));
+sess = strtrim(get(h.session, 'String'));
+if isempty(subj) || isempty(sess), return; end
+runsDone = savedRuns(subj, sess, get(h.simulate, 'Value'));
+set(h.run, 'String', num2str(max([0 runsDone]) + 1));
+end
+
+function simulateChanged(h)
+% simulation never uses the dial (greyed out while Simulate is ticked) and is
+% saved under data_test, which has its own run numbers
+set(h.dial, 'Enable', ifelse(get(h.simulate, 'Value'), 'off', 'on'));
+showNextRun(h);
 end
 
 function out = ifelse(cond, a, b)
