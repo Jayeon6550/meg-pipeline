@@ -1,0 +1,422 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "(Kidlang) CON TO FIF Manual Alignment",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif_manual.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(Kidlang) CON TO FIF Manual Alignment Overwrite",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif_manual.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
+                "--overwrite"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(MGPA) CON TO FIF Manual Alignment",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif_manual.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/mgpa_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "KIT to FIF Manual Alignment (choose config)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif_manual.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${input:manualKitConfigPath}"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(Kidlang) Plot headshape sensor alignment",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-a-kit_fif_plot_headshape_sensor_alignment.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            // Interactive (default): inspection browser, automatic candidates, confirmation browser, per recording.
+            "name": "(Kidlang) Bad channels: inspect + confirm (GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-a-kit_detect_bad_channels.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            // Headless: computes the automatic candidates only; nothing is labelled bad (review_status pending).
+            "name": "(Kidlang) Bad channels: candidates only (no GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-a-kit_detect_bad_channels.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
+                "--no-gui"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            // Redo inspection + confirmation for recordings already reviewed (starts from the previous decision).
+            "name": "(Kidlang) Bad channels: redo all reviews (GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-a-kit_detect_bad_channels.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
+                "--review-all"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(Kidlang) ICA: fit + review (GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-b-kit_ica.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(Kidlang) ICA: fit + review (GUI, exit diagnostics)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/diagnose_exit.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+            "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-b-kit_ica.py",
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(Kidlang) ICA: fit only (no GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-b-kit_ica.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
+                "--no-gui"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}",
+                "MPLBACKEND": "Agg"
+            }
+        },
+        {
+            "name": "(Kidlang) ICA: redo all reviews (GUI)",
+            "type": "debugpy",
+            "request": "launch",
+            "noDebug": true,
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/3-b-kit_ica.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
+                "--review-all"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(Kidlang) Apply filters",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/4-kit_apply_filters.py",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "KIT Sanity Check Single Channel",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/1-kit_count_sanity_check_single_channel.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/config_template.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "CON to FIF",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/config_template.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(Kidlang) CON to FIF",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-kit_con_to_fif.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "(Kidlang) Find events",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-a-kit_compute_events_STI014.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "PLOT coreg sensor-laserhead",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/2-a-kit_fif_plot_headshape_sensor_alignment.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/config_template.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "Apply filters",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/4-kit_apply_filters.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/config_template.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "Compute events single channel",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/5-kit_compute_events_single_channel.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/config_template.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "Compute evoked response",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/6-kit_evoked_response_single_channel.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/config_template.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "Run Tests",
+            "type": "python",
+            "module": "pytest",
+            "request": "launch",
+            "args": [
+                "-q",
+                "tests/test_pipelines_kit_mne.py"
+            ],
+            "console": "integratedTerminal",
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "Plot Data (All Channels)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_simple_scripts/kit_plot_data.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/config_template.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            "name": "Read BIDS FIF",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_simple_scripts/kit_read_bids_fif.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/config_template.yml"
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            }
+        },
+        {
+            // Runs the Python controller on Windows, which forwards execution into the configured WSL distro.
+            "name": "(Kidlang) FreeSurfer reconstruction",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-freesurfer_reconstruction_script.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml"
+            ],
+            "env": {
+                "MEG_DATA": "${env:MEG_DATA}"
+            }
+        },
+        {
+            // Intentionally reruns recon-all for every subject selected in the config.
+            "name": "(Kidlang) FreeSurfer reconstruction - FORCE configured subjects",
+            "type": "debugpy",
+            "request": "launch",
+            "python": "${command:python.interpreterPath}",
+            "program": "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/8-freesurfer_reconstruction_script.py",
+            "console": "integratedTerminal",
+            "args": [
+                "-c",
+                "${workspaceFolder}/pipeline/mne_pipelines/kit_general_pipelines/pipeline_config_files/kidlang_config.yml",
+                "--force"
+            ],
+            "env": {
+                "MEG_DATA": "${env:MEG_DATA}"
+            }
+        }
+    ],
+    "inputs": [
+        {
+            "id": "manualKitConfigPath",
+            "type": "promptString",
+            "description": "Path to the project YAML config for manual KIT-to-FIF"
+        }
+    ]
+}

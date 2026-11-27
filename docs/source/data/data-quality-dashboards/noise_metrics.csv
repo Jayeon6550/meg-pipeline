@@ -1,5 +1,7 @@
 Metric,Formula,Description,Threshold,Label
-Average value, :math:`A(t) = \frac{1}{(m - p + 1)} \sum_{i=p}^{m} a_i`,The average  or mean  of a set of data points is simply the sum of all the data points divided by the total number of data points.,?,
-Max value,:math:`max(s(t))`,,<3fT,
-Variance,:math:`\text{Variance} = \frac{1}{(m - p + 1)} \sum_{i=p}^{m} (a_i - A(t))^2`,It is calculated by finding the average of the squared differences from the mean,?,
-FFT (Fast Fourier Transform),,FFT is used to convert from time to frequency domain,<= 10 fT,
+RMS noise per sensor,":math:`\mathrm{RMS}_c=\sqrt{\frac{1}{N}\sum_t x_c(t)^2}`","Root mean square of each sensor signal over the analysis window (10 s to 60 s), in femtotesla. Computed per channel; the dashboard reports the median and maximum across sensors and renders the per sensor values as a topography map.",KIT median below 1000 fT and OPM median below 5000 fT,RMS Median (fT)
+Noise floor (PSD),":math:`\sqrt{\overline{\mathrm{PSD}(f)}}` over 5 to 7 Hz","Square root of the Welch power spectral density averaged over a quiet band (5 to 7 Hz), in femtotesla per root hertz. This is the conventional empty-room noise figure and is computed per sensor.",KIT median below 30 fT/sqrtHz and OPM median below 60 fT/sqrtHz,Noise Floor Median (fT/sqrtHz)
+Line noise (50 Hz),":math:`\sqrt{\mathrm{PSD}(50)}`","Amplitude of the power spectral density at the mains frequency (50 Hz in the UAE), per sensor. Tracks powerline and environmental interference.",Monitored without a hard threshold,Line Noise Median (fT)
+Average,":math:`A=\frac{1}{NT}\sum_{c,t} x_c(t)`","Mean of the signal across all sensors and time samples, in femtotesla. Retained for continuity with the earlier dashboards.",Reference only,Average (fT)
+Variance,":math:`\mathrm{Var}=\frac{1}{NT}\sum_{c,t}(x_c(t)-A)^2`","Variance of the signal across all sensors and time. Retained for continuity with the earlier dashboards.",Reference only,Variance
+Maximum,":math:`\max_{c,t} x_c(t)`","Largest single sample across all sensors and time, in femtotesla. Sensitive to transient artifacts.",Reference only,Maximum (fT)

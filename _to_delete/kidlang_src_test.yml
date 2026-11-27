@@ -1,0 +1,280 @@
+project: {name: kidlang, root_env: MEG_DATA}
+subjects:
+  include: [Y0312, Y0366, Y0367, Y0371, Y0372, Y0373]
+  exclude: []
+plots: {save_stim_plots: true}
+bids_selection:
+  sessions: []
+  tasks: []
+  runs: []
+  splits: []
+  processings: []
+  exclude: {}
+kit2fiff:
+  stim: '>'
+  slope: +
+  stimthresh: 1.0
+  stim_code: binary
+  n_jobs: 1
+  coreg: {mode: manual, min_improvement_abs_mm: 2.0, min_improvement_rel: 0.5}
+freesurfer: {enabled: true, missing_anat: fsaverage, subjects_dir: null, freesurfer_home: null, license_file: null, jobs: null,
+  threads_per_subject: null, force: false, dry_run: false, auto_cw256: true, scalp_surface: true, scalp_threshold: 20}
+freesurfer_qc:
+  enabled: true
+  save_plots: true
+  outlier_z: 3.0
+  min_cohort: 5
+  talairach_z_min: -9.0
+  fov_clip_fraction: 0.002
+  fov_clip_tolerance_mm: 3.0
+  min_scalp_brain_mm: 3.0
+  mosaic_slices: 12
+  freeview: true
+  wsl_distro: null
+  override: {}
+coregistration:
+  require_mri_qc: true
+  save_plots: true
+  automatic: {enabled: true, apply_to: missing, scale_mode: 3-axis, icp_iterations: 20, omit_distance_mm: 10.0, subjects_dir: null,
+    save_plots: true}
+bad_channels:
+  enabled: true
+  manual: {}
+  ignore_detected: {}
+  segments: {count: 8, duration_s: 60, skip_edges_s: 5}
+  bandpass: [1.0, 40.0]
+  resample_hz: 200
+  flat: {threshold_t: 1.0e-16, bad_percent: 5.0, min_segment_fraction: 0.5}
+  peak: {threshold_t: 5.0e-12, bad_percent: 5.0, min_segment_fraction: 0.5}
+  variance: {z_threshold: 5.0}
+  psd: {fmin: 1.0, fmax: 40.0, z_threshold: 5.0}
+  line_noise: {enabled: true, z_threshold: 5.0, min_db: 10.0}
+  lof: {enabled: true, n_neighbors: 20, threshold: 1.5}
+  maxwell: {enabled: false, limit: 7.0, duration: 5.0, min_count: 5, min_segment_fraction: 0.5}
+  decision: {min_detectors: 2}
+  save_plots: true
+  review: {scaling_t: 2.0e-12, cut_duration_s: 20, resample_hz: 150, window_s: 10, n_channels: 40, antialiasing: false, use_opengl: false,
+    whole_recording: false}
+ica:
+  enabled: true
+  fit: {l_freq: 1.0, h_freq: 40, n_components: 0.9, method: fastica, max_iter: auto, random_state: 97, decim: 5, max_duration_s: 0,
+    reject_t: null}
+  ecg: {enabled: true, method: correlation, threshold: auto, ch_name: null}
+  eog:
+    enabled: false
+    channels: []
+    threshold: 3.0
+  muscle: {enabled: false, threshold: 0.5}
+  manual_exclude: {}
+  review: {n_cuts: 8, cut_duration_s: 30, skip_edges_s: 5, resample_hz: 150, window_s: 10, antialiasing: false, use_opengl: false,
+    whole_recording: false, max_properties: 8}
+  save_plots: true
+  save_cleaned: false
+events:
+  desc: sti014
+  source: sti014
+  find_events: {stim_channel: STI 014, shortest_event: 1, min_duration: 0.002}
+  conditions:
+    '18': {name: dialogue_phrase, task: dialogue, condition: phrase}
+    '34': {name: dialogue_object, task: dialogue, condition: object}
+    '66': {name: dialogue_baseline, task: dialogue, condition: baseline}
+    '20': {name: listening_phrase, task: listening, condition: phrase}
+    '36': {name: listening_object, task: listening, condition: object}
+    '68': {name: listening_baseline, task: listening, condition: baseline}
+    '24': {name: reading_phrase, task: reading, condition: phrase}
+    '40': {name: reading_object, task: reading, condition: object}
+    '72': {name: reading_baseline, task: reading, condition: baseline}
+    '17': {name: production_phrase, task: production, condition: phrase}
+    '33': {name: production_object, task: production, condition: object}
+    '65': {name: production_baseline, task: production, condition: baseline}
+    '1': {name: tones_1, task: tones}
+    '2': {name: tones_2, task: tones}
+epoching:
+  input: filtered
+  tmin: -0.7
+  tmax: 2.0
+  baseline: [-0.7, -0.5]
+  preload: true
+  picks: []
+  decim: 4
+  reject: {mag: 4.0e-12}
+  flat: null
+  windows:
+    '18':
+      tmin: -0.7
+      tmax: 2.0
+      baseline: [-0.7, -0.5]
+    '34':
+      tmin: -0.7
+      tmax: 2.0
+      baseline: [-0.7, -0.5]
+    '66':
+      tmin: -0.7
+      tmax: 2.0
+      baseline: [-0.7, -0.5]
+    '20':
+      tmin: -0.7
+      tmax: 2.0
+      baseline: [-0.7, -0.5]
+    '36':
+      tmin: -0.7
+      tmax: 2.0
+      baseline: [-0.7, -0.5]
+    '68':
+      tmin: -0.7
+      tmax: 2.0
+      baseline: [-0.7, -0.5]
+    '24':
+      tmin: -0.7
+      tmax: 2.0
+      baseline: [-0.7, -0.5]
+    '40':
+      tmin: -0.7
+      tmax: 2.0
+      baseline: [-0.7, -0.5]
+    '72':
+      tmin: -0.7
+      tmax: 2.0
+      baseline: [-0.7, -0.5]
+    '17':
+      tmin: -0.1
+      tmax: 5.0
+      baseline: [-0.1, 0.0]
+    '33':
+      tmin: -0.1
+      tmax: 5.0
+      baseline: [-0.1, 0.0]
+    '65':
+      tmin: -0.1
+      tmax: 5.0
+      baseline: [-0.1, 0.0]
+    '1':
+      tmin: -0.2
+      tmax: 0.8
+      baseline: [-0.2, 0.0]
+    '2':
+      tmin: -0.2
+      tmax: 0.8
+      baseline: [-0.2, 0.0]
+source:
+  coregistration: stage8_then_auto
+  template_subjects_dir: null
+  forward:
+    spacing: ico4
+    bem_ico: 4
+    conductivity: [0.3]
+    mindist_mm: 5.0
+    n_jobs: 1
+    save_plots: true
+  inverse:
+    method: dSPM
+    snr: 3.0
+    loose: 0.2
+    depth: 0.8
+    fixed: false
+    pick_ori: null
+    resample_hz: 100
+    noise_cov:
+      window: null
+      method: [shrunk, diagonal_fixed, empirical]
+      rank: null
+    morph: {subject_to: fsaverage, spacing: 4}
+    labels:
+      parc: aparc
+      names: [superiortemporal-lh, superiortemporal-rh, middletemporal-lh, middletemporal-rh, parsopercularis-lh, parsopercularis-rh,
+        parstriangularis-lh, parstriangularis-rh, supramarginal-lh, supramarginal-rh, fusiform-lh, fusiform-rh, lateraloccipital-lh,
+        lateraloccipital-rh, precentral-lh, precentral-rh]
+      mode: mean_flip
+    save_plots: true
+  group:
+    conditions: []
+    contrasts:
+    - name: phrase_vs_object
+      a:
+      - {condition: phrase}
+      b:
+      - {condition: object}
+    - name: phrase_vs_baseline
+      a:
+      - {condition: phrase}
+      b:
+      - {condition: baseline}
+    - name: tones_1_vs_2
+      a: [tones_1]
+      b: [tones_2]
+    - name: dialogue_phrase_vs_object
+      a: [dialogue_phrase]
+      b: [dialogue_object]
+    - name: listening_phrase_vs_object
+      a: [listening_phrase]
+      b: [listening_object]
+    - name: reading_phrase_vs_object
+      a: [reading_phrase]
+      b: [reading_object]
+    - name: production_phrase_vs_object
+      a: [production_phrase]
+      b: [production_object]
+    min_subjects: 3
+    peak_window: [0.0, 1.0]
+    save_plots: true
+stats:
+  cluster:
+    enabled: true
+    levels: [sensor, source]
+    contrasts: []
+    tmin: null
+    tmax: null
+    resample_hz: 100
+    p_threshold: 0.05
+    n_permutations: 1024
+    tail: 0
+    cluster_alpha: 0.05
+    hemi: both
+    exclude_medial_wall: true
+    sensor: {interpolate_bads: true}
+    n_jobs: 4
+    seed: 97
+rsa:
+  enabled: true
+  space: source
+  conditions: []
+  window: [-0.2, 1.5]
+  resample_hz: 100
+  metric: correlation
+  temporal_radius_s: 0.05
+  models: []
+  rsa_metric: partial-spearman
+  rdm_windows:
+  - [0.1, 0.4]
+  - [0.4, 0.8]
+  - [0.8, 1.5]
+  cluster: {p_threshold: 0.05, n_permutations: 1024}
+  save_plots: true
+decoding:
+  enabled: true
+  contrasts: []
+  window: [-0.2, 1.5]
+  resample_hz: 100
+  scoring: roc_auc
+  cv: 5
+  classifier: logistic
+  generalization: false
+  n_jobs: 4
+  max_trials_per_class: 0
+  cluster: {p_threshold: 0.05, n_permutations: 1024}
+  save_plots: true
+reports:
+  enabled: true
+  quarto_env: neurowaves
+  quarto_path: null
+  scripts: {1-kit_count_sanity_check_single_channel: true, 1-kit_count_sanity_check_multi_channel: true, 2-kit_con_to_fif: true,
+    2-kit_con_to_fif_manual: true, 2-a-kit_fif_plot_headshape_sensor_alignment: true, 3-a-kit_detect_bad_channels: true, 3-b-kit_ica: true,
+    4-kit_apply_filters: false, 5-a-kit_compute_events_STI014: false, 5-kit_compute_events_multi_channel: true, 5-kit_compute_events_single_channel: true,
+    6-kit_evoked_response_single_channel: false, 7-freesurfer_reconstruction: true, 7-a-freesurfer_qc: true, 8-kit_mri_coreg: true,
+    8-a-kit_auto_coreg: false, 9-kit_forward_model: false, 10-kit_inverse_solution: false, 11-kit_group_source: false, 12-kit_cluster_stats: false,
+    13-kit_rsa_decoding: false, report_template_refresh: true}
+  formats: [html]
+  fail_on_error: false
+  lock_wait_s: 30
+  render_timeout_s: 600
+  output_dir: null

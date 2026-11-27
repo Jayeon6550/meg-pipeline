@@ -1,0 +1,66 @@
+Participant ID,MRI ID,Scheduled (CTPSS),Scheduled (Google),Column 6,MEG Session,File Denoised,Files Uploaded to Box,Time Spent,Maitha's Notes
+sub-001,802,TRUE,TRUE,Submitted,TRUE,TRUE,TRUE,2:00:00,Everything went perfectly
+sub-002,no,TRUE,TRUE,Submitted,TRUE,TRUE,TRUE,2:00:00,"Noha's Comments: ""The preview word lags before the target appears, even after making a saccade. I have to blink to make it change to the target word."" and ""Target fixation duration is too long (500ms) - it is too easy to guess the words""."
+sub-003,689,TRUE,TRUE,Submitted,TRUE,TRUE,TRUE,2:00:00,"- File might be noisy due to Friday prayer time: people walking near the lab, cars exiting from the parking below (e.g. at 12:28, 12:45). 
+- Participant eye got tired during second block, so there might be a delay in their responses.
+- At 12:20, I had to check on the participant via microphone, so there might be some auditory processing waves. 
+- Participant took a 5 min nap from 12:26-12:31."
+sub-004,507,TRUE,TRUE,Submitted,TRUE,TRUE,TRUE,2:00:00,#NAME?
+sub-005,900,TRUE,TRUE,Submitted,TRUE,TRUE,TRUE,2:00:00,
+sub-006,457,TRUE,TRUE,Submitted,TRUE,TRUE,TRUE,2:00:00,#NAME?
+sub-007,815,TRUE,TRUE,Submitted,TRUE,TRUE,TRUE,2:30:00,"Eye tracker not callibrating, had to let him go after 1 hour of troubleshooting - should be compensated.
+Informed us that he has Myopia in his left eye.
+- MAY 29: Recruited him again: for some trials at the beginning, the preview would not change to the target even after the fixation point turns green and the participant makes an eye movement. 
+- Noise from phones around campus such as at 1:11pm, 1:21
+- Big wave across all channels at 1:14pm and at 1:19pm, 1:25, 1:28"
+sub-008,no,TRUE,TRUE,Submitted,TRUE,TRUE,TRUE,2:00:00,"5:33 big wave across all channels - home time
+5:50 participant moved their leg
+"
+sub-009,840,TRUE,TRUE,Submitted,TRUE,TRUE,TRUE,2:00:00,"Big wave at 12:02 and radio signals
+Minor wave at 12:12, 12:15 - likely car passing in basement
+Moved leg at 12:29"
+sub-010,592,TRUE,TRUE,Submitted,TRUE,TRUE,TRUE,2:00:00,
+Sub-011,505,TRUE,TRUE,,FALSE,FALSE,FALSE,,
+,548,TRUE,TRUE,,FALSE,FALSE,FALSE,,
+,no,FALSE,FALSE,,FALSE,FALSE,FALSE,,
+,840,FALSE,FALSE,,FALSE,FALSE,FALSE,,
+,917,FALSE,FALSE,,FALSE,FALSE,FALSE,,
+,no,FALSE,FALSE,,FALSE,FALSE,FALSE,,
+sub-11 / 15,,TRUE,TRUE,,FALSE,FALSE,FALSE,,"big wave at 4:45pm, long radio noise at 5:11 "
+TROUBLESHOOTING,608,TRUE,TRUE,Submitted,FALSE,FALSE,FALSE,2:00:00,
+sub-012,no,TRUE,TRUE,Submitted,TRUE,FALSE,FALSE,2:00:00,"Participant took a break at 12:45pm until 12:49
+Big wave at 12:56 and 1:04
+2 radio signals at 1:05
+1 huge waves at 1:20"
+sub-013,842,TRUE,TRUE,Submitted,FALSE,FALSE,FALSE,2:00:00,
+sub-014,no,TRUE,TRUE,Submitted,FALSE,FALSE,FALSE,2:00:00,
+sub-015,902,TRUE,TRUE,Submitted,FALSE,FALSE,FALSE,2:00:00,submitted LEAP-Q twice
+TROUBLESHOOTING/METAL,no,TRUE,TRUE,,FALSE,FALSE,FALSE,1:00:00,Consistent noise - compensated for 1 hour of troubleshooting
+sub-016,576,TRUE,TRUE,Submitted,FALSE,FALSE,FALSE,2:00:00,
+METAL,no,TRUE,TRUE,,FALSE,FALSE,FALSE,1:30:00,"COMPENSATED ONLY AED 60 - need to give AED 30 more for trip (came from off-campus) (sent 30 out of pocket via bank transfer, take 30 from envelope)"
+sub-017,no,TRUE,TRUE,Sent,TRUE,FALSE,FALSE,2:00:00,some noise due to home time
+sub-018,800,TRUE,TRUE,Submitted,TRUE,FALSE,FALSE,2:00:00,first participant compensated with cash
+sub-019,608,TRUE,TRUE,Submitted,TRUE,FALSE,FALSE,2:00:00,
+sub-020,,TRUE,TRUE,Sent,TRUE,FALSE,FALSE,2:00:00,Compensated out of pocket - take 120 when money recieved from finance
+sub-021,,TRUE,TRUE,Submitted,TRUE,FALSE,FALSE,2:00:00,Came from UAQ - 2.5 hour trip. compensated 150 for trip and 150 for 2.5 hours of participation. NOTE: Heater was accidentally turned on by someone else at some point during the session. Filter for potential noise.
+sub-022,378,TRUE,TRUE,Submitted,TRUE,FALSE,FALSE,2:30:00,A lot of lagging words - eye tracker callibrated perfectly but somehow the words lag - make sure eye tracker callibration is under 0.10
+NO SHOW,,TRUE,TRUE,,FALSE,FALSE,FALSE,,
+NO SHOW,no,FALSE,FALSE,,FALSE,FALSE,FALSE,,
+sub-023,no,TRUE,TRUE,Sent,FALSE,FALSE,FALSE,2:30:00,eepy ... could not keep eyes open due to brightness of screen. only complained after the experiment started so I switched the lights on but kept them dim at 5:24. Participant moved a lot and had to be reminded not to.
+sub-024,,FALSE,FALSE,Sent,TRUE,FALSE,FALSE,2:00:00,lots of big waves and radio noise from phones - maybe cars passing by. a lot of noise at 2:05 (same noise as before locking sensors) see pic
+sub-025,,FALSE,FALSE,Sent,TRUE,FALSE,FALSE,2:30:00,"Compensated for 30 min drive to campus - external visitor
+missing 1 marker measurement"
+sub-026,904,TRUE,TRUE,Submitted,TRUE,FALSE,FALSE,2:00:00,"eye tracker not clear enough - caused delay in the words appearing
+big wave noise at 10:50, 11:06, 11:08, 10:52, 11:21, 11:23, 11L24
+radio noise 10:51, 10:53, 11:06, 11:21
+I think I forgot to call security"
+sub-027,no,TRUE,TRUE,Sent,TRUE,FALSE,FALSE,2:00:00,impatient
+sub-028,458,TRUE,TRUE,Sent,TRUE,,,2:30:00,
+sub-029,938,FALSE,FALSE,Sent,FALSE,FALSE,FALSE,,
+sub-030,no,FALSE,FALSE,Sent,FALSE,FALSE,FALSE,,
+sub-031,812,FALSE,FALSE,,FALSE,FALSE,FALSE,,big wave noise at 11:20
+sub-032,928,FALSE,FALSE,,FALSE,FALSE,FALSE,,
+sub-033,518,,,,,,,,
+sub-034,842,FALSE,FALSE,,FALSE,FALSE,FALSE,,
+sub-035,,FALSE,FALSE,,FALSE,FALSE,FALSE,,
+,,FALSE,FALSE,,FALSE,FALSE,FALSE,,

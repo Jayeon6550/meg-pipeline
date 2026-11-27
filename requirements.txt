@@ -41,9 +41,11 @@ icalendar==6.3.2
 idna @ file:///C:/miniconda3/conda-bld/idna_1761912000545/work
 imagesize==1.4.1
 iniconfig==2.3.0
+ipyevents==2.0.4
 ipykernel @ file:///C:/miniconda3/conda-bld/ipykernel_1762946093253/work
 ipython @ file:///C:/miniconda3/conda-bld/ipython_1762789324552/work
 ipython_pygments_lexers @ file:///C:/b/abs_b66hj1lo19/croot/ipython_pygments_lexers_1744753262043/work
+ipywidgets==8.1.8
 jedi @ file:///C:/b/abs_3a2kbnlclc/croot/jedi_1733987412687/work
 Jinja2 @ file:///C:/b/abs_920kup4e6u/croot/jinja2_1741711580669/work
 json5 @ file:///C:/miniconda3/conda-bld/json5_1763718583099/work
@@ -58,6 +60,7 @@ jupyter_server_terminals @ file:///C:/b/abs_adjrm9dtns/croot/jupyter_server_term
 jupyterlab @ file:///C:/miniconda3/conda-bld/jupyterlab_1764604324222/work
 jupyterlab_pygments @ file:///C:/b/abs_d5alfet8m6/croot/jupyterlab_pygments_1741124274578/work
 jupyterlab_server @ file:///C:/miniconda3/conda-bld/jupyterlab_server_1761751441437/work
+jupyterlab_widgets==3.0.16
 kiwisolver==1.4.9
 lazy_loader==0.4
 MarkupSafe @ file:///C:/b/abs_a0ma7ge0jc/croot/markupsafe_1738584052792/work
@@ -67,6 +70,7 @@ matplotlib-inline @ file:///C:/miniconda3/conda-bld/matplotlib-inline_1762779270
 metakernel==0.30.4
 mistune @ file:///C:/b/abs_77yql3poyz/croot/mistune_1741124004410/work
 mne==1.11.0
+mne-bids==0.18.0
 narwhals==2.15.0
 nbclient @ file:///C:/b/abs_a09c4t3h8x/croot/nbclient_1741124030330/work
 nbconvert @ file:///C:/b/abs_c27_60dzt8/croot/nbconvert-meta_1741191385337/work
@@ -108,10 +112,13 @@ python-dateutil @ file:///C:/b/abs_3au_koqnbs/croot/python-dateutil_171649577716
 python-dotenv==1.2.1
 python-json-logger @ file:///C:/miniconda3/conda-bld/python-json-logger_1764590275574/work
 pytz==2025.2
+pyvista==0.46.5
+pyvistaqt==0.11.3
 pywin32 @ file:///C:/b/abs_6c9w_vp9zi/croot/pywin32_1754670534373/work
 pywinpty @ file:///C:/b/abs_883wh7sts8/croot/pywinpty_1741871674963/work
 PyYAML @ file:///C:/miniconda3/conda-bld/pyyaml_1763465556755/work
 pyzmq @ file:///C:/miniconda3/conda-bld/pyzmq_1762375609374/work
+QtPy==2.4.3
 referencing @ file:///C:/miniconda3/conda-bld/referencing_1762536906757/work
 requests @ file:///C:/miniconda3/conda-bld/requests_1762359612354/work
 requests-toolbelt==1.0.0
@@ -120,6 +127,7 @@ rfc3986-validator @ file:///C:/Users/dev-admin/perseverance-python-buildout/croo
 rpds-py @ file:///C:/miniconda3/conda-bld/rpds-py_1762366604816/work
 rsa==4.9.1
 scipy==1.17.0
+scooby==0.11.0
 Send2Trash @ file:///C:/Users/task_176817069615920/croot/send2trash_1768170818653/work
 setuptools==80.9.0
 six @ file:///C:/b/abs_149wuyuo1o/croot/six_1744271521515/work
@@ -151,8 +159,11 @@ typing_extensions @ file:///C:/b/abs_ecq8gc0vbm/croot/typing_extensions_17562811
 tzdata==2025.3
 uritemplate==4.2.0
 urllib3 @ file:///C:/Users/task_176781037409812/croot/urllib3_1767810504598/work
+vtk==9.5.2
 wcwidth @ file:///C:/Users/task_176777900306880/croot/wcwidth_1767779219428/work
 webencodings @ file:///C:/Users/dev-admin/perseverance-python-buildout/croot/webencodings_1699497069416/work
 websocket-client @ file:///C:/b/abs_5dmnxxoci9/croot/websocket-client_1715878351319/work
 wheel==0.45.1
+widgetsnbextension==4.0.15
 win_inet_pton @ file:///C:/miniconda3/conda-bld/win_inet_pton_1761746278813/work
+

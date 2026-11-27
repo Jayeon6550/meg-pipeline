@@ -1,5 +1,5 @@
 
-.. image:: https://raw.githubusercontent.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/main/docs/source/graphic/main.jpg
+.. image:: docs/source/graphic/main.jpg
   :width: 600
   :alt: MEG lab at NYUAD
 
@@ -8,12 +8,8 @@
 ElectroEncephaloGraphy (EEG) users at NYUAD. The lab is a core within the BioMedical Imaging Core.
 
 
-Documentation Status
-   .. image:: https://readthedocs.org/projects/neurowaves/badge/?version=latest
-      :target: https://readthedocs.org/projects/neurowaves/badge/?version=latest
-      :alt: Documentation Status
-
-   Shows if the docs build correctly on Read the Docs.
+Documentation
+   The documentation is published at https://neurowaves.science
 
 BIDS Validation
    .. image:: https://github.com/BioMedicalImaging-Core-NYUAD/neurowaves-lab-documentation/actions/workflows/bids-validation-deno.yml/badge.svg

@@ -1,0 +1,4 @@
+run,n_bad_channels,bad_channels,n_ica_components,n_ica_excluded,ica_variance_removed_pct,n_epochs
+01,0,none,30,7,43.68580268620572,150
+02,0,none,30,6,37.7603821698539,150
+03,0,none,30,8,44.16124418547855,150

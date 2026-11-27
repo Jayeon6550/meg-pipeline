@@ -18,6 +18,13 @@ import subprocess
 
 sys.path.append(os.path.abspath('_ext'))  # so Sphinx finds _ext/my_checklist
 
+# Experiment pages live next to the experiment code (experiments/**/<page>.rst,
+# marked with ".. gallery-section: <section>"). Copy them, with their figures-*
+# folders, into 4-meg-experiments-gallery/experiments/<section>/ before Sphinx
+# reads the sources. See _ext/experiment_pages.py.
+from experiment_pages import sync_experiment_pages
+sync_experiment_pages(os.path.dirname(os.path.abspath(__file__)))
+
 project = "NeuroWaves NYUAD Documentation"
 copyright = "2025, Hadi Zaatiti, Haidee Paterson, Osama Abdullah"
 #author = "Hadi Zaatiti hadi.zaatiti@nyu.edu, Haidee Paterson haidee.paterson@nyu.edu, Osama Abdullah osama.abdullah@nyu.edu"
@@ -49,6 +56,13 @@ elif PDF_GENERATION_INDEX == 'EEG_FMRI_MANUAL':
 
 # -- General configuration
 
+# Load global substitutions for Sphinx so they apply to every RST page automatically
+try:
+    with open(os.path.join(os.path.dirname(__file__), 'global_substitutions.rst'), 'r', encoding='utf-8') as f:
+        rst_prolog = f.read()
+except FileNotFoundError:
+    rst_prolog = ''
+
 extensions = [
     "sphinx.ext.duration",
     "sphinx.ext.doctest",
@@ -66,7 +80,60 @@ extensions = [
 
 
 
-exclude_patterns = ['**/template_*.ipynb']
+exclude_patterns = [
+    '**/template_*.ipynb',
+    'global_substitutions.rst',
+    # This protocol page is an incomplete draft; keep it out of both deployed sites.
+    '2-meg-kit-system/5-special_operational-protocol.rst',
+]
+
+# ---------------------------------------------------------------------------
+# Public / internal split
+# ---------------------------------------------------------------------------
+# The documentation is built twice from this single source tree:
+#
+#   Public build   : sphinx-build -b html docs/source _build/public
+#   Internal build : sphinx-build -b html -t internal docs/source _build/internal
+#
+# 1) In-page sections wrapped in ".. only:: internal" are rendered only in the
+#    internal build. The public HTML physically does not contain that text.
+# 2) Whole files and folders matching the patterns below are excluded from the
+#    public build entirely. Anything excluded here must only be referenced from
+#    toctrees wrapped in ".. only:: internal", otherwise the public build
+#    emits warnings about unreferenced documents.
+#
+# "tags" is injected by Sphinx when it executes conf.py.
+internal_build = tags.has("internal")  # noqa: F821
+
+if not internal_build:
+    exclude_patterns += [
+        "**/internal/**",       # any folder named "internal", anywhere
+        "**/*internal-only*",   # any file whose name contains "internal-only"
+        # Whole sections kept off the public site. They are still built for
+        # the internal site, and the standalone PDF workflows (which call
+        # pandoc directly, not Sphinx) are unaffected.
+        "9-meg-standard-operating-procedure/1-standard-operating-procedures.rst",
+        "9-meg-standard-operating-procedure/2-ctp-shutdown-sop.rst",
+        "9-meg-standard-operating-procedure/3-meg-lab-contingency-staffing-plan.rst",
+    ]
+    # Do NOT ship the raw .rst sources with the public site: pages containing
+    # ".. only:: internal" blocks would expose the internal text through the
+    # "View page source" links (the _sources/ folder). Leave this disabled.
+    html_copy_source = False
+    html_show_sourcelink = False
+    # Adds the "NYU internal docs (login)" sidebar link that jumps to the
+    # same page on the internal site (_static/variant-public.js).
+    html_js_files = ["variant-public.js"]
+else:
+    # Make it obvious which variant of the site the reader is looking at.
+    project += " (Internal)"
+    # Adds the internal banner and the link back to the public version of
+    # the same page (_static/variant-internal.js).
+    html_js_files = ["variant-internal.js"]
+
+# Canonical base URL per variant (custom domains on Cloudflare).
+html_baseurl = "https://internal.neurowaves.science/" if internal_build else "https://neurowaves.science/"
+
 
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3/", None),
@@ -78,10 +145,15 @@ intersphinx_disabled_domains = ["std"]
 
 templates_path = ["_templates"]
 
+# Do not convert -- and --- into en/em dashes (keeps CLI flags like --config
+# literal and avoids long dashes in the rendered output). Quotes and ellipses stay.
+smartquotes_action = "qe"
+
 # -- Options for HTML output
 
 html_theme = "sphinx_rtd_theme"
 html_logo = "graphic/NYU_Logo.png"
+html_favicon = "_static/favicon.ico"
 html_theme_options = {
     "logo_only": False,
     "display_version": True,
@@ -101,6 +173,14 @@ suppress_warnings = [
     "epub.unknown_project_files"
 ]  # This allows us to avoid the warning caused by html files in _static directory (regarding mime types)
 
+if not internal_build:
+    # The public build intentionally references excluded internal documents
+    # from toctrees wrapped in ".. only:: internal". Sphinx still emits a
+    # "toctree contains reference to excluded document" warning for those at
+    # parse time, so silence exactly that warning subtype, only in the
+    # public build.
+    suppress_warnings += ["toc.excluded"]
+
 html_static_path = ["_static"]
 html_css_files = ["custom.css",
                   "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css",
@@ -113,11 +193,75 @@ epub_show_urls = "footnote"
 # -- Options for LaTeX output
 latex_engine = 'lualatex'
 
+# Branding for the generated PDFs (lab manual and full documentation):
+# custom title page with the NYUAD logo and affiliation block, and running
+# headers/footers carrying the lab identity on every page.
+latex_logo = "graphic/collaboration/nyuad_purple.png"
+latex_pdf_author = 'Hadi Zaatiti (hadi.zaatiti@nyu.edu)'
+
 latex_elements = {
     'fontpkg': r'''
 \setmainfont{Latin Modern Roman}
 \setsansfont{Latin Modern Sans}
 \setmonofont{Latin Modern Mono}
+''',
+    # One-sided layout without forced blank pages: these PDFs are read on
+    # screen, and it keeps headers/footers identical on every page.
+    'extraclassoptions': 'oneside,openany',
+    'preamble': r'''
+\usepackage{fancyhdr}
+\definecolor{NYUPurple}{HTML}{57068C}
+\setlength{\headheight}{14pt}
+\newcommand{\nwbrandline}{\footnotesize\textcolor{black!60}{NeuroWaves \textbar{} Bio-Medical Imaging Core \textbar{} Core Technology Platforms \textbar{} New York University Abu Dhabi}}
+\fancypagestyle{normal}{
+  \fancyhf{}
+  \fancyhead[L]{\small\nouppercase{\leftmark}}
+  \fancyhead[R]{\small\thepage}
+  \renewcommand{\headrule}{{\color{NYUPurple}\hrule height 0.6pt width\headwidth}}
+  \renewcommand{\footrule}{{\color{NYUPurple}\hrule height 0.4pt width\headwidth}}
+  \renewcommand{\footrulewidth}{0.4pt}
+  \fancyfoot[C]{\nwbrandline}
+}
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyhead[R]{\small\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrule}{{\color{NYUPurple}\hrule height 0.4pt width\headwidth}}
+  \renewcommand{\footrulewidth}{0.4pt}
+  \fancyfoot[C]{\nwbrandline}
+}
+''',
+    'maketitle': r'''
+\begin{titlepage}
+  \centering
+  \vspace*{8mm}
+  \includegraphics[width=80mm]{nyuad_purple.png}\par
+  \vspace{6mm}
+  {\color{NYUPurple}\rule{\textwidth}{1.2pt}}\par
+  \vfill
+  \makeatletter
+  {\Huge\sffamily\bfseries\color{NYUPurple}\@title\par}
+  \vspace{5mm}
+  {\Large\sffamily\color{black!70}\py@release\par}
+  \vfill
+  {\large\sffamily\bfseries Hadi Zaatiti\par}
+  \vspace{1mm}
+  {\normalsize\sffamily hadi.zaatiti@nyu.edu\par}
+  \vspace{6mm}
+  {\normalsize\sffamily NeuroWaves\par}
+  \vspace{1mm}
+  {\normalsize\sffamily Bio-Medical Imaging Core\par}
+  \vspace{1mm}
+  {\normalsize\sffamily Core Technology Platforms\par}
+  \vspace{1mm}
+  {\normalsize\sffamily New York University Abu Dhabi\par}
+  \vfill
+  {\color{NYUPurple}\rule{\textwidth}{1.2pt}}\par
+  \vspace{4mm}
+  {\sffamily\@date\par}
+  \makeatother
+  \vspace*{4mm}
+\end{titlepage}
 ''',
 }
 
@@ -125,205 +269,66 @@ latex_documents = []
 if PDF_GENERATION_INDEX == 'LABMANUAL':
     latex_documents = [
         (master_doc, 'meg-lab-manual.tex', 'MEG Lab Manual',
-         'NeuroWaves', 'manual'),
+         latex_pdf_author, 'manual'),
     ]
 elif PDF_GENERATION_INDEX == 'ALL_WEBSITE':
     latex_documents = [
         (master_doc, 'neurowaves-documentation.tex', 'NeuroWaves Documentation',
-         'NeuroWaves', 'manual'),
+         latex_pdf_author, 'manual'),
     ]
 
 
-def run_generate_system_status_dashboards_script(app: Sphinx):
-    """Run the dashboard generation script."""
+# ---------------------------------------------------------------------------
+# Dashboard generation
+# ---------------------------------------------------------------------------
+# The empty-room data quality dashboards and the system status dashboards are
+# generated by the "Empty-room Data Quality Dashboard" GitHub Action, which
+# downloads the data from NYU Box, computes the metrics and commits the figures
+# (CSV / HTML / PNG) into the repository. ReadTheDocs then simply renders those
+# committed static files, so the docs build stays fast and never fails because
+# of a Box or network hiccup (note: fail_on_warning is enabled).
+#
+# For a local regeneration you can opt in by exporting BUILD_DASHBOARDS=1 before
+# running sphinx-build. A Box run additionally needs BOX_CLIENT_SDK_CONFIG.
+
+DASHBOARD_SCRIPTS_DIR = os.path.join(
+    os.path.dirname(__file__), "scripts", "dashboard-generating-scripts"
+)
+
+
+def _run_dashboard_script(script_name, extra_args=None):
+    """Run a dashboard generation script from its own directory."""
     logger = logging.getLogger(__name__)
-    script_path = os.path.join(
-        app.confdir, "9-dashboard", "dashboard-generating-scripts", "generate_system_status_dashboards.py"
+    script_path = os.path.join(DASHBOARD_SCRIPTS_DIR, script_name)
+    if not os.path.exists(script_path):
+        logger.error("Dashboard script not found: %s", script_path)
+        return
+    logger.info("Running %s", script_path)
+    result = subprocess.run(
+        [sys.executable, script_path] + (extra_args or []),
+        cwd=DASHBOARD_SCRIPTS_DIR,
+        capture_output=True,
+        text=True,
     )
-
-    if os.path.exists(script_path):
-        logger.info(f"Found generate_system_status_dashboards.py at {script_path}, running it now.")
-        result = subprocess.run(["python", script_path], capture_output=True, text=True)
-        if result.returncode == 0:
-            logger.info("generate_system_status_dashboards.py ran successfully.")
-
-        else:
-            logger.error(f"generate_system_status_dashboards.py failed with return code {result.returncode}")
-
+    if result.stdout:
         logger.info(result.stdout)
-        logger.error(result.stderr)
-
-    else:
-        logger.error(f"The script {script_path} does not exist.")
-
-def run_box_script(app: Sphinx):
-    """Run the dashboard generation script."""
-    logger = logging.getLogger(__name__)
-    script_path = os.path.join(
-        app.confdir,
-        "9-dashboard",
-        "dashboard-generating-scripts",
-        "box_script.py"
-    )
-
-    if os.path.exists(script_path):
-
-        logger.info(f"Found box_script.py at {script_path}, running it now.")
-
-        result = subprocess.run(["python", script_path], capture_output=True, text=True)
-
-        if result.returncode == 0:
-            logger.info("box_script.py ran successfully.")
-
-        else:
-            logger.error(f"box_script.py failed with return code {result.returncode}")
-
-        if result.stdout:
-            logger.info(result.stdout)
+    if result.returncode != 0:
+        logger.error("%s failed (code %s)", script_name, result.returncode)
         if result.stderr:
             logger.error(result.stderr)
 
-    else:
-        logger.error(f"The script {script_path} does not exist.")
 
-
-def run_processing_empty_room_data_files(app: Sphinx):
-    logger = logging.getLogger(__name__)
-
-    SCRIPT_NAME = "processing_empty_room_data_files.py"
-    script_path = os.path.join(
-        app.confdir,
-        "9-dashboard",
-        "dashboard-generating-scripts",
-        SCRIPT_NAME,
-    )
-
-    if os.path.exists(script_path):
-
-        logger.info(f"Found {SCRIPT_NAME}, running it now.")
-
-        try:
-            result = subprocess.run(
-                ["python", script_path], capture_output=True, text=True
-            )
-
-            if result.returncode == 0:
-                logger.info(f"{SCRIPT_NAME} ran successfully.")
-            else:
-                logger.error(
-                    f"{SCRIPT_NAME} failed with return code {result.returncode}"
-                )
-
-            # Log both stdout and stderr
-            if result.stdout:
-                logger.info(f"Script output: {result.stdout}")
-            if result.stderr:
-                logger.error(f"Script errors: {result.stderr}")
-
-        # except subprocess.CalledProcessError as e:
-        #     logger.error(f"Error running {script_path}: {e}")
-        #     logger.error(f"Stdout: {e.stdout}")
-        #     logger.error(f"Stderr: {e.stderr}")
-        #     raise RuntimeError(
-        #         f"Error while running script: {script_path}. Exit code: {e.returncode}"
-        #     ) from e
-
-        except Exception as e:
-            logger.exception(f"Unexpected error while running {script_path}: {e}")
-            raise
-
-    else:
-        logger.error(f"The script {script_path} does not exist.")
-        raise FileNotFoundError(f"Script {script_path} not found.")
-
-
-def run_update_data_quality_dashboards(app: Sphinx):
-    logger = logging.getLogger(__name__)
-
-    SCRIPT_NAME = "update_data_quality_dashboards.py"
-    script_path = os.path.join(
-        app.confdir,
-        "9-dashboard",
-        "dashboard-generating-scripts",
-        SCRIPT_NAME,
-    )
-
-    if os.path.exists(script_path):
-
-        logger.info(f"Found {SCRIPT_NAME}, running it now.")
-
-        try:
-            result = subprocess.run(
-                ["python", script_path], capture_output=True, text=True
-            )
-
-            if result.returncode == 0:
-                logger.info(f"{SCRIPT_NAME} ran successfully.")
-            else:
-                logger.error(
-                    f"{SCRIPT_NAME} failed with return code {result.returncode}"
-                )
-
-            # Log both stdout and stderr
-            if result.stdout:
-                logger.info(f"Script output: {result.stdout}")
-            if result.stderr:
-                logger.error(f"Script errors: {result.stderr}")
-
-        # except subprocess.CalledProcessError as e:
-        #     logger.error(f"Error running {script_path}: {e}")
-        #     logger.error(f"Stdout: {e.stdout}")
-        #     logger.error(f"Stderr: {e.stderr}")
-        #     raise RuntimeError(
-        #         f"Error while running script: {script_path}. Exit code: {e.returncode}"
-        #     ) from e
-
-        except Exception as e:
-            logger.exception(f"Unexpected error while running {script_path}: {e}")
-            raise
-
-    else:
-        logger.error(f"The script {script_path} does not exist.")
-        raise FileNotFoundError(f"Script {script_path} not found.")
-
-
-def run_csv_conversion(app: Sphinx):
-    logger = logging.getLogger(__name__)
-    script_path = os.path.join(
-        app.confdir,
-        "9-dashboard",
-        "dashboard-generating-scripts",
-        "convert_csv_to_rst.py",
-    )
-
-    if os.path.exists(script_path):
-        logger.info(f"Found convert_csv_to_rst.py at {script_path}, running it now.")
-
-        result = subprocess.run(
-            ["python", script_path], check=True, capture_output=True, text=True
-        )
-
-        if result.returncode == 0:
-            logger.info("convert_csv_to_rst.py ran successfully.")
-        else:
-            logger.error(
-                f"convert_csv_to_rst.py failed with return code {result.returncode}"
-            )
-            logger.error(result.stdout)
-            logger.error(result.stderr)
-            raise RuntimeError(
-                f"CSV to RST conversion script failed with exit code {result.returncode}"
-            )
-    else:
-        logger.error(f"The script {script_path} does not exist.")
-
+def run_dashboards(app: Sphinx):
+    """Optional local dashboard regeneration, gated by BUILD_DASHBOARDS=1."""
+    _run_dashboard_script("generate_system_status_dashboards.py")
+    _run_dashboard_script("update_data_quality_dashboards.py")
 
 
 def setup(app: Sphinx):
 
     logging.basicConfig(level=logging.INFO)
-    #app.connect("builder-inited", run_generate_system_status_dashboards_script)
-    #app.connect("builder-inited", run_update_data_quality_dashboards)
+    if os.environ.get("BUILD_DASHBOARDS") == "1":
+        app.connect("builder-inited", run_dashboards)
 
 
 

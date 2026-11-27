@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5B1A78"/>
+      <stop offset="1" stop-color="#7A2A9E"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="64" height="64" rx="14" fill="url(#bg)"/>
+  <!-- brainstem -->
+  <rect x="29.5" y="44" width="5" height="12" rx="2.5" fill="#EFE6FA"/>
+  <!-- brain body: overlapping bumps (gyri) -->
+  <g fill="#EFE6FA">
+    <circle cx="32" cy="16" r="8"/>
+    <circle cx="22" cy="18.5" r="8"/>
+    <circle cx="42" cy="18.5" r="8"/>
+    <circle cx="15.5" cy="27" r="8"/>
+    <circle cx="48.5" cy="27" r="8"/>
+    <circle cx="19" cy="35" r="8.5"/>
+    <circle cx="45" cy="35" r="8.5"/>
+    <circle cx="32" cy="29" r="10"/>
+    <circle cx="24" cy="42" r="8"/>
+    <circle cx="40" cy="42" r="8"/>
+    <circle cx="32" cy="44" r="8.5"/>
+  </g>
+  <!-- folds carved with background colour -->
+  <g fill="none" stroke="#5B1A78" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 11 V45"/>
+    <path d="M24 19 q6 4 0.5 8 q-6 4 0 8.5"/>
+    <path d="M40 19 q-6 4 -0.5 8 q6 4 0 8.5"/>
+    <path d="M17 29 q6 1.5 8.5 -1.5"/>
+    <path d="M47 29 q-6 1.5 -8.5 -1.5"/>
+    <path d="M20 40 q5 2 7.5 -0.5"/>
+    <path d="M44 40 q-5 2 -7.5 -0.5"/>
+  </g>
+</svg>

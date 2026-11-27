@@ -1,0 +1,25 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Run in Standalone PsychoPy",
+      "type": "shell",
+      "command": "/Applications/PsychoPy.app/Contents/MacOS/python",
+      "args": ["${file}"],
+      "options": {
+        "env": {
+          "PYTHONHOME": "/Applications/PsychoPy.app/Contents/Resources",
+          "PYTHONPATH": "/Applications/PsychoPy.app/Contents/Resources/lib/python311.zip:/Applications/PsychoPy.app/Contents/Resources/lib/python3.11:/Applications/PsychoPy.app/Contents/Resources/lib/python3.11/lib-dynload"
+        }
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    }
+  ]
+}

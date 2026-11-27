@@ -1,105 +1,61 @@
-from utilities import *
+"""
+Entry point for refreshing the empty-room data quality dashboards.
 
-from config import *
+Normal (Box) run, used by the GitHub Action:
 
-# Setup logging
+    python update_data_quality_dashboards.py
 
-setup_logging()
+Offline test run against a local BIDS tree (no Box credentials needed):
 
-# Authenticate with BOX and download files
+    python update_data_quality_dashboards.py --local-dir /path/to/sub-emptyroom/..
 
-client = authenticate_box()
+The script computes per recording and per sensor noise metrics, writes the
+metrics CSVs under docs/source/data/data-quality-dashboards/, and regenerates
+the figures (time series, sensor-by-session heatmap, sensor-topography maps)
+under docs/source/_static/2-data-quality-dashboards/.
+"""
 
-if client is None:
-    logging.info('Authentication failed')
+import argparse
+import logging
+import sys
 
-
-# Update KIT Dashboard
-
-    # Get the current KIT csv folder then file ID's
-
-kit_csv_folder_id = get_folder_id_by_path(KIT_CSV_PATH, client)
-kit_csv_file_id = get_file_id_by_name(client, kit_csv_folder_id, KIT_CSV_FILE_NAME)
-
-    # Download the KIT csv file
-
-box_kit_file = client.file(kit_csv_file_id).get()
-
-# Ensure the directory exists
-os.makedirs(os.path.dirname(KIT_CSV_LOCAL_SAVE_PATH), exist_ok=True)
-
-with open(KIT_CSV_LOCAL_SAVE_PATH, 'wb') as open_file:
-    box_kit_file.download_to(open_file)
+from config import SYSTEMS
+from utilities import authenticate_box, process_system, setup_logging
 
 
-    # Update dashboards and update the KIT csv
-        # Download the .con files that must be processed
+def main():
+    parser = argparse.ArgumentParser(description="Update empty-room data quality dashboards")
+    parser.add_argument(
+        "--local-dir",
+        default=None,
+        help="Process a local BIDS tree instead of downloading from Box (testing).",
+    )
+    parser.add_argument(
+        "--systems",
+        default="kit,opm",
+        help="Comma separated systems to process (default: kit,opm).",
+    )
+    args = parser.parse_args()
 
-os.makedirs(KIT_LOCAL_DATA_PATH, exist_ok=True)
-logging.info(f"Downloading empty room files for KIT with limit {KIT_CON_FILE_DOWNLOAD_LIMIT} for .con files")
-kit_start_folder_id = get_folder_id_by_path(KIT_EMPTY_ROOM_DATA_PATH, client)
+    setup_logging()
+    systems = [s.strip() for s in args.systems.split(",") if s.strip() in SYSTEMS]
 
-download_kit_empty_room_data_from_folder(kit_start_folder_id, KIT_LOCAL_DATA_PATH, client)
+    client = None
+    if not args.local_dir:
+        client = authenticate_box()
+        if client is None:
+            logging.error("Box authentication failed; aborting.")
+            sys.exit(1)
 
-        # Process the downloaded .con files
+    for system_key in systems:
+        logging.info("=== Processing %s system ===", SYSTEMS[system_key]["label"])
+        try:
+            process_system(client, system_key, local_only_dir=args.local_dir)
+        except Exception as exc:  # noqa: BLE001
+            logging.exception("Processing %s failed: %s", system_key, exc)
 
-process_kit_empty_room_files(client)
-
-        # Update the KIT csv file on NYU BOX
-
-kit_updated_file = client.file(kit_csv_file_id).update_contents(KIT_CSV_LOCAL_SAVE_PATH)
-
-logging.info(f'KIT dashboard tracking file "{kit_updated_file.name}" has been updated on Box.')
-
-
-
-# Update OPM Dashboard
-
-    # Get the current OPM csv folder then file ID's
-
-opm_csv_folder_id = get_folder_id_by_path(OPM_CSV_PATH, client)
-opm_csv_file_id = get_file_id_by_name(client,opm_csv_folder_id, OPM_CSV_FILE_NAME)
-
-    # Download the OPM csv file
-
-box_opm_file = client.file(opm_csv_file_id).get()
-
-# Ensure the directory exists
-os.makedirs(os.path.dirname(OPM_LOCAL_DATA_PATH), exist_ok=True)
-
-with open(OPM_CSV_LOCAL_SAVE_PATH, 'wb') as open_file:
-    box_opm_file.download_to(open_file)
+    logging.info("Dashboard update complete.")
 
 
-    # Update dashboards and update the KIT csv
-        # Download the .con files that must be processed
-
-
-os.makedirs(OPM_LOCAL_DATA_PATH, exist_ok=True)
-
-logging.info(f"Downloading empty room files for OPM with limit {OPM_FIF_FILE_DOWNLOAD_LIMIT} for .fif files")
-
-opm_start_folder_id = get_folder_id_by_path(OPM_EMPTY_ROOM_DATA_PATH, client)
-
-download_opm_empty_room_data_from_folder(opm_start_folder_id, OPM_LOCAL_DATA_PATH, client)
-
-        # Process the downloaded .con files
-
-process_opm_empty_room_files(client)
-
-        # Update the KIT csv file on NYU BOX
-
-opm_updated_file = client.file(opm_csv_file_id).update_contents(OPM_CSV_LOCAL_SAVE_PATH)
-
-logging.info(f'OPM dashboard tracking file "{opm_updated_file.name}" has been updated on Box.')
-
-
-
-# Update OPM Dashboard
-#
-# opm_start_folder_id = get_folder_id_by_path(OPM_EMPTY_ROOM_DATA_PATH, client)
-# opm_download_directory = r"data/meg-opm"
-# os.makedirs(opm_download_directory, exist_ok=True)
-#
-#
-# download_opm_empty_room_data_from_folder(opm_start_folder_id, opm_download_directory, client)
+if __name__ == "__main__":
+    main()

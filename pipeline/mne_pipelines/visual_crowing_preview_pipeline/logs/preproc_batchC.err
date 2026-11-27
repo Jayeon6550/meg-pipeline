@@ -1,0 +1,67 @@
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 207, in main
+    results.append(run_subject(cfg, sub, man))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 140, in run_subject
+    ep_prev = mne.Epochs(
+              ^^^^^^^^^^^
+  File "<decorator-gen-228>", line 10, in __init__
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\epochs.py", line 3580, in __init__
+    super().__init__(
+  File "<decorator-gen-212>", line 10, in __init__
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\epochs.py", line 491, in __init__
+    _on_missing(on_missing, msg)
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\utils\check.py", line 1218, in _on_missing
+    raise error_klass(msg)
+ValueError: No matching events found for preview/crwd1 (event id 1)
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 207, in main
+    results.append(run_subject(cfg, sub, man))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 128, in run_subject
+    raw.interpolate_bads(reset_bads=True, verbose="ERROR")
+  File "<decorator-gen-133>", line 10, in interpolate_bads
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\channels\channels.py", line 916, in interpolate_bads
+    origin = _check_origin(origin, self.info)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\bem.py", line 1150, in _check_origin
+    R, origin = fit_sphere_to_headshape(
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-110>", line 12, in fit_sphere_to_headshape
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\bem.py", line 988, in fit_sphere_to_headshape
+    radius, origin_head, origin_device = _fit_sphere_to_headshape(info, dig_kinds)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-112>", line 12, in _fit_sphere_to_headshape
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\bem.py", line 1079, in _fit_sphere_to_headshape
+    hsp = get_fitting_dig(info, dig_kinds)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-111>", line 12, in get_fitting_dig
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\bem.py", line 1024, in get_fitting_dig
+    raise RuntimeError(
+RuntimeError: Cannot fit headshape without digitization, info["dig"] is None
+Traceback (most recent call last):
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 207, in main
+    results = []
+                 
+  File "C:\Users\hz3752\neurowaves-lab-documentation\pipeline\mne_pipelines\visual_crowing_preview_pipeline\vcp\s03_preprocess.py", line 128, in run_subject
+    # without digitization the sphere fit fails; give an explicit origin
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-133>", line 10, in interpolate_bads
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\channels\channels.py", line 916, in interpolate_bads
+    origin = _check_origin(origin, self.info)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\bem.py", line 1150, in _check_origin
+    R, origin = fit_sphere_to_headshape(
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-110>", line 12, in fit_sphere_to_headshape
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\bem.py", line 988, in fit_sphere_to_headshape
+    radius, origin_head, origin_device = _fit_sphere_to_headshape(info, dig_kinds)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-112>", line 12, in _fit_sphere_to_headshape
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\bem.py", line 1079, in _fit_sphere_to_headshape
+    hsp = get_fitting_dig(info, dig_kinds)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<decorator-gen-111>", line 12, in get_fitting_dig
+  File "C:\ProgramData\mne-python\1.9.0_0\Lib\site-packages\mne\bem.py", line 1024, in get_fitting_dig
+    raise RuntimeError(
+RuntimeError: Cannot fit headshape without digitization, info["dig"] is None

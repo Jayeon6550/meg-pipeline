@@ -1,0 +1,723 @@
+# =============================================================================
+# Masked priming, trigger tests: KIT general pipeline config
+# =============================================================================
+# For the trigger count of a trigger test of the masked priming experiment
+# (launcher: Action "Trigger test with the MEG recording", or
+# python main.py --trigger-test): the whole run by itself (practice, every
+# trial of the list, breaks), answers simulated, pulses as in a real run.
+# Only stage 1 is meant to be run on this dataset (stage 3 works too, to look
+# at the pulse times).
+#
+# Dataset. <MEG_DATA>/maskedpriming_triggertest/ holds the folder of each
+# test, copied from the stimulus computer (data_test/<project>/sub-trig<project>/),
+# with the recording saved next to the events files of the run under the same
+# name. The experiment prints these names when the test ends:
+#
+#   sub-trigplp/ses-01/meg/sub-trigplp_ses-01_task-maskedpriming_run-<RR>_meg.con      recording
+#   sub-trigplp/ses-01/meg/sub-trigplp_ses-01_task-maskedpriming_run-<RR>_events.tsv   from the experiment
+#   sub-trigplp/ses-01/meg/sub-trigplp_ses-01_task-maskedpriming_run-<RR>_events.json  from the experiment
+#
+# One recording per test: start the MEG recording, then start the test (it
+# counts 10 s down before it begins), stop the recording when the screen says
+# the test is finished.
+#
+#   python 1-kit_count_sanity_check_single_channel.py -c pipeline_config_files/maskedpriming_triggertest_config.yml
+#
+# Result: derivatives/1-kit_count_sanity_check_single_channel/sanity_check_overview.csv
+# (pass = the number of pulses on each line and their order are those of
+# events.tsv) and one log per recording. Lines: 224 prime (MISC 001),
+# 225 target (MISC 002), 226 response (MISC 003). A test leaves some trials
+# unanswered on purpose, so line 226 has fewer pulses than the other two.
+#
+# The blocks below are those of maskedpriming_plp_config.yml.
+# =============================================================================
+
+project:
+  # Dataset folder name under the root path
+  name: "maskedpriming_triggertest" # trigger tests of the masked priming experiment
+
+  # Where the dataset root comes from:
+  # - If root_override is null, read from this env var.
+  root_env: "MEG_DATA" # parent of dataset; relative values start at this YAML's directory
+  root_override: null # e.g., "/mnt/meg"; relative paths start at this YAML's directory
+
+subjects:
+  # If empty (or missing), process ALL subjects found in the BIDS root
+  include: []
+  # Always skip these (useful to omit pilot/bad subs)
+  exclude: []
+
+# Optional selection filters (empty => all)
+bids_selection:
+  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stages 13 and 14
+  sessions: [] # e.g., ["01", "02"]
+  tasks: [] # masked priming: ["maskedpriming"] to leave out rest / empty-room recordings of the dataset
+  acquisitions: [] # e.g., ["highres"] (acq-...)
+  runs: [] # e.g., ["01", "02"]; labels must match the filename exactly
+  recordings: [] # e.g., ["head"] (rec-...)
+  spaces: [] # e.g., ["head"] (space-...)
+  splits: [] # e.g., ["01","02"] to constrain splits
+  # [] = all; [null] = files without proc; [CALMnoisereduction] = CALM only.
+  # [null, CALMnoisereduction] selects both.
+  processings: []
+  # desc- labels change between raw input and derivative stages; this filter
+  # applies to each stage's current inputs, not to one recording across stages.
+  descriptions: [] # e.g., ["rawkit"] for a derivative stage
+  # Exclude any matching value. [null] excludes files missing that entity.
+  # e.g., {processings: [CALMnoisereduction], tasks: [rest]}
+  exclude: {}
+
+# KIT to FIF conversion (stage 2, KIT-to-FIFF GUI). The marker pairing comes from the
+# session scans.tsv (marker_before / marker_after) when present, else the chain rule.
+kit2fiff:
+  # Trigger channel selection: '>' = little-endian (default), '<' = big-endian
+  stim: ">"
+  # Event onset detection: '-' = Trough (5 to 0 V), '+' = Peak (0 to 5 V)
+  slope: "-"
+  # Voltage threshold for trigger detection
+  stimthresh: 1.0
+  # Value coding: 'binary' = decode as binary code, 'channel' = encode channel number
+  stim_code: "binary"
+# Head movement between the HPI marker measurements (stage 6). Uses the
+# stage-2 marker pairing; one figure per subject and session.
+head_movement:
+  enabled: true
+  warn_mm: 5.0 # recordings whose coil displacement (RMS over the coils) exceeds this are flagged
+  save_plots: true
+  save_svg: false # also write an SVG next to the PNG
+
+# FreeSurfer anatomical reconstruction and scalp surface (stage 13, Linux/WSL/HPC)
+freesurfer:
+  enabled: true
+  # fsaverage = use template in manual coregistration; error = report missing T1w.
+  # A failed reconstruction with an existing T1w never falls back automatically.
+  missing_anat: fsaverage
+  # null -> <bids_root>/derivatives/13-freesurfer_reconstruction/subjects
+  subjects_dir: null
+  # Leave these null when FreeSurfer setup populated the environment.
+  freesurfer_home: null
+  license_file: null
+  # null -> auto-plan against available CPUs and RAM; explicit value overrides.
+  jobs: null
+  # null -> auto-plan from available CPUs; 1 disables OpenMP.
+  threads_per_subject: null
+  # Existing recon-all.done subjects are skipped unless force is true.
+  force: false
+  # Validate inputs and write the audit without launching recon-all.
+  dry_run: false
+  # Retry only FOV > 256 failures with -cw256 (also handles a prior failed run).
+  # Archives a cached oversized mri/orig.mgz so FreeSurfer rebuilds the crop.
+  # Cropping requires checking mri/orig.mgz for full head coverage afterwards.
+  auto_cw256: false
+  # Scalp surface surf/lh.seghead for coregistration (FreeSurfer mkheadsurf after
+  # recon-all; MNE's make_scalp_surfaces threshold).
+  scalp_surface: true
+  scalp_threshold: 20
+  bem_surfaces: true # mri_watershed BEM surfaces for the forward model (bem/inner_skull.surf, stage 17)
+
+# Reconstruction QC (stage 14, Windows/MNE). Builds MNE's scalp surfaces from
+# stage 13's lh.seghead, computes metrics, flags candidates and shows every
+# reconstruction to a reviewer. Flags never decide; the reviewer's verdict does.
+freesurfer_qc:
+  enabled: true
+  save_plots: true
+  # Cohort robust z-score (median/MAD, this dataset only) that flags a metric.
+  outlier_z: 3.0
+  # No cohort z flags below this many reconstructions.
+  min_cohort: 5
+  # FreeSurfer's Talairach QA z vs buckner40; recon-all itself fails below -9.
+  talairach_z_min: -9.0
+  # Flag when more than this fraction of scalp vertices lie on a non-inferior
+  # face of the conformed volume (clipped nose/vertex/sides, e.g. after -cw256).
+  fov_clip_fraction: 0.002
+  # mkheadsurf closes the mesh about 2 mm inside a cut edge, hence 3 mm.
+  fov_clip_tolerance_mm: 3.0
+  # Flag when the scalp surface comes closer than this to the pial surface.
+  min_scalp_brain_mm: 3.0
+  mosaic_slices: 12
+  # Visual check in freeview (step 5 of the review window): T1 with the white
+  # and pial surfaces. freeview: false removes the step; freeview_auto_open:
+  # false keeps the step but waits for the "Open freeview" button.
+  freeview: true
+  freeview_auto_open: true
+  # A freeview binary to run as is on any OS (nothing sourced); null = find
+  # freeview on PATH, then FreeSurfer through freesurfer.freesurfer_home,
+  # FREESURFER_HOME or the usual install folders. On Windows freeview runs in
+  # the WSL distribution below.
+  freeview_executable: null
+  wsl_distro: null # null -> FREESURFER_WSL_DISTRO or Ubuntu-22.04
+  # Verdicts given in the YAML instead of the GUI (count as human decisions).
+  # verdict: pass | pass_with_note | fail_needs_edit | use_fsaverage; note required unless pass.
+  override: {} # e.g. {Y0312: {verdict: pass_with_note, note: "small dura inclusion, frontal"}}
+
+# MEG-MRI coregistration (stage 15, MNE GUI).
+coregistration:
+  # Individual MRIs need a stage 14 verdict of pass or pass_with_note.
+  require_mri_qc: true
+  # 3-D QA figure (scalp, head-shape points coloured by distance, sensors).
+  save_plots: true
+  # Stage 16: automatic coregistration to the fsaverage template (MNE's
+  # Coregistration API: fiducial fit, then ICP on the digitised head shape).
+  # It covers the subjects stage 15 has not coregistered yet (no MRI, verdict
+  # pending, or a first pass before the GUI session); a complete stage-15
+  # transform always takes precedence downstream (source.coregistration).
+  automatic:
+    enabled: true
+    mri: template # template (fsaverage, scaled) | individual (own reconstruction) | individual_then_template
+    require_qc_verdict: true # individual: use a reconstruction only after stage 14 accepted it
+    qc_pending_allowed: [] # subjects whose reconstruction may be used while their stage-14 verdict is pending
+    apply_to: missing # missing = subjects without a complete stage-15 transform; all = every selected subject
+    scale_mode: 3-axis # none | uniform | 3-axis; the scaled template is written as sub-<label> next to fsaverage
+    icp_iterations: 20
+    omit_distance_mm: 10.0 # after the first ICP, points farther than this from the scalp are dropped and the fit repeated (0 = keep all)
+    subjects_dir: null # fsaverage and the scaled copies; null = derivatives/16-kit_auto_coreg/subjects (fsaverage is fetched there if missing)
+    save_plots: true
+
+# Bad channel detection (stage 7). Audits the 207 KIT head gradiometers
+# (MNE type 'mag'); reference magnetometers and MEG 092 ('ref_meg') are never
+# analysed. The final list is written into info['bads'] by stage 9.
+bad_channels:
+  enabled: true
+  # Channels to mark bad regardless of the detectors, per subject label.
+  manual: {} # e.g. {Y0312: ["MEG 045"]}
+  # Detected channels to keep (false positives), per subject label.
+  ignore_detected: {} # e.g. {Y0312: ["MEG 150"]}
+  # Evenly spaced segments analysed per recording (memory and time bound).
+  segments:
+    count: 8
+    duration_s: 60
+    skip_edges_s: 5
+  bandpass: [1.0, 40.0] # band used for the variance, LOF and rank checks
+  resample_hz: 200 # applied after band-passing, for LOF and variance
+  flat: # annotate_amplitude: consecutive-sample peak-to-peak below threshold_t
+    threshold_t: 1.0e-16
+    bad_percent: 5.0 # % of a segment below threshold -> flagged in that segment
+    min_segment_fraction: 0.5 # fraction of segments flagged -> flat
+  peak: # annotate_amplitude: consecutive-sample step above threshold_t (SQUID jumps)
+    threshold_t: 5.0e-12
+    bad_percent: 5.0
+    min_segment_fraction: 0.5
+  variance: {z_threshold: 5.0} # |robust z| of log10 std across channels
+  psd: {fmin: 1.0, fmax: 40.0, z_threshold: 5.0} # |robust z| of band power
+  line_noise: {enabled: true, z_threshold: 5.0, min_db: 10.0} # mains power vs neighbours
+  lof: {enabled: true, n_neighbors: 20, threshold: 1.5} # find_bad_channels_lof
+  # Maxwell (SSS) check: experimental on KIT (no fine calibration) and ~40 s per
+  # segment, so it is opt-in; the other checks run in a few seconds per segment.
+  maxwell: {enabled: false, limit: 7.0, duration: 5.0, min_count: 5, min_segment_fraction: 0.5}
+  decision:
+    min_detectors: 2 # flat alone is decisive; others need this many agreeing checks
+  save_plots: true
+  review: # MNE's raw browser, used for the inspection (pass 1) and confirmation (pass 3)
+    scaling_t: 2.0e-12 # browser trace scaling for the KIT gradiometers (T)
+    cut_duration_s: 20 # seconds shown from the start of each automatic segment (8 x 20 s = 2:40)
+    resample_hz: 150 # rate of the browser data after the one-off band-pass (0 = recording rate)
+    window_s: 10 # seconds per browser page (fewer points per redraw = snappier scrolling)
+    n_channels: 40 # channels per browser page
+    antialiasing: false # smoother traces, but seconds per redraw with Qt 6 software rendering
+    use_opengl: false # draw on the GPU (fast even with antialiasing; needs a working OpenGL driver)
+    whole_recording: false # true = browser gets the entire recording and filters on the fly (slow)
+
+ica: # Stage 8: ICA artefact decomposition (COGNESTIC / MNE recipe), reviewed by a human
+  enabled: true
+  fit:
+    l_freq: 1.0 # high-pass of the copy the ICA is fitted on (slow drifts hurt the decomposition)
+    h_freq: 40 # low-pass of that copy. COGNESTIC's sample data was already 0-40 Hz; broadband KIT data
+    #            needs ~90 components and >15 min without it, 1-40 Hz gives ~23 components in under a minute
+    n_components: 0.9 # fraction of variance to keep (< 1) or a number of components
+    method: fastica
+    max_iter: auto
+    random_state: 97 # ICA is not deterministic; a fixed seed makes reruns identical
+    decim: 5 # use every 5th sample when fitting (speed)
+    max_duration_s: 0 # fit on the first N seconds only (0 = whole recording)
+    reject_t: null # peak-to-peak rejection while fitting, in T (e.g. 5.0e-12); null = none
+  ecg: # heartbeat components: find_bads_ecg on a synthetic ECG built from the MEG channels
+    enabled: true
+    method: correlation # as in COGNESTIC ('ctps' is MNE's other option)
+    threshold: auto
+    ch_name: null # a real ECG channel name if one was recorded
+  eog: # blink components: only when an EOG or proxy channel exists (KIT has none by default)
+    enabled: false
+    channels: [] # e.g. ["MISC 001"]
+    threshold: 3.0
+  muscle: # find_bads_muscle (MNE >= 1.1), opt-in
+    enabled: false
+    threshold: 0.5
+  manual_exclude: {} # components always removed, per subject: {Y0312: [3, 7]}
+  review: # the source browser and the inspection figures
+    n_cuts: 8 # cuts of the high-passed data shown (evenly spaced)
+    cut_duration_s: 30
+    skip_edges_s: 5
+    resample_hz: 150
+    window_s: 10 # seconds per browser page
+    antialiasing: false
+    use_opengl: false
+    whole_recording: false # true = browse the entire high-passed recording (slow to open)
+    max_properties: 8 # at most this many property figures of proposed components are opened
+  save_plots: true
+  save_cleaned: false # also write <entities>_desc-icaclean_raw.fif (large); stage 9 applies the ICA itself
+
+filters: # Used when executing kit_apply_filters.py
+  notch:
+    enabled: true # default: true
+    freqs: [50, 100, 150] # optional explicit list; if omitted we use harmonics of C.LINE_FREQUENCY up to Nyquist
+    # kwargs:               # optional extra args passed to raw.notch_filter
+    #   notch_widths: 2.0
+
+  # masked priming: 1 to 40 Hz for the evoked responses to prime and target.
+  # l_freq 0.1 keeps slow components (a sustained difference between conditions
+  # after 300 ms) at the price of more drift; the ICA of stage 8 is fitted on
+  # its own 1 to 40 Hz copy either way.
+  bandpass:
+    l_freq: 1.0 # default: 1.0 Hz
+    h_freq: 40.0 # default: 40.0 Hz
+    # kwargs:              # optional extra args passed to raw.filter
+    #   method: fir
+    #   phase: zero
+    #   fir_window: hamming
+
+events: # Event extraction and the event files used by stage 10
+  desc: autopulses # stage 3 writes this desc; stage 10 reads matching .eve files
+  # Single-channel events: when the run's BIDS events.tsv has a trigger_delay
+  # column (the lab's stimulus scripts: delay between the event and the video
+  # frame carrying its trigger), every pulse is moved to the event it marks
+  # (onset = pulse - trigger_delay, the events.json OnsetRule).
+  # masked priming: keep true. The response pulse (226) leaves on the flip
+  # after the button press; with this the event is the press itself.
+  apply_trigger_delay: true
+  # Stage 10 event source: null searches the available stage-3 branches and
+  # skips recordings with ambiguous matches. Pin one branch when needed:
+  # single_channel | multi_channel | sti014 | legacy.
+  source: single_channel # masked priming: one KIT line per event
+  multi_channel:
+    # Maximum delay between the first and later channel rising edges of one
+    # binary-coded event. A later onset starts another event, even if another
+    # channel stays high. Stages 1 and 3 use the same value. Set 0 to group
+    # only same-sample onsets. Review ambiguous codes when channels overlap.
+    max_onset_skew_ms: 2.0
+
+  # Condition catalogue of stages 18 to 24 and the report: event code -> name and
+  # factor levels. Every key other than name is a factor (used for RSA model
+  # RDMs and for factor selectors such as {condition: phrase} in contrasts).
+  # Flat form (one catalogue for every task): {"224": {name: tone, task: listening, condition: tone}}
+  # Per task, when the tasks reuse the codes: {twotones: {"224": tone_low}, buttonlr: {"224": cue_left}}
+  # A code that is not listed is named from the run's events.json
+  # (TriggerChannels.KIT<code>.TrialType) or code-<code>; names that do not
+  # come from the flat catalogue are prefixed with the task (twotones_tone_low)
+  # so two tasks sharing a code never pool in stages 21 to 24.
+  # masked priming: the three trigger lines. The experimental conditions
+  # (the condition column of events.tsv) are not event codes: with the pipeline
+  # as it is, stages 10 and later average over all trials of a line.
+  conditions:
+    "224": {name: prime}
+    "225": {name: target}
+    "226": {name: response}
+  name_conditions_by_task: auto # auto, true (prefix every name) or false (never)
+epoching: # Used when executing 10-kit_evoked_response_single_channel.py
+  # Which FIF is epoched. filtered (default): the stage-9 output, which already
+  # carries the stage 7 bad channels, the stage 8 ICA and the filters; a
+  # recording without a valid stage-9 FIF is reported, not epoched. raw: the
+  # unfiltered stage-2 FIF (bad channels applied, no ICA, no filter), for an
+  # explicit unfiltered analysis only.
+  input: filtered
+  # Global defaults (used when an event code is not listed below)
+  tmin: -0.2
+  tmax: 0.8
+  baseline: [-0.2, 0.0]
+  preload: true
+  picks: [] # e.g., ["meg"], ["mag"]; leave empty for all MEG
+  decim:
+  # masked priming: no amplitude rejection to start with. Look at the drop logs
+  # and the epoch images of the first recordings, then set it; the KidLang
+  # config uses {mag: 4.0e-12}.
+  reject: # e.g., {mag: 4.0e-12}  (write floats with a decimal point: YAML reads 4e-12 as text)
+  flat:
+
+  # Per-event-type overrides (keys are event codes as written in .eve). A key
+  # that is omitted falls back to the global value; `baseline: null` means no
+  # baseline correction.
+  # masked priming. Trial: blank 0.9 to 1.5 s, mask 0.5 s, prime 0.050 s,
+  # target until the answer (2.5 s at most). The mask is on the screen from
+  # 0.5 s before the prime, so the baselines below sit in the mask period,
+  # before the prime: the same visual input in every trial.
+  windows:
+    "224": # prime onset
+      tmin: -0.3
+      tmax: 0.8
+      baseline: [-0.2, 0.0]
+    "225": # target onset; the prime starts 0.050 s earlier, the baseline ends before it
+      tmin: -0.3
+      tmax: 0.8
+      baseline: [-0.25, -0.05]
+    "226": # button press (after trigger_delay: the press, not the pulse)
+      tmin: -0.8
+      tmax: 0.4
+      baseline: null
+  # Per-task settings (keys are BIDS task labels) for studies whose tasks
+  # need different trial lengths: tmin / tmax / baseline, reject / flat /
+  # decim / picks, and a `windows` block per code inside the task. Keys the
+  # task does not give fall back to the levels below. Precedence, per field,
+  # most specific first: tasks.<task>.windows.<code> > windows.<code> >
+  # tasks.<task> > global. A window given for a code therefore applies in
+  # every task (run markers, say); a task that needs another window for that
+  # code puts it in its own `windows`. The summary and the *_ave.json record
+  # say which level was used (window_source).
+  tasks: {}
+  # e.g.
+  # tasks:
+  #   tones:   {tmin: -0.1, tmax: 0.5, baseline: [-0.1, 0.0]}
+  #   motor:   {tmin: -0.8, tmax: 0.5, baseline: [-0.8, -0.6], reject: {mag: 5.0e-12}}
+  #   sleep:   {tmin: -1.0, tmax: 3.0, baseline: null, windows: {"224": {tmax: 5.0}}}
+  # Sensor-level figures and peaks of every evoked response (stage 10):
+  # figures/<recording>_ev<code>_desc-evokedjoint.png (butterfly + topographies
+  # at the peaks), _desc-epochsimage.png (single epochs as an image), and
+  # _desc-droplog.png when epochs were dropped; the summary gets the largest
+  # peak (sensor, time, fT) and the global-field-power peak of every code.
+  plots:
+    enabled: true
+    joint: true
+    image: true
+    drop_log: true
+    topomap_times: peaks   # peaks | auto | [0.1, 0.2] (seconds)
+    ch_type: mag           # the KIT gradiometers are typed mag in MNE
+    dpi: 110
+
+plots:
+  save_stim_plots: true # default true; set to false to disable saving
+  # Additional plot parameters override the pipeline defaults when specified.
+  format: pdf # pdf|png|svg
+  duration_s: 10.0 # window duration, defaults to C.DEFAULT_TIME_SCALE
+  misc_scaling: 1.0 # defaults to C.DEFAULT_MISC_CHANNELS_AMPLITUDE_SCALE
+  channels_mne: # defaults to C.trigger_channels_MNE (meaning, plots all trigger channels) if omitted
+    - MISC 001 # masked priming: prime (224); names as in the recording
+    - MISC 002 # target (225)
+    - MISC 003 # response (226)
+  subdir: figures # saved under derivatives/triggers_to_events/.../figures
+
+# ---------------------------------------------------------------------------
+# Source analysis: stages 17 (forward), 18 (inverse), 21 (group)
+# ---------------------------------------------------------------------------
+source:
+  # Which head -> MRI transform the forward model uses: manual_then_auto (the
+  # reviewed stage-15 transform when complete, else the automatic stage 16
+  # one), manual (reviewed only), auto (stage 16 only).
+  coregistration: manual_then_auto
+  template_subjects_dir: null # SUBJECTS_DIR with fsaverage for morphing/labels; null = found automatically (stage 16, FreeSurfer, stage 15)
+  forward: # stage 17
+    spacing: ico4 # setup_source_space spacing (ico4 = 2562 sources per hemisphere; oct6 = 4098)
+    bem_ico: 4 # make_bem_model surface downsampling (4 = 5120 triangles)
+    conductivity: [0.3] # one layer (inner skull) is sufficient for MEG
+    mindist_mm: 5.0 # sources closer than this to the inner skull are excluded
+    n_jobs: 1
+    save_plots: true
+  inverse: # stage 18
+    method: dSPM # MNE | dSPM | sLORETA | eLORETA (dSPM and sLORETA are noise-normalised)
+    snr: 3.0 # regularisation: lambda2 = 1 / snr**2 (3 for evoked responses, lower for single trials)
+    loose: 0.2 # orientation constraint: 0 = strictly normal to the cortex (same as fixed: true), 1 = free
+    depth: 0.8 # depth weighting (null = none; absent = 0.8)
+    fixed: false # true = strictly normal orientation (the stage then uses loose 0, as MNE requires)
+    pick_ori: null # null (magnitude: the vector norm, non-negative) | normal (signed) | vector
+    resample_hz: 100 # the evoked is resampled before the inverse (0 = keep); keeps the estimates small
+    min_nave: 1      # conditions with fewer trials get no estimate (set 5 to drop run markers)
+    noise_cov:
+      window: null # [tmin, tmax] within the epochs; null = each condition's baseline window
+      method: [shrunk, diagonal_fixed, empirical] # compute_covariance keeps the estimator with the best log-likelihood
+      rank: null # null = estimated from the data (ICA reduces it); or {mag: 190}
+    morph:
+      subject_to: fsaverage
+      spacing: 4 # fsaverage ico grade of the morphed estimates (4 = 2562 vertices per hemisphere)
+    labels: # ROI time courses on the morphed estimates
+      parc: aparc # FreeSurfer parcellation of fsaverage (aparc = Desikan-Killiany, 68 labels)
+      names: [] # [] = every label; or e.g. [superiortemporal-lh, superiortemporal-rh]
+      mode: mean # extract_label_time_course mode: mean (or max) for magnitude estimates (pick_ori null);
+                 # mean_flip / pca_flip only for signed estimates (fixed: true or pick_ori: normal): a sign
+                 # flip on a non-negative map cancels one part of the label against the other
+    save_plots: true
+  group: # stage 21 (also the contrasts stages 22 and 23 test by default)
+    conditions: [] # names, codes or factor selectors; [] = every condition stage 18 produced
+    # masked priming: none. A contrast needs two event codes, and the conditions
+    # of this experiment are not event codes (see events.conditions).
+    contrasts: [] # a minus b; entries are condition names, codes or factor selectors
+    min_subjects: 3 # a condition/contrast needs this many subjects to be averaged or tested
+    peak_window: [0.0, 1.0] # where the peak reported in the tables is searched (s)
+    save_plots: true
+
+  # Stage 24: the source estimates over time (individual and group) as frames
+  # browsed with a slider in the report; a GIF and an MP4 can be added.
+  movies:
+    # Stage 24: each estimate as frames browsed with a slider in the report, as the
+    # MNE-BIDS-Pipeline report (mne.Report.add_stc): inflated cortex, lateral + medial
+    # views of both hemispheres, MNE's colour table, one colour scale for all frames.
+    enabled: true
+    levels: [individual, group]   # individual = one per subject and condition; group = stage-21 averages and contrasts
+    conditions: []                # names from events.conditions; [] = every condition with an estimate
+    contrasts: true               # group level: also the contrasts of source.group.contrasts
+    tmin: null                    # seconds; null = start of the estimate
+    tmax: null                    # seconds; null = end of the estimate
+    n_frames: 51                  # equidistant time points over the window (mne.Report uses 51)
+    step_ms: null                 # or one frame every step_ms (at most max_frames); null = use n_frames
+    max_frames: 120
+    renderer: auto                # auto = 3-D surfaces with PyVista when it renders here, else MNE's flat matplotlib backend
+    hemis: [lh, rh]
+    views: [lateral, medial]      # lateral, medial, dorsal, ventral, rostral, caudal
+    surface: inflated
+    smoothing_steps: 10           # spread of the estimate over the surface mesh (as SourceEstimate.plot)
+    panel_size: [450, 340]        # pixels per view
+    colormap: auto                # auto = hot (one-sided) / mne (signed contrasts)
+    clim: auto                    # auto = the percentiles below of |data| over the window; or {kind: value, lims: [low, mid, high]}
+    clim_percentiles: [96, 97.5, 99.95]   # MNE's clim 'auto'
+    formats: [html]               # besides the frames: html = stand-alone slider page; mp4 / gif = videos of the frames
+    jpeg_quality: 88
+    fps: 8                        # mp4 / gif only
+    timeline: false               # true adds a strip under each frame: peak |value| over the window and a cursor
+
+# ---------------------------------------------------------------------------
+# Statistics: stage 22 (spatio-temporal cluster permutation tests)
+# ---------------------------------------------------------------------------
+stats:
+  cluster:
+    enabled: true
+    levels: [sensor, source] # evoked fields (channel adjacency) and/or fsaverage estimates (vertex adjacency)
+    contrasts: [] # [] = source.group.contrasts
+    tmin: null # window tested; null = the common window of the conditions
+    tmax: null
+    resample_hz: 100
+    p_threshold: 0.05 # cluster-forming threshold, converted to a t value with n_subjects - 1 df
+    n_permutations: 1024
+    tail: 0 # 0 two-sided, 1 a > b, -1 a < b
+    cluster_alpha: 0.05 # clusters below this corrected p are reported as significant
+    hemi: both # source level: both | lh | rh
+    exclude_medial_wall: true # source level: aparc 'unknown' vertices never join a cluster
+    sensor:
+      interpolate_bads: true # bad channels are interpolated so every subject has the same 207 channels
+    n_jobs: 1 # parallel permutations (joblib)
+    seed: 97
+
+# ---------------------------------------------------------------------------
+# Multivariate analyses: stage 23 (RDMs, RSA, decoding)
+# ---------------------------------------------------------------------------
+rsa:
+  enabled: true
+  space: source # source = stage-21 subject estimates on fsaverage; sensor = evoked fields
+  conditions: [] # [] = every condition
+  window: null # [tmin, tmax]; null = the common window of the conditions
+  resample_hz: 100
+  metric: correlation # neural RDM distance (any scipy pdist metric: correlation, euclidean, cosine, ...)
+  temporal_radius_s: 0.05 # half-width of the sliding window the RDM is computed in
+  models: [] # factors of events.conditions used as model RDMs; [] = all factors
+  rsa_metric: spearman # spearman | pearson | kendall-tau-a | partial-spearman | regression
+  # partial-spearman: each model's correlation with the other models partialled out. Use it when
+  # the factors are crossed (task x condition): their 0/1 model RDMs are then correlated with each
+  # other, and a plain Spearman value for one model partly reflects the other.
+  rdm_windows: [[0.1, 0.3], [0.3, 0.6]] # windows whose RDM is shown in the report (s)
+  cluster: { p_threshold: 0.05, n_permutations: 1024 } # 1-D cluster test of the group RSA against zero
+  save_plots: true
+
+decoding:
+  enabled: true
+  contrasts: [] # two-class contrasts; [] = source.group.contrasts
+  window: null # [tmin, tmax]; null = the common window of the epochs
+  resample_hz: 100
+  scoring: roc_auc # sklearn scorer (roc_auc, accuracy, balanced_accuracy)
+  cv: 5 # stratified folds
+  classifier: logistic # logistic | svm (linear), after standard scaling
+  generalization: false # also compute the temporal generalisation matrix (slower)
+  n_jobs: 1 # parallel folds/time points (joblib)
+  max_trials_per_class: 0 # 0 = all trials
+  cluster: { p_threshold: 0.05, n_permutations: 1024 } # 1-D cluster test of the group score against chance
+  save_plots: true
+
+# ---------------------------------------------------------------------------
+# Report generation
+# ---------------------------------------------------------------------------
+# After a pipeline script finishes successfully it can re-render the Quarto
+# report at pipeline/mne_pipelines/kit_general_pipelines/report_generation/.
+# The report itself is incremental: processing sections appear when their
+# corresponding outputs are present under <bids_root>/derivatives/.
+#
+# Gating rules:
+#   - reports.enabled: false                  -> never render (master switch)
+#   - reports.scripts.<script_name>: false    -> skip render after that script
+#   - reports.scripts.<script_name> absent    -> default True (render)
+#
+# If 'quarto' is not on PATH, the runner can use the registered Conda
+# environment below or an explicit reports.quarto_path.
+# Stage 20: equivalent current dipole fits of evoked components. One entry per
+# fit: the task, the stage-3 event codes to pool, the time window (s) in which
+# a dipole is fitted at every sample, and n_dipoles: 1 (all sensors) or 2 (the
+# left and the right sensor half fitted separately, one dipole per hemisphere).
+# The stage reports the best-GOF instant, the dipole position (head, MRI, MNI),
+# amplitude, how much of the field it explains, and the topographies.
+dipoles:
+  enabled: true
+  noise_cov: stage15      # stage15 = reuse the stage-18 covariance of the recording; baseline = compute from the stage-10 epochs
+  cov_method: shrunk      # when computed here
+  min_gof: 70             # % goodness of fit below which a dipole is flagged
+  min_separation_mm: 30 # two hemisphere dipoles closer than this found the same source (flagged)
+  save_plots: true
+  n_jobs: 1
+  fits: []
+  # e.g.
+  # fits:
+  #   - {name: visual, task: checkerboard, codes: ["224", "225"], window: [0.07, 0.14], n_dipoles: 1}
+  #   - {name: auditory, task: tones, codes: ["224", "225"], window: [0.07, 0.13], n_dipoles: 2}
+  #   - {name: motor_left, task: buttons, codes: ["226"], window: [-0.05, 0.05], n_dipoles: 2}
+
+# Stage 12: spectra and band powers over time of long recordings (sleep, rest).
+spectra:
+  enabled: true
+  tasks: []               # BIDS task labels to analyse, e.g. [sleep, rest]; [] = every recording
+  input: filtered         # filtered = stage-9 FIF (its band-pass limits the bands); raw = stage-2 FIF
+  fmin: 0.5
+  fmax: 40
+  bands: {delta: [1, 4], theta: [4, 8], alpha: [8, 12], sigma: [12, 16], beta: [16, 30]}
+  window_s: 30            # window length of the time course
+  step_s: 15              # hop between windows
+  welch_segment_s: 4      # Welch segment length (frequency resolution 1/welch_segment_s)
+  alpha_band: [8, 12]     # where the peak frequency is searched
+  ratio: [alpha, delta]   # band ratio plotted over time (alpha/delta falls with sleep depth)
+  save_plots: true
+  n_jobs: 1
+
+# Stage 11: time-frequency power and inter-trial coherence of the stage-10 epochs
+# (Morlet wavelets, mne.Epochs.compute_tfr). Oscillatory activity that is not
+# phase-locked to the event (alpha suppression, beta rebound) averages out in
+# the evoked response; the trial-wise power keeps it.
+time_frequency:
+  enabled: true
+  tasks: []               # BIDS task labels; [] = every task with stage-10 epochs
+  conditions: []          # condition names or codes; [] = all
+  freqs: {fmin: 4, fmax: 40, n_freqs: 20, spacing: log}   # Morlet centre frequencies
+  cycles_per_hz: 0.5      # n_cycles = cycles_per_hz x frequency (freqs / 2): the wavelet envelope is
+                          # then 0.08 s wide (sigma_t) at every frequency; the first and last 3 sigma_t
+                          # of the epoch (0.24 s) are edge, hatched in the figures (edge_s)
+  min_cycles: 2           # ... but at least this many; or set n_cycles to a fixed number
+  n_cycles: null
+  decim: 4                # keep every 4th sample of the result
+  baseline: {mode: logratio, window: null}   # logratio | percent | ratio | zscore | mean | null; window null = the epoch's baseline
+  bands: {theta: [4, 8], alpha: [8, 13], beta: [15, 30]}
+  itc: true               # also the inter-trial coherence
+  max_epochs: 0           # 0 = all trials; a cap per condition for speed
+  min_epochs: 5           # fewer trials (run_start, run_end): the condition is skipped
+  save_plots: true
+  n_jobs: 1
+
+# Stage 1 (both sanity checks): timing constraints between trigger events.
+# The dataset declares them in its events.json ("TimingConstraints": a list of
+# {"Name", "From", "To", "GroupBy", "ExpectedMs" | "ExpectedFromColumn",
+# "ToleranceMs", "MinMs", "MaxMs", "OnlyBelowMs", "Required"}; the fields are
+# described at the top of trigger_timing.py). The events.json of a recording
+# is used when it has the field, otherwise the dataset-level sidecar
+# (task-<task>_events.json, then events.json). They are checked on the
+# recordings whose trigger counts match, and reported in
+# timing_check_overview.csv and in the report.
+trigger_timing:
+  enabled: true
+  default_tolerance_ms: 2.0 # for a constraint without ToleranceMs
+  on_violation: warn # warn = report the violations, the recording keeps its PASS; fail = the recording fails
+  max_listed: 10 # violations spelled out per constraint (all are in the *_desc-timingcheck_intervals.tsv)
+  constraints: [] # constraints added to those of the dataset, same fields
+
+# Stage 4 (4-kit_photodiode_timing.py, run after stage 3): the delay between
+# the trigger pulses and the light of the screen, measured with the photodiode
+# of each recording, and event files in which the VISUAL events are moved to
+# the photodiode onset. The dataset says in its events.json that a photodiode
+# was recorded ("Photodiode": {"Used": true, "MNEChannel": "MISC 009"}), which
+# trigger lines flash the patch (TriggerChannels.<line>.PhotodiodePatch: true)
+# and which lines are visual events (TriggerChannels.<line>.Modality: visual).
+# The dataset-level sidecar (task-<task>_events.json) applies to every run; a
+# run's own events.json overrides it field by field.
+photodiode:
+  enabled: null # null = follow the sidecars; true = run without Photodiode.Used; false = never
+  channel: null # photodiode channel ("MISC 009", "KIT232" or 232); null = the sidecar's
+  visual_channels: null # lines moved by the correction, e.g. [224, 225] or [prime, target]; null = sidecar Modality
+  measure_channels: null # lines whose pulse comes with a flash of the patch; null = sidecar PhotodiodePatch (else the visual lines)
+  events_desc: null # desc of the stage-3 events to correct; null = events.desc
+  polarity: auto # auto | positive | negative: light raises or lowers the photodiode voltage
+  # Where the flash is looked for and where the reference level is taken, in
+  # ms from the trigger pulse. The search of a pulse stops at the next pulse
+  # (a prime and a target 33 ms apart do not share a flash). The baseline is a
+  # median: a flash shorter than half the window does not move it.
+  search_window_ms: [-5, 60]
+  baseline_ms: [-100, -5]
+  threshold_frac: 0.5 # onset = first sample at this fraction of the typical flash amplitude
+  min_snr: 10 # typical flash amplitude / noise SD; below it: no_photodiode_signal, nothing corrected
+  min_detected_frac: 0.8 # share of the pulses that must have a flash; below it: too_few_flashes
+  outlier_ms: 4.0 # a flash further than this from the recording's median delay is listed as an outlier
+  # How the visual events are moved:
+  #   per_event         each event to its own photodiode onset (the recording's
+  #                     median delay where its flash was not found)
+  #   recording_median  every visual event by the median delay of its recording
+  #   constant          every visual event by constant_ms (no photodiode needed)
+  #   none              measure and report only, no event file
+  # Masked priming: the photodiode is on KIT 232 (MISC 009), the high-gain output. On the
+  # projector it shows a train of short light pulses, so the onset of one flash is known
+  # to a few ms only (SD 3.5 ms in the July 2026 photodiode recordings) while the median
+  # of a recording is stable: every visual event is moved by that median.
+  correction: recording_median
+  constant_ms: null
+  fallback_ms: null # delay for a recording without a usable photodiode signal; null = leave it uncorrected and report it
+  save_plots: true
+
+reports:
+  enabled: true
+  quarto_env: neurowaves
+  quarto_path: null # optional path to a Quarto executable; null = auto-detect
+  scripts:
+    1-kit_count_sanity_check_single_channel: true
+    1-kit_count_sanity_check_multi_channel: true
+    2-kit_con_to_fif: true
+    3-kit_compute_events_STI014: true
+    3-kit_compute_events_multi_channel: true
+    3-kit_compute_events_single_channel: true
+    4-kit_photodiode_timing: true
+    5-kit_fif_plot_headshape_sensor_alignment: true
+    6-kit_head_movement: true
+    7-kit_detect_bad_channels: true
+    8-kit_ica: true
+    9-kit_apply_filters: true
+    10-kit_evoked_response_single_channel: true
+    11-kit_time_frequency: true
+    12-kit_sleep_spectra: true
+    13-freesurfer_reconstruction: true
+    14-freesurfer_qc: true
+    15-kit_mri_coreg: true
+    16-kit_auto_coreg: true
+    17-kit_forward_model: true
+    18-kit_inverse_solution: true
+    20-kit_dipole_fit: true
+    21-kit_group_source: true
+    22-kit_cluster_stats: true
+    23-kit_rsa_decoding: true
+    24-kit_source_movie: true
+    report_template_refresh: true # refresh command/watch trigger
+  formats: ["html"] # the report is HTML only (self-contained, with the movies)
+  fail_on_error: false # if true, a failing quarto raises in the pipeline script
+  # Coordination with other renders of the same report (template watcher or
+  # another stage). Wait at most lock_wait_s for a running render, then let
+  # that render include this stage's outputs (it re-checks inputs when done).
+  lock_wait_s: 30
+  # Kill a quarto render that runs longer than this (seconds) and keep the
+  # last published report; the next stage or the watcher renders again.
+  render_timeout_s: 600
+  # Where the rendered report and render logs get written.
+  # If null (default), the workspace is <bids_root>/derivatives/pipeline_report/
+  # so the source scripts directory stays clean.
+  output_dir: null
+  # Shared comments on the report (Hypothesis, https://web.hypothes.is). A
+  # sidebar on the right edge of the page lets reviewers highlight any text and
+  # post notes with threaded replies. Notes are stored on hypothes.is, never in
+  # the HTML, so every copy of the report (Box Drive, a download) shows the same
+  # notes: the report identifies itself with document_id, not with its file
+  # location. Viewing or writing notes needs internet; each reviewer needs a free
+  # Hypothesis account. Create a PRIVATE group on hypothes.is and give its name
+  # and invite link here: the report tells reviewers to post there, because the
+  # default layer, "Public", is visible to anyone. Notes quote the passage they
+  # are attached to, so report text is stored on hypothes.is: check that this is
+  # allowed for the dataset before enabling.
+  comments:
+    enabled: false
+    document_id: null       # null = urn:x-neurowaves-report:<project.name>; keep it fixed, notes are attached to it
+    group_name: ""          # the private Hypothesis group reviewers post in
+    group_url: ""           # its invite link (https://hypothes.is/groups/<id>/<name>), shown in the report
+    open_sidebar: false     # open the sidebar when the report loads
+    show_highlights: always # always | never | whenSidebarOpen

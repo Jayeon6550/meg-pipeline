@@ -13,8 +13,11 @@ rtd-build-output
 .ipynb_checkpoints
 */.ipynb_checkpoints/*
 *_local*
-*.local*
-*local*
+.DS_Store
+
+
+
+CLAUDE.md
 
 # IPython
 profile_default/
@@ -170,7 +173,8 @@ cython_debug/
 *.mat
 
 
-
+*.fif
+*.tsv
 
 # Moodle runtime files → keep out of normal Git history
 training/moodledata/
@@ -234,3 +238,19 @@ pipeline/mne_pipelines/kit_general_pipelines/report_generation/_output/report_fi
 pipeline/mne_pipelines/kit_general_pipelines/report_generation/_output/report_files/libs/quarto-html/tabsets/tabsets.js
 experiments/psychtoolbox/general/logs/sub-test_task-visualimagery_desc-console_log.txt
 
+# --- Node & Slidev Presentations ---
+node_modules/
+.slidev/
+dist/
+*-export.pdf
+
+# --- Publication drafts (keep private for now) ---
+publication/
+
+# --- Empty-room dashboard download cache (large raw MEG, not committed) ---
+.dashboard_cache/
+empty-room-cache/
+
+# --- Stimulus-computer output of the experiments (nw_save standard): participant data, never in Git ---
+experiments/**/data/
+experiments/**/data_test/

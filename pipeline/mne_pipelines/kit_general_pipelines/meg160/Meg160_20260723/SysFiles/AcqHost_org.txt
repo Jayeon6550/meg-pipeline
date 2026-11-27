@@ -1,0 +1,9 @@
+MEG-SYSTEM
+daq0
+daq1
+daq2
+daq3
+daq4
+daq5
+daq6
+

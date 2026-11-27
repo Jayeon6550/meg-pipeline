@@ -7,7 +7,12 @@ MEG Project Proposal
 ^^^^^^^^^^^^^^^^^^^^
 
 
-All new project proposals must fill the following `form <https://docs.google.com/forms/d/e/1FAIpQLSeZb8tCBbH5FVo9E0uZn7FMjXzXNtYjC6s5Ln1gh_sofFSEBQ/viewform?usp=sharing>`_.
+Every new project must be proposed through the MEG project proposal form (the link is in the internal version of this page).
+
+.. only:: internal
+
+   Proposal form: `MEG project proposal form <https://docs.google.com/forms/d/e/1FAIpQLSeZb8tCBbH5FVo9E0uZn7FMjXzXNtYjC6s5Ln1gh_sofFSEBQ/viewform?usp=sharing>`_.
+
 Add as many known details as possible regarding:
 
 - the topic of your project
@@ -21,7 +26,7 @@ Add as many known details as possible regarding:
 ..         B -->|📢 Present| C[📝 <b>Present<br/>Research</b>];
 
 ..         %% Contribution Guide
-..         C --> X[📖 <b><a href='https://neurowaves.readthedocs.io/en/latest/1-lab-overview/6-neurowaves-contribution.html'>
+..         C --> X[📖 <b><a href='https://neurowaves.science/1-lab-overview/6-neurowaves-contribution.html'>
 ..         Contribution Guide</a></b>];
 
 ..         X -->|📂 Submit| D[💻 <b>Submit Draft Code<br/>via Pull Request</b>];
@@ -52,14 +57,7 @@ Add as many known details as possible regarding:
 
 
 
-Identifying your usage
-^^^^^^^^^^^^^^^^^^^^^^
-
-(Add usage form)
-
-
-
-
+.. TODO: add an "Identifying your usage" section here once the usage form is available.
 
 Booking a session for testing/debugging your stimulus code
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -73,15 +71,12 @@ Booking a session for testing/debugging your stimulus code
 
 **If you DO need MEG Scientist assistance:**
 
-- Sessions are restricted to **9:00 AM – 5:00 PM**
+- Sessions are restricted to **9:00 AM - 5:00 PM**
 - Check the MEG Scientist's availability on his `calendar <https://calendar.google.com/calendar/u/0/r?cid=aHozNzUyQG55dS5lZHU>`_ or `email him <mailto:hadi.zaatiti@nyu.edu>`_
 - Once availability is confirmed, book your lab slot via the `MEG Booking Portal <https://corelabs.abudhabi.nyu.edu/dashboard.php>`_
 - Select **MEG System - KIT**
 
 Alternatively, you can book via `Corelabs Reservations <https://corelabs.abudhabi.nyu.edu/>`_.
-
-    
-
 
 
 Booking an MEG data acquisition session
@@ -90,10 +85,11 @@ Booking an MEG data acquisition session
 
 .. warning::
 
-   While scheduling your experiment, avoid rush hours 8:30am and 5:30pm, and friday prayer time, as more noise can be introduced into the data due to outside movement.
-   All bookings should not happen on a monday morning, as Helium refill is scheduled for monday mornings (8:00 am till 10:30 am)
-   and it is not possible to acquire data during this period.
-   Provide your `netID` to the MEG scientists `nyuad.meg@nyu.edu` for you to have access to the lab booking calendar.
+   When scheduling your experiment, avoid the rush hours (around 8:30 am and 5:30 pm) and Friday prayer time,
+   because movement outside the lab introduces more noise into the data.
+   Do not book on Monday mornings: the helium refill is scheduled then (8:00 am to 10:30 am)
+   and no data can be acquired during that period.
+   Send your ``netID`` to the MEG scientists at ``nyuad.meg@nyu.edu`` to get access to the lab booking calendar.
 
 
 Subscribing to the Google MEG Lab Calendar mirroring CTPSS Calendar
@@ -108,12 +104,12 @@ To see the lab's availability directly in your Google Calendar:
    `Click here to add [MEG LAB] Corelabs CTPSS Data Acquisition Bookings to your Google Calendar <https://calendar.google.com/calendar/u/0?cid=Y19kMWI5NjY3OGNlNDIzYmZjODEyMjU4NzYyZDNjODVhOTJmZTk5MDdiM2ViODk4Y2RlYjQwMjg3OTI3NjI5MjRiQGdyb3VwLmNhbGVuZGFyLmdvb2dsZS5jb20>`_
 
 
-4. The calendar will now appear in your list under "Other calendars".
+4. The calendar now appears in your list under **Other calendars**.
 
 .. note::
 
-   This calendar is not for booking the lab but acts only as a mirror to the official CTPSS calendar.
-   Do not use this calendar for booking your lab, but only to schedule your participants as detailed below.
+   This calendar only mirrors the official CTPSS calendar; it cannot be used to book the lab.
+   Use it only to schedule your participants, as detailed below.
 
 
 Scheduling Participants with Appointment Schedules on Google Calendar
@@ -139,24 +135,21 @@ When recruiting participants, you can provide them with a link to book their own
     **After a participant books a slot via the link:**
     You must still ensure the lab is officially reserved in the Corelabs system.
 
-    Scan the QR code below to book your lab for your usage, login with `Gmail` using your `@nyu.edu` account:
+    Scan the QR code below to book the lab, and log in with Google using your ``@nyu.edu`` account:
 
     .. image:: ../graphic/meg-calendar-qr.png
         :alt: MEG Calendar QR code
         :align: center
 
+    or simply go to `https://corelabs.abudhabi.nyu.edu/ <https://corelabs.abudhabi.nyu.edu/>`_.
 
-    or simply go to  `https://corelabs.abudhabi.nyu.edu/ <https://corelabs.abudhabi.nyu.edu/>`_
+    If you do not have access to the booking system, please email ``nyuad.meg@nyu.edu`` to be added.
 
-    If you do not have access to the booking system, please email `nyuad.meg@nyu.edu` to be added to the system.
-    
-    Under Reservations, Schedule, from the upper drop down menu pick `Brain Imaging` and then book the `MagnetoEncephaloGraphy MEG-KIT`.
+    Under **Reservations > Schedule**, pick **Brain Imaging** from the upper drop-down menu, then book **MagnetoEncephaloGraphy MEG-KIT**.
 
     If you need the MEG scientist (Hadi Zaatiti) to be present during the booking (e.g., for training):
-    - Ensure the slot is available on his calendar `hz3752@nyu.edu`.
-    - Send a meeting invite to `hz3752` with subject `MEG Training (or Debug or other) of [name and netID of trainee]`.
+
+    - Ensure the slot is available on his calendar (``hz3752@nyu.edu``).
+    - Send a meeting invite to ``hz3752@nyu.edu`` with the subject ``MEG Training (or Debug or other) of [name and netID of trainee]``.
     - Confirm the lab booking via Corelabs.
-
-
-
 

@@ -1,3 +1,18 @@
+# Documentation build environment (Sphinx/nbsphinx, Jupyter, MATLAB kernel, Box
+# and Google API helpers). This file is a Windows conda export: it pins
+# win-64-only packages (pywin32, vc, ucrt, winpty) and will not solve on
+# macOS/Linux.
+#
+# It is NOT the environment for the MEG processing pipelines. To run the KIT
+# general pipeline (pipeline/mne_pipelines/kit_general_pipelines, stages 1-8
+# and the Quarto report) create the dedicated, cross-platform `neurowaves`
+# environment instead:
+#
+#     conda env create -f pipeline/mne_pipelines/kit_general_pipelines/environment.yml
+#     conda activate neurowaves
+#
+# See pipeline/mne_pipelines/kit_general_pipelines/SETUP.md and the online docs
+# (MEG pipeline gallery > MNE > "KIT general pipeline: environment setup").
 name: neurowaves-lab-documentation
 channels:
   - defaults
@@ -6,6 +21,7 @@ channels:
   - https://repo.anaconda.com/pkgs/r
   - https://repo.anaconda.com/pkgs/msys2
 dependencies:
+  - quarto
   - anyio=4.10.0
   - argon2-cffi=25.1.0
   - argon2-cffi-bindings=25.1.0
@@ -61,7 +77,7 @@ dependencies:
   - notebook-shim=0.2.4
   - openssl=3.6.0
   - packaging=25.0
-  - pandoc=3.8.3
+  - pandoc
   - pandocfilters=1.5.1
   - parso=0.8.5
   - perl=5.32.1.1

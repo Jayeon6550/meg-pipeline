@@ -273,8 +273,8 @@ def run_trigger_count(
 
         raw.get_channel_types
 
-        raw.plot(picks=channels,
-                 block=True,
+        from pipeline.mne_pipelines.kit_simple_scripts.fast_browser import plot_raw_fast
+        plot_raw_fast(raw, picks=channels,
                  scalings ={"misc": DEFAULT_MISC_CHANNELS_AMPLITUDE_SCALE},
                  duration = DEFAULT_TIME_SCALE)
 

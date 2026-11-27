@@ -1,0 +1,237 @@
+project:
+  # Dataset folder name under the root path
+  name: "MGPA"
+
+  # Where the dataset root comes from:
+  # - If root_override is null, read from this env var.
+  root_env: "MEG_DATA" # parent of dataset; relative values start at this YAML's directory
+  root_override: null # e.g., "/mnt/meg"; relative paths start at this YAML's directory
+
+subjects:
+  # If empty (or missing), process ALL subjects found in the BIDS root
+  include: ["01"]
+  # Always skip these (useful to omit pilot/bad subs)
+  exclude: ["75PD", "100PD", "gaya32", "gayahybrid", "test"]
+
+# Optional selection filters (empty => all)
+bids_selection:
+  subjects: [] # optional MEG-only subject filter; top-level subjects also controls stages 13 and 14
+  sessions: ["01"] # e.g., ["01", "02"]
+  tasks: [] # e.g., ["language"]
+  acquisitions: [] # e.g., ["highres"] (acq-...)
+  runs: [] # e.g., ["01", "02"]; labels must match the filename exactly
+  recordings: [] # e.g., ["head"] (rec-...)
+  spaces: [] # e.g., ["head"] (space-...)
+  splits: [] # e.g., ["01","02"] to constrain splits
+  # [] = all; [null] = files without proc; [CALMnoisereduction] = CALM only.
+  # [null, CALMnoisereduction] selects both.
+  processings: []
+  # desc- labels change between raw input and derivative stages; this filter
+  # applies to each stage's current inputs, not to one recording across stages.
+  descriptions: [] # e.g., ["rawkit"] for a derivative stage
+  # Exclude any matching value. [null] excludes files missing that entity.
+  # e.g., {processings: [CALMnoisereduction], tasks: [rest]}
+  exclude: {}
+
+# KIT to FIF conversion (stage 2, KIT-to-FIFF GUI). The marker pairing comes from the
+# session scans.tsv (marker_before / marker_after) when present, else the chain rule.
+kit2fiff:
+  # Trigger channel selection: '>' = little-endian (default), '<' = big-endian
+  stim: ">"
+  # Event onset detection: '-' = Trough (5 to 0 V), '+' = Peak (0 to 5 V)
+  slope: "-"
+  # Voltage threshold for trigger detection
+  stimthresh: 1.0
+  # Value coding: 'binary' = decode as binary code, 'channel' = encode channel number
+  stim_code: "binary"
+# Head movement between the HPI marker measurements (stage 6). Uses the
+# stage-2 marker pairing; one figure per subject and session.
+head_movement:
+  enabled: true
+  warn_mm: 5.0 # recordings whose coil displacement (RMS over the coils) exceeds this are flagged
+  save_plots: true
+  save_svg: false # also write an SVG next to the PNG
+
+# FreeSurfer anatomical reconstruction and scalp surface (stage 13, Linux/WSL/HPC)
+freesurfer:
+  enabled: true
+  # fsaverage = use template in manual coregistration; error = report missing T1w.
+  # A failed reconstruction with an existing T1w never falls back automatically.
+  missing_anat: fsaverage
+  # null -> <bids_root>/derivatives/13-freesurfer_reconstruction/subjects
+  subjects_dir: null
+  # Leave these null when FreeSurfer setup populated the environment.
+  freesurfer_home: null
+  license_file: null
+  # null -> auto-plan against available CPUs and RAM; explicit value overrides.
+  jobs: null
+  # null -> auto-plan from available CPUs; 1 disables OpenMP.
+  threads_per_subject: null
+  # Existing recon-all.done subjects are skipped unless force is true.
+  force: false
+  # Validate inputs and write the audit without launching recon-all.
+  dry_run: false
+  # Retry only FOV > 256 failures with -cw256 (also handles a prior failed run).
+  # Archives a cached oversized mri/orig.mgz so FreeSurfer rebuilds the crop.
+  # Cropping requires checking mri/orig.mgz for full head coverage afterwards.
+  auto_cw256: false
+  # Scalp surface surf/lh.seghead for coregistration (FreeSurfer mkheadsurf after
+  # recon-all; MNE's make_scalp_surfaces threshold).
+  scalp_surface: true
+  scalp_threshold: 20
+
+# Reconstruction QC (stage 14, Windows/MNE). Builds MNE's scalp surfaces from
+# stage 13's lh.seghead, computes metrics, flags candidates and shows every
+# reconstruction to a reviewer. Flags never decide; the reviewer's verdict does.
+freesurfer_qc:
+  enabled: true
+  save_plots: true
+  # Cohort robust z-score (median/MAD, this dataset only) that flags a metric.
+  outlier_z: 3.0
+  # No cohort z flags below this many reconstructions.
+  min_cohort: 5
+  # FreeSurfer's Talairach QA z vs buckner40; recon-all itself fails below -9.
+  talairach_z_min: -9.0
+  # Flag when more than this fraction of scalp vertices lie on a non-inferior
+  # face of the conformed volume (clipped nose/vertex/sides, e.g. after -cw256).
+  fov_clip_fraction: 0.002
+  # mkheadsurf closes the mesh about 2 mm inside a cut edge, hence 3 mm.
+  fov_clip_tolerance_mm: 3.0
+  # Flag when the scalp surface comes closer than this to the pial surface.
+  min_scalp_brain_mm: 3.0
+  mosaic_slices: 12
+  # Offer an "Open in freeview (WSL)" button in the review window.
+  freeview: true
+  wsl_distro: null # null -> FREESURFER_WSL_DISTRO or Ubuntu-22.04
+  # Verdicts given in the YAML instead of the GUI (count as human decisions).
+  # verdict: pass | pass_with_note | fail_needs_edit | use_fsaverage; note required unless pass.
+  override: {} # e.g. {Y0312: {verdict: pass_with_note, note: "small dura inclusion, frontal"}}
+
+# MEG-MRI coregistration (stage 15, MNE GUI).
+coregistration:
+  # Individual MRIs need a stage 14 verdict of pass or pass_with_note.
+  require_mri_qc: true
+  # 3-D QA figure (scalp, head-shape points coloured by distance, sensors).
+  save_plots: true
+
+filters: # Used when executing kit_apply_filters.py
+  notch:
+    enabled: true # default: true
+    freqs: [50, 100, 150] # optional explicit list; if omitted we use harmonics of C.LINE_FREQUENCY up to Nyquist
+    # kwargs:               # optional extra args passed to raw.notch_filter
+    #   notch_widths: 2.0
+
+  bandpass:
+    l_freq: 1.0 # default: 1.0 Hz
+    h_freq: 100.0 # default: 40.0 Hz
+    # kwargs:              # optional extra args passed to raw.filter
+    #   method: fir
+    #   phase: zero
+    #   fir_window: hamming
+
+events: # Event extraction and the event files used by stage 10
+  desc: autopulses # stage 3 writes this desc; stage 10 reads matching .eve files
+  # Stage 10 event source: null searches the available stage-3 branches and
+  # skips recordings with ambiguous matches. Pin one branch when needed:
+  # single_channel | multi_channel | sti014 | legacy.
+  source: null
+  multi_channel:
+    # Maximum delay between the first and later channel rising edges of one
+    # binary-coded event. A later onset starts another event, even if another
+    # channel stays high. Stages 1 and 3 use the same value. Set 0 to group
+    # only same-sample onsets. Review ambiguous codes when channels overlap.
+    max_onset_skew_ms: 2.0
+
+epoching: # Used when executing kit_evoked_response_single_channel.py
+  # Global defaults (used when an event code is not listed below)
+  tmin: -0.2
+  tmax: 0.8
+  baseline: [-0.2, 0.0]
+  preload: true
+  picks: [] # e.g., ["meg"], ["mag"]; leave empty for all MEG
+  decim:
+  reject: # e.g., {mag: 4.0e-12}  (write floats with a decimal point: YAML reads 4e-12 as text)
+  flat:
+
+  # Per-event-type overrides (keys are event codes as written in .eve)
+  windows:
+    "224":
+      tmin: -0.1
+      tmax: 0.5
+      baseline: [-0.1, 0.0]
+    "231":
+      tmin: -0.3
+      tmax: 0.7
+      # baseline omitted => no baseline correction for this event code
+
+plots:
+  save_stim_plots: true # default true; set to false to disable saving
+  # Additional plot parameters override the pipeline defaults when specified.
+  format: pdf # pdf|png|svg
+  duration_s: 10.0 # window duration, defaults to C.DEFAULT_TIME_SCALE
+  misc_scaling: 1.0 # defaults to C.DEFAULT_MISC_CHANNELS_AMPLITUDE_SCALE
+  channels_mne: # defaults to C.trigger_channels_MNE (meaning, plots all trigger channels) if omitted
+    - MISC 1
+    - MISC 2
+    - MISC 3
+  subdir: figures # saved under derivatives/triggers_to_events/.../figures
+
+# ---------------------------------------------------------------------------
+# Report generation
+# ---------------------------------------------------------------------------
+# After a pipeline script finishes successfully it can re-render the Quarto
+# report at pipeline/mne_pipelines/kit_general_pipelines/report_generation/.
+# The report itself is incremental: processing sections appear when their
+# corresponding outputs are present under <bids_root>/derivatives/.
+#
+# Gating rules:
+#   - reports.enabled: false                  -> never render (master switch)
+#   - reports.scripts.<script_name>: false    -> skip render after that script
+#   - reports.scripts.<script_name> absent    -> default True (render)
+#
+# If 'quarto' is not on PATH, the runner can use the registered Conda
+# environment below or an explicit reports.quarto_path.
+reports:
+  enabled: true
+  quarto_env: neurowaves
+  quarto_path: null # optional path to a Quarto executable; null = auto-detect
+  scripts:
+    1-kit_count_sanity_check_single_channel: true
+    1-kit_count_sanity_check_multi_channel: true
+    2-kit_con_to_fif: true
+    2-kit_con_to_fif: true
+    3-kit_compute_events_STI014: true
+    3-kit_compute_events_multi_channel: true
+    3-kit_compute_events_single_channel: true
+    5-kit_fif_plot_headshape_sensor_alignment: true
+    6-kit_head_movement: true
+    9-kit_apply_filters: true
+    10-kit_evoked_response_single_channel: true
+    13-freesurfer_reconstruction: true
+    14-freesurfer_qc: true
+    15-kit_mri_coreg: true
+    report_template_refresh: true # refresh command/watch trigger
+  formats: ["html"] # the report is HTML only
+  fail_on_error: false # if true, a failing quarto raises in the pipeline script
+  # Where the rendered report and render logs get written.
+  # If null (default), the workspace is <bids_root>/derivatives/pipeline_report/
+  # so the source scripts directory stays clean.
+  output_dir: null
+  # Shared comments on the report (Hypothesis, https://web.hypothes.is). A
+  # sidebar on the right edge of the page lets reviewers highlight any text and
+  # post notes with threaded replies. Notes are stored on hypothes.is, never in
+  # the HTML, so every copy of the report (Box Drive, a download) shows the same
+  # notes: the report identifies itself with document_id, not with its file
+  # location. Viewing or writing notes needs internet; each reviewer needs a free
+  # Hypothesis account. Create a PRIVATE group on hypothes.is and give its name
+  # and invite link here: the report tells reviewers to post there, because the
+  # default layer, "Public", is visible to anyone. Notes quote the passage they
+  # are attached to, so report text is stored on hypothes.is: check that this is
+  # allowed for the dataset before enabling.
+  comments:
+    enabled: false
+    document_id: null       # null = urn:x-neurowaves-report:<project.name>; keep it fixed, notes are attached to it
+    group_name: ""          # the private Hypothesis group reviewers post in
+    group_url: ""           # its invite link (https://hypothes.is/groups/<id>/<name>), shown in the report
+    open_sidebar: false     # open the sidebar when the report loads
+    show_highlights: always # always | never | whenSidebarOpen

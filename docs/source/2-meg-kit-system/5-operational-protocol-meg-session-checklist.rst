@@ -6,7 +6,7 @@ MEG Session Checklist
 
 **Step by step MEG Session checklist**
 
-`Author:` Maitha Al Shaali `ma6895@nyu.edu <ma6895@nyu.edu>`_
+**Author:** Maitha Al Shaali `ma6895@nyu.edu <ma6895@nyu.edu>`_
 
 Scheduling A Session
 ^^^^^^^^^^^^^^^^^^^^
@@ -28,7 +28,6 @@ Before Participant Arrival
     - [ ] Cut 15 pieces of tape (~3-inches in length) for attaching HPI coils.
     - [ ] Switch on EyeLink and Eye-tracking computer (if applicable).
     - [ ] Test speakers, microphones, response boxes, and screen inside Magnetically Shielded Room (MSR).
-    - [ ]
     - [ ] Call security to request switching off all devices until the session is completed.
     - If the participant wears hijab:
         - [ ] Request all male researchers to leave the lab for the session duration.
@@ -125,83 +124,89 @@ After Participant Leaves
 Saving The Data
 ^^^^^^^^^^^^^^^
 
+.. note::
+
+   The names below follow the lab convention in
+   :ref:`Data Naming and Storing <data_naming>`.
+   The order of entities is fixed: ``sub``, then ``ses``, then ``task``, then
+   ``acq``, then ``run``, then ``split``. In the examples replace ``sub-007``
+   with the participant ID, ``ses-01`` with the session number (leave it out
+   when the subject has only one session) and ``task-vcp`` with your task name.
+
 Experiment Data
 """""""""""""""
 
 .. checklist::
 
-    - [ ] At the Stimulus Computer, use the hard drive “EXTREME SSD” to save the data and transfer to the Laser Scan computer.
+    - [ ] At the Stimulus Computer, use the hard drive "EXTREME SSD" to save the data and transfer it to the Laser Scan computer.
     - [ ] Open the project folder, select and upload the following files to the hard drive:
-        - sub-007.edf
+        - sub-007.edf (eye-tracking recording, if applicable)
         - trigger_log_s011_YYYYMMDD_000000.txt
-        - sub-007-vcp.mat
+        - sub-007-vcp.mat (stimulus presentation log)
 
 Laser Scan Data
 """""""""""""""
 
 .. checklist::
 
-    - [ ] At the laser scan computer, create a folder with the participant ID (e.g. “sub-007”).
-    - [ ] Save raw laser scan data as “sub-007_laser-scan”.
-    - [ ] Apply the smoothing filter: View > Basic Surface > Save as: “sub-007_basic-surface”
-    - [ ] Save files to the subject folder: Export > Basic Surface > Export stylus points as well. Save as: “sub-007_stylus-points”
+    - [ ] At the laser scan computer, create a folder with the participant ID (e.g. "sub-007").
+    - [ ] Save the whole FastScan project (File > Save) as "sub-007_acq-laserproject_headshape.fsn".
+    - [ ] Generate the surface, then export the head scan as "sub-007_ses-01_acq-head_headshape.txt".
+    - [ ] Export the stylus points as "sub-007_ses-01_acq-points_headshape.txt".
     - [ ] At the Laser Scan Computer, open the project folder, select and upload the following files to the hard drive:
-        - sub-007_laser-project
-        - sub-007_basic-surface
-        - sub-007_stylus-points
+        - sub-007_acq-laserproject_headshape.fsn
+        - sub-007_ses-01_acq-head_headshape.txt
+        - sub-007_ses-01_acq-points_headshape.txt
 
 MEG Data
 """"""""
 
 .. checklist::
 
-    - [ ] Use the hard drive “EXTREME SSD” to save the data and transfer from MEG Main PC to the Laser Scan computer.
-    - [ ] At the MEG Main PC, open the “sub-007.con” file and click Edit > Noise Reduction (R) > save as “sub-007_denoised.con”.
+    - [ ] Use the hard drive "EXTREME SSD" to save the data and transfer it from the MEG Main PC to the Laser Scan computer.
+    - [ ] Rename the recording to "sub-007_ses-01_task-vcp_run-01_meg.con". Include "run-" only when the session produced more than one .con file.
+    - [ ] At the MEG Main PC, open the .con file and click Edit > Noise Reduction (R), then save as "sub-007_ses-01_task-vcp_proc-CALMnoisereduction_meg.con".
+    - [ ] Rename the two marker measurements, in the order they were acquired, to:
+        - sub-007_ses-01_task-rest_acq-1_space-ALS_markers.mrk
+        - sub-007_ses-01_task-rest_acq-2_space-ALS_markers.mrk
     - [ ] At the MEG Main PC, open the project folder, select and upload the following files to the hard drive:
-        - YYMMDD-1.mrk
-        - YYMMDD-2.mrk
-        - sub-007.con
-        - sub-007_denoised.con
+        - sub-007_ses-01_task-vcp_run-01_meg.con
+        - sub-007_ses-01_task-vcp_proc-CALMnoisereduction_meg.con
+        - sub-007_ses-01_task-rest_acq-1_space-ALS_markers.mrk
+        - sub-007_ses-01_task-rest_acq-2_space-ALS_markers.mrk
 
 .. checklist::
 
     - [ ] Safely eject EXTREME SSD.
 
-Uploading Data to NYU Box:
-""""""""""""""""""""""""""
+Uploading Data to NYU Box
+"""""""""""""""""""""""""
 
 .. checklist::
 
-    - [ ] In the project folder on NYU Box, create 3 sub-folders, name them:
-        - "derivatives" for Experiment Data
-        - "laserscan" for Laser Scan Data
-        - "meg" for Experiment Data
+    - [ ] In the project folder on NYU Box, open the participant folder "sub-007" (and the "ses-01" folder if the subject has several sessions), then create the sub-folder "meg" for the MEG recordings, the markers and the head shape files
+    - [ ] At the root of the project folder, next to the "sub-..." folders, open the "sourcedata" folder (create it if this is the first participant), then create "sub-007" inside it (and "ses-01" inside "sub-007" if the subject has several sessions) for the raw laser project and the stimulus and eye-tracking files
 
 .. checklist::
 
-    - [ ] From the hard drive, select and upload all files to their respective folders.
+    - [ ] From the hard drive, select and upload every file into its folder.
 
-The “derivatives” folder should contain the following files:
+The "meg" folder should contain:
 
 .. checklist::
 
-    - [ ] sub007.edf
+    - [ ] sub-007_ses-01_task-vcp_run-01_meg.con
+    - [ ] sub-007_ses-01_task-vcp_proc-CALMnoisereduction_meg.con
+    - [ ] sub-007_ses-01_task-rest_acq-1_space-ALS_markers.mrk
+    - [ ] sub-007_ses-01_task-rest_acq-2_space-ALS_markers.mrk
+    - [ ] sub-007_ses-01_acq-head_headshape.txt
+    - [ ] sub-007_ses-01_acq-points_headshape.txt
+
+The "sourcedata/sub-007" folder (or "sourcedata/sub-007/ses-01") should contain:
+
+.. checklist::
+
+    - [ ] sub-007_acq-laserproject_headshape.fsn
+    - [ ] sub-007.edf
     - [ ] trigger_log_s011_YYYYMMDD_000000.txt
     - [ ] sub-007-vcp.mat
-
-The “laserscan” folder should contain the following files:
-
-.. checklist::
-
-    - [ ] sub-007_laser-project
-    - [ ] sub-007_basic-surface
-    - [ ] sub-007_stylus-points
-
-The "meg" folder should contain the following files:
-
-.. checklist::
-
-    - [ ] YYMMDD-1.mrk
-    - [ ] YYMMDD-2.mrk
-    - [ ] sub-007.con
-    - [ ] sub-007_denoised.con

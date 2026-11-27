@@ -1,0 +1,68 @@
+# NeuroWaves KIT general pipeline: stages 0-24, helpers, and Quarto reports.
+#
+# From the repository root, create the environment with:
+#
+#     conda env create -f pipeline/mne_pipelines/kit_general_pipelines/environment.yml
+#     conda activate neurowaves
+#
+# This recipe covers this folder, not the older project-specific pipelines
+# elsewhere in mne_pipelines. See SETUP.md for FreeSurfer/WSL, its license,
+# and the optional PDF toolchain (quarto install tinytex).
+
+name: neurowaves
+channels:
+  - conda-forge
+  - nodefaults
+
+dependencies:
+  # KIT GUI 2.x requires Python 3.11 or newer.
+  - python>=3.11,<3.13
+
+  # Core MEG / BIDS stack
+  # mne-base provides the `mne` Python package without the full MNE bundle.
+  # List the optional features actually used by this pipeline below.
+  - mne-base>=1.10.2,<2
+  - mne-bids>=0.17,<1
+  - mne-kit-gui>=2.0,<3    # Qt implementation supported by the manual script
+  - nibabel>=5.2          # MRI volumes and FreeSurfer surfaces in stages 14 and 15
+  - scikit-learn>=1.3     # optional: MNE uses sklearn BallTree for faster head-shape
+                          # nearest-neighbour searches in the coregistration GUI (stage 3)
+
+  # Numerics & data wrangling
+  # OpenBLAS avoids a native Windows crash seen with the MKL variant while
+  # MNE reads KIT sensor coordinates (NumPy matrix multiplication).
+  - libblas=*=*openblas
+  - libcblas=*=*openblas
+  - liblapack=*=*openblas
+  - numpy>=1.25,<3
+  - scipy>=1.11
+  - pandas>=2.0
+  - joblib>=1.3           # parallel automatic KIT conversion
+  - pillow>=10            # source movies (stage 24): GIF and frames
+  - imageio>=2.31         # source movies (stage 24): MP4 writer
+  - imageio-ffmpeg>=0.4.9 # source movies (stage 24): ffmpeg for the MP4 shown in the report
+
+  # Desktop GUIs, raw-data browser, and 3-D figures.
+  # Use one Qt binding, excluding the releases marked incompatible by MNE.
+  - pyside6>=6.5,!=6.7.0,!=6.8.0,!=6.8.0.1,!=6.9.1,<7
+  - qtpy>=2.4
+  - mne-qt-browser>=0.6,<1 # raw-data browser used by stage 3-a (the matplotlib fallback is very slow)
+  - matplotlib>=3.7
+  - pyvista>=0.43
+  - pyvistaqt>=0.11       # MNE's desktop 3-D/coregistration backend
+  - vtk>=9.2             # native rendering library for this platform
+
+  # Config + tabular output
+  - pyyaml>=6.0
+  - tabulate>=0.9
+
+  # Quarto's Python execution components; no Notebook/JupyterLab server needed.
+  - quarto>=1.4,<2        # CLI, including Pandoc; LaTeX is installed separately
+  - ipython>=8
+  - ipykernel>=6.25
+  - jupyter_client>=8
+  - nbclient>=0.8
+  - nbformat>=5.9
+
+variables:
+  QT_API: pyside6

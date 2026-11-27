@@ -1,0 +1,8 @@
+# Create a new worktree with the exact name of the local worktree and the branch name
+
+# a branch that already exists
+git worktree add ..\neurowaves-lab-documentation.worktrees\my-branch my-branch
+
+# a brand-new branch, started from the latest main
+git fetch origin
+git worktree add ..\neurowaves-lab-documentation.worktrees\my-branch -b my-branch origin/main
